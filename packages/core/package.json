@@ -1,0 +1,14 @@
+{
+  "name": "@typo-hero/core",
+  "version": "0.1.0",
+  "description": "The language-neutral heart of Typo Hero: subtitles, typo rules, sessions, judging and stats.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

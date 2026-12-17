@@ -1,0 +1,205 @@
+# Design
+
+This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
+
+Sections marked **Later** describe planned work. The first release is a skeleton: every layer works end to end in a simple form, so the interfaces can be proven before features are added. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+
+## Overview
+
+Typo Hero turns subtitle proofreading into a speed game. It plays short clips with their subtitles and quietly plants realistic typos in some lines. The player stops playback when they see a mistake, taps it, and may type the fix. There are no points: the results show how many typos were caught, the share caught and the time taken.
+
+The app is open and moddable. The core knows nothing about any one language or any one source of videos. Everything specific lives in a plug-in:
+
+- a **language pack** knows which mistakes are realistic in one language;
+- a **content library** supplies clips and subtitles;
+- a **player** plays one kind of media;
+- a **theme** decides how the game looks and sounds.
+
+The app is a static web app with no server. Everything runs on the player's device, and their own files never leave it. It installs on phones and works offline.
+
+## Architecture
+
+The code is one repository with several small packages. Each kind of plug-in has its own package, and the dependencies flow one way.
+
+- `packages/core` holds the logic: subtitles, typo rules, sessions, judging and stats. It uses no browser or Node features, so it runs and is tested anywhere.
+- `packages/pack-*`, `library-*`, `player-*` and `theme-*` are plug-ins. Each depends only on the core.
+- `apps/web` is the app. It is the only place plug-ins meet, through one file, `apps/web/src/plugins.ts`, which lists them.
+
+A check (dependency-cruiser) runs on every change and fails if the core uses a plug-in, if one plug-in uses another, or if any package uses the app.
+
+Plug-ins are added when the app is built, not downloaded at run time, because running other people's code inside the app is a security question for later. Every plug-in states the interface version it was written for (`apiVersion`), and the app refuses a mismatch.
+
+The tools are TypeScript, Svelte 5 for the screens, Vite to build, Vitest for unit tests and Playwright for browser tests. The play loop and the editable subtitle line are plain TypeScript outside Svelte, because they need exact control of timing and the cursor.
+
+## Plug-in interfaces
+
+The interfaces live in `packages/core/src/api/`, and each is documented where it is defined. A guide in `docs/` walks through each one.
+
+- **LanguagePack:** its language, kinds of typo, rules, an optional parser and a lexicon that loads on demand.
+- **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media and its subtitle text.
+- **Player:** loads one kind of media, then plays, pauses, seeks and reports the time.
+- **Theme:** a style sheet of design tokens, and a function that listens to game events.
+
+**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, catch, fix, wrong spot, false alarm, miss, clip end and session end. Stats, the theme and the screens each listen independently, so none of them call each other. Each event carries the typo's kind, difficulty and rule, so results can be logged for tuning.
+
+## Content libraries
+
+A library is a set of tracks to play. The app ships with one sample library and also plays the player's own files.
+
+**Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg. A one-off script times the known text against the recording with stable-ts, groups the words into subtitle lines, and stores the audio, the subtitles and the credits in the library package. While a story plays, the screen shows its title card with the subtitles over it.
+
+**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the subsrt-ts library) with an optional audio or video file. A subtitle with no media plays on a timer.
+
+**Later:** YouTube videos, remembering the player's files between visits, and pairing many files at once by name.
+
+## Session builder
+
+A session is a run of clips picked at random from a track. Each clip starts and ends on line boundaries, and its length varies between the shortest and longest lengths allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold no typos, one, or several. Lines left alone are shown exactly as written.
+
+**Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits, not numbers: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker shows each fruit, marks the easy and hard ends, and gives a one-line note on what to expect. The level's color tints the highlights in the game.
+
+**Settings.** The setup screen offers the level and the number of clips. Under More, a seed makes a session repeatable, which tests and bug reports rely on.
+
+**Speed:** building a 10-clip session must take under 2 seconds on a phone-class CPU. A browser test checks this. The builder is async, so it can move to a background worker if needed.
+
+## Typo engine
+
+The typo engine decides what mistakes to plant. Every typo is one **edit** to the original line: a start, an end, the replacement text, a kind, a difficulty from 1 to 5, a note, and the rule that made it. One shape covers changed, added and dropped text. The original line is kept, so the answer is always known.
+
+For each line, the engine:
+
+1. **Reads** the line with the pack's parser.
+2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins.
+3. **Rates** each edit by adding up its difficulty parts, plus up to one point for lines shown faster than usual for that track.
+4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level.
+
+The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
+
+**Tuning:** `npm run preview -- <file.srt> --pack english` prints sample typos for any subtitle file. `--explain` shows how each difficulty was worked out, and `--rule` tries one rule.
+
+## Rules
+
+A rule describes one kind of mistake in plain terms, so anyone can add one. Each rule is a small object:
+
+- **where:** the places it applies, such as "each short word".
+- **when:** optional extra conditions, such as "never split a dictionary word".
+- **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
+- **weight:** how often it is chosen compared with other rules.
+- **difficulty:** parts that add up to a rating, such as "base 2" and "+1 if the result is still a word".
+- **examples** and **never:** lines it must and must not change. The tests check these for every rule in every pack.
+
+A helper kit covers common cases, and any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**, the pack's dictionary of words, readings, tags and frequencies. They can also use the **corpus**: statistics from the subtitles being played.
+
+The default parser is the browser's own word segmenter (`Intl.Segmenter`). A pack for a language without spaces can supply its own.
+
+The lexicon's sound search is hand-written, because no library compares words by pronunciation with costs that a pack defines.
+
+## Language packs
+
+A language pack teaches the engine which mistakes are realistic in one language. It supplies its kinds, rules, lexicon and parser, plus any difficulty adjustments shared by its rules. Packs plug in without changing the core.
+
+**English pack.** This is the reference pack: short, commented, and the worked example in `docs/write-a-language-pack.md`. Its kinds and rules:
+
+- **Spelling:** a slip onto a neighbouring key, two letters swapped, a doubled letter, a dropped letter.
+- **Sound-alike:** a word swapped for one that sounds the same or close (their/there, its/it's, then/than).
+- **Dropped:** a short word left out (the, a, to, of).
+- **Added:** a short word typed twice.
+
+Its lexicon comes from SCOWL (through the `wordlist-english` package), whose size levels stand in for how common a word is.
+
+**Later:** the Cantonese pack from the prototype, possibly in its own repository, which will be the real test of these interfaces.
+
+## Player
+
+The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The first release has two players: one for audio and video (URLs and local files) and one that runs subtitles alone on a timer.
+
+**Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
+
+**Clips.** A clip stops at its end and waits before the next one starts. The player can skip the rest of a clip at any time.
+
+**Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
+
+**Later:** YouTube (with the iframe kept from taking clicks and keys), audio-track choice for videos with several tracks, a strip of line marks, automatic advance, fullscreen and landscape layouts, and harder modes without jumping.
+
+## Editing
+
+Editing happens in the subtitle line itself. Space, the Stop button or tapping the subtitle pauses playback, and the line becomes editable. A tapped character is selected for editing, but the player can change any other characters too.
+
+The player finishes with Enter or ✓, or simply moves on: resuming, jumping to another line, skipping or ending with a changed line confirms it. Only then does the app judge the edit.
+
+- A change that touches the typo is a **catch**. One that restores the original line is also a **correct fix**.
+- Selecting the typo without typing anything also counts as a catch.
+- Changing a correct part of the line is a **wrong spot**, and changing a correct line is a **false alarm**.
+
+Esc undoes the edits so far. Enter is ignored while an input method is still composing.
+
+**Later:** on-screen keyboards supplied by language packs.
+
+## Stats
+
+There are no points, because point values were arbitrary and meant nothing to players. Each session records simple counts and times instead.
+
+- **Caught** and **missed** typos, and the **percent caught** (caught ÷ typos that played).
+- **Time spent** playing (stopped time included, loading and waiting between clips left out), and **time per character**: time spent ÷ characters in the lines that played.
+- **Wrong spots**, **false alarms**, **stops with no edit** and **correct fixes**, shown in less detail.
+
+**Time per line.** Time spent is split among the lines. Each line gets the time while it is on screen or stopped on, plus any gap after it, so the parts add up to the total.
+
+A **rare find** is a catch at least one level harder than the session's level (4.8 or more at Plum).
+
+Every event is logged with its typo's kind, difficulty, rule and the reaction time. These logs are how difficulty ratings will be tuned.
+
+**Later:** session history on the device (IndexedDB), to show progress over time.
+
+## Results
+
+The results screen leads with the percent caught, in the session's color, with its name ("You played Cherry"). Caught and missed counts, time spent and time per character follow.
+
+Every line that played is listed as it should read, grouped by clip, with its time drawn as a short bar. Lines with typos have the typo's characters marked and a ✓ or ✗. Details adds what the screen doesn't already show: wrong spots, false alarms, stops with no edit, fixes and reaction time (counts of zero are left out), then each typo's kind, level and change, with what the player typed if their fix was wrong.
+
+**Export JSON** saves the full log.
+
+## Look and feel
+
+Looks come in themes, swappable like language packs. A theme provides design tokens (colors, fonts, spacing and timing) as CSS custom properties, and listens to game events to draw and play feedback. The screens use only the tokens.
+
+**Plain** is the first theme: clear type, the level's color for success, and short color flashes for feedback. It follows the device's light or dark setting.
+
+**Motion.** Feedback lasts at most 400 ms and never blocks input. The device's reduced-motion setting turns movement off.
+
+**Later:** the prototype's **Ink** theme, with brush strokes (perfect-freehand), a seal on each catch, a gold sheen for rare finds at Plum, and sounds made with Web Audio. A gallery page will show every effect for screenshots.
+
+## Phones, offline and accessibility
+
+The game must be fully playable on a phone, and every browser test also runs on an emulated Android phone.
+
+**Layout.** Screens are designed for a phone in portrait first. The media spans the width, progress sits above it, and a thumb-sized control bar (Previous line, Stop or Resume, Next line, Submit) sits below it. While editing, the subtitle stays visible above the keyboard.
+
+**Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys are hidden on devices without a keyboard.
+
+**Offline.** The app is a progressive web app (vite-plugin-pwa). It caches its own files and pack data, and sample audio after its first play, but never the player's own files.
+
+**Accessibility.** Text contrast is at least 4.5:1, every control has a label and a visible focus ring, feedback is announced to screen readers, and keyboard-only play works. An automated check (axe) runs in the browser tests.
+
+**Later:** landscape and fullscreen layouts, swipes to jump lines, and testing on iPhone.
+
+## App text and settings
+
+App text is kept apart from language packs. Language packs describe the subtitles' language; app text is the app's own buttons and messages.
+
+**App text.** Every message lives in a catalog (Paraglide), not in the code, so the app can be translated later without hunting for strings. The first release ships English only.
+
+**Settings.** Choices such as the level and the number of clips are remembered on the device in local storage. The stored settings carry a version number, so a later release can update old settings instead of losing them.
+
+## Quality
+
+Every change goes through a pull request, and CI must pass before it merges. CI runs:
+
+- type checks, lint and formatting, and the module-boundary check;
+- unit tests, including every rule's examples in every pack;
+- browser tests on a desktop browser and an emulated Android phone, with the accessibility check;
+- the session-building speed budget, on a CPU slowed four times.
+
+Main deploys to GitHub Pages after its checks pass.
+
+Hand-written code is kept for things no well-tested library does. When code is hand-written, this document says why.

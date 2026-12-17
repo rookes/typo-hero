@@ -1,0 +1,24 @@
+{
+  "name": "@typo-hero/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Typo Hero web app.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "vite": "^8.4.4"
+  }
+}
