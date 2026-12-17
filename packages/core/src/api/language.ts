@@ -33,6 +33,11 @@ export interface Language {
    */
   clauseBreaks?: RegExp;
   /**
+   * Characters that end a sentence. Default: . ! ? … and line breaks, and the full-width
+   * 。！？ used in Chinese and Japanese.
+   */
+  sentenceBreaks?: RegExp;
+  /**
    * Characters that join two letters into one word instead of breaking a clause. Default:
    * apostrophes and hyphens, as in "it's" and "well-known".
    */

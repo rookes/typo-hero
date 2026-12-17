@@ -160,10 +160,13 @@ export function gaps(
 export function text(list: readonly string[] | ((ctx: RuleContext) => readonly string[])): Where {
   return (line, ctx) => {
     const out: Target[] = [];
-    for (const word of new Set(resolve(list, ctx))) {
+    // Character variants match each other; folding keeps every character's place.
+    const folded = line.lexicon.fold(line.text);
+    for (const raw of new Set(resolve(list, ctx))) {
+      const word = line.lexicon.fold(raw);
       const size = chars(word).length;
-      for (let at = line.text.indexOf(word); at >= 0; at = line.text.indexOf(word, at + 1)) {
-        const start = chars(line.text.slice(0, at)).length;
+      for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + 1)) {
+        const start = chars(folded.slice(0, at)).length;
         out.push(target(line, start, start + size));
       }
     }
@@ -202,8 +205,9 @@ export function tokens(
   } = {},
 ): Where {
   const { tag, is, ignoreCase = false, words = false } = options;
-  const fold = (s: string) => (ignoreCase ? s.toLowerCase() : s);
   return (line, ctx) => {
+    // Character variants match each other: "it’s" matches "it's".
+    const fold = (s: string) => line.lexicon.fold(ignoreCase ? s.toLowerCase() : s);
     const wanted = is == null ? null : new Set(resolve(is, ctx).map(fold));
     return line.tokens
       .filter((t) => !tag || t.tags.has(tag))
@@ -280,8 +284,8 @@ export function swapWithin(
   sets: readonly List[] | ((ctx: RuleContext) => readonly List[]),
   { ignoreCase = false }: { ignoreCase?: boolean } = {},
 ): ChangeFn {
-  const fold = (s: string) => (ignoreCase ? s.toLowerCase() : s);
-  return (t, _line, ctx) => {
+  return (t, line, ctx) => {
+    const fold = (s: string) => line.lexicon.fold(ignoreCase ? s.toLowerCase() : s);
     const out: Suggestion[] = [];
     const key = fold(t.text);
     for (const set of resolve(sets, ctx)) {
@@ -391,6 +395,50 @@ export function soundAlike(
         features: { distance: Math.round(w.distance * 1000) / 1000, syllables: n },
         weight: 0.3 + commonness(w.term),
       });
+    }
+    return out;
+  };
+}
+
+/**
+ * Swap a word for dictionary words like it under the measures in `by`, each within its own
+ * distance: `similarWords({ by: { sound: 0 } })` gives words that sound the same (there →
+ * their). Options:
+ * - `maxRarity`: offer only words at least this common, from 0 (the commonest) to 1
+ * - `limit`: offer at most this many, closest first
+ *
+ * Words that differ only in capitals or character variants are left out, and so are words
+ * with a capital (mostly names) unless the original has one. The replacement takes the
+ * original's capital when it starts a sentence ("There" gives "Their"), but not a capital the
+ * word always has ("I'll" gives "aisle").
+ */
+export function similarWords({
+  by,
+  maxRarity = 1,
+  limit = 6,
+}: {
+  by: Readonly<Record<string, number>>;
+  maxRarity?: number;
+  limit?: number;
+}): ChangeFn {
+  return (t, line, ctx) => {
+    const key = (s: string) => line.lexicon.fold(s.toLowerCase());
+    const own = key(t.text);
+    const capital = t.text !== t.text.toLowerCase();
+    // A capital that starts a sentence is passed on. One the word always has is not: a
+    // capital inside a sentence (I, a name), or one the dictionary gives the word (I'll).
+    const lex = line.lexicon;
+    const always =
+      capital &&
+      (!line.sentenceStartsAt(t.start) || (lex.has(t.text) && !lex.has(t.text.toLowerCase())));
+    const out: Suggestion[] = [];
+    for (const { word } of ctx.measures.similar(t.text, by)) {
+      if (out.length >= limit) break;
+      if (key(word) === own || (!capital && word !== word.toLowerCase())) continue;
+      if ((ctx.measures.encode("rarity", word) as number) > maxRarity) continue;
+      if (out.some((s) => key(s.replacement) === key(word))) continue;
+      const replacement = always ? word : matchCase(t.text, word);
+      out.push({ replacement, note: `${t.text} written as ${replacement}` });
     }
     return out;
   };

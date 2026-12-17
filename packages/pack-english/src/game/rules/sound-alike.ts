@@ -2,42 +2,20 @@
  * Sound-alikes: a word swapped for one that sounds the same or close, such as "their" for
  * "there". Spell checkers miss these, so proofreaders must catch them.
  */
-import {
-  defineRule,
-  R,
-  type LineView,
-  type Rule,
-  type RuleContext,
-  type Target,
-} from "@typo-hero/core";
-import { CONFUSED, SAME_SOUND } from "../data";
-
-const words = (sets: string[][]) => sets.flat();
+import { defineRule, R, type Rule } from "@typo-hero/core";
+import { CONFUSED } from "../data";
 
 /**
- * Swap a word for another in its set, keeping the line's own style of apostrophe. Subtitles
- * may use a straight ' or a curly ’, and the lists use straight ones.
- *
- * This shows how a rule can wrap a kit helper in its own code.
+ * Words that sound the same come from the language's sound measure, so this pack needs no
+ * list of them. The game's choice is which ones make fair typos: only common words, since
+ * "their" for "there" is a slip anyone could make, but "thur" for "there" is not.
  */
-const swapKeepingApostrophes = (sets: string[][]) => {
-  const swap = R.swapWithin(sets, { ignoreCase: true });
-  return (t: Target, line: LineView, ctx: RuleContext) => {
-    const found = swap({ ...t, text: t.text.replace(/’/g, "'") }, line, ctx);
-    if (!line.text.includes("’")) return found;
-    return found.map((s) => ({ ...s, replacement: s.replacement.replace(/'/g, "’") }));
-  };
-};
-
-/** Words the tokens are compared with: both apostrophe styles. */
-const withCurly = (list: string[]) => [...list, ...list.map((w) => w.replace(/'/g, "’"))];
-
 export const sameSound: Rule = defineRule({
   id: "same-sound",
   kind: "sound-alike",
-  about: "Swaps a word for one that sounds the same, such as 'their' for 'there'.",
-  where: R.tokens({ is: withCurly(words(SAME_SOUND)), ignoreCase: true }),
-  change: swapKeepingApostrophes(SAME_SOUND),
+  about: "Swaps a word for a common one that sounds the same, such as 'their' for 'there'.",
+  where: R.tokens({ words: true }),
+  change: R.similarWords({ by: { sound: 0 }, maxRarity: 0.1 }),
   difficulty: 3.5,
   examples: {
     "Put it there.": ["Put it their.", "Put it they're."],
@@ -47,12 +25,13 @@ export const sameSound: Rule = defineRule({
   never: { "It’s fine.": ["It's fine."] },
 });
 
+/** Words that are often confused but do not sound the same come from a list. */
 export const confusedWords: Rule = defineRule({
   id: "confused-words",
   kind: "sound-alike",
   about: "Swaps a word for one that is often confused with it, such as 'then' for 'than'.",
-  where: R.tokens({ is: withCurly(words(CONFUSED)), ignoreCase: true }),
-  change: swapKeepingApostrophes(CONFUSED),
+  where: R.tokens({ is: CONFUSED.flat(), ignoreCase: true }),
+  change: R.swapWithin(CONFUSED, { ignoreCase: true }),
   difficulty: 3,
   examples: { "Bigger than me.": ["Bigger then me."], "Don't lose it": ["Don't loose it"] },
 });

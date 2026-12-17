@@ -92,9 +92,11 @@ A rule describes one kind of mistake in plain terms, so anyone can add one. Each
 
 A helper kit covers common cases, and any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**, the language's dictionary of words, readings, tags, frequencies and variant spellings. They compare words through **measures** (see Measures), check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
-The default parser is the browser's own word segmenter (`Intl.Segmenter`). A language without spaces can supply its own. Clauses end at punctuation and line breaks; a language can add other breaks, such as the spaces Chinese subtitles use as commas.
+The default parser is the browser's own word segmenter (`Intl.Segmenter`). A language without spaces can supply its own. Clauses end at punctuation and line breaks, and sentences at `. ! ?` and line breaks; a language can change either, such as adding the spaces Chinese subtitles use as commas.
 
-The lexicon's sound search is hand-written, because no library compares words by pronunciation with costs that a pack defines. **Later:** it becomes a sound measure with an index.
+**Character variants** are characters that only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one in every lookup, and a typo keeps the style its line uses.
+
+The lexicon's syllable sound search, for languages written in characters, is hand-written, because no library compares syllables with costs that a pack defines. **Later:** it becomes a sound measure, as English's is.
 
 ## Language packs
 
@@ -109,15 +111,15 @@ A small pack ships all three in one package. Dependencies run one way: game pack
 **English pack.** The reference pack, and the worked example in `docs/write-a-language-pack.md`. Its kinds and rules:
 
 - **Spelling:** a slip onto a neighbouring key, two letters swapped, a doubled letter, a dropped letter.
-- **Sound-alike:** a word swapped for one that sounds the same or close (their/there, its/it's, then/than).
+- **Sound-alike:** a common word that sounds the same, from the sound measure (their/there), or one often confused, from a list (then/than).
 - **Dropped:** a short word left out (the, a, to, of).
 - **Added:** a short word typed twice.
 
 Ratings run from about 1.5 to 5. A slip that leaves a real word ("form" for "from") is rated much harder, unless that word is much rarer.
 
-Its dictionary comes from SCOWL (the `wordlist-english` package, about 80,000 words in every regional spelling), whose size levels stand in for how common a word is. Variant groups come from SCOWL's newer database; the CMU Pronouncing Dictionary, then silent spelling patterns (-our/-or), say whether each sounds the same. Unsure groups are kept apart. `npm run build:data` builds the data files, which load when a session is first built. It ships American and British spelling standards.
+Its dictionary holds about 80,000 words in every regional spelling, from SCOWL (`wordlist-english`), whose size levels stand in for how common a word is. Contractions and possessives (I'm, dog's) and a sound measure come from the CMU Pronouncing Dictionary. Variant groups come from SCOWL's newer database, classed by the sound measure (see Standards). `npm run build:data` builds the data, which loads when a session is first built. It ships American and British spelling standards.
 
-**Later:** the Cantonese pack from the prototype, possibly in its own repository, which will be the real test of these interfaces.
+**Later:** the Cantonese pack from the prototype, possibly in its own repository: the real test of these interfaces.
 
 ## Measures
 
@@ -132,7 +134,7 @@ A language may replace either one, and add its own: sound, sight, typing, or any
 
 A game pack asks for a measure by its id (`cmu-phonemes`) or by its role (`sound`). When the language has no such measure, spelling stands in and a warning is logged once, so the game still runs.
 
-**Later: indexes.** Looking words up in reverse ("words that sound like X and are about as rare") needs indexes. A measure may bring one, built ahead of time by the pack's build step and loaded with the dictionary. A search takes candidates from the first measure with an index and checks them with the rest.
+**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within a distance under each measure named. A measure may offer `near`, which lists candidates quickly; the search takes them from the first measure that has it and checks them with the rest. The core builds two common indexes: equal forms, and forms one change away. English's sound data is already grouped by pronunciation, so a homophone search is one lookup.
 
 ## Standards
 
@@ -143,13 +145,13 @@ The language marks each group of variant spellings by speech:
 - **Written-only:** sounds the same, spelled differently. Color and colour, 帶 and 带, and 喇 and 啦 in general Cantonese.
 - **Spoken:** an accepted rewrite that sounds different. Toward and towards, learned and learnt, 嚟 and 來.
 
-Data states the class where it is known; a pack's build step works out the rest with a sound measure.
+Data states the class where it is known; a pack's build step works out the rest with a sound measure. Where that measure does not know a word, the core's `classifySpeech` learns which spelling differences are silent from the pairs it does know (the "u" in colour and color is silent in most of them), and anything still unknown is kept apart.
 
 With no standard chosen, written-only forms count as the same, and spoken ones as different words. A standard can:
 
 - **prefer** forms, so others in their group become mistakes ("colour" under American spelling);
 - **accept** spoken variants as the same (toward and towards);
-- **normalize** characters it treats as one, such as straight and curly apostrophes.
+- **normalize** text it treats as the same, beyond the language's character variants.
 
 **Choosing.** A track may suggest a standard. The setup screen lists the installed standards for the language, plus none, so the player's own subtitles work too. The choice is remembered.
 

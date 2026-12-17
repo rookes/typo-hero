@@ -51,8 +51,12 @@ export {
 export {
   consoleWarn,
   createMeasures,
+  classifySpeech,
   editDistance,
+  exactIndex,
+  oneEditIndex,
   rarityMeasure,
+  speechOf,
   spellingMeasure,
   type Warn,
 } from "./measures";

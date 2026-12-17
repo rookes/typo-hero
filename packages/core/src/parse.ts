@@ -13,6 +13,8 @@ type Piece = Pick<Token, "text" | "start" | "end">;
 
 /** By default, punctuation, symbols and line breaks end a clause; spaces do not. */
 export const CLAUSE_BREAKS = /[\p{P}\p{S}\n]/u;
+/** By default, these end a sentence: . ! ? …, line breaks, and full-width 。！？. */
+export const SENTENCE_BREAKS = /[.!?…\n。！？]/u;
 /** By default, apostrophes and hyphens between two letters join them into one word. */
 export const JOINERS = /['’\-‐]/u;
 
@@ -85,7 +87,7 @@ export function longestMatch(lexicon: Lexicon, longest = 4): Segmenter {
 /** Wrap a line for the rules: its characters, tagged tokens and shared helpers. */
 export function readLine(
   cue: Cue,
-  language: Pick<Language, "segment" | "code" | "clauseBreaks" | "joiners">,
+  language: Pick<Language, "segment" | "code" | "clauseBreaks" | "sentenceBreaks" | "joiners">,
   lexicon: Lexicon,
 ): LineView {
   const text = cue.text;
@@ -115,6 +117,11 @@ export function readLine(
     while (i > 0 && isGap(i - 1)) i--;
     return i <= 0 || isBreak(i - 1);
   };
+  const sentenceBreaks = language.sentenceBreaks ?? SENTENCE_BREAKS;
+  const sentenceStartsAt = (i: number) => {
+    while (i > 0 && !isLetter(c[i - 1]) && !sentenceBreaks.test(c[i - 1]!)) i--;
+    return i <= 0 || sentenceBreaks.test(c[i - 1]!);
+  };
   for (const t of tokens) {
     if (!isLetter(c[t.start])) t.tags.add("punctuation");
     if (clauseStartsAt(t.start)) t.tags.add("clause-start");
@@ -129,6 +136,7 @@ export function readLine(
     tokenAt: (i) => tokenAt[i] ?? null,
     clauseEndsAt,
     clauseStartsAt,
+    sentenceStartsAt,
     spoken: c.filter((ch) => isLetter(ch)).length,
   };
 }

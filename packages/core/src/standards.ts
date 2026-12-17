@@ -30,9 +30,12 @@ export function standardView(
   lexicon: Lexicon,
   segment: Segmenter,
 ): StandardView {
-  const prefer = new Set(rules.prefer ?? []);
+  // Character variants (such as straight and curly apostrophes) count as one character.
+  const fold = lexicon.fold;
+  const prefer = new Set((rules.prefer ?? []).map(fold));
   const accepted = new Map<string, string>();
-  for (const group of rules.accept ?? []) for (const form of group) accepted.set(form, group[0]!);
+  for (const group of rules.accept ?? [])
+    for (const form of group) accepted.set(fold(form), fold(group[0]!));
 
   /** The forms of a group this standard allows: its preferred ones, if it names any. */
   const allowed = (group: VariantGroup) => {
@@ -59,7 +62,9 @@ export function standardView(
   };
 
   const canonical = (text: string): string => {
-    const t = (rules.normalize ? rules.normalize(text) : text).replace(/\s+/g, " ").trim();
+    const t = fold(rules.normalize ? rules.normalize(text) : text)
+      .replace(/\s+/g, " ")
+      .trim();
     const c = chars(t);
     let out = "";
     let at = 0;
@@ -74,12 +79,14 @@ export function standardView(
     id,
     canonical,
     same: (a, b) => a === b || canonical(a) === canonical(b),
-    rejects(form) {
+    rejects(raw) {
+      const form = fold(raw);
       for (const f of [form, form.toLowerCase()])
         for (const group of lexicon.variantsOf(f)) if (!allowed(group).includes(f)) return true;
       return false;
     },
-    corrects(was, now) {
+    corrects(rawWas, rawNow) {
+      const [was, now] = [fold(rawWas), fold(rawNow)];
       for (const [w, n] of [
         [was, now],
         [was.toLowerCase(), now.toLowerCase()],

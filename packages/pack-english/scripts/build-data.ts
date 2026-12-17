@@ -5,9 +5,12 @@
  *   words into size levels: level 10 holds the commonest words, and higher levels hold rarer
  *   ones. The pack uses the level as a rough measure of how common a word is. Every regional
  *   spelling is included; levels above 60 are left out (mostly rare and technical words).
+ *   Words with an apostrophe (I'm, don't, dog's) come from the CMU Pronouncing Dictionary.
+ * - data/sounds.json: how each word sounds, from the CMU dictionary. The language's sound
+ *   measure (src/language/sound.ts) reads it.
  * - data/variants.json: groups of variant spellings, such as color and colour, from SCOWL's
- *   newer database. The CMU Pronouncing Dictionary says whether each group's forms sound the
- *   same ("same") or not ("different"). See DESIGN.md, Standards.
+ *   newer database. The sound measure says whether each group's forms sound the same
+ *   ("same") or not ("different"). See DESIGN.md, Standards.
  * - data/standards.json: the forms American and British spelling prefer.
  *
  * SCOWL's newer data is downloaded once, from a fixed release, and checked against a known
@@ -19,45 +22,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { classifySpeech, speechOf } from "@typo-hero/core";
 import { dictionary as cmu } from "cmu-pronouncing-dictionary";
+import { createSoundMeasure, PHONEME_LETTERS, type SoundData } from "../src/language/sound";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const dataDir = join(here, "../data");
 
-// ---- 1. The dictionary ----------------------------------------------------------------
-
-const LEVELS = [10, 20, 35, 40, 50, 55, 60];
-const REGIONS = ["english", "american", "british", "canadian", "australian"];
-
-const levelOf = new Map<string, number>();
-for (const level of LEVELS) {
-  for (const region of REGIONS) {
-    const words: string[] = require(`wordlist-english/${region}-words-${level}.json`);
-    for (const word of words) if (!levelOf.has(word)) levelOf.set(word, level);
-  }
-}
-const levels: Record<string, string> = {};
-for (const level of LEVELS)
-  levels[level] = [...levelOf]
-    .filter(([, l]) => l === level)
-    .map(([w]) => w)
-    .join(" ");
-
-const wordlistVersion = JSON.parse(
-  readFileSync(require.resolve("wordlist-english/package.json"), "utf8"),
-).version;
-writeFileSync(
-  join(dataDir, "words.json"),
-  JSON.stringify({
-    about: `English words from SCOWL (wordlist-english ${wordlistVersion}), levels ${LEVELS.join(", ")}, every regional spelling. See SCOWL-LICENSE.txt. Built by scripts/build-data.ts.`,
-    levels,
-  }) + "\n",
-);
-console.log(`words.json: ${levelOf.size} words.`);
-
-// ---- 2. Variant groups from SCOWL's newer database ---------------------------------------
-
+// SCOWL's newer data: variant spellings, and how words are written (I'm, with a capital).
 const SCOWL_RELEASE = "rel-2026.02.25";
 const SCOWL_URL = `https://raw.githubusercontent.com/en-wl/wordlist/${SCOWL_RELEASE}/data/scowl-pre.txt`;
 const SCOWL_SHA256 = "c4f5cfaabce46bc6fe151c2aa29b121425aa045a14166ed6daaffe2cc872f0f3";
@@ -78,6 +52,127 @@ async function scowlText(): Promise<string> {
     throw new Error(`${file} has checksum ${sum}, expected ${SCOWL_SHA256}. Delete it and retry.`);
   return bytes.toString("utf8");
 }
+
+const scowl = await scowlText();
+
+// ---- 1. The dictionary ----------------------------------------------------------------
+
+const LEVELS = [10, 20, 35, 40, 50, 55, 60];
+const REGIONS = ["english", "american", "british", "canadian", "australian"];
+
+/** Write a data file, and report its size as downloaded (raw and gzipped). */
+function writeData(name: string, data: unknown) {
+  const text = JSON.stringify(data) + "\n";
+  writeFileSync(join(dataDir, name), text);
+  const kb = (n: number) => `${Math.round(n / 1024)} KB`;
+  console.log(`${name}: ${kb(text.length)}, ${kb(gzipSync(text).length)} gzipped.`);
+}
+
+const levelOf = new Map<string, number>();
+for (const level of LEVELS) {
+  for (const region of REGIONS) {
+    const words: string[] = require(`wordlist-english/${region}-words-${level}.json`);
+    for (const word of words) if (!levelOf.has(word)) levelOf.set(word, level);
+  }
+}
+// Words with an apostrophe (I'm, don't, dog's) are missing from this list, but subtitles are
+// full of them. The CMU dictionary has them. Each joins at the level of the word it is built
+// on ("do" for don't, "can" for can't, "dog" for dog's) or its own size in SCOWL's newer
+// data (ain't), which uses the same scale, whichever is commoner. It is written as the newer data
+// writes it, where that differs only in capitals (I'm).
+const writtenAs = new Map<string, { forms: Set<string>; size: number }>();
+for (const [, size, form] of scowl.matchAll(/^(\d+)[^:\n]*: (\p{L}+'\p{L}+) </gmu)) {
+  const key = form!.toLowerCase();
+  const found = writtenAs.get(key) ?? { forms: new Set<string>(), size: Infinity };
+  found.forms.add(form!);
+  found.size = Math.min(found.size, Number(size));
+  writtenAs.set(key, found);
+}
+let withApostrophes = 0;
+for (const key of Object.keys(cmu)) {
+  // An apostrophe at either end cannot be told from a quote mark ('bout, dogs').
+  if (!key.includes("'") || key.includes("(") || /^'|'$/.test(key)) continue;
+  const scowlForm = writtenAs.get(key);
+  const stems = [key.replace(/n't$/, ""), key.slice(0, key.indexOf("'"))];
+  const fromStem = stems.map((stem) => levelOf.get(stem)).find((l) => l !== undefined);
+  const fromScowl = scowlForm && LEVELS.find((l) => l >= scowlForm.size);
+  const level = Math.min(fromStem ?? Infinity, fromScowl ?? Infinity);
+  if (level === Infinity) continue;
+  const forms = scowlForm?.forms;
+  const word = !forms || forms.has(key) || forms.size > 1 ? key : [...forms][0]!;
+  if (!levelOf.has(word)) {
+    levelOf.set(word, level);
+    withApostrophes++;
+  }
+}
+
+const levels: Record<string, string> = {};
+for (const level of LEVELS)
+  levels[level] = [...levelOf]
+    .filter(([, l]) => l === level)
+    .map(([w]) => w)
+    .join(" ");
+
+const wordlistVersion = JSON.parse(
+  readFileSync(require.resolve("wordlist-english/package.json"), "utf8"),
+).version;
+writeData("words.json", {
+  about: `English words from SCOWL (wordlist-english ${wordlistVersion}), levels ${LEVELS.join(", ")}, every regional spelling, with words that have an apostrophe from the CMU Pronouncing Dictionary. See SCOWL-LICENSE.txt and CMUDICT-LICENSE.txt. Built by scripts/build-data.ts.`,
+  levels,
+});
+console.log(`words.json: ${levelOf.size} words, ${withApostrophes} of them with apostrophes.`);
+
+// ---- 2. How the words sound --------------------------------------------------------------
+
+/** A CMU entry's phonemes, without stress marks or the notes some entries end with. */
+const phonemesOf = (entry: string) =>
+  entry
+    .replace(/\s*#.*$/, "")
+    .replace(/\d/g, "")
+    .split(" ");
+
+/**
+ * A word's pronunciations from the CMU dictionary. Weak forms, with no stressed vowel (the
+ * as "thee", for as "fur"), are left out: they are how a word sounds inside a phrase, not
+ * the word itself.
+ */
+function pronunciations(word: string): string[][] {
+  const key = word.toLowerCase();
+  const entries: string[] = [];
+  for (let n = 1; cmu[n === 1 ? key : `${key}(${n})`]; n++)
+    entries.push(cmu[n === 1 ? key : `${key}(${n})`]!);
+  const stressed = entries.filter((e) => /[12]/.test(e));
+  return (stressed.length ? stressed : entries).map(phonemesOf);
+}
+
+const phonemes = [...new Set(Object.values(cmu).flatMap(phonemesOf))].sort();
+if (phonemes.length > PHONEME_LETTERS.length) throw new Error("Too many phonemes.");
+const letterOf = new Map(phonemes.map((p, i) => [p, PHONEME_LETTERS[i]!]));
+const soundGroups = new Map<string, string[]>();
+for (const word of levelOf.keys())
+  for (const code of new Set(
+    pronunciations(word).map((p) => p.map((x) => letterOf.get(x)).join("")),
+  )) {
+    const list = soundGroups.get(code);
+    if (list) list.push(word);
+    else soundGroups.set(code, [word]);
+  }
+const soundData: SoundData = {
+  phonemes,
+  sounds: Object.fromEntries([...soundGroups].map(([code, words]) => [code, words.join(" ")])),
+};
+const cmuVersion = JSON.parse(
+  readFileSync(require.resolve("cmu-pronouncing-dictionary/package.json"), "utf8"),
+).version;
+writeData("sounds.json", {
+  about: `How the words in words.json sound: each pronunciation, one letter per phoneme (see phonemes), with the words that have it. From the CMU Pronouncing Dictionary (cmu-pronouncing-dictionary ${cmuVersion}); see CMUDICT-LICENSE.txt. Built by scripts/build-data.ts.`,
+  ...soundData,
+});
+const sound = createSoundMeasure(soundData, (t) => t.replace(/’/g, "'"));
+const heard = [...levelOf.keys()].filter((w) => sound.encode(w)).length;
+console.log(`sounds.json: ${soundGroups.size} pronunciations, for ${heard} of the words.`);
+
+// ---- 3. Variant groups from SCOWL's newer database ---------------------------------------
 
 /** A spelling code (A American, B British, …) with its variant level ("" when preferred). */
 type Spelling = { code: string; level: string };
@@ -197,124 +292,83 @@ function slotsOf(lines: Line[]): Slot[] {
   return slots;
 }
 
-/** A word's pronunciations from the CMU dictionary, without stress marks. */
-function sounds(word: string): Set<string> {
-  const out = new Set<string>();
-  const key = word.toLowerCase().replace(/’/g, "'");
-  for (let n = 1; n <= 4; n++) {
-    const entry = cmu[n === 1 ? key : `${key}(${n})`];
-    if (entry) out.add(entry.replace(/\d/g, ""));
-  }
-  return out;
-}
+/** One slot of variant spellings, with the SCOWL group (block) it came from. */
+const found: { block: number; slot: Slot }[] = [];
 
-/**
- * Spelling differences between regions that are not heard: colour/color, realise/realize,
- * theatre/theater, travelled/traveled, anaemia/anemia, catalogue/catalog, defence/defense,
- * ageing/aging, programme/program, sulphur/sulfur, omelette/omelet. Used only for forms SCOWL already lists as variants of
- * each other, when the CMU dictionary lacks one of them. They can show that forms sound the
- * same, never that they differ.
- */
-const SILENT: [RegExp, string][] = [
-  [/our/g, "or"],
-  [/is(?=e|ed|es|ing|er|ers|ation|ations|able|m|ms|t|ts)/g, "iz"],
-  [/ys(?=e|ed|es|ing|er|ers)/g, "yz"],
-  [/([^aeiou])re(?=s?$|d$)/g, "$1er"],
-  [/ll/g, "l"],
-  [/ae/g, "e"],
-  [/oe/g, "e"],
-  [/ogue(?=s?$)/g, "og"],
-  [/ence(?=s?$)/g, "ense"],
-  [/dgement/g, "dgment"],
-  [/eing$/g, "ing"],
-  [/mme(?=s?$)/g, "m"],
-  [/ulph/g, "ulf"],
-  [/ette(?=s?$)/g, "et"],
-];
-const silentKey = (word: string) =>
-  SILENT.reduce((w, [pattern, to]) => w.replace(pattern, to), word.toLowerCase());
-
-/** "same" or "different" when the CMU dictionary knows every form, else null. */
-function speechOf(words: string[]): "same" | "different" | null {
-  const all = words.map(sounds);
-  if (all.some((s) => !s.size)) return null;
-  const [first, ...others] = all;
-  return others.every((s) => [...s].some((p) => first!.has(p))) ? "same" : "different";
-}
-
-const groups = new Map<string, { forms: string[]; speech: "same" | "different" }>();
-const prefer: Record<"us" | "gb", Set<string>> = { us: new Set(), gb: new Set() };
-let guessed = 0;
-
-const text = await scowlText();
-for (const block of text.split(/\n\s*\n/)) {
+scowl.split(/\n\s*\n/).forEach((block, b) => {
   const lines = block
     .split("\n")
     .filter((l) => l && !l.startsWith("#"))
     .map(parseLine)
     .filter((l): l is Line => l !== null);
-  if (!lines.length) continue;
-  const slots = slotsOf(lines)
-    .map((slot) =>
-      slot.filter((f) => levelOf.has(f.word) && f.spellings.some((s) => ACCEPTED.has(s.level))),
-    )
-    .filter((slot) => new Set(slot.map((f) => f.word)).size > 1);
-  if (!slots.length) continue;
-  // A slot the CMU dictionary cannot settle takes its group's answer: if "color" and
-  // "colour" sound the same, so do "colorful" and "colourful".
-  const known = slots.map((slot) => speechOf([...new Set(slot.map((f) => f.word))]));
-  const fallback = known.includes("different")
-    ? "different"
-    : known.includes("same")
-      ? "same"
-      : null;
-  slots.forEach((slot, i) => {
-    const forms = [...new Set(slot.map((f) => f.word))];
-    const silent = new Set(forms.map(silentKey)).size === 1 ? "same" : null;
-    let speech = known[i] ?? silent ?? fallback;
-    if (!speech) {
-      speech = "different"; // unsure: keep them apart, which is the safe choice
-      guessed++;
-    }
-    const key = [...forms].sort().join(" ");
-    const old = groups.get(key);
-    if (!old || (old.speech === "same" && speech === "different"))
-      groups.set(key, { forms, speech });
-    // The forms each standard prefers, when it prefers only some of the group.
-    for (const [region, code] of [
-      ["us", "A"],
-      ["gb", "B"],
-    ] as const) {
-      const chosen = slot
-        .filter((f) => f.spellings.some((s) => s.code === code && PREFERRED.has(s.level)))
-        .map((f) => f.word);
-      if (chosen.length && chosen.length < forms.length)
-        for (const w of chosen) prefer[region].add(w);
-    }
-  });
-}
+  for (const slot of slotsOf(lines)) {
+    const kept = slot.filter(
+      (f) => levelOf.has(f.word) && f.spellings.some((s) => ACCEPTED.has(s.level)),
+    );
+    if (new Set(kept.map((f) => f.word)).size > 1) found.push({ block: b, slot: kept });
+  }
+});
+
+// Whether each slot's forms sound the same, by the sound measure. Where it cannot tell, the
+// core learns from the slots it can (colour and color sound the same, so the "u" is silent).
+const formsOf = (slot: Slot) => [...new Set(slot.map((f) => f.word))];
+const speech = classifySpeech(
+  found.map(({ slot }) => formsOf(slot)),
+  sound,
+);
+// Still unknown: take the answer of the slot's SCOWL group (colorful follows color), and
+// failing that keep the forms apart, which is the safe choice.
+const byBlock = new Map<number, ("same" | "different" | null)[]>();
+found.forEach(({ block }, i) => byBlock.set(block, [...(byBlock.get(block) ?? []), speech[i]!]));
+const groupAnswer = (block: number) => {
+  const known = byBlock.get(block)!;
+  return known.includes("different") ? "different" : known.includes("same") ? "same" : null;
+};
+
+const groups = new Map<string, { forms: string[]; speech: "same" | "different" }>();
+const prefer: Record<"us" | "gb", Set<string>> = { us: new Set(), gb: new Set() };
+const how = { measured: 0, learned: 0, group: 0, apart: 0 };
+const measuredSpeech = found.map(({ slot }) => speechOf(formsOf(slot), sound));
+found.forEach(({ block, slot }, i) => {
+  const forms = formsOf(slot);
+  let answer = speech[i] ?? groupAnswer(block);
+  if (measuredSpeech[i]) how.measured++;
+  else if (speech[i]) how.learned++;
+  else if (answer) how.group++;
+  else how.apart++;
+  answer ??= "different";
+  const key = [...forms].sort().join(" ");
+  const old = groups.get(key);
+  if (!old || (old.speech === "same" && answer === "different"))
+    groups.set(key, { forms, speech: answer });
+  // The forms each standard prefers, when it prefers only some of the slot.
+  for (const [region, code] of [
+    ["us", "A"],
+    ["gb", "B"],
+  ] as const) {
+    const chosen = slot
+      .filter((f) => f.spellings.some((s) => s.code === code && PREFERRED.has(s.level)))
+      .map((f) => f.word);
+    if (chosen.length && chosen.length < forms.length)
+      for (const w of chosen) prefer[region].add(w);
+  }
+});
 
 const list = [...groups.values()];
 const byClass = (speech: string) =>
   list.filter((g) => g.speech === speech).map((g) => g.forms.join(" "));
-writeFileSync(
-  join(dataDir, "variants.json"),
-  JSON.stringify({
-    about: `Groups of variant spellings from SCOWL (${SCOWL_RELEASE}), limited to the words in words.json. "same" groups sound the same and "different" groups do not, by the CMU Pronouncing Dictionary. Built by scripts/build-data.ts.`,
-    same: byClass("same"),
-    different: byClass("different"),
-  }) + "\n",
-);
-writeFileSync(
-  join(dataDir, "standards.json"),
-  JSON.stringify({
-    about: `The spellings American (us) and British (gb) English prefer, where a variant group has a choice. From SCOWL (${SCOWL_RELEASE}). Built by scripts/build-data.ts.`,
-    us: [...prefer.us].sort(),
-    gb: [...prefer.gb].sort(),
-  }) + "\n",
-);
+writeData("variants.json", {
+  about: `Groups of variant spellings from SCOWL (${SCOWL_RELEASE}), limited to the words in words.json. "same" groups sound the same and "different" groups do not, by the sound measure (sounds.json) and what the core learns from it. Built by scripts/build-data.ts.`,
+  same: byClass("same"),
+  different: byClass("different"),
+});
+writeData("standards.json", {
+  about: `The spellings American (us) and British (gb) English prefer, where a variant group has a choice. From SCOWL (${SCOWL_RELEASE}). Built by scripts/build-data.ts.`,
+  us: [...prefer.us].sort(),
+  gb: [...prefer.gb].sort(),
+});
 console.log(
-  `variants.json: ${list.length} groups (${byClass("same").length} sound the same, ${byClass("different").length} do not; ${guessed} unknown to the CMU dictionary, kept apart).`,
+  `variants.json: ${list.length} groups (${byClass("same").length} sound the same, ${byClass("different").length} do not). By slot: ${how.measured} measured, ${how.learned} learned from other groups, ${how.group} from their SCOWL group, ${how.apart} unknown and kept apart.`,
 );
 console.log(
   `standards.json: ${prefer.us.size} American and ${prefer.gb.size} British preferences.`,
