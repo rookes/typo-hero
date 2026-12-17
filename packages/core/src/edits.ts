@@ -43,9 +43,15 @@ export function isHit(edit: Change, shown: string, index: number): boolean {
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** A fix is right when it matches the original line, ignoring differences in spacing. */
+/**
+ * A fix is right when it matches the original line, ignoring differences in spacing. A
+ * standard can supply its own test (`StandardView.same`), which also accepts variant forms.
+ */
 export const checkFix = (original: string, typed: string): boolean =>
   normalize(original) === normalize(typed);
+
+/** Whether a typed line counts as the original: `checkFix`, or a standard's own test. */
+export type SameLine = (original: string, typed: string) => boolean;
 
 /** A short "before → after" label, such as "their → there" or "+the before cat". */
 export function describe(text: string, edit: Change): string {
@@ -133,10 +139,15 @@ export interface JudgedLine {
  * - `edited` is the line's text when the player finished.
  * - `marked` is the selected range, used when nothing was typed: selecting the typo counts.
  *
- * A change that restores the original is a catch. Otherwise the change must overlap the typo
+ * A change that restores the original (by `same`) is a catch. Otherwise the change must overlap the typo
  * and be about as small as it is, so selecting or retyping the whole line does not count.
  */
-export function judgeEdit(line: JudgedLine, edited: string, marked: Range | null = null): Verdict {
+export function judgeEdit(
+  line: JudgedLine,
+  edited: string,
+  marked: Range | null = null,
+  same: SameLine = checkFix,
+): Verdict {
   const typed = edited !== line.shown;
   let range = typed
     ? changedRange(line.shown, edited)
@@ -148,7 +159,7 @@ export function judgeEdit(line: JudgedLine, edited: string, marked: Range | null
   if (range.from === range.to)
     range = { from: Math.max(0, range.from - 1), to: Math.min(length, range.to + 1) };
   if (!line.edit) return { result: "false-alarm", fixed: null };
-  const fixed = typed ? checkFix(line.original, edited) : null;
+  const fixed = typed ? same(line.original, edited) : null;
   if (fixed) return { result: "catch", fixed };
   const zone = hitZone(line.edit, length);
   const overlaps = range.from < zone.to && zone.from < range.to;

@@ -23,7 +23,7 @@ A game passes through these steps.
 
 1. **A library lists tracks.** Each track has media and subtitle text (`ContentLibrary`, `Track`).
 2. **The core reads the subtitles** into lines with start and end times (`parseSubtitles`).
-3. **The session builder picks clips** and asks the typo engine for typos (`buildSession`). The engine runs the language pack's rules on each line, rates what they suggest, and picks one near the player's level.
+3. **The session builder picks clips** and asks the typo engine for typos (`buildSession`). The engine runs the language pack's rules on each line, rates what they suggest, drops any change that is still correct under the chosen standard, and picks one near the player's level.
 4. **The game runs the session** (`createGame`). On every frame the app calls `game.tick(time)` with the media's time. When the player stops, edits or jumps, the app calls `stopAt`, `submit`, `resume` or `jumpTo`. The game decides what each action means, keeps time, and records what happened.
 5. **Events announce what happened.** The game emits events such as `catch` and `miss` on a typed event bus (`GameEvents`). The theme and the screens listen; nothing calls the theme directly.
 6. **The results add up the log** (`summarize`). The full log can be exported for tuning.
@@ -32,21 +32,22 @@ A game passes through these steps.
 
 Every plug-in interface is in `packages/core/src/api/`, with comments on each field.
 
-- `LanguagePack` and `Rule` in `language-pack.ts`
+- A language pack's three layers: `Language` in `language.ts`, `Standard` in `standard.ts`, and `GamePack` and `Rule` in `game-pack.ts`
+- `Measure` and `Measures` in `measure.ts`
 - `ContentLibrary`, `Track` and `MediaRef` in `library.ts`
 - `PlayerPlugin` and `Player` in `player.ts`
 - `Theme` and its design tokens in `theme.ts`
 - `GameEventMap` in `events.ts`
 - `Session`, `PlayLine`, `LogEntry` and `Summary` in `session.ts`
 
-**Version.** Each interface carries `apiVersion: 1`. Each plug-in is created with a `define…` function (`definePack`, `defineLibrary`, `definePlayer`, `defineTheme`). These check the plug-in when the app starts and explain any problem in plain words. A change to an interface that could break existing plug-ins raises the version.
+**Version.** Each interface carries `apiVersion: 1`. Each plug-in is created with a `define…` function (`defineLanguage`, `defineStandard`, `defineGamePack`, `defineMeasure`, `defineLibrary`, `definePlayer`, `defineTheme`). These check the plug-in when the app starts and explain any problem in plain words. A change to an interface that could break existing plug-ins raises the version.
 
 **Browser types.** The core has no browser types, so it runs in Node and in tests. Players and themes need a page element to draw into, so their interfaces take the element's type as a parameter (`PlayerPlugin<HTMLElement>`). Media reaches players as URLs; the app turns a player's own file into an object URL first.
 
 ## Adding a plug-in
 
 1. Create a package in `packages/`, named for its kind, such as `pack-french`.
-2. Depend on `@typo-hero/core` only.
+2. Depend on `@typo-hero/core` only. A language pack keeps its three layers in `src/language`, `src/standards` and `src/game`; the boundary check keeps them depending one way.
 3. Export one plug-in made with the matching `define…` function.
 4. Add tests next to it. For a language pack, the shared tests check every rule's `examples` and `never` lines.
 5. List it in `apps/web/src/plugins.ts`.

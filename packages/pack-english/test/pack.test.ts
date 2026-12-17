@@ -4,17 +4,26 @@ import {
   candidates,
   checkRule,
   createRandom,
-  loadLexicon,
+  judgeEdit,
+  loadPack,
+  missingNeeds,
   prepareTrack,
   type Cue,
+  type Standard,
 } from "@typo-hero/core";
 import { beforeAll, describe, expect, it } from "vitest";
-import english from "../src/index";
+import english, { americanSpelling, britishSpelling, englishLanguage } from "../src/index";
 
 let ctx: ReturnType<typeof prepareTrack>;
 beforeAll(async () => {
-  ctx = prepareTrack(english, await loadLexicon(english), []);
+  ctx = prepareTrack(await loadPack(english), []);
 });
+
+/** Every line the pack could show for `text`, playing by a standard. */
+const shownUnder = async (standard: Standard | null, text: string) => {
+  const under = prepareTrack(await loadPack(english, { standard }), []);
+  return candidates(cue(text), under, createRandom(1)).map((e) => applyEdit(text, e));
+};
 
 const cue = (text: string): Cue => ({ text, start: 0, end: 4 });
 const shown = (text: string, rule?: string) =>
@@ -45,10 +54,60 @@ describe("the English pack", () => {
     expect(form.difficultyParts.map((p) => p.why)).toContain("still a real word");
   });
 
+  it("rates a slip that leaves a much rarer word as easier", () => {
+    const all = candidates(cue("Around the world."), ctx, createRandom(1), {
+      rules: english.rules.filter((r) => r.id === "dropped-letter"),
+    });
+    const wold = all.find((e) => applyEdit("Around the world.", e) === "Around the wold.")!;
+    expect(wold.difficultyParts).toContainEqual({ why: "much rarer word", amount: -0.5 });
+  });
+
   it("keeps the line's apostrophes and capitals", () => {
     expect(shown("They’re here.", "same-sound")).toContain("Their here.");
     expect(shown("Their dog’s bed.", "same-sound")).toContain("They’re dog’s bed.");
     expect(shown("THEN WHAT?", "confused-words")).toContain("THAN WHAT?");
+  });
+
+  it("never plants a change that leaves correct English", () => {
+    // Dropping or doubling "that" is often still correct.
+    expect(shown("I think that he's right.")).not.toContain("I think he's right.");
+    expect(shown("She knew that it was wrong.")).not.toContain("She knew that that it was wrong.");
+  });
+
+  it("treats spellings that sound the same as one word, unless a standard says otherwise", async () => {
+    // With no standard, color and colour are both right, so neither is planted as a typo.
+    expect(await shownUnder(null, "The colour red.")).not.toContain("The color red.");
+    expect(await shownUnder(britishSpelling, "The colour red.")).toContain("The color red.");
+    expect(await shownUnder(null, "We traveled far.")).not.toContain("We travelled far.");
+    expect(await shownUnder(americanSpelling, "We traveled far.")).toContain("We travelled far.");
+    // Under American spelling, "colour" is already wrong: changing it to "color" fixes the
+    // line, so it is not planted as a typo.
+    expect(await shownUnder(americanSpelling, "The colour red.")).not.toContain("The color red.");
+    // Toward and towards sound different, so dropping the s is a typo by default.
+    expect(await shownUnder(null, "We walked towards the car.")).toContain(
+      "We walked toward the car.",
+    );
+    // Straight and curly apostrophes write the same contraction, so swapping them is no typo.
+    expect(await shownUnder(null, "It's here.")).not.toContain("It’s here.");
+  });
+
+  it("accepts a fix in any spelling the standard allows", async () => {
+    const typo = {
+      original: "The colour red.",
+      shown: "The colpur red.",
+      edit: { start: 7, end: 8, replacement: "p" },
+    };
+    const none = (await loadPack(english)).standard;
+    const us = (await loadPack(english, { standard: americanSpelling })).standard;
+    expect(judgeEdit(typo, "The color red.", null, none.same).fixed).toBe(true);
+    expect(judgeEdit(typo, "The color red.", null, us.same).fixed).toBe(false);
+    expect(us.rejects("colour") && !us.rejects("color")).toBe(true);
+  });
+
+  it("has every measure it needs, and its standards name its language", async () => {
+    expect(missingNeeds(english, (await loadPack(english)).measures)).toEqual([]);
+    for (const s of [americanSpelling, britishSpelling])
+      expect(s.language).toBe(englishLanguage.id);
   });
 
   it("does not drop the first word of a sentence", () => {
@@ -59,7 +118,7 @@ describe("the English pack", () => {
   it("gives every typo a rating from 1 to 5 and a kind the pack lists", () => {
     const kinds = new Set(english.kinds.map((k) => k.id));
     for (const text of [
-      "Well, I think they're right about that.",
+      "Well, I think they're right about it.",
       "Go to the shop, then come home!",
     ]) {
       const all = candidates(cue(text), ctx, createRandom(2));

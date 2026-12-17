@@ -1,11 +1,11 @@
 /**
  * Preview the typos a language pack plants in a subtitle file.
  *
- *   npm run typos -- <file.srt> [--pack english] [--level 1-5] [--count 20] [--seed 1]
- *                    [--rule <id>] [--explain] [--list-rules]
+ *   npm run typos -- <file.srt> [--pack english] [--standard <id>] [--level 1-5]
+ *                    [--count 20] [--seed 1] [--rule <id>] [--explain] [--list-rules]
  *
  * --rule shows every suggestion one rule makes for each line; --explain shows how each
- * difficulty was worked out.
+ * difficulty was worked out; --standard plays by a standard, such as english-us.
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -14,21 +14,24 @@ import {
   candidates,
   createRandom,
   formatOf,
-  loadLexicon,
+  loadPack,
   parseSubtitles,
   pick,
   prepareTrack,
   type Edit,
-  type LanguagePack,
+  type GamePack,
+  type Standard,
 } from "@typo-hero/core";
-import english from "@typo-hero/pack-english";
+import english, { englishStandards } from "@typo-hero/pack-english";
 
-const PACKS: Record<string, LanguagePack> = { english };
+const PACKS: Record<string, GamePack> = { english };
+const STANDARDS: Standard[] = [...englishStandards];
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     pack: { type: "string", default: "english" },
+    standard: { type: "string" },
     level: { type: "string", default: "3" },
     count: { type: "string", default: "20" },
     seed: { type: "string", default: "1" },
@@ -42,6 +45,12 @@ const pack = PACKS[values.pack];
 if (!pack)
   throw new Error(`No pack called "${values.pack}". Packs: ${Object.keys(PACKS).join(", ")}.`);
 
+const standard = values.standard ? STANDARDS.find((s) => s.id === values.standard) : null;
+if (standard === undefined) {
+  const ids = STANDARDS.filter((s) => s.language === pack.language.id).map((s) => s.id);
+  throw new Error(`No standard called "${values.standard}". Standards: ${ids.join(", ")}.`);
+}
+
 if (values["list-rules"]) {
   for (const rule of pack.rules)
     console.log(`${rule.id.padEnd(18)} ${rule.kind.padEnd(12)} ${rule.about}`);
@@ -51,7 +60,7 @@ if (values["list-rules"]) {
 const file = positionals[0];
 if (!file) throw new Error("Give a subtitle file: npm run typos -- <file.srt>");
 const cues = await parseSubtitles(readFileSync(file, "utf8"), formatOf(file) ?? undefined);
-const ctx = prepareTrack(pack, await loadLexicon(pack), cues);
+const ctx = prepareTrack(await loadPack(pack, { standard }), cues);
 const rng = createRandom(Number(values.seed));
 const level = Number(values.level);
 const rules = values.rule ? pack.rules.filter((r) => r.id === values.rule) : undefined;
@@ -66,7 +75,8 @@ const one = (text: string) => text.replace(/\n/g, " / ");
 const explain = (e: Edit) =>
   e.difficultyParts.map((p) => `${p.why} ${p.amount >= 0 ? "+" : ""}${p.amount}`).join(", ");
 
-console.log(`${pack.name} pack, level ${level}, ${cues.length} lines, showing ${count}.\n`);
+const by = standard ? `, ${standard.name}` : "";
+console.log(`${pack.name} pack${by}, level ${level}, ${cues.length} lines, showing ${count}.\n`);
 for (const i of [...chosen].sort((a, b) => a - b)) {
   const cue = cues[i]!;
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});

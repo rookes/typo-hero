@@ -1,11 +1,15 @@
 /**
- * The language pack interface: everything the typo engine needs to know about one language.
+ * The game pack interface: the third layer of a language pack. It chooses which mistakes to
+ * plant and how hard each one is, using the language's dictionary and measures.
  * See docs/write-a-language-pack.md for a guide.
  */
 import type { Change } from "../edits";
 import type { Lexicon } from "../lexicon";
 import type { Rng } from "../random";
 import type { Cue } from "../subtitles";
+import type { Language } from "./language";
+import type { Measures } from "./measure";
+import type { StandardView } from "./standard";
 
 /** A player-facing group of typos, such as "Spelling" or "Dropped word". */
 export interface Kind {
@@ -22,9 +26,6 @@ export interface Token {
   /** Tags from the lexicon, plus "punctuation", "clause-start" and "clause-end". */
   tags: Set<string>;
 }
-
-/** Splits text into pieces. Positions count code points; spaces may be left out. */
-export type Segmenter = (text: string) => Pick<Token, "text" | "start" | "end">[];
 
 /** Statistics about the subtitles being played, for rules that adapt to the material. */
 export interface Corpus {
@@ -51,10 +52,15 @@ export interface LineView {
   spoken: number;
 }
 
-/** What rules can use besides the line: the pack, its lexicon, the corpus and randomness. */
+/** What rules can use besides the line: the pack, its language, the standard and more. */
 export interface RuleContext {
-  pack: LanguagePack;
+  pack: GamePack;
+  language: Language;
   lexicon: Lexicon;
+  /** The language's measures, such as ctx.measures.distance("sound", a, b). */
+  measures: Measures;
+  /** The chosen standard, or a default that accepts every written-only variant. */
+  standard: StandardView;
   corpus: Corpus;
   /** The usual reading speed for this track, in letters per second. */
   medianSpeed: number;
@@ -143,27 +149,23 @@ export interface Rule {
   never?: string[] | Record<string, string | string[]>;
 }
 
-/** A language pack. Create one with `definePack`. */
-export interface LanguagePack {
+/** A game pack. Create one with `defineGamePack`. */
+export interface GamePack {
   apiVersion: 1;
   /** A short id, such as "english". */
   id: string;
   /** The name shown to players, such as "English". */
   name: string;
-  /** The language as a BCP 47 code, such as "en" or "yue". */
-  language: string;
+  /** The language whose dictionary, parser and measures the rules use. */
+  language: Language;
   kinds: Kind[];
   /** The rules, in order. When two rules make the same change, the earlier one wins. */
   rules: Rule[];
-  /** How to split a line into words. Default: the browser's word segmenter for the language. */
-  segment?: Segmenter;
-  /**
-   * Characters that end a clause. Default: punctuation, symbols and line breaks. Chinese
-   * subtitles often use spaces as commas, so a Chinese pack would add \s.
-   */
-  clauseBreaks?: RegExp;
-  /** Load the pack's dictionary. Called once, when a session is first built. */
-  loadLexicon?: () => Promise<Lexicon>;
   /** Difficulty parts added to every rule's own. */
   adjust?: DifficultyPart[];
+  /**
+   * Measures the rules rely on, by id or role, such as ["sound"]. A missing one is reported
+   * when a session is built, and the spelling measure stands in.
+   */
+  needs?: string[];
 }

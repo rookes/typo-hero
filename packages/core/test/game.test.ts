@@ -46,6 +46,7 @@ function setup(level: Session["level"] = 3) {
     seed: 1,
     level,
     pack: "test",
+    standard: null,
     clips: [
       {
         track: "a",

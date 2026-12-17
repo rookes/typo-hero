@@ -7,7 +7,10 @@
 export { API_VERSION } from "./version";
 
 // Plug-in interfaces and shared shapes.
-export type * from "./api/language-pack";
+export type * from "./api/language";
+export type * from "./api/measure";
+export type * from "./api/standard";
+export type * from "./api/game-pack";
 export type * from "./api/library";
 export type * from "./api/player";
 export type * from "./api/session";
@@ -20,7 +23,7 @@ export {
 } from "./api/events";
 
 // Building plug-ins.
-export { definePack, ruleById } from "./pack";
+export { defineGamePack, defineLanguage, defineMeasure, defineStandard, ruleById } from "./pack";
 export { defineLibrary, definePlayer, defineTheme } from "./plugins";
 export { defineRule, DefinitionError, RULE_FIELDS } from "./rules";
 export * as R from "./rulekit";
@@ -30,7 +33,30 @@ export {
   type LexiconOptions,
   type SoundIndex,
   type SoundMatch,
+  type VariantGroup,
 } from "./lexicon";
+
+// Language layers: loading, measures and standards.
+export {
+  loadLanguage,
+  loadPack,
+  loadStandard,
+  missingNeeds,
+  segmenterFor,
+  setupPack,
+  type LoadedLanguage,
+  type LoadOptions,
+  type PackSetup,
+} from "./load";
+export {
+  consoleWarn,
+  createMeasures,
+  editDistance,
+  rarityMeasure,
+  spellingMeasure,
+  type Warn,
+} from "./measures";
+export { standardRules, standardView } from "./standards";
 
 // Text, subtitles and edits.
 export * from "./text";
@@ -43,7 +69,6 @@ export {
   candidates,
   checkRule,
   fit,
-  loadLexicon,
   pick,
   plantTypo,
   prepareTrack,

@@ -10,3 +10,5 @@ apps/web/src/paraglide/
 packages/library-*/media/
 *.srt
 *.vtt
+# Data files written by build scripts.
+packages/*/data/*.json

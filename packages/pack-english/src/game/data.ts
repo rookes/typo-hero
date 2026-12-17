@@ -64,35 +64,17 @@ export const CONFUSED: string[][] = [
   ["in", "on"],
 ];
 
-/** Short, common words that a quick typist leaves out without noticing. */
+/**
+ * Short, common words that a quick typist leaves out without noticing. "That" is left out of
+ * this list and the next: dropping or doubling it often leaves correct English ("I think
+ * he's right", "I knew that that was true"). It can come back once the parser tags parts of
+ * speech.
+ */
 // prettier-ignore
 export const DROPPABLE = [
-  "the", "a", "an", "to", "of", "and", "in", "is", "it", "that", "for", "on", "at", "was", "be",
-  "are", "have", "just", "so", "you",
+  "the", "a", "an", "to", "of", "and", "in", "is", "it", "for", "on", "at", "was", "be", "are",
+  "have", "just", "so", "you",
 ];
 
 /** Short words that get typed twice: "the the". */
-export const DOUBLED = ["the", "a", "to", "of", "and", "in", "is", "that", "it", "I", "you"];
-
-/** The rows of a QWERTY keyboard. */
-const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
-
-/**
- * The keys next to each letter on a QWERTY keyboard: on its own row, and the touching keys
- * on the rows above and below. Each row sits a little to the right of the one above, so a
- * key touches the key above it and the one above and to the right.
- */
-export const NEIGHBOURS: Record<string, string> = (() => {
-  const out: Record<string, string> = {};
-  ROWS.forEach((row, r) => {
-    [...row].forEach((key, c) => {
-      const near = [row[c - 1], row[c + 1]];
-      const above = ROWS[r - 1];
-      if (above) near.push(above[c], above[c + 1]);
-      const below = ROWS[r + 1];
-      if (below) near.push(below[c - 1], below[c]);
-      out[key] = near.filter(Boolean).join("");
-    });
-  });
-  return out;
-})();
+export const DOUBLED = ["the", "a", "to", "of", "and", "in", "is", "it", "I", "you"];

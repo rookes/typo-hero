@@ -1,10 +1,13 @@
 /**
  * Building a session: random clips from a set of tracks, with typos planted in some lines.
  */
-import type { LanguagePack } from "./api/language-pack";
+import type { GamePack } from "./api/game-pack";
 import type { Level, Session, SessionClip } from "./api/session";
+import type { Standard } from "./api/standard";
 import { applyEdit } from "./edits";
-import { loadLexicon, plantTypo, prepareTrack } from "./engine";
+import { plantTypo, prepareTrack } from "./engine";
+import { loadPack } from "./load";
+import type { Warn } from "./measures";
 import { createRandom, newSeed, type Rng } from "./random";
 import type { Cue } from "./subtitles";
 
@@ -27,6 +30,10 @@ export interface SessionOptions {
   kinds?: readonly string[] | null;
   /** Repeat an earlier session exactly. */
   seed?: number;
+  /** The standard to play by. With none, only forms that sound the same count as the same. */
+  standard?: Standard | null;
+  /** Where to report problems that do not stop play. Default: the console. */
+  warn?: Warn;
 }
 
 /** A run of whole lines lasting about `seconds`, starting at a random line. */
@@ -58,7 +65,7 @@ const overlaps = (a: Chosen, b: Chosen) => a.track === b.track && a.from <= b.to
  */
 export async function buildSession(
   tracks: readonly TrackCues[],
-  pack: LanguagePack,
+  pack: GamePack,
   options: SessionOptions,
 ): Promise<Session> {
   const { level, clips = 5, typoRate = 0.25, kinds = null } = options;
@@ -67,11 +74,18 @@ export async function buildSession(
   const seed = options.seed ?? newSeed();
   const rng = createRandom(seed);
   const usable = tracks.filter((t) => t.cues.length > 0);
-  const session: Session = { seed, level, pack: pack.id, clips: [] };
+  const standard = options.standard ?? null;
+  const session: Session = {
+    seed,
+    level,
+    pack: pack.id,
+    standard: standard?.id ?? null,
+    clips: [],
+  };
   if (!usable.length) return session;
 
-  const lexicon = await loadLexicon(pack);
-  const contexts = new Map(usable.map((t) => [t, prepareTrack(pack, lexicon, t.cues)]));
+  const setup = await loadPack(pack, { standard, ...(options.warn && { warn: options.warn }) });
+  const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
 
   const chosen: Chosen[] = [];
   for (let i = 0; i < clips; i++) {

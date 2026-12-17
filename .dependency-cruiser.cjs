@@ -2,7 +2,8 @@
  * Rules that keep the code loosely coupled. CI fails if any is broken.
  *
  * The shape: the core depends on nothing. Each plug-in (language pack, library,
- * player, theme) depends only on the core. Only the app puts plug-ins together.
+ * player, theme) depends only on the core. Only the app puts plug-ins together. Inside a
+ * language pack, the layers depend one way: game, then standards, then language.
  */
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -44,6 +45,21 @@ module.exports = {
         path: "^(packages|apps)/",
         pathNot: ["^packages/core/", "^packages/$1/"],
       },
+    },
+    {
+      name: "language-layer-stands-alone",
+      severity: "error",
+      comment:
+        "In a language pack, the language layer holds facts any game pack can use, so it must not use the pack's standards or game rules.",
+      from: { path: "^packages/pack-[^/]+/src/language/" },
+      to: { path: "^packages/pack-[^/]+/src/(standards|game)/" },
+    },
+    {
+      name: "standards-use-only-the-language",
+      severity: "error",
+      comment: "In a language pack, standards may use the language layer but not the game rules.",
+      from: { path: "^packages/pack-[^/]+/src/standards/" },
+      to: { path: "^packages/pack-[^/]+/src/game/" },
     },
     {
       name: "packages-never-use-the-app",
