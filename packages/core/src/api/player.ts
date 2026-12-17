@@ -1,0 +1,30 @@
+/**
+ * The player interface: plays one kind of media for the game.
+ *
+ * The core has no browser types, so the element a player draws into is a type parameter,
+ * `Host`. In the web app it is an HTMLElement.
+ */
+import type { MediaRef } from "./library";
+
+/** A running player, attached to one host element. */
+export interface Player {
+  /** Load media and move to `start` seconds, ready to play. */
+  load(media: MediaRef, start: number): Promise<void>;
+  play(): Promise<void>;
+  pause(): void;
+  /** Move to a time in seconds. Resolves once the new time is showing. */
+  seek(seconds: number): Promise<void>;
+  /** The current time in seconds. */
+  time(): number;
+  playing(): boolean;
+  /** Remove everything the player added to its host. */
+  destroy(): void;
+}
+
+/** A kind of player. The app asks each one in turn whether it can play a track's media. */
+export interface PlayerPlugin<Host = unknown> {
+  apiVersion: 1;
+  id: string;
+  canPlay(media: MediaRef): boolean;
+  create(host: Host): Player;
+}
