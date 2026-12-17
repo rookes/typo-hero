@@ -68,10 +68,12 @@ describe("the English pack", () => {
     expect(shown("THEN WHAT?", "confused-words")).toContain("THAN WHAT?");
   });
 
-  it("never plants a change that leaves correct English", () => {
-    // Dropping or doubling "that" is often still correct.
-    expect(shown("I think that he's right.")).not.toContain("I think he's right.");
-    expect(shown("She knew that it was wrong.")).not.toContain("She knew that that it was wrong.");
+  it("plants any change to what was said, even one that leaves correct English", () => {
+    // Subtitles record speech: "I think he's right" is a typo if the speaker said "that".
+    expect(shown("I think that he's right.", "dropped-word")).toContain("I think he's right.");
+    expect(shown("She knew that it was wrong.", "repeated-word")).toContain(
+      "She knew that that it was wrong.",
+    );
   });
 
   it("treats spellings that sound the same as one word, unless a standard says otherwise", async () => {

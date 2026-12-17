@@ -191,6 +191,41 @@ describe("defining and loading the layers", () => {
     expect(setup.standard.id).toBeNull();
   });
 
+  it("a language can say which characters join two letters into one word", () => {
+    const tags = (joiners?: RegExp) =>
+      readLine(
+        { text: "rock/roll", start: 0, end: 1 },
+        { code: "en", ...(joiners && { joiners }) },
+        lexicon,
+      ).tokens.filter((t) => t.tags.has("clause-start")).length;
+    expect(tags()).toBe(2);
+    expect(tags(/\//u)).toBe(1);
+  });
+
+  it("a fast line is rated harder only when the game pack asks", () => {
+    const setup = setupPack(generic, lexicon);
+    const slow = { text: "the red", start: 0, end: 6 };
+    const fast = { text: "the red", start: 0, end: 0.5 };
+    const ctx = prepareTrack(setup, [slow, slow, fast]);
+    const part = R.fastLine(1);
+    const edit = {
+      start: 0,
+      end: 1,
+      replacement: "",
+      kind: "k",
+      rule: "r",
+      note: "",
+      weight: 1,
+      features: {},
+    };
+    const rule = { ...ctx, rng: createRandom(1) } as RuleContext;
+    expect(part(edit, readLine(slow, anyLanguage, lexicon), rule)).toBe(0);
+    expect(part(edit, readLine(fast, anyLanguage, lexicon), rule)).toBe(1);
+    // The engine itself adds nothing: the generic pack has no fast-line part.
+    const all = candidates(fast, ctx, createRandom(1));
+    expect(all.every((e) => e.difficultyParts.every((p) => p.why !== "fast line"))).toBe(true);
+  });
+
   it("difficulty parts can use any measure by name", () => {
     const line = readLine({ text: "the red", start: 0, end: 1 }, anyLanguage, lexicon);
     const ctx = { measures: setupPack(generic, lexicon).measures } as unknown as RuleContext;

@@ -64,17 +64,12 @@ export const CONFUSED: string[][] = [
   ["in", "on"],
 ];
 
-/**
- * Short, common words that a quick typist leaves out without noticing. "That" is left out of
- * this list and the next: dropping or doubling it often leaves correct English ("I think
- * he's right", "I knew that that was true"). It can come back once the parser tags parts of
- * speech.
- */
+/** Short, common words that a quick typist leaves out without noticing. */
 // prettier-ignore
 export const DROPPABLE = [
-  "the", "a", "an", "to", "of", "and", "in", "is", "it", "for", "on", "at", "was", "be", "are",
-  "have", "just", "so", "you",
+  "the", "a", "an", "to", "of", "and", "in", "is", "it", "that", "for", "on", "at", "was", "be",
+  "are", "have", "just", "so", "you",
 ];
 
 /** Short words that get typed twice: "the the". */
-export const DOUBLED = ["the", "a", "to", "of", "and", "in", "is", "it", "I", "you"];
+export const DOUBLED = ["the", "a", "to", "of", "and", "in", "is", "that", "it", "I", "you"];

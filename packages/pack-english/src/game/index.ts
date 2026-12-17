@@ -25,6 +25,7 @@ export const english = defineGamePack({
   ],
   // When two rules make the same change, the earlier one wins.
   rules: [...soundAlikeRules, ...wordRules, ...spellingRules],
-  // Difficulty parts shared by every rule: a typo is harder to find in a long line.
-  adjust: [R.part("long line", (_edit, line) => (line.spoken >= 45 ? 0.5 : 0))],
+  // Difficulty parts shared by every rule: a typo is harder to find in a long line, or in
+  // one that flashes by faster than usual.
+  adjust: [R.part("long line", (_edit, line) => (line.spoken >= 45 ? 0.5 : 0)), R.fastLine()],
 });

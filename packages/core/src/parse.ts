@@ -13,7 +13,8 @@ type Piece = Pick<Token, "text" | "start" | "end">;
 
 /** By default, punctuation, symbols and line breaks end a clause; spaces do not. */
 export const CLAUSE_BREAKS = /[\p{P}\p{S}\n]/u;
-const JOINERS = /['’\-‐]/u;
+/** By default, apostrophes and hyphens between two letters join them into one word. */
+export const JOINERS = /['’\-‐]/u;
 
 /** Word segmenters are slow to create, so one is kept for each language. */
 const segmenters = new Map<string, Intl.Segmenter>();
@@ -84,7 +85,7 @@ export function longestMatch(lexicon: Lexicon, longest = 4): Segmenter {
 /** Wrap a line for the rules: its characters, tagged tokens and shared helpers. */
 export function readLine(
   cue: Cue,
-  language: Pick<Language, "segment" | "code" | "clauseBreaks">,
+  language: Pick<Language, "segment" | "code" | "clauseBreaks" | "joiners">,
   lexicon: Lexicon,
 ): LineView {
   const text = cue.text;
@@ -99,11 +100,12 @@ export function readLine(
   const tokenAt: (Token | null)[] = new Array(c.length).fill(null);
   for (const t of tokens) for (let i = t.start; i < t.end; i++) tokenAt[i] = t;
 
-  // A character breaks a clause if it matches the pack's pattern, unless it joins two
+  // A character breaks a clause if it matches the language's pattern, unless it joins two
   // letters, as the apostrophe in "it's" or the hyphen in "well-known" do.
   const breaks = language.clauseBreaks ?? CLAUSE_BREAKS;
+  const joiners = language.joiners ?? JOINERS;
   const isBreak = (i: number) =>
-    breaks.test(c[i]!) && !(JOINERS.test(c[i]!) && isLetter(c[i - 1]) && isLetter(c[i + 1]));
+    breaks.test(c[i]!) && !(joiners.test(c[i]!) && isLetter(c[i - 1]) && isLetter(c[i + 1]));
   const isGap = (i: number) => c[i] !== "\n" && isSpace(c[i]) && !breaks.test(c[i]!);
   const clauseEndsAt = (i: number) => {
     while (i < c.length && isGap(i)) i++;

@@ -120,7 +120,7 @@ Each field answers one question.
 
 `R` is the rule kit: small helpers for common cases. Any field can be your own function instead. The sound-alike rules in `src/game/rules/sound-alike.ts` wrap `R.swapWithin` in a few lines of their own, to keep curly apostrophes curly.
 
-**A typo must be wrong.** The engine drops any change that leaves the line still correct under the chosen standard, such as colour changed to color. It cannot catch every change that leaves correct grammar, so choose word lists with care. English leaves "that" out of its dropped and repeated words, because "I think he's right" and "I knew that that was true" are both correct.
+**What counts as a typo.** Subtitles record what was said, so any change to the words is a typo, even when the result is still good grammar: "I think he's right" is wrong if the speaker said "I think that he's right". The engine drops only changes that write the same speech another accepted way, as the language's variant groups and the chosen standard define it (colour to color, with no standard). Rules do not need to check grammar, though a game pack may use it to judge how plausible a typo is.
 
 ### Rate the difficulty
 
@@ -137,7 +137,9 @@ difficulty: [R.base(2), stillAWord, muchRarer, insideLongWord],
 
 The last two are the pack's own parts, made with `R.part(reason, fn)`. `R.byMeasure(name, fn)` is a shortcut for a part based on how far the edited word moved under a measure, such as `R.byMeasure("sound", (d) => (d < 0.2 ? 1 : 0))`.
 
-`adjust` on the game pack adds parts to every rule. The English pack makes typos in long lines a little harder. The engine also adds up to one point for lines that flash by faster than usual.
+`adjust` on the game pack adds parts to every rule. The English pack makes typos in long lines a little harder, and uses `R.fastLine()` to add up to one point for lines that flash by faster than usual.
+
+Difficulty belongs to the game pack alone. The language and standards never rate typos; they supply facts and measures, such as rarity, that the game pack's parts may use.
 
 Ratings matter: the engine picks typos near the player's level, and a catch rated a level above it counts as a rare find. Aim for the full range from 1 to 5.
 

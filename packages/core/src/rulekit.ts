@@ -497,6 +497,18 @@ export const ifRare =
       : null;
   };
 
+/**
+ * Lines that flash by faster than usual for their track are harder: up to `most` extra
+ * difficulty, for a line read at 1.5 times the track's usual speed or faster.
+ */
+export const fastLine = (most = 1): Part =>
+  part("fast line", (_edit, line, ctx) => {
+    const letters = line.chars.filter((ch) => isLetter(ch)).length;
+    const speed = letters / Math.max(0.5, line.cue.end - line.cue.start);
+    const amount = Math.min(1, Math.max(0, (speed / ctx.medianSpeed - 1) / 0.5)) * most;
+    return Math.round(amount * 100) / 100;
+  });
+
 /** Bigger changes are easier to see: `amount` for each character beyond the first. */
 export const perExtraChar = (amount: number): Part =>
   part(

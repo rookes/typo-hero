@@ -36,11 +36,6 @@ export function prepareTrack(setup: PackSetup, cues: readonly Cue[]): TrackConte
   };
 }
 
-/** Lines that flash by faster than usual for their track are harder: up to +1 difficulty. */
-function speedAdjustment(cue: Cue, ctx: TrackContext): number {
-  return clamp((readingSpeed(cue) / ctx.medianSpeed - 1) / 0.5, 0, 1);
-}
-
 /**
  * Every valid typo the pack's rules suggest for a line, rated and without duplicates. When
  * two rules make the same change, the earlier rule wins. A change that leaves the line still
@@ -56,7 +51,6 @@ export function candidates(
   const { pack } = ctx;
   const line = readLine(cue, ctx.language, ctx.lexicon);
   const runCtx: RuleContext = { ...ctx, rng };
-  const speed = speedAdjustment(cue, ctx);
   const seen = new Set<string>();
   const out: Edit[] = [];
   for (const rule of rules ?? pack.rules) {
@@ -68,8 +62,8 @@ export function candidates(
       seen.add(key);
       if (ctx.standard.same(cue.text, key)) continue; // still correct: not a typo
       if (correctsTheLine(edit, line, ctx)) continue; // a fix, not a typo
+      // Difficulty is the game pack's alone: its rules' parts plus its shared `adjust`.
       const parts = rateEdit(rule, pack, edit, line, runCtx);
-      if (speed) parts.push({ why: "fast line", amount: Math.round(speed * 100) / 100 });
       const total = parts.reduce((sum, p) => sum + p.amount, 0);
       out.push({
         ...edit,

@@ -32,6 +32,11 @@ export interface Language {
    * subtitles often use spaces as commas, so a Chinese language would add \s.
    */
   clauseBreaks?: RegExp;
+  /**
+   * Characters that join two letters into one word instead of breaking a clause. Default:
+   * apostrophes and hyphens, as in "it's" and "well-known".
+   */
+  joiners?: RegExp;
   /** Load the dictionary. Called once, when a session is first built. */
   loadLexicon?: () => Promise<Lexicon>;
   /**

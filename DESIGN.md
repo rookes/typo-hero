@@ -71,8 +71,8 @@ The typo engine decides what mistakes to plant. Every typo is one **edit** to th
 For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
-2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. An edit that leaves the line still correct under the chosen standard is dropped: it is not a typo.
-3. **Rates** each edit by adding up its difficulty parts, plus up to one point for lines shown faster than usual for that track.
+2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is dropped (colour to color).
+3. **Rates** each edit by adding up its difficulty parts. Difficulty belongs to the game pack alone: the language and standards only supply facts and measures, such as rarity, that its parts may use.
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
