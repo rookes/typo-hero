@@ -1,0 +1,41 @@
+# Typo Hero
+
+Typo Hero is a game that trains you to read and correct subtitles quickly. It plays short clips and quietly plants realistic typos in some of the subtitles. Stop the clip when you spot one, tap it, and type the fix.
+
+The game works with any language. Everything specific to one language, such as which mistakes are realistic, lives in a language pack that anyone can write.
+
+## Status
+
+Typo Hero is in early development. The first release is a skeleton: every part works in a simple form, with English as the only language. [DESIGN.md](DESIGN.md) describes how the app works and what is planned.
+
+## Developing
+
+You need Node.js 22.12 or later.
+
+```sh
+npm install
+npx playwright install chromium   # the browser used by the tests
+npm run dev                       # run the app locally
+```
+
+Other commands:
+
+| Command         | What it does                                            |
+| --------------- | ------------------------------------------------------- |
+| `npm run check` | Type checks, lint, formatting and module-boundary rules |
+| `npm test`      | Unit tests                                              |
+| `npm run e2e`   | Browser tests on desktop and an emulated Android phone  |
+| `npm run build` | Build the app into `apps/web/dist`                      |
+
+## Project layout
+
+| Folder          | What it holds                                                   |
+| --------------- | --------------------------------------------------------------- |
+| `packages/core` | The language-neutral logic and the plug-in interfaces           |
+| `packages/*`    | Plug-ins: language packs, content libraries, players and themes |
+| `apps/web`      | The web app                                                     |
+| `docs/`         | Guides for people extending the app                             |
+
+## Licence
+
+The code is under the MIT licence (see [LICENSE](LICENSE)). Content in the sample libraries has its own credits and licence notes in each library's folder.

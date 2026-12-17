@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+shots/
+.vite/
+*.tsbuildinfo
+.env
+.DS_Store
+# Paraglide writes its compiled messages here.
+apps/web/src/paraglide/
+# Downloads and scratch files from the content tools.
+tools/.cache/
