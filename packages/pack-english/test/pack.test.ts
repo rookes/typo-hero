@@ -1,0 +1,99 @@
+import {
+  applyEdit,
+  buildSession,
+  candidates,
+  checkRule,
+  createRandom,
+  loadLexicon,
+  prepareTrack,
+  type Cue,
+} from "@typo-hero/core";
+import { beforeAll, describe, expect, it } from "vitest";
+import english from "../src/index";
+
+let ctx: ReturnType<typeof prepareTrack>;
+beforeAll(async () => {
+  ctx = prepareTrack(english, await loadLexicon(english), []);
+});
+
+const cue = (text: string): Cue => ({ text, start: 0, end: 4 });
+const shown = (text: string, rule?: string) =>
+  candidates(cue(text), ctx, createRandom(1), {
+    rules: rule ? english.rules.filter((r) => r.id === rule) : undefined,
+  }).map((e) => applyEdit(text, e));
+
+describe("the English pack", () => {
+  it("every rule does what its examples say", () => {
+    for (const rule of english.rules) expect(checkRule(rule, ctx), rule.id).toEqual([]);
+  });
+
+  it("knows common words and contractions", () => {
+    const lex = ctx.lexicon;
+    for (const word of ["the", "there", "running", "they're", "it’s"])
+      expect(lex.has(word), word).toBe(true);
+    expect(lex.has("teh")).toBe(false);
+    expect(lex.freq("the")).toBeGreaterThan(lex.freq("aardvark"));
+  });
+
+  it("rates a slip that leaves a real word as harder", () => {
+    const all = candidates(cue("I came from home."), ctx, createRandom(1), {
+      rules: english.rules.filter((r) => r.id === "swapped-letters"),
+    });
+    const form = all.find((e) => applyEdit("I came from home.", e) === "I came form home.")!;
+    const frmo = all.find((e) => applyEdit("I came from home.", e) === "I came frmo home.")!;
+    expect(form.difficulty).toBeGreaterThan(frmo.difficulty);
+    expect(form.difficultyParts.map((p) => p.why)).toContain("still a real word");
+  });
+
+  it("keeps the line's apostrophes and capitals", () => {
+    expect(shown("They’re here.", "same-sound")).toContain("Their here.");
+    expect(shown("Their dog’s bed.", "same-sound")).toContain("They’re dog’s bed.");
+    expect(shown("THEN WHAT?", "confused-words")).toContain("THAN WHAT?");
+  });
+
+  it("does not drop the first word of a sentence", () => {
+    expect(shown("The cat sat. The end.", "dropped-word")).toEqual([]);
+    expect(shown("Go to it.", "dropped-word")).toEqual(["Go it.", "Go to."]);
+  });
+
+  it("gives every typo a rating from 1 to 5 and a kind the pack lists", () => {
+    const kinds = new Set(english.kinds.map((k) => k.id));
+    for (const text of [
+      "Well, I think they're right about that.",
+      "Go to the shop, then come home!",
+    ]) {
+      const all = candidates(cue(text), ctx, createRandom(2));
+      expect(new Set(all.map((e) => e.kind))).toEqual(kinds);
+      for (const e of all) {
+        expect(e.difficulty).toBeGreaterThanOrEqual(1);
+        expect(e.difficulty).toBeLessThanOrEqual(5);
+        expect(kinds.has(e.kind)).toBe(true);
+      }
+    }
+  });
+
+  it("builds a session quickly", async () => {
+    const lines = [
+      "Where are you going?",
+      "I told you, I'm going to the shop.",
+      "Then I'll come with you.",
+      "It's too late for that now.",
+      "Their car was parked over there.",
+    ];
+    const cues = Array.from({ length: 300 }, (_, i) => ({
+      start: i * 3,
+      end: i * 3 + 2.5,
+      text: lines[i % lines.length]!,
+    }));
+    const started = Date.now();
+    const session = await buildSession([{ id: "t", cues }], english, {
+      level: 3,
+      clips: 10,
+      typoRate: 0.5,
+      seed: 4,
+    });
+    expect(Date.now() - started).toBeLessThan(2000);
+    const planted = session.clips.flatMap((c) => c.lines.filter((l) => l.edit));
+    expect(planted.length).toBeGreaterThan(10);
+  });
+});

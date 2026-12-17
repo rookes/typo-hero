@@ -1,0 +1,21 @@
+{
+  "name": "@typo-hero/pack-english",
+  "version": "0.1.0",
+  "description": "The English language pack for Typo Hero, and the reference example for pack authors.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build:words": "tsx scripts/build-words.ts"
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  },
+  "devDependencies": {
+    "wordlist-english": "^1.2.1"
+  }
+}

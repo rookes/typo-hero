@@ -38,3 +38,5 @@ An open-source web app that trains people to read and correct subtitles quickly.
 - Unit tests: `npm test`
 - Browser tests (desktop and emulated Android): `npm run e2e`
 - Build and serve the production app: `npm run build`, then `npm run preview`
+- Preview typos: `npm run typos -- <file.srt> --pack english [--level 3] [--rule id] [--explain]`
+- Rebuild the English word list: `npm run build:words -w @typo-hero/pack-english`

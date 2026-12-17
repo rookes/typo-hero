@@ -1,0 +1,82 @@
+/**
+ * Preview the typos a language pack plants in a subtitle file.
+ *
+ *   npm run typos -- <file.srt> [--pack english] [--level 1-5] [--count 20] [--seed 1]
+ *                    [--rule <id>] [--explain] [--list-rules]
+ *
+ * --rule shows every suggestion one rule makes for each line; --explain shows how each
+ * difficulty was worked out.
+ */
+import { readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import {
+  applyEdit,
+  candidates,
+  createRandom,
+  formatOf,
+  loadLexicon,
+  parseSubtitles,
+  pick,
+  prepareTrack,
+  type Edit,
+  type LanguagePack,
+} from "@typo-hero/core";
+import english from "@typo-hero/pack-english";
+
+const PACKS: Record<string, LanguagePack> = { english };
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    pack: { type: "string", default: "english" },
+    level: { type: "string", default: "3" },
+    count: { type: "string", default: "20" },
+    seed: { type: "string", default: "1" },
+    rule: { type: "string" },
+    explain: { type: "boolean", default: false },
+    "list-rules": { type: "boolean", default: false },
+  },
+});
+
+const pack = PACKS[values.pack];
+if (!pack)
+  throw new Error(`No pack called "${values.pack}". Packs: ${Object.keys(PACKS).join(", ")}.`);
+
+if (values["list-rules"]) {
+  for (const rule of pack.rules)
+    console.log(`${rule.id.padEnd(18)} ${rule.kind.padEnd(12)} ${rule.about}`);
+  process.exit(0);
+}
+
+const file = positionals[0];
+if (!file) throw new Error("Give a subtitle file: npm run typos -- <file.srt>");
+const cues = await parseSubtitles(readFileSync(file, "utf8"), formatOf(file) ?? undefined);
+const ctx = prepareTrack(pack, await loadLexicon(pack), cues);
+const rng = createRandom(Number(values.seed));
+const level = Number(values.level);
+const rules = values.rule ? pack.rules.filter((r) => r.id === values.rule) : undefined;
+if (values.rule && !rules?.length) throw new Error(`The pack has no rule "${values.rule}".`);
+
+// A spread of lines through the file, the same for the same seed.
+const count = Math.min(Number(values.count), cues.length);
+const chosen = new Set<number>();
+while (chosen.size < count) chosen.add(Math.floor(rng() * cues.length));
+
+const one = (text: string) => text.replace(/\n/g, " / ");
+const explain = (e: Edit) =>
+  e.difficultyParts.map((p) => `${p.why} ${p.amount >= 0 ? "+" : ""}${p.amount}`).join(", ");
+
+console.log(`${pack.name} pack, level ${level}, ${cues.length} lines, showing ${count}.\n`);
+for (const i of [...chosen].sort((a, b) => a - b)) {
+  const cue = cues[i]!;
+  const all = candidates(cue, ctx, rng, rules ? { rules } : {});
+  const shown = rules ? all : [pick(all, { target: level, rng })].filter((e): e is Edit => !!e);
+  console.log(`#${i + 1}  ${one(cue.text)}`);
+  if (!shown.length) console.log("      (no typo fits this line)");
+  for (const e of shown) {
+    console.log(`   →  ${one(applyEdit(cue.text, e))}`);
+    console.log(`      ${e.kind} / ${e.rule}, difficulty ${e.difficulty}: ${e.note}`);
+    if (values.explain) console.log(`      ${explain(e)}`);
+  }
+  console.log();
+}

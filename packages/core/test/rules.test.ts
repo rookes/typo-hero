@@ -302,6 +302,34 @@ describe("parser and lexicon", () => {
     ).toBe("It's");
   });
 
+  it("clauses break at punctuation, not at spaces, unless the pack says so", () => {
+    const tags = (
+      text: string,
+      pack = { language: "en" } as { language: string; clauseBreaks?: RegExp },
+    ) =>
+      readLine({ text, start: 0, end: 1 }, pack, createLexicon()).tokens.map(
+        (t) =>
+          `${t.text}:${t.tags.has("clause-start") ? "s" : ""}${t.tags.has("clause-end") ? "e" : ""}`,
+      );
+    expect(tags("Go home, now.\nThe well-known end")).toEqual([
+      "Go:s",
+      "home:e",
+      ",:",
+      "now:se",
+      ".:e",
+      "The:s",
+      "well:", // the segmenter splits at the hyphen, but the hyphen does not end a clause
+      "-:",
+      "known:",
+      "end:e",
+    ]);
+    expect(tags("It's 'fine'")).toEqual(["It's:se", "':", "fine:se", "':e"]);
+    expect(tags("好 走", { language: "yue", clauseBreaks: /[\s\p{P}]/u })).toEqual([
+      "好:se",
+      "走:se",
+    ]);
+  });
+
   it("longest-match splitting uses the lexicon and tags each word", () => {
     const line = view("食飯啦，ok");
     expect(line.tokens.map((t) => t.text)).toEqual(["食飯", "啦", "，", "ok"]);

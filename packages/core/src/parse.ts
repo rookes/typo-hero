@@ -10,6 +10,10 @@ import { chars, isHan, isLetter, isSpace } from "./text";
 
 type Piece = Pick<Token, "text" | "start" | "end">;
 
+/** By default, punctuation, symbols and line breaks end a clause; spaces do not. */
+export const CLAUSE_BREAKS = /[\p{P}\p{S}\n]/u;
+const JOINERS = /['’\-‐]/u;
+
 /**
  * The default way to split a line into words: the built-in word segmenter (Intl.Segmenter),
  * which knows many languages. Spaces are left out.
@@ -70,7 +74,7 @@ export function longestMatch(lexicon: Lexicon, longest = 4): Segmenter {
 /** Wrap a line for the rules: its characters, tagged tokens and shared helpers. */
 export function readLine(
   cue: Cue,
-  pack: Pick<LanguagePack, "segment" | "language">,
+  pack: Pick<LanguagePack, "segment" | "language" | "clauseBreaks">,
   lexicon: Lexicon,
 ): LineView {
   const text = cue.text;
@@ -85,8 +89,20 @@ export function readLine(
   const tokenAt: (Token | null)[] = new Array(c.length).fill(null);
   for (const t of tokens) for (let i = t.start; i < t.end; i++) tokenAt[i] = t;
 
-  const clauseEndsAt = (i: number) => i >= c.length || !isLetter(c[i]);
-  const clauseStartsAt = (i: number) => i <= 0 || !isLetter(c[i - 1]);
+  // A character breaks a clause if it matches the pack's pattern, unless it joins two
+  // letters, as the apostrophe in "it's" or the hyphen in "well-known" do.
+  const breaks = pack.clauseBreaks ?? CLAUSE_BREAKS;
+  const isBreak = (i: number) =>
+    breaks.test(c[i]!) && !(JOINERS.test(c[i]!) && isLetter(c[i - 1]) && isLetter(c[i + 1]));
+  const isGap = (i: number) => c[i] !== "\n" && isSpace(c[i]) && !breaks.test(c[i]!);
+  const clauseEndsAt = (i: number) => {
+    while (i < c.length && isGap(i)) i++;
+    return i >= c.length || isBreak(i);
+  };
+  const clauseStartsAt = (i: number) => {
+    while (i > 0 && isGap(i - 1)) i--;
+    return i <= 0 || isBreak(i - 1);
+  };
   for (const t of tokens) {
     if (!isLetter(c[t.start])) t.tags.add("punctuation");
     if (clauseStartsAt(t.start)) t.tags.add("clause-start");

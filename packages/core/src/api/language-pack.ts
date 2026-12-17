@@ -43,9 +43,9 @@ export interface LineView {
   lexicon: Lexicon;
   /** The token covering character i, or null. */
   tokenAt(i: number): Token | null;
-  /** A clause ends at the gap before position i when nothing spoken follows it there. */
+  /** True when a clause ends just before position i: at a clause break or the line's end. */
   clauseEndsAt(i: number): boolean;
-  /** A clause starts at position i when nothing spoken comes just before it. */
+  /** True when a clause starts at position i: after a clause break or at the line's start. */
   clauseStartsAt(i: number): boolean;
   /** How many letters and digits the line holds. */
   spoken: number;
@@ -157,6 +157,11 @@ export interface LanguagePack {
   rules: Rule[];
   /** How to split a line into words. Default: the browser's word segmenter for the language. */
   segment?: Segmenter;
+  /**
+   * Characters that end a clause. Default: punctuation, symbols and line breaks. Chinese
+   * subtitles often use spaces as commas, so a Chinese pack would add \s.
+   */
+  clauseBreaks?: RegExp;
   /** Load the pack's dictionary. Called once, when a session is first built. */
   loadLexicon?: () => Promise<Lexicon>;
   /** Difficulty parts added to every rule's own. */
