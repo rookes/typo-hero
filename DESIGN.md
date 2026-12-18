@@ -25,7 +25,7 @@ The code is one repository with several small packages. Each kind of plug-in has
 - `packages/pack-*`, `library-*`, `player-*` and `theme-*` are plug-ins. Each depends only on the core.
 - `apps/web` is the app. It is the only place plug-ins meet, through one file, `apps/web/src/plugins.ts`, which lists them.
 
-A check (dependency-cruiser) runs on every change and fails if the core uses a plug-in, if one plug-in uses another, or if any package uses the app.
+A check (dependency-cruiser) runs on every change and fails if the core uses a plug-in, if one plug-in uses another, or if any package uses the app. Inside a language pack, the check also keeps its three layers in order (see Language packs).
 
 Plug-ins are added when the app is built, not downloaded at run time, because running other people's code inside the app is a security question for later. Every plug-in states the interface version it was written for (`apiVersion`), and the app refuses a mismatch.
 
@@ -37,7 +37,7 @@ The tools are TypeScript, Svelte 5 for the screens, Vite to build, Vitest for un
 
 The interfaces live in `packages/core/src/api/`, and each is documented where it is defined. A guide in `docs/` walks through each one.
 
-- **LanguagePack:** its language, kinds of typo, rules, an optional parser and a lexicon that loads on demand.
+- **Language pack**, in three layers: a **Language** (dictionary, parser and measures), any number of **Standards** (house styles), and a **GamePack** (kinds of typo, rules and ratings). See Language packs.
 - **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media and its subtitle text.
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
 - **Theme:** a style sheet that sets every design token, and a function that listens to game events. The stage marks the parts a theme may decorate (`data-part`).
@@ -60,7 +60,7 @@ A session is a run of clips picked at random from a track. Each clip starts and 
 
 **Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits, not numbers: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker shows each fruit, marks the easy and hard ends, and gives a one-line note on what to expect. The level's color tints the highlights in the game.
 
-**Settings.** The setup screen offers the level and the number of clips. Under More, a seed makes a session repeatable, which tests and bug reports rely on.
+**Settings.** The setup screen offers the level, the number of clips and the standard (see Standards). Under More, a seed makes a session repeatable, which tests and bug reports rely on.
 
 **Speed:** building a 10-clip session must take under 2 seconds on a phone-class CPU. A browser test checks this. The builder is async, so it can move to a background worker if needed.
 
@@ -71,8 +71,8 @@ The typo engine decides what mistakes to plant. Every typo is one **edit** to th
 For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
-2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins.
-3. **Rates** each edit by adding up its difficulty parts, plus up to one point for lines shown faster than usual for that track.
+2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is dropped (colour to color).
+3. **Rates** each edit by adding up its difficulty parts. Difficulty belongs to the game pack alone: the language and standards only supply facts and measures, such as rarity, that its parts may use.
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
@@ -90,28 +90,70 @@ A rule describes one kind of mistake in plain terms, so anyone can add one. Each
 - **difficulty:** parts that add up to a rating, such as "base 2" and "+1 if the result is still a word".
 - **examples** and **never:** lines it must and must not change. The tests check these for every rule in every pack.
 
-A helper kit covers common cases, and any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**, the pack's dictionary of words, readings, tags and frequencies. They can also use the **corpus**: statistics from the subtitles being played.
+A helper kit covers common cases, and any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**, the language's dictionary of words, readings, tags, frequencies and variant spellings. They compare words through **measures** (see Measures), check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
-The default parser is the browser's own word segmenter (`Intl.Segmenter`). A pack for a language without spaces can supply its own. Clauses end at punctuation and line breaks; a pack can add other breaks, such as the spaces Chinese subtitles use as commas.
+The default parser is the browser's own word segmenter (`Intl.Segmenter`). A language without spaces can supply its own. Clauses end at punctuation and line breaks; a language can add other breaks, such as the spaces Chinese subtitles use as commas.
 
-The lexicon's sound search is hand-written, because no library compares words by pronunciation with costs that a pack defines.
+The lexicon's sound search is hand-written, because no library compares words by pronunciation with costs that a pack defines. **Later:** it becomes a sound measure with an index.
 
 ## Language packs
 
-A language pack teaches the engine which mistakes are realistic in one language. It supplies its kinds, rules, lexicon and parser, plus any difficulty adjustments shared by its rules. Packs plug in without changing the core.
+A language pack teaches the engine which mistakes are realistic in one language. It has three layers, each its own interface, so each can be replaced alone:
 
-**English pack.** This is the reference pack: short, commented, and the worked example in `docs/write-a-language-pack.md`. Its kinds and rules:
+1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
+2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
+3. **Game pack:** the choices. Kinds of typo, rules and ratings. It lists the measures it relies on (`needs`), so a missing one is reported when it loads.
+
+A small pack ships all three in one package. Dependencies run one way: game pack, then standards, then language, then the core.
+
+**English pack.** The reference pack, and the worked example in `docs/write-a-language-pack.md`. Its kinds and rules:
 
 - **Spelling:** a slip onto a neighbouring key, two letters swapped, a doubled letter, a dropped letter.
 - **Sound-alike:** a word swapped for one that sounds the same or close (their/there, its/it's, then/than).
 - **Dropped:** a short word left out (the, a, to, of).
 - **Added:** a short word typed twice.
 
-Ratings run from about 1.5 for a slip that leaves no word to about 4.5 for a sound-alike in a long, fast line. A slip that leaves a real word ("form" for "from") is rated much harder.
+Ratings run from about 1.5 to 5. A slip that leaves a real word ("form" for "from") is rated much harder, unless that word is much rarer.
 
-Its lexicon comes from SCOWL (through the `wordlist-english` package, about 74,000 words), whose size levels stand in for how common a word is. It loads only when a session is first built.
+Its dictionary comes from SCOWL (the `wordlist-english` package, about 80,000 words in every regional spelling), whose size levels stand in for how common a word is. Variant groups come from SCOWL's newer database; the CMU Pronouncing Dictionary, then silent spelling patterns (-our/-or), say whether each sounds the same. Unsure groups are kept apart. `npm run build:data` builds the data files, which load when a session is first built. It ships American and British spelling standards.
 
 **Later:** the Cantonese pack from the prototype, possibly in its own repository, which will be the real test of these interfaces.
+
+## Measures
+
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It works in two steps: it turns a text into its own form (phonemes, a sound code, a number), then compares two forms. Forms are worked out once and reused.
+
+Every measure is optional for a language. The core always supplies two:
+
+- **Spelling:** edit distance, where swapping two neighbouring characters counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and counts UTF-16 units, which miscounts rarer Chinese characters, and `damerau-levenshtein` gives up early on texts with more than four differences.
+- **Rarity:** how rare a text is, from 0 (the commonest word) to 1 (unknown), by its rank in the dictionary's frequencies. A longer text averages its words. Comparing two texts gives the gap in rarity.
+
+A language may replace either one, and add its own: sound, sight, typing, or anything else.
+
+A game pack asks for a measure by its id (`cmu-phonemes`) or by its role (`sound`). When the language has no such measure, spelling stands in and a warning is logged once, so the game still runs.
+
+**Later: indexes.** Looking words up in reverse ("words that sound like X and are about as rare") needs indexes. A measure may bring one, built ahead of time by the pack's build step and loaded with the dictionary. A search takes candidates from the first measure with an index and checks them with the rest.
+
+## Standards
+
+A standard is a subtitle house style, not a rule of the language. It decides which forms count as correct, so a change that only swaps one accepted form for another is never planted as a typo, and a fix in any accepted form counts. Nor is a change that corrects a rejected form ("colour" to "color" under American spelling).
+
+The language marks each group of variant spellings by speech:
+
+- **Written-only:** sounds the same, spelled differently. Color and colour, 帶 and 带, and 喇 and 啦 in general Cantonese.
+- **Spoken:** an accepted rewrite that sounds different. Toward and towards, learned and learnt, 嚟 and 來.
+
+Data states the class where it is known; a pack's build step works out the rest with a sound measure.
+
+With no standard chosen, written-only forms count as the same, and spoken ones as different words. A standard can:
+
+- **prefer** forms, so others in their group become mistakes ("colour" under American spelling);
+- **accept** spoken variants as the same (toward and towards);
+- **normalize** characters it treats as one, such as straight and curly apostrophes.
+
+**Choosing.** A track may suggest a standard. The setup screen lists the installed standards for the language, plus none, so the player's own subtitles work too. The choice is remembered.
+
+**Later:** checks that depend on context (CantoCaptions picks 喇 or 啦 by tone), a "style" kind of typo that plants non-standard forms, and not counting a fix of a line that already broke the standard as a false alarm.
 
 ## Player
 
@@ -131,7 +173,7 @@ Editing happens in the subtitle line itself. Space, the Stop button or tapping t
 
 The player finishes with Enter or ✓, or simply moves on: resuming, jumping to another line, skipping or ending with a changed line confirms it. Only then does the app judge the edit.
 
-- A change that touches the typo is a **catch**. One that restores the original line is also a **correct fix**.
+- A change that touches the typo is a **catch**. One that restores the original line, in any form the standard accepts, is also a **correct fix**.
 - Selecting the typo without typing anything also counts as a catch.
 - Changing a correct part of the line is a **wrong spot**, and changing a correct line is a **false alarm**.
 

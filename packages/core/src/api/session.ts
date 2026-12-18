@@ -3,7 +3,7 @@
  * screens, themes and saved logs can all share them.
  */
 import type { Range } from "../edits";
-import type { Edit } from "./language-pack";
+import type { Edit } from "./game-pack";
 
 /** Difficulty levels run from 1 (Mango, easiest) to 5 (Plum, hardest). */
 export type Level = 1 | 2 | 3 | 4 | 5;
@@ -35,6 +35,8 @@ export interface Session {
   seed: number;
   level: Level;
   pack: string;
+  /** The id of the standard the session was played by, or null for none. */
+  standard: string | null;
   clips: SessionClip[];
 }
 

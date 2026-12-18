@@ -2,26 +2,15 @@
  * The typo engine: runs a language pack's rules over a line, rates every edit they suggest,
  * and picks one at random, leaning toward the kinds and difficulty the player asked for.
  */
-import type { Edit, LanguagePack, Rule, RuleContext } from "./api/language-pack";
+import type { Edit, LineView, RawEdit, Rule, RuleContext } from "./api/game-pack";
 import { applyEdit, isValid, tighten } from "./edits";
-import { createLexicon, type Lexicon } from "./lexicon";
+import type { PackSetup } from "./load";
 import { buildCorpus, readLine } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
+import { originalWord, shownWord } from "./rulekit";
 import { rateEdit, runRule } from "./rules";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
-
-const lexicons = new WeakMap<LanguagePack, Promise<Lexicon>>();
-
-/** A pack's lexicon, loaded once and then shared. Packs without one get an empty lexicon. */
-export function loadLexicon(pack: LanguagePack): Promise<Lexicon> {
-  let found = lexicons.get(pack);
-  if (!found) {
-    found = pack.loadLexicon ? pack.loadLexicon() : Promise.resolve(createLexicon());
-    lexicons.set(pack, found);
-  }
-  return found;
-}
 
 /** Letters and digits per second. */
 export function readingSpeed(cue: Cue): number {
@@ -33,28 +22,25 @@ export function readingSpeed(cue: Cue): number {
 export type TrackContext = Omit<RuleContext, "rng">;
 
 /** Work shared by every rule, done once per track: its corpus and usual reading speed. */
-export function prepareTrack(
-  pack: LanguagePack,
-  lexicon: Lexicon,
-  cues: readonly Cue[],
-): TrackContext {
+export function prepareTrack(setup: PackSetup, cues: readonly Cue[]): TrackContext {
   const speeds = cues.map(readingSpeed).sort((a, b) => a - b);
+  const { pack, language, lexicon, measures, standard } = setup;
   return {
     pack,
+    language,
     lexicon,
+    measures,
+    standard,
     corpus: buildCorpus(cues),
     medianSpeed: speeds[Math.floor(speeds.length / 2)] || 1,
   };
 }
 
-/** Lines that flash by faster than usual for their track are harder: up to +1 difficulty. */
-function speedAdjustment(cue: Cue, ctx: TrackContext): number {
-  return clamp((readingSpeed(cue) / ctx.medianSpeed - 1) / 0.5, 0, 1);
-}
-
 /**
  * Every valid typo the pack's rules suggest for a line, rated and without duplicates. When
- * two rules make the same change, the earlier rule wins. Pass `rules` to try only some.
+ * two rules make the same change, the earlier rule wins. A change that leaves the line still
+ * correct under the standard, or that corrects a spelling the standard rejects, is not a
+ * typo, so it is left out. Pass `rules` to try only some.
  */
 export function candidates(
   cue: Cue,
@@ -63,9 +49,8 @@ export function candidates(
   { rules }: { rules?: readonly Rule[] } = {},
 ): Edit[] {
   const { pack } = ctx;
-  const line = readLine(cue, pack, ctx.lexicon);
+  const line = readLine(cue, ctx.language, ctx.lexicon);
   const runCtx: RuleContext = { ...ctx, rng };
-  const speed = speedAdjustment(cue, ctx);
   const seen = new Set<string>();
   const out: Edit[] = [];
   for (const rule of rules ?? pack.rules) {
@@ -75,8 +60,10 @@ export function candidates(
       const key = applyEdit(cue.text, edit);
       if (seen.has(key)) continue; // two routes to the same shown line
       seen.add(key);
+      if (ctx.standard.same(cue.text, key)) continue; // still correct: not a typo
+      if (correctsTheLine(edit, line, ctx)) continue; // a fix, not a typo
+      // Difficulty is the game pack's alone: its rules' parts plus its shared `adjust`.
       const parts = rateEdit(rule, pack, edit, line, runCtx);
-      if (speed) parts.push({ why: "fast line", amount: Math.round(speed * 100) / 100 });
       const total = parts.reduce((sum, p) => sum + p.amount, 0);
       out.push({
         ...edit,
@@ -86,6 +73,16 @@ export function candidates(
     }
   }
   return out;
+}
+
+/**
+ * True when an edit turns a word the standard rejects into its accepted spelling, which
+ * corrects the line instead of breaking it.
+ */
+function correctsTheLine(edit: RawEdit, line: LineView, ctx: TrackContext): boolean {
+  const was = originalWord(edit, line);
+  const now = shownWord(edit, line);
+  return !!was && !!now && ctx.standard.corrects(was, now);
 }
 
 /** How well a difficulty fits the target: 1 on target, falling off on either side. */

@@ -1,26 +1,86 @@
 /**
- * Defining language packs, and checking that a pack's rules do what their examples say.
+ * Defining the three layers of a language pack (language, standards and game pack) and the
+ * measures a language provides. Each `define` function checks its input and returns it
+ * unchanged, so mistakes are reported straight away, in plain words.
  */
-import type { LanguagePack, Rule } from "./api/language-pack";
-import { API_VERSION } from "./version";
+import type { GamePack, Rule } from "./api/game-pack";
+import type { Language } from "./api/language";
+import type { Measure } from "./api/measure";
+import type { Standard } from "./api/standard";
 import { DefinitionError, defineRule } from "./rules";
+import { API_VERSION } from "./version";
 
-/**
- * Check a language pack and return it unchanged. Problems are reported straight away, in
- * plain words.
- */
-export function definePack(pack: LanguagePack): LanguagePack {
-  const fail = (message: string): never => {
-    throw new DefinitionError(`Language pack "${pack?.id ?? "?"}": ${message}`);
+const failer =
+  (what: string, id: unknown) =>
+  (message: string): never => {
+    throw new DefinitionError(`${what} "${typeof id === "string" && id ? id : "?"}": ${message}`);
   };
-  if (pack.apiVersion !== API_VERSION)
-    fail(`was written for interface version ${pack.apiVersion}, but this app uses ${API_VERSION}.`);
-  if (typeof pack.id !== "string" || !pack.id) fail(`needs an "id", such as "english".`);
-  if (typeof pack.name !== "string" || !pack.name) fail(`needs a "name", such as "English".`);
-  if (typeof pack.language !== "string" || !pack.language)
-    fail(`needs a "language" code, such as "en".`);
+
+const checkVersion = (fail: (m: string) => never, version: unknown) => {
+  if (version !== API_VERSION)
+    fail(`was written for interface version ${version}, but this app uses ${API_VERSION}.`);
+};
+
+const isText = (x: unknown): x is string => typeof x === "string" && x.length > 0;
+
+/** Check a language and return it unchanged. */
+export function defineLanguage(language: Language): Language {
+  const fail = failer("Language", language?.id);
+  checkVersion(fail, language.apiVersion);
+  if (!isText(language.id)) fail(`needs an "id", such as "english".`);
+  if (!isText(language.name)) fail(`needs a "name", such as "English".`);
+  if (!isText(language.code)) fail(`needs a language "code", such as "en".`);
+  for (const key of ["segment", "loadLexicon", "loadMeasures"] as const)
+    if (language[key] != null && typeof language[key] !== "function")
+      fail(`"${key}" must be a function.`);
+  for (const key of ["clauseBreaks", "joiners"] as const)
+    if (language[key] != null && !(language[key] instanceof RegExp))
+      fail(`"${key}" must be a regular expression, such as /[\\p{P}\\n]/u.`);
+  return language;
+}
+
+/** Check a measure and return it unchanged. */
+export function defineMeasure<Form>(measure: Measure<Form>): Measure<Form> {
+  const fail = failer("Measure", measure?.id);
+  if (!isText(measure.id)) fail(`needs an "id", such as "cmu-phonemes".`);
+  if (!isText(measure.role)) fail(`needs a "role", such as "sound".`);
+  if (!isText(measure.about)) fail(`needs an "about" sentence that says what it measures.`);
+  if (typeof measure.encode !== "function") fail(`"encode" must be a function.`);
+  if (typeof measure.compare !== "function") fail(`"compare" must be a function.`);
+  return measure;
+}
+
+/** Check a standard and return it unchanged. */
+export function defineStandard(standard: Standard): Standard {
+  const fail = failer("Standard", standard?.id);
+  checkVersion(fail, standard.apiVersion);
+  if (!isText(standard.id)) fail(`needs an "id", such as "english-us".`);
+  if (!isText(standard.name)) fail(`needs a "name", such as "American spelling".`);
+  if (!isText(standard.language)) fail(`needs the "language" id it applies to, such as "english".`);
+  if (!isText(standard.about)) fail(`needs an "about" sentence for players choosing it.`);
+  if (standard.prefer != null && !Array.isArray(standard.prefer))
+    fail(`"prefer" must be a list of forms.`);
+  if (standard.accept != null && !standard.accept.every((g) => Array.isArray(g) && g.length > 1))
+    fail(`"accept" must be a list of groups, each with two or more forms.`);
+  for (const key of ["normalize", "load"] as const)
+    if (standard[key] != null && typeof standard[key] !== "function")
+      fail(`"${key}" must be a function.`);
+  return standard;
+}
+
+/** Check a game pack and return it unchanged. */
+export function defineGamePack(pack: GamePack): GamePack {
+  const fail = failer("Game pack", pack?.id);
+  checkVersion(fail, pack.apiVersion);
+  if (!isText(pack.id)) fail(`needs an "id", such as "english".`);
+  if (!isText(pack.name)) fail(`needs a "name", such as "English".`);
+  if (!pack.language || typeof pack.language !== "object")
+    fail(`needs a "language", made with defineLanguage.`);
+  defineLanguage(pack.language);
   if (!Array.isArray(pack.kinds) || !pack.kinds.length) fail(`needs at least one kind of typo.`);
   if (!Array.isArray(pack.rules) || !pack.rules.length) fail(`needs at least one rule.`);
+  if (pack.needs != null && !(Array.isArray(pack.needs) && pack.needs.every(isText)))
+    fail(`"needs" must be a list of measure ids or roles, such as ["sound"].`);
   const kinds = new Set(pack.kinds.map((k) => k.id));
   const ids = new Set<string>();
   for (const rule of pack.rules) {
@@ -33,6 +93,6 @@ export function definePack(pack: LanguagePack): LanguagePack {
   return pack;
 }
 
-/** Find a rule in a pack by its id. */
-export const ruleById = (pack: LanguagePack, id: string): Rule | undefined =>
+/** Find a rule in a game pack by its id. */
+export const ruleById = (pack: GamePack, id: string): Rule | undefined =>
   pack.rules.find((r) => r.id === id);

@@ -15,6 +15,7 @@ An open-source web app that trains people to read and correct subtitles quickly.
 - Plug-ins (`packages/pack-*`, `library-*`, `player-*`, `theme-*`) import only `@typo-hero/core`, never each other.
 - `apps/web/src/plugins.ts` is the one place plug-ins are put together.
 - Interfaces live in `packages/core/src/api/` and carry an `apiVersion`. Changing one is a breaking change: update the guides in `docs/` too.
+- **No hand-written workarounds in the core or the language layers.** Behavior should come from well-defined interfaces and the configuration and data they already offer (dictionaries, variant groups, measures, standards), not from special cases in code. Needing a manual override usually means an interface is missing a field: add the field, with a sensible default, instead.
 - `npm run boundaries` enforces these rules.
 
 ## How we write
@@ -26,7 +27,7 @@ An open-source web app that trains people to read and correct subtitles quickly.
 ## Scope
 
 - The core must work with any language and any set of subtitles and media.
-- Language-specific behavior lives in language packs. English is the reference pack.
+- Language-specific behavior lives in language packs, in three layers: language (facts and measures), standards (house styles) and game pack (rules). English is the reference pack.
 - The earlier prototype lives in the `rookes/snap-sub-trainer` repo, as a reference only.
 
 ## Commands
@@ -39,4 +40,4 @@ An open-source web app that trains people to read and correct subtitles quickly.
 - Browser tests (desktop and emulated Android): `npm run e2e`
 - Build and serve the production app: `npm run build`, then `npm run preview`
 - Preview typos: `npm run typos -- <file.srt> --pack english [--level 3] [--rule id] [--explain]`
-- Rebuild the English word list: `npm run build:words -w @typo-hero/pack-english`
+- Rebuild the English data (words, variant spellings, standards): `npm run build:data -w @typo-hero/pack-english`

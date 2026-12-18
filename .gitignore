@@ -12,3 +12,5 @@ shots/
 apps/web/src/paraglide/
 # Downloads and scratch files from the content tools.
 tools/.cache/
+# Downloads cached by package build scripts.
+packages/*/.cache/

@@ -6,27 +6,32 @@ import {
   candidates,
   checkRule,
   createLexicon,
+  createMeasures,
   createRandom,
-  definePack,
+  defineGamePack,
   defineRule,
   longestMatch,
   prepareTrack,
   R,
+  rarityMeasure,
   readLine,
-  type LanguagePack,
+  setupPack,
+  spellingMeasure,
+  type GamePack,
   type Rule,
   type RuleContext,
 } from "../src/index";
-import { generic } from "./fixtures/generic";
+import { anyLanguage, generic } from "./fixtures/generic";
 
-const ctxFor = (pack: LanguagePack, lexicon = createLexicon()) => prepareTrack(pack, lexicon, []);
+const ctxFor = (pack: GamePack, lexicon = createLexicon()) =>
+  prepareTrack(setupPack(pack, lexicon), []);
 
-const packWith = (rules: Rule[], kinds = ["k"]): LanguagePack =>
-  definePack({
+const packWith = (rules: Rule[], kinds = ["k"]): GamePack =>
+  defineGamePack({
     apiVersion: API_VERSION,
     id: "test",
     name: "Test",
-    language: "en",
+    language: { ...anyLanguage, code: "en" },
     kinds: kinds.map((id) => ({ id, label: id })),
     rules,
   });
@@ -74,7 +79,7 @@ describe("rules", () => {
     );
     expect(() => packWith([ok, ok])).toThrow(/two rules with the id "x"/);
     expect(() => packWith([{ ...ok, kind: "nope" }])).toThrow(/kind "nope"/);
-    expect(() => definePack({ ...generic, apiVersion: 2 as 1 })).toThrow(/interface version 2/);
+    expect(() => defineGamePack({ ...generic, apiVersion: 2 as 1 })).toThrow(/interface version 2/);
   });
 
   it("a rule whose examples are wrong is reported", () => {
@@ -94,7 +99,7 @@ describe("rules", () => {
   });
 
   it("each edit records its rule and the parts of its difficulty", () => {
-    const ctx = prepareTrack(generic, createLexicon(), [{ text: "hello there", start: 0, end: 1 }]);
+    const ctx = prepareTrack(setupPack(generic), [{ text: "hello there", start: 0, end: 1 }]);
     const all = candidates({ text: "hello there", start: 0, end: 3 }, ctx, createRandom(1));
     expect(new Set(all.map((e) => e.kind))).toEqual(
       new Set(["swap", "omit", "double", "transpose"]),
@@ -119,11 +124,17 @@ const lexicon = createLexicon({
   tags: { verb: "食屈走", particle: "啦喇" },
   readings: { 食: ["sik6"], 蝕: ["sik6"], 飯: ["faan6"] },
   freq: { 食: 468, 蝕: 30, 飯: 212 },
+  freqFromCharacters: true,
 });
-const zh = { segment: longestMatch(lexicon), language: "yue" };
+const zh = { segment: longestMatch(lexicon), code: "yue" };
 const view = (text: string) => readLine({ text, start: 0, end: 1 }, zh, lexicon);
-const en = (text: string) => readLine({ text, start: 0, end: 1 }, { language: "en" }, lexicon);
-const ctx = { lexicon, corpus: buildCorpus([]), rng: createRandom(1) } as unknown as RuleContext;
+const en = (text: string) => readLine({ text, start: 0, end: 1 }, { code: "en" }, lexicon);
+const ctx = {
+  lexicon,
+  corpus: buildCorpus([]),
+  rng: createRandom(1),
+  measures: createMeasures([], [rarityMeasure(lexicon, zh.segment), spellingMeasure]),
+} as unknown as RuleContext;
 const texts = (targets: { start: number; text: string }[]) =>
   targets.map((t) => `${t.start}:${t.text}`);
 
@@ -285,7 +296,7 @@ describe("parser and lexicon", () => {
   it("the default parser splits words with the built-in segmenter, in code points", () => {
     const line = readLine(
       { text: "𠮶個 ok, fine!", start: 0, end: 1 },
-      { language: "en" },
+      { code: "en" },
       createLexicon(),
     );
     expect(
@@ -297,16 +308,13 @@ describe("parser and lexicon", () => {
     const fine = line.tokens.find((t) => t.text === "fine")!;
     expect(fine.tags.has("clause-start") && fine.tags.has("clause-end")).toBe(true);
     expect(
-      readLine({ text: "It's fine", start: 0, end: 1 }, { language: "en" }, createLexicon())
-        .tokens[0]!.text,
+      readLine({ text: "It's fine", start: 0, end: 1 }, { code: "en" }, createLexicon()).tokens[0]!
+        .text,
     ).toBe("It's");
   });
 
   it("clauses break at punctuation, not at spaces, unless the pack says so", () => {
-    const tags = (
-      text: string,
-      pack = { language: "en" } as { language: string; clauseBreaks?: RegExp },
-    ) =>
+    const tags = (text: string, pack = { code: "en" } as { code: string; clauseBreaks?: RegExp }) =>
       readLine({ text, start: 0, end: 1 }, pack, createLexicon()).tokens.map(
         (t) =>
           `${t.text}:${t.tags.has("clause-start") ? "s" : ""}${t.tags.has("clause-end") ? "e" : ""}`,
@@ -324,10 +332,7 @@ describe("parser and lexicon", () => {
       "end:e",
     ]);
     expect(tags("It's 'fine'")).toEqual(["It's:se", "':", "fine:se", "':e"]);
-    expect(tags("好 走", { language: "yue", clauseBreaks: /[\s\p{P}]/u })).toEqual([
-      "好:se",
-      "走:se",
-    ]);
+    expect(tags("好 走", { code: "yue", clauseBreaks: /[\s\p{P}]/u })).toEqual(["好:se", "走:se"]);
   });
 
   it("longest-match splitting uses the lexicon and tags each word", () => {
@@ -348,7 +353,10 @@ describe("parser and lexicon", () => {
     expect(lexicon.freq("食")).toBe(468);
     expect(lexicon.freq("unknown")).toBe(0);
     expect(lexicon.sameSound("食")).toEqual(["蝕"]);
-    expect(createLexicon({ freq: new Map([["the", 99]]) }).freq("the")).toBe(99);
+    const english = createLexicon({ freq: new Map([["the", 99]]) });
+    expect(english.freq("the")).toBe(99);
+    // Without freqFromCharacters, an unknown word is not given its letters' counts.
+    expect(createLexicon({ freq: { t: 50, h: 50, e: 50 } }).freq("the")).toBe(0);
   });
 
   it("sound search finds close words, closest first", () => {

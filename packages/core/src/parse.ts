@@ -3,7 +3,8 @@
  * punctuation and other runs), each tagged from the pack's lexicon, and wrapped in a line
  * view with helpers that rules share. Also builds the corpus: statistics about the subtitles.
  */
-import type { Corpus, LanguagePack, LineView, Segmenter, Token } from "./api/language-pack";
+import type { Corpus, LineView, Token } from "./api/game-pack";
+import type { Language, Segmenter } from "./api/language";
 import type { Lexicon } from "./lexicon";
 import type { Cue } from "./subtitles";
 import { chars, isHan, isLetter, isSpace } from "./text";
@@ -12,7 +13,11 @@ type Piece = Pick<Token, "text" | "start" | "end">;
 
 /** By default, punctuation, symbols and line breaks end a clause; spaces do not. */
 export const CLAUSE_BREAKS = /[\p{P}\p{S}\n]/u;
-const JOINERS = /['’\-‐]/u;
+/** By default, apostrophes and hyphens between two letters join them into one word. */
+export const JOINERS = /['’\-‐]/u;
+
+/** Word segmenters are slow to create, so one is kept for each language. */
+const segmenters = new Map<string, Intl.Segmenter>();
 
 /**
  * The default way to split a line into words: the built-in word segmenter (Intl.Segmenter),
@@ -21,7 +26,13 @@ const JOINERS = /['’\-‐]/u;
 export function segmentWords(text: string, language?: string): Piece[] {
   const out: Piece[] = [];
   let at = 0;
-  for (const part of new Intl.Segmenter(language, { granularity: "word" }).segment(text)) {
+  let segmenter = segmenters.get(language ?? "");
+  if (!segmenter)
+    segmenters.set(
+      language ?? "",
+      (segmenter = new Intl.Segmenter(language, { granularity: "word" })),
+    );
+  for (const part of segmenter.segment(text)) {
     const size = chars(part.segment).length;
     if (!isSpace(part.segment)) out.push({ text: part.segment, start: at, end: at + size });
     at += size;
@@ -74,12 +85,12 @@ export function longestMatch(lexicon: Lexicon, longest = 4): Segmenter {
 /** Wrap a line for the rules: its characters, tagged tokens and shared helpers. */
 export function readLine(
   cue: Cue,
-  pack: Pick<LanguagePack, "segment" | "language" | "clauseBreaks">,
+  language: Pick<Language, "segment" | "code" | "clauseBreaks" | "joiners">,
   lexicon: Lexicon,
 ): LineView {
   const text = cue.text;
   const c = chars(text);
-  const segment = pack.segment ?? ((t: string) => segmentWords(t, pack.language));
+  const segment = language.segment ?? ((t: string) => segmentWords(t, language.code));
   const tokens: Token[] = segment(text).map((t) => ({
     text: t.text,
     start: t.start,
@@ -89,11 +100,12 @@ export function readLine(
   const tokenAt: (Token | null)[] = new Array(c.length).fill(null);
   for (const t of tokens) for (let i = t.start; i < t.end; i++) tokenAt[i] = t;
 
-  // A character breaks a clause if it matches the pack's pattern, unless it joins two
+  // A character breaks a clause if it matches the language's pattern, unless it joins two
   // letters, as the apostrophe in "it's" or the hyphen in "well-known" do.
-  const breaks = pack.clauseBreaks ?? CLAUSE_BREAKS;
+  const breaks = language.clauseBreaks ?? CLAUSE_BREAKS;
+  const joiners = language.joiners ?? JOINERS;
   const isBreak = (i: number) =>
-    breaks.test(c[i]!) && !(JOINERS.test(c[i]!) && isLetter(c[i - 1]) && isLetter(c[i + 1]));
+    breaks.test(c[i]!) && !(joiners.test(c[i]!) && isLetter(c[i - 1]) && isLetter(c[i + 1]));
   const isGap = (i: number) => c[i] !== "\n" && isSpace(c[i]) && !breaks.test(c[i]!);
   const clauseEndsAt = (i: number) => {
     while (i < c.length && isGap(i)) i++;

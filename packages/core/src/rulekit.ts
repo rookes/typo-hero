@@ -22,7 +22,7 @@ import type {
   RuleContext,
   Suggestion,
   Target,
-} from "./api/language-pack";
+} from "./api/game-pack";
 import { applyEdit } from "./edits";
 import { chars, isHan, isLetter } from "./text";
 
@@ -428,19 +428,47 @@ export const byFeature = (name: string, fn: (value: number, edit: RawEdit) => nu
     return value == null ? null : fn(value, edit);
   });
 
-/** The word containing an edit, as shown after the edit, or null if it touches no word. */
-export function shownWord(edit: RawEdit, line: LineView): string | null {
+/** The stretch of the original line an edit's word covers, or null if it touches no word. */
+function wordSpan(edit: RawEdit, line: LineView): { from: number; to: number } | null {
   const token = line.tokenAt(edit.start) ?? line.tokenAt(edit.start - 1);
   if (!token || token.tags.has("punctuation")) return null;
-  const from = Math.min(token.start, edit.start);
-  const to = Math.max(token.end, edit.end);
-  const piece = line.chars.slice(from, to).join("");
+  return { from: Math.min(token.start, edit.start), to: Math.max(token.end, edit.end) };
+}
+
+/** The word containing an edit, as it was before the edit, or null if it touches no word. */
+export function originalWord(edit: RawEdit, line: LineView): string | null {
+  const span = wordSpan(edit, line);
+  return span && line.chars.slice(span.from, span.to).join("");
+}
+
+/** The word containing an edit, as shown after the edit, or null if it touches no word. */
+export function shownWord(edit: RawEdit, line: LineView): string | null {
+  const span = wordSpan(edit, line);
+  if (!span) return null;
+  const piece = line.chars.slice(span.from, span.to).join("");
   return applyEdit(piece, {
-    start: edit.start - from,
-    end: edit.end - from,
+    start: edit.start - span.from,
+    end: edit.end - span.from,
     replacement: edit.replacement,
   });
 }
+
+/**
+ * An amount worked out from how far the edited word moved under a measure, from 0 (the
+ * same) to 1 (nothing alike). Name the measure by id or role, such as "sound" or "rarity".
+ * Without such a measure, edit distance stands in (see DESIGN.md, Measures).
+ */
+export const byMeasure = (
+  name: string,
+  fn: (distance: number, edit: RawEdit) => number | null,
+  why = `${name} distance`,
+): Part =>
+  part(why, (edit, line, ctx) => {
+    const was = originalWord(edit, line);
+    const now = shownWord(edit, line);
+    if (was == null || now == null) return null;
+    return fn(ctx.measures.distance(name, was, now), edit);
+  });
 
 /**
  * A typo that still leaves a real word is harder to notice (`yes`); one that leaves no word
@@ -455,13 +483,31 @@ export const ifShownIsWord =
     return known ? { why: "still a real word", amount: yes } : { why: "not a word", amount: no };
   };
 
-/** A rare replacement stands out: `amount` when its frequency is below `below`. */
+/**
+ * A rare replacement stands out: `amount` when the new text's rarity (from 0, the commonest,
+ * to 1, unknown) is at least `from`.
+ */
 export const ifRare =
-  (amount: number, below = 5): Part =>
-  (edit, line) =>
-    edit.replacement && line.lexicon.freq(edit.replacement) < below
+  (amount: number, from = 0.9): Part =>
+  (edit, _line, ctx) => {
+    if (!edit.replacement) return null;
+    const rarity = ctx.measures.encode("rarity", edit.replacement);
+    return typeof rarity === "number" && rarity >= from
       ? { why: "rare replacement", amount }
       : null;
+  };
+
+/**
+ * Lines that flash by faster than usual for their track are harder: up to `most` extra
+ * difficulty, for a line read at 1.5 times the track's usual speed or faster.
+ */
+export const fastLine = (most = 1): Part =>
+  part("fast line", (_edit, line, ctx) => {
+    const letters = line.chars.filter((ch) => isLetter(ch)).length;
+    const speed = letters / Math.max(0.5, line.cue.end - line.cue.start);
+    const amount = Math.min(1, Math.max(0, (speed / ctx.medianSpeed - 1) / 0.5)) * most;
+    return Math.round(amount * 100) / 100;
+  });
 
 /** Bigger changes are easier to see: `amount` for each character beyond the first. */
 export const perExtraChar = (amount: number): Part =>

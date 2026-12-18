@@ -6,12 +6,12 @@
 import type {
   DifficultyAmount,
   DifficultyPart,
-  LanguagePack,
+  GamePack,
   LineView,
   RawEdit,
   Rule,
   RuleContext,
-} from "./api/language-pack";
+} from "./api/game-pack";
 import { base } from "./rulekit";
 
 /** The fields a rule may have. */
@@ -106,7 +106,7 @@ export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[]
  */
 export function rateEdit(
   rule: Rule,
-  pack: Pick<LanguagePack, "adjust">,
+  pack: Pick<GamePack, "adjust">,
   edit: RawEdit,
   line: LineView,
   ctx: RuleContext,

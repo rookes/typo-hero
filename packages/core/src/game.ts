@@ -7,7 +7,7 @@
  */
 import { createGameEvents, type GameEvents } from "./api/events";
 import type { LogEntry, PlayLine, Session, SessionClip, Summary } from "./api/session";
-import { judgeEdit, type Range } from "./edits";
+import { judgeEdit, type Range, type SameLine } from "./edits";
 import { isRareFind, summarize } from "./stats";
 import { chars } from "./text";
 
@@ -48,6 +48,11 @@ export interface GameOptions {
   events?: GameEvents;
   /** A clock in milliseconds. Default: performance.now or Date.now. */
   now?: () => number;
+  /**
+   * Whether a typed line counts as the original. Pass the session's standard
+   * (`StandardView.same`) so a fix in any accepted form counts. Default: `checkFix`.
+   */
+  same?: SameLine;
 }
 
 export type Game = ReturnType<typeof createGame>;
@@ -235,6 +240,7 @@ export function createGame(session: Session, options: GameOptions = {}) {
       { original: line.original, shown: textOf(line), edit: line.outcome ? null : line.edit },
       edited,
       marked,
+      options.same,
     );
     if (verdict.result === "none") {
       events.emit("nothing-chosen", { line });

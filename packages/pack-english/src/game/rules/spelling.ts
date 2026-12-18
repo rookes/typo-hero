@@ -6,13 +6,25 @@
  * result is to spot, from 1 (obvious) to 5 (subtle).
  */
 import { defineRule, R, type Rule } from "@typo-hero/core";
-import { NEIGHBOURS } from "../data";
+import { NEIGHBOURS } from "../../language";
 
 /** Letters of the English alphabet, in either case. */
 const LETTER = (ch: string) => /^[a-z]$/i.test(ch);
 
 /** Slips that leave a real word ("form" for "from") are much harder to notice. */
 const stillAWord = R.ifShownIsWord(2, 0);
+
+/**
+ * Unless that word is much rarer than the one it replaced: "wold" for "world" stands out.
+ * Rarity comes from the core's rarity measure, from 0 (the commonest word) to 1 (unknown).
+ */
+const muchRarer = R.part("much rarer word", (edit, line, ctx) => {
+  const was = R.originalWord(edit, line);
+  const now = R.shownWord(edit, line);
+  if (!was || !now || !(line.lexicon.has(now) || line.lexicon.has(now.toLowerCase()))) return 0;
+  const rarity = (text: string) => (ctx.measures.encode("rarity", text) as number | null) ?? 1;
+  return rarity(now) - rarity(was) > 0.4 ? -0.5 : 0;
+});
 
 /**
  * Swapping two letters in the middle of a long word is hard to spot, because readers take in
@@ -38,7 +50,7 @@ export const keyboardSlip: Rule = defineRule({
     })),
   // Each letter has several neighbours, so each suggestion is made less likely.
   weight: 0.3,
-  difficulty: [R.base(1.5), stillAWord],
+  difficulty: [R.base(1.5), stillAWord, muchRarer],
   examples: { "the cat": ["tge cat", "thw cat"], Hello: ["Jello"] },
   never: ["I am", "No 42!"],
 });
@@ -57,7 +69,7 @@ export const swappedLetters: Rule = defineRule({
         .map((ch, k) => R.matchCase([t.text, t.after ?? ""][k]!, ch))
         .join(""),
     })),
-  difficulty: [R.base(2), stillAWord, insideLongWord],
+  difficulty: [R.base(2), stillAWord, muchRarer, insideLongWord],
   examples: { "from here": ["form here", "frmo here"], "The end": ["Teh end"] },
   never: ["I am an ox"],
 });
@@ -72,6 +84,7 @@ export const doubledLetter: Rule = defineRule({
   difficulty: [
     R.base(1.5),
     R.ifShownIsWord(1.5, 0),
+    muchRarer,
     // Tripling a letter that is already double ("alll") stands out.
     R.part("already double", (edit, line) =>
       line.chars[edit.start] === edit.replacement || line.chars[edit.start - 1] === edit.replacement
@@ -93,6 +106,7 @@ export const droppedLetter: Rule = defineRule({
   difficulty: [
     R.base(2),
     R.ifShownIsWord(1.5, 0),
+    muchRarer,
     insideLongWord,
     // Dropping one of a double letter ("ocured") is a classic misspelling, and easy to miss.
     R.part("one of a pair", (edit, line) =>

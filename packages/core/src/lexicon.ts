@@ -1,7 +1,7 @@
 /**
- * A lexicon is a language pack's dictionary: the words it knows, how each is pronounced, how
- * common each is, and tags such as "verb" or "particle". Rules use it to ask questions like
- * "is this a real word?" or "which words sound like this?".
+ * A lexicon is a language's dictionary: the words it knows, how each is pronounced, how
+ * common each is, tags such as "verb" or "particle", and groups of variant spellings. Rules
+ * use it to ask questions like "is this a real word?" or "which words sound like this?".
  *
  * The sound search is hand-written, because no library compares words by pronunciation with
  * costs that a language pack defines. See DESIGN.md, Rules.
@@ -16,12 +16,29 @@ export interface LexiconOptions {
   readings?: Readonly<Record<string, readonly string[]>>;
   /** How often each word or character is used: a higher number is more common. */
   freq?: Readonly<Record<string, number>> | ReadonlyMap<string, number>;
+  /**
+   * For a text missing from `freq`, use its rarest character's count instead. Suits languages
+   * such as Chinese, where an unlisted word made of common characters is still common.
+   */
+  freqFromCharacters?: boolean;
+  /** Groups of variant spellings, such as color and colour. */
+  variants?: Iterable<VariantGroup>;
   /** Words with each tag. A string lists single characters; an array lists words. */
   tags?: Readonly<Record<string, string | readonly string[]>>;
   /** How easily two syllables are confused, from 0 (the same) to 1 (nothing alike). */
   soundCost?: (a: string, b: string) => number;
   /** Groups words so sound searches stay fast. Needed with soundCost. */
   soundIndex?: SoundIndex;
+}
+
+/**
+ * Forms of one word that are all accepted spellings. `speech` says whether they sound the
+ * same ("same": color and colour) or are different ways of saying it ("different": learned
+ * and learnt). See DESIGN.md, Standards.
+ */
+export interface VariantGroup {
+  forms: readonly string[];
+  speech: "same" | "different";
 }
 
 /** Groups words by sound, so a search only looks at groups that could be close. */
@@ -51,10 +68,14 @@ export interface Lexicon {
   /** A character's readings, most common first. */
   readingsOf(ch: string): readonly string[];
   /**
-   * How common a text is. A word listed in `freq` uses its own count; otherwise the count of
-   * its rarest character is used, and 0 when nothing is known.
+   * How common a text is: its count in `freq`, or 0 when unknown. With `freqFromCharacters`,
+   * an unlisted text gets its rarest character's count.
    */
   freq(text: string): number;
+  /** Every listed word or character with its count. */
+  frequencies(): ReadonlyMap<string, number>;
+  /** The variant groups a form belongs to; none for most words. */
+  variantsOf(form: string): readonly VariantGroup[];
   /** Other characters whose main reading matches this one's. */
   sameSound(ch: string): string[];
   /**
@@ -97,6 +118,15 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     options.freq instanceof Map
       ? options.freq
       : new Map(Object.entries((options.freq as Record<string, number> | undefined) ?? {}));
+
+  const groupsByForm = new Map<string, VariantGroup[]>();
+  for (const group of options.variants ?? []) {
+    for (const form of group.forms) {
+      const list = groupsByForm.get(form);
+      if (list) list.push(group);
+      else groupsByForm.set(form, [group]);
+    }
+  }
 
   const tagsByTerm = new Map<string, Set<string>>();
   const termsByTag = new Map<string, Set<string>>();
@@ -233,10 +263,14 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     freq(text) {
       const own = counts.get(text);
       if (own !== undefined) return own;
+      if (!options.freqFromCharacters) return 0;
       const list = chars(text);
       if (list.length < 2) return 0;
       return Math.min(...list.map((c) => counts.get(c) ?? 0));
     },
+
+    frequencies: () => counts,
+    variantsOf: (form) => groupsByForm.get(form) ?? [],
 
     sameSound(ch) {
       if (!byMainReading) {

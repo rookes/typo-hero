@@ -1,11 +1,19 @@
 // A small pack for tests: simple typos that work in any language.
-import { API_VERSION, definePack, R } from "../../src/index";
+import { API_VERSION, defineGamePack, defineLanguage, R } from "../../src/index";
 
-export const generic = definePack({
+/** A language with no dictionary: only the built-in measures and word splitter. */
+export const anyLanguage = defineLanguage({
+  apiVersion: API_VERSION,
+  id: "any",
+  name: "Any language",
+  code: "und",
+});
+
+export const generic = defineGamePack({
   apiVersion: API_VERSION,
   id: "generic",
   name: "Generic",
-  language: "und",
+  language: anyLanguage,
   kinds: [
     { id: "swap", label: "Wrong letter" },
     { id: "omit", label: "Dropped letter" },
