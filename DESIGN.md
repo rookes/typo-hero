@@ -106,20 +106,21 @@ A language pack teaches the engine which mistakes are realistic in one language.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
 3. **Game pack:** the choices. Kinds of typo, rules and ratings. It lists the measures it relies on (`needs`), so a missing one is reported when it loads.
 
-A small pack ships all three in one package. Dependencies run one way: game pack, then standards, then language, then the core.
+One package may ship all three. Dependencies run one way: game pack, then standards, then language, then the core.
 
-**English pack.** The reference pack, and the worked example in `docs/write-a-language-pack.md`. Its kinds and rules:
+**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Its kinds and rules:
 
 - **Spelling:** a slip onto a neighbouring key, two letters swapped, a doubled letter, a dropped letter.
 - **Sound-alike:** a common word that sounds the same, from the sound measure (their/there), or one often confused, from a list (then/than).
 - **Dropped:** a short word left out (the, a, to, of).
 - **Added:** a short word typed twice.
+- **Capitals:** a word's own capital dropped (i, monday).
 
-Ratings run from about 1.5 to 5. A slip that leaves a real word ("form" for "from") is rated much harder, unless that word is much rarer.
+Ratings run from about 1.5 to 5; a slip that leaves a real word ("form" for "from") is harder, unless that word is much rarer.
 
-Its dictionary holds about 80,000 words in every regional spelling, from SCOWL (`wordlist-english`), whose size levels stand in for how common a word is. Contractions and possessives (I'm, dog's) and a sound measure come from the CMU Pronouncing Dictionary. Variant groups come from SCOWL's newer database, classed by the sound measure (see Standards). `npm run build:data` builds the data, which loads when a session is first built. It ships American and British spelling standards.
+Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for how common a word is. It keeps capitals (I, English), so "english" is not a word. A sound measure comes from the CMU Pronouncing Dictionary. Variant groups come from SCOWL's newer database, classed by the sound measure (see Standards). `npm run build:data` builds the data, which loads when a session is first built. It ships American and British spelling standards.
 
-**Later:** the Cantonese pack from the prototype, possibly in its own repository: the real test of these interfaces.
+**Later:** the prototype's Cantonese pack, perhaps in its own repository: the real test of these interfaces.
 
 ## Measures
 

@@ -25,10 +25,11 @@ export const repeatedWord: Rule = defineRule({
   about: "Types a short word twice, such as 'the the'.",
   where: R.tokens({ is: DOUBLED, ignoreCase: true }),
   // The copy of a sentence's first word is typed in lower case: "The the", not "The The".
+  // A word's own capital stays: "I I".
   change: (t, line, ctx) =>
     R.doubleWord()(t, line, ctx).map((s) => ({
       ...s,
-      replacement: t.text === "I" ? s.replacement : s.replacement.toLowerCase(),
+      replacement: R.ownCapital(t.text, line.lexicon) ? s.replacement : s.replacement.toLowerCase(),
     })),
   difficulty: [
     R.base(3),

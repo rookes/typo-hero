@@ -24,6 +24,7 @@ import type {
   Target,
 } from "./api/game-pack";
 import { applyEdit } from "./edits";
+import type { Lexicon } from "./lexicon";
 import { chars, isHan, isLetter } from "./text";
 
 // ---- Specs ----------------------------------------------------------------------------------
@@ -251,6 +252,16 @@ export const all =
 // ---- Change: what the rule does to a target ------------------------------------------------
 
 type ChangeFn = (t: Target, line: LineView, ctx: RuleContext) => Suggestion[];
+
+/**
+ * True when a word's capital is its own, not just the start of a sentence: the dictionary
+ * lists the word with its capitals more often than without ("I", "English", "John"; not
+ * "Will", which is commoner as "will").
+ */
+export function ownCapital(word: string, lexicon: Lexicon): boolean {
+  const lower = word.toLowerCase();
+  return word !== lower && lexicon.freq(word) > lexicon.freq(lower);
+}
 
 /** Give `word` the same capitalization as `model`: all capitals, a capital first letter, or neither. */
 export function matchCase(model: string, word: string): string {

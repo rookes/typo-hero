@@ -1,8 +1,8 @@
 /**
  * The English dictionary. Rules use it to ask "is this still a real word?", "how common is
  * it?" and "is this another accepted spelling?". The data comes from SCOWL (see
- * scripts/build-data.ts), with words like I'm and dog's from the CMU Pronouncing Dictionary,
- * and loads only when a session is first built.
+ * scripts/build-data.ts), with words written as they should be: "I" and "English" with a
+ * capital. It loads only when a session is first built.
  */
 import { createLexicon, type Lexicon, type VariantGroup } from "@typo-hero/core";
 
