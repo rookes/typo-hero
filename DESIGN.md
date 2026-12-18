@@ -60,9 +60,9 @@ A session is a run of clips picked at random from a track. Each clip starts and 
 
 **Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits, not numbers: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker shows each fruit, marks the easy and hard ends, and gives a one-line note on what to expect. The level's color tints the highlights in the game.
 
-**Settings.** The setup screen offers the level, the number of clips and the standard (see Standards). Under More, a seed makes a session repeatable, which tests and bug reports rely on.
+**Settings.** The setup screen offers what to play (a sample story, or the player's own subtitle file with optional audio or video), the level, the number of clips (3, 5 or 10) and the house style (see Standards). Under More options, a seed makes a session repeatable, which tests and bug reports rely on.
 
-**Speed:** building a 10-clip session must take under 2 seconds on a phone-class CPU. A browser test checks this. The builder is async, so it can move to a background worker if needed.
+**Speed:** building a 10-clip session must take under 2 seconds on a phone-class CPU. A browser test checks this on a CPU slowed four times. Asking the standard whether a change is really a typo costs the most, so the engine asks only about the edit it picks, and picks again if the answer is no. The builder is async, so it can move to a background worker if needed.
 
 ## Typo engine
 
@@ -71,9 +71,9 @@ The typo engine decides what mistakes to plant. Every typo is one **edit** to th
 For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
-2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is dropped (colour to color).
+2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is not a typo (colour to color).
 3. **Rates** each edit by adding up its difficulty parts. Difficulty belongs to the game pack alone: the language and standards only supply facts and measures, such as rarity, that its parts may use.
-4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level.
+4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. An edit the standard counts as the same line is set aside, and the pick is made again.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
 
@@ -167,7 +167,7 @@ The player shows each clip with its own subtitle layer instead of the browser's 
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
 
-**Clips.** A clip stops at its end and waits before the next one starts. The player can skip the rest of a clip at any time.
+**Clips.** A clip stops at its end and waits, showing a Next button, before the next one starts. The player can skip the rest of a clip at any time, or quit to the results.
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
@@ -183,7 +183,9 @@ The player finishes with Enter or ✓, or simply moves on: resuming, jumping to 
 - Selecting the typo without typing anything also counts as a catch.
 - Changing a correct part of the line is a **wrong spot**, and changing a correct line is a **false alarm**.
 
-Esc undoes the edits so far. Enter is ignored while an input method is still composing.
+After a catch, a false alarm or a typo found too late, play carries on by itself. After a wrong spot the line stays open for another try. Enter on an untouched line simply plays on.
+
+**Keys.** Space stops and plays (while not typing), Enter confirms, Esc undoes the edits so far and then plays on, and the up and down arrows move between lines. Enter is ignored while an input method is still composing. The line is a plain-text editable element, so every keyboard and input method works.
 
 **Later:** on-screen keyboards supplied by language packs.
 

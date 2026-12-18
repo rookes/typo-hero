@@ -46,13 +46,28 @@ export function candidates(
   cue: Cue,
   ctx: TrackContext,
   rng: Rng,
-  { rules }: { rules?: readonly Rule[] } = {},
+  options: { rules?: readonly Rule[] } = {},
 ): Edit[] {
+  const { line, edits } = suggestions(cue, ctx, rng, options);
+  return edits.filter((edit) => isTypo(edit, line, ctx));
+}
+
+/**
+ * Every change the rules suggest, rated and without duplicates, before the standard is
+ * asked whether each one is really a typo. That question costs the most, so planting a typo
+ * asks it only of the change it picks.
+ */
+function suggestions(
+  cue: Cue,
+  ctx: TrackContext,
+  rng: Rng,
+  { rules }: { rules?: readonly Rule[] },
+): { line: LineView; edits: Edit[] } {
   const { pack } = ctx;
   const line = readLine(cue, ctx.language, ctx.lexicon);
   const runCtx: RuleContext = { ...ctx, rng };
   const seen = new Set<string>();
-  const out: Edit[] = [];
+  const edits: Edit[] = [];
   for (const rule of rules ?? pack.rules) {
     for (const suggested of runRule(rule, line, runCtx)) {
       const raw = { ...suggested, replacement: restyle(suggested.replacement, line) };
@@ -61,20 +76,25 @@ export function candidates(
       const key = applyEdit(cue.text, edit);
       if (seen.has(key)) continue; // two routes to the same shown line
       seen.add(key);
-      if (ctx.standard.same(cue.text, key)) continue; // still correct: not a typo
-      if (correctsTheLine(edit, line, ctx)) continue; // a fix, not a typo
       // Difficulty is the game pack's alone: its rules' parts plus its shared `adjust`.
       const parts = rateEdit(rule, pack, edit, line, runCtx);
       const total = parts.reduce((sum, p) => sum + p.amount, 0);
-      out.push({
+      edits.push({
         ...edit,
         difficulty: Math.round(clamp(total, 1, 5) * 10) / 10,
         difficultyParts: parts,
       });
     }
   }
-  return out;
+  return { line, edits };
 }
+
+/**
+ * Whether a change makes a typo: the line no longer counts as the same under the standard,
+ * and the change does not correct a spelling the standard rejects.
+ */
+const isTypo = (edit: Edit, line: LineView, ctx: TrackContext): boolean =>
+  !ctx.standard.same(line.text, applyEdit(line.text, edit)) && !correctsTheLine(edit, line, ctx);
 
 /**
  * Write a replacement in the line's own style: a character with variants (such as a straight
@@ -137,9 +157,20 @@ export function pick(
   return group ? weightedPick(group, (c) => c.weight * fit(c.difficulty, target), rng) : null;
 }
 
-/** Plant one typo in a line, or return null if no rule applies. */
-export const plantTypo = (cue: Cue, ctx: TrackContext, options: PickOptions): Edit | null =>
-  pick(candidates(cue, ctx, options.rng), options);
+/**
+ * Plant one typo in a line, or return null if no rule applies. A picked change that turns out
+ * not to be a typo is set aside and the pick made again, which gives each real typo the same
+ * chance as picking among real typos only.
+ */
+export function plantTypo(cue: Cue, ctx: TrackContext, options: PickOptions): Edit | null {
+  const { line, edits } = suggestions(cue, ctx, options.rng, {});
+  let left = edits;
+  for (;;) {
+    const edit = pick(left, options);
+    if (!edit || isTypo(edit, line, ctx)) return edit;
+    left = left.filter((e) => e !== edit);
+  }
+}
 
 /**
  * Check a rule against its own `examples` and `never` lines. Returns a list of problems in

@@ -4,7 +4,8 @@ const port = 4173;
 
 /**
  * Browser tests run against the production build, so they test what players get.
- * Every test runs on a desktop browser and on an emulated Android phone.
+ * Every test runs on a desktop browser and on an emulated Android phone. The speed budget
+ * runs once, on its own.
  */
 export default defineConfig({
   testDir: "apps/web/e2e",
@@ -17,8 +18,15 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "android", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "speed.spec.ts" },
+    { name: "android", use: { ...devices["Pixel 7"] }, testIgnore: "speed.spec.ts" },
+    // The speed budget runs alone, once the others are done, so nothing competes for the CPU.
+    {
+      name: "speed",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: "speed.spec.ts",
+      dependencies: ["desktop", "android"],
+    },
   ],
   webServer: {
     command: `npm run build && npm run preview -w @typo-hero/web -- --port ${port} --strictPort`,
