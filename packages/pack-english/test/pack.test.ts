@@ -151,7 +151,7 @@ describe("the English pack", () => {
     const kinds = new Set(english.kinds.map((k) => k.id));
     for (const text of [
       "Well, I think they're right about it.",
-      "Go to the shop, then come home!",
+      "Go to the shop on Monday, then come home!",
     ]) {
       const all = candidates(cue(text), ctx, createRandom(2));
       expect(new Set(all.map((e) => e.kind))).toEqual(kinds);

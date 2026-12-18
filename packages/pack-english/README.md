@@ -1,6 +1,6 @@
 # English language pack
 
-This pack plants realistic English typos: spelling slips, sound-alikes such as "their" for "there", dropped words and repeated words. It is also the worked example in [docs/write-a-language-pack.md](../../docs/write-a-language-pack.md).
+This pack plants realistic English typos: spelling slips, sound-alikes such as "their" for "there", dropped words, repeated words and missing capitals. It is also the worked example in [docs/write-a-language-pack.md](../../docs/write-a-language-pack.md).
 
 ## Layers
 

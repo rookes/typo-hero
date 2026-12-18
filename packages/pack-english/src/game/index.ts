@@ -7,6 +7,7 @@
  */
 import { API_VERSION, defineGamePack, R } from "@typo-hero/core";
 import { englishLanguage } from "../language";
+import { capitalRules } from "./rules/capitals";
 import { soundAlikeRules } from "./rules/sound-alike";
 import { spellingRules } from "./rules/spelling";
 import { wordRules } from "./rules/words";
@@ -22,11 +23,12 @@ export const english = defineGamePack({
     { id: "sound-alike", label: "Sound-alikes" },
     { id: "dropped", label: "Dropped words" },
     { id: "added", label: "Repeated words" },
+    { id: "capitals", label: "Missing capitals" },
   ],
   // The measures the rules use: the language must have a sound measure.
   needs: ["sound"],
   // When two rules make the same change, the earlier one wins.
-  rules: [...soundAlikeRules, ...wordRules, ...spellingRules],
+  rules: [...soundAlikeRules, ...wordRules, ...capitalRules, ...spellingRules],
   // Difficulty parts shared by every rule: a typo is harder to find in a long line, or in
   // one that flashes by faster than usual.
   adjust: [R.part("long line", (_edit, line) => (line.spoken >= 45 ? 0.5 : 0)), R.fastLine()],
