@@ -1,0 +1,65 @@
+/**
+ * The player's choices, remembered on the device between visits. The stored settings carry
+ * a version number, so a later release can update old settings instead of losing them.
+ */
+import type { Level } from "@typo-hero/core";
+
+export const CLIP_CHOICES = [3, 5, 10] as const;
+
+export interface Settings {
+  version: 1;
+  level: Level;
+  clips: number;
+  /** The chosen standard for each language (by the language's id), or null for none. */
+  standards: Record<string, string | null>;
+}
+
+export const DEFAULTS: Settings = { version: 1, level: 1, clips: 5, standards: {} };
+
+const KEY = "typo-hero:settings";
+
+type Store = Pick<Storage, "getItem" | "setItem">;
+
+/** Local storage, or nothing where the browser refuses it (some private modes). */
+function deviceStore(): Store | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const isLevel = (x: unknown): x is Level => x === 1 || x === 2 || x === 3 || x === 4 || x === 5;
+
+/** Turn whatever was stored into current settings, keeping every value that still makes sense. */
+export function upgrade(stored: unknown): Settings {
+  if (!stored || typeof stored !== "object") return { ...DEFAULTS };
+  const old = stored as Partial<Record<keyof Settings, unknown>>;
+  const standards: Record<string, string | null> = {};
+  if (old.standards && typeof old.standards === "object")
+    for (const [language, id] of Object.entries(old.standards))
+      if (typeof id === "string" || id === null) standards[language] = id;
+  return {
+    version: 1,
+    level: isLevel(old.level) ? old.level : DEFAULTS.level,
+    clips: CLIP_CHOICES.includes(old.clips as never) ? (old.clips as number) : DEFAULTS.clips,
+    standards,
+  };
+}
+
+export function loadSettings(store: Store | null = deviceStore()): Settings {
+  try {
+    const text = store?.getItem(KEY);
+    return upgrade(text ? JSON.parse(text) : null);
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+export function saveSettings(settings: Settings, store: Store | null = deviceStore()) {
+  try {
+    store?.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    // Storage is full or refused: the settings simply are not remembered.
+  }
+}

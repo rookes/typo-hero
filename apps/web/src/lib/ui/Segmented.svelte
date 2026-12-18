@@ -40,7 +40,8 @@
     gap: 0.35rem;
     padding: 0.35rem;
     border: var(--th-border) solid var(--th-line);
-    border-radius: 999px;
+    /* Round ends on one row; a rounded box when the choices wrap onto more rows. */
+    border-radius: 28px;
     background: var(--th-surface);
   }
   .option {

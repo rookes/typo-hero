@@ -1,0 +1,309 @@
+/**
+ * Playing a session: the frame loop and the player's actions, joining the game, the media
+ * player and the subtitle line. The game decides what everything means; this only passes
+ * it the media's time on every frame, and each thing the player does.
+ *
+ * Plain TypeScript, outside Svelte, because it needs exact control of timing. The play
+ * screen draws what `state` reports and calls the actions.
+ */
+import { GRACE, type Mode, type PlayLine, type PlayerPlugin } from "@typo-hero/core";
+import { m } from "../../paraglide/messages.js";
+import type { Prepared } from "../prepare";
+import type { SubtitleLine } from "./line";
+
+/** How long a theme's feedback keeps the letters it drew on before the line is redrawn. */
+const FEEDBACK_MS = 450;
+
+export interface PlayState {
+  mode: Mode;
+  /** The current clip, counting from 0, and how many there are. */
+  clip: number;
+  clips: number;
+  /** Getting the clip's media ready. */
+  loading: boolean;
+  /** The browser would not start sound without a tap. */
+  needsTap: boolean;
+  /** The stopped line is open for editing. */
+  editing: boolean;
+  /** A problem that stops play, in plain words. */
+  error: string | null;
+}
+
+export interface PlayOptions {
+  prepared: Prepared;
+  players: PlayerPlugin<HTMLElement>[];
+  /** Where the player draws (video), in the stage's media area. */
+  mediaHost: HTMLElement;
+  line: SubtitleLine;
+  onState(state: PlayState): void;
+  /** The session is over; the results are ready. */
+  onDone(): void;
+}
+
+export type PlayController = ReturnType<typeof createPlay>;
+
+export function createPlay(options: PlayOptions) {
+  const { prepared, line, onState, onDone } = options;
+  const { game } = prepared;
+  const media = prepared.source.media;
+  const plugin = options.players.find((p) => p.canPlay(media));
+  if (!plugin) throw new Error(m.error_no_player());
+  const player = plugin.create(options.mediaHost);
+
+  let frame = 0;
+  let loading = false;
+  let needsTap = false;
+  let error: string | null = null;
+  let closed = false;
+  /** True while the media should be playing, so a stop the app did not ask for is noticed. */
+  let expectPlaying = false;
+  let showing: PlayLine | null = null;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+
+  const state = (): PlayState => ({
+    mode: game.mode,
+    clip: game.clipIndex,
+    clips: game.clips.length,
+    loading,
+    needsTap,
+    editing: line.editing,
+    error,
+  });
+  const changed = () => onState(state());
+
+  // ---- The frame loop ----------------------------------------------------------------------
+
+  function runLoop() {
+    cancelAnimationFrame(frame);
+    const step = () => {
+      tick();
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+
+  function tick() {
+    if (game.mode !== "playing" || loading) return;
+    let t = player.time();
+    if (expectPlaying && !player.playing()) {
+      // The media stopped by itself. At the end of the clip, play it out; otherwise (the
+      // device paused it, say) treat it as a stop.
+      if (t >= game.clip().end - 0.25) t = game.clip().end + GRACE + 0.3;
+      else return stop();
+    }
+    const now = game.tick(t);
+    if (now.ended) {
+      pause();
+      line.show("", true);
+      showing = null;
+      return changed();
+    }
+    if (now.line !== showing || (now.line && game.textOf(now.line) !== line.shown)) {
+      showing = now.line;
+      line.show(now.line ? game.textOf(now.line) : "");
+    }
+  }
+
+  function pause() {
+    expectPlaying = false;
+    player.pause();
+  }
+
+  async function playMedia(): Promise<boolean> {
+    try {
+      await player.play();
+      needsTap = false;
+      expectPlaying = true;
+      return true;
+    } catch {
+      needsTap = true;
+      changed();
+      return false;
+    }
+  }
+
+  // ---- Clips -------------------------------------------------------------------------------
+
+  async function loadClip() {
+    loading = true;
+    showing = null;
+    line.show("", true);
+    changed();
+    try {
+      await player.load(media, game.clip().start);
+    } catch (problem) {
+      error = problem instanceof Error ? problem.message : String(problem);
+      loading = false;
+      return changed();
+    }
+    if (closed) return;
+    loading = false;
+    await begin();
+  }
+
+  /** Start the loaded clip playing. */
+  async function begin() {
+    if (!(await playMedia()) || closed) return;
+    game.startClip();
+    runLoop();
+    changed();
+  }
+
+  function finished() {
+    cancelAnimationFrame(frame);
+    pause();
+    changed();
+    onDone();
+  }
+
+  // ---- Stopping and editing ----------------------------------------------------------------
+
+  const label = () => m.play_line_label();
+
+  /** Open the stopped line for editing, or just show it if it cannot be changed. */
+  function openStopped(select: number | null = null) {
+    const st = game.stop;
+    if (st?.line && !st.locked) line.edit(game.textOf(st.line), select, label());
+    else line.show(st?.line ? game.textOf(st.line) : "", true);
+  }
+
+  /** Stop play. `select` is a tapped letter of the line on screen, to select it. */
+  function stop(select: number | null = null) {
+    if (game.mode !== "playing") return;
+    pause();
+    game.stopAt(player.time(), select === null ? undefined : showing);
+    openStopped(select);
+    changed();
+  }
+
+  /** Play on. A change to the line that was not confirmed is judged first. */
+  async function resume() {
+    if (game.mode !== "stopped") return;
+    clearTimeout(retry);
+    const edited = line.editing ? line.finish() : null;
+    line.hold(FEEDBACK_MS);
+    game.resume(edited);
+    changed();
+    if (await playMedia()) changed();
+  }
+
+  /** Enter or ✓: judge the line. An untouched line just plays on. */
+  function confirm() {
+    if (game.mode !== "stopped") return;
+    const stopped = game.stop?.line ?? null;
+    const { text, marked } = line.read();
+    if (!line.editing || !stopped || (text === game.textOf(stopped) && !marked))
+      return void resume();
+    line.finish();
+    line.hold(FEEDBACK_MS);
+    const result = game.submit(text, marked);
+    if (result === "wrong-spot" || result === "nothing-chosen") {
+      // Stay on the line for another try, once the feedback has played.
+      retry = setTimeout(() => {
+        if (game.mode === "stopped" && game.stop?.line === stopped) openStopped();
+        changed();
+      }, FEEDBACK_MS);
+      changed();
+    } else void resume();
+  }
+
+  /** Esc: undo the edits, or play on if there were none. */
+  function escape() {
+    if (line.undo()) changed();
+    else void resume();
+  }
+
+  /** Space, the Stop button or a tap on the picture. */
+  function toggle() {
+    if (needsTap) return void tapToStart();
+    if (game.mode === "playing") stop();
+    else if (game.mode === "stopped") void resume();
+    else if (game.mode === "between") void next();
+  }
+
+  /** The browser wanted a tap before playing sound. */
+  function tapToStart() {
+    if (game.mode === "ready") void begin();
+    else if (game.mode === "stopped") void resume();
+    else void playMedia().then(changed);
+  }
+
+  /** Move to the previous (-1) or next (+1) line. */
+  async function jump(direction: -1 | 1) {
+    if (game.mode !== "playing" && game.mode !== "stopped") return;
+    const at = game.currentIndex(player.time());
+    const target = Number.isInteger(at)
+      ? at + direction
+      : direction < 0
+        ? Math.floor(at)
+        : Math.ceil(at);
+    if (target < 0 || target >= game.clip().lines.length) return;
+    const stopped = game.mode === "stopped";
+    clearTimeout(retry);
+    const edited = stopped && line.editing ? line.finish() : null;
+    const to = game.jumpTo(target, edited);
+    if (!to) return;
+    await player.seek(to.start + 0.01);
+    if (stopped) openStopped();
+    else showing = null;
+    changed();
+  }
+
+  /** Between clips: on to the next, or to the results after the last. */
+  async function next() {
+    if (game.mode !== "between") return;
+    if (game.nextClip()) await loadClip();
+    else finished();
+  }
+
+  /** Skip the rest of this clip. */
+  async function skip() {
+    if (game.mode !== "playing" && game.mode !== "stopped" && game.mode !== "between") return;
+    clearTimeout(retry);
+    const edited = line.editing ? line.finish() : null;
+    pause();
+    if (game.skipClip(edited)) await loadClip();
+    else finished();
+  }
+
+  /** End the session now and go to the results. */
+  function quit() {
+    clearTimeout(retry);
+    const edited = line.editing ? line.finish() : null;
+    game.finish(edited);
+    finished();
+  }
+
+  return {
+    game,
+    get state() {
+      return state();
+    },
+    /** Announce the session, then load and play the first clip. */
+    async start() {
+      game.events.emit("session-start", { session: game.session });
+      await loadClip();
+    },
+    toggle,
+    stop,
+    resume,
+    confirm,
+    escape,
+    tapToStart,
+    previousLine: () => jump(-1),
+    nextLine: () => jump(1),
+    next,
+    skip,
+    quit,
+    /** The line on screen now, if any. */
+    get showing() {
+      return showing;
+    },
+    destroy() {
+      closed = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(retry);
+      player.destroy();
+    },
+  };
+}

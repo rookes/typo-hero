@@ -16,6 +16,8 @@
     /** The spoken name of an icon-only button, also shown as its tooltip. */
     label?: string;
     children?: Snippet;
+    /** The button element, for moving the focus to it. */
+    element?: HTMLButtonElement;
   }
 
   let {
@@ -26,6 +28,7 @@
     children,
     class: className,
     type = "button",
+    element = $bindable(),
     ...rest
   }: Props = $props();
 
@@ -33,6 +36,7 @@
 </script>
 
 <button
+  bind:this={element}
   {type}
   class={["btn", variant, size, !children && "round", className]}
   aria-label={children ? undefined : label}
