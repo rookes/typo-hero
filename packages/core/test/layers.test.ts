@@ -64,6 +64,11 @@ describe("measures", () => {
     expect(rarity.encode("the qwxz")).toBe(0.5);
     expect(rarity.encode("…!")).toBeNull();
     expect(rarity.compare(0.2, 0.7)).toBeCloseTo(0.5);
+    // A capital may only start a sentence: "Red" (a rare name here) is as common as "red".
+    const named = createLexicon({ freq: { red: 50, Red: 1, the: 100 } });
+    expect(rarityMeasure(named, segment).encode("Red")).toBe(
+      rarityMeasure(named, segment).encode("red"),
+    );
   });
 
   it("a measure is found by id or role, and a missing one falls back with one warning", () => {

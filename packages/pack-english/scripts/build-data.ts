@@ -1,64 +1,97 @@
 /**
  * Builds the English pack's data files. Run it with `npm run build:data -w @typo-hero/pack-english`.
  *
- * - data/words.json: the dictionary, from SCOWL (the wordlist-english package). SCOWL sorts
- *   words into size levels: level 10 holds the commonest words, and higher levels hold rarer
- *   ones. The pack uses the level as a rough measure of how common a word is. Every regional
- *   spelling is included; levels above 60 are left out (mostly rare and technical words).
- *   Words with an apostrophe (I'm, don't, dog's) come from the CMU Pronouncing Dictionary.
- * - data/sounds.json: how each word sounds, from the CMU dictionary. The language's sound
- *   measure (src/language/sound.ts) reads it.
+ * - data/words.json: the dictionary, from SCOWL. SCOWL sorts words into size levels: level
+ *   10 holds the commonest words, and higher levels hold rarer ones. The pack uses the level
+ *   as a rough measure of how common a word is. It takes every regional spelling and every
+ *   kind of word: plain words with their possessives (dog's), words written with a capital
+ *   (I, English, Monday), names, contractions (I'm) and abbreviations (TV). Levels above 60
+ *   are left out (mostly rare and technical words).
+ * - data/sounds.json: how each word sounds, from the CMU Pronouncing Dictionary. The
+ *   language's sound measure (src/language/sound.ts) reads it.
  * - data/variants.json: groups of variant spellings, such as color and colour, from SCOWL's
  *   newer database. The sound measure says whether each group's forms sound the same
  *   ("same") or not ("different"). See DESIGN.md, Standards.
  * - data/standards.json: the forms American and British spelling prefer.
  *
- * SCOWL's newer data is downloaded once, from a fixed release, and checked against a known
- * checksum. Its own build step needs Python and SQLite, so this script reads its main data
+ * Both SCOWL downloads come from fixed releases, are checked against known checksums, and
+ * are kept in .cache/. Only their word lists are read; none of their code is run. The
+ * newer database's own build needs Python and SQLite, so this script reads its main data
  * file (scowl-pre.txt) directly; the small adjustments the full build makes are skipped.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { classifySpeech, speechOf } from "@typo-hero/core";
 import { dictionary as cmu } from "cmu-pronouncing-dictionary";
+import { extract } from "tar";
 import { createSoundMeasure, PHONEME_LETTERS, type SoundData } from "../src/language/sound";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const dataDir = join(here, "../data");
 
-// SCOWL's newer data: variant spellings, and how words are written (I'm, with a capital).
-const SCOWL_RELEASE = "rel-2026.02.25";
-const SCOWL_URL = `https://raw.githubusercontent.com/en-wl/wordlist/${SCOWL_RELEASE}/data/scowl-pre.txt`;
-const SCOWL_SHA256 = "c4f5cfaabce46bc6fe151c2aa29b121425aa045a14166ed6daaffe2cc872f0f3";
+const cacheDir = join(here, "../.cache");
 
-async function scowlText(): Promise<string> {
-  const cacheDir = join(here, "../.cache");
-  const file = join(cacheDir, `scowl-pre-${SCOWL_RELEASE}.txt`);
+/** A file from the web, downloaded once into .cache/ and checked against its checksum. */
+async function download(url: string, name: string, sha256: string): Promise<string> {
+  const file = join(cacheDir, name);
   if (!existsSync(file)) {
-    console.log(`Downloading ${SCOWL_URL}`);
-    const response = await fetch(SCOWL_URL);
+    console.log(`Downloading ${url}`);
+    const response = await fetch(url);
     if (!response.ok) throw new Error(`Download failed: ${response.status}`);
     mkdirSync(cacheDir, { recursive: true });
     writeFileSync(file, Buffer.from(await response.arrayBuffer()));
   }
-  const bytes = readFileSync(file);
-  const sum = createHash("sha256").update(bytes).digest("hex");
-  if (sum !== SCOWL_SHA256)
-    throw new Error(`${file} has checksum ${sum}, expected ${SCOWL_SHA256}. Delete it and retry.`);
-  return bytes.toString("utf8");
+  const sum = createHash("sha256").update(readFileSync(file)).digest("hex");
+  if (sum !== sha256)
+    throw new Error(`${file} has checksum ${sum}, expected ${sha256}. Delete it and retry.`);
+  return file;
 }
 
-const scowl = await scowlText();
+// SCOWL's word lists, with their size levels.
+const SCOWL_LISTS_RELEASE = "2020.12.07";
+const SCOWL_LISTS_URL = `https://downloads.sourceforge.net/project/wordlist/SCOWL/${SCOWL_LISTS_RELEASE}/scowl-${SCOWL_LISTS_RELEASE}.tar.gz`;
+const SCOWL_LISTS_SHA256 = "5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc";
+
+// SCOWL's newer database: groups of variant spellings.
+const SCOWL_RELEASE = "rel-2026.02.25";
+const SCOWL_URL = `https://raw.githubusercontent.com/en-wl/wordlist/${SCOWL_RELEASE}/data/scowl-pre.txt`;
+const SCOWL_SHA256 = "c4f5cfaabce46bc6fe151c2aa29b121425aa045a14166ed6daaffe2cc872f0f3";
+
+/** The word lists' folder, unpacked from SCOWL's release: only its lists and notices. */
+async function scowlLists(): Promise<string> {
+  const archive = await download(
+    SCOWL_LISTS_URL,
+    `scowl-${SCOWL_LISTS_RELEASE}.tar.gz`,
+    SCOWL_LISTS_SHA256,
+  );
+  const root = join(cacheDir, `scowl-${SCOWL_LISTS_RELEASE}`);
+  if (!existsSync(join(root, "Copyright")))
+    await extract({
+      file: archive,
+      cwd: cacheDir,
+      filter: (path) => /^scowl-[\d.]+\/(final\/[\w-]+\.\d+|Copyright)$/.test(path),
+    });
+  return root;
+}
+
+const scowl = readFileSync(
+  await download(SCOWL_URL, `scowl-pre-${SCOWL_RELEASE}.txt`, SCOWL_SHA256),
+  "utf8",
+);
+const lists = await scowlLists();
 
 // ---- 1. The dictionary ----------------------------------------------------------------
 
 const LEVELS = [10, 20, 35, 40, 50, 55, 60];
-const REGIONS = ["english", "american", "british", "canadian", "australian"];
+/** Every regional spelling, British with -ize (british_z) included. */
+const REGIONS = ["english", "american", "british", "british_z", "canadian", "australian"];
+/** Every kind of word SCOWL lists. */
+const KINDS = ["words", "upper", "proper-names", "contractions", "abbreviations"];
 
 /** Write a data file, and report its size as downloaded (raw and gzipped). */
 function writeData(name: string, data: unknown) {
@@ -69,42 +102,16 @@ function writeData(name: string, data: unknown) {
 }
 
 const levelOf = new Map<string, number>();
-for (const level of LEVELS) {
-  for (const region of REGIONS) {
-    const words: string[] = require(`wordlist-english/${region}-words-${level}.json`);
-    for (const word of words) if (!levelOf.has(word)) levelOf.set(word, level);
-  }
-}
-// Words with an apostrophe (I'm, don't, dog's) are missing from this list, but subtitles are
-// full of them. The CMU dictionary has them. Each joins at the level of the word it is built
-// on ("do" for don't, "can" for can't, "dog" for dog's) or its own size in SCOWL's newer
-// data (ain't), which uses the same scale, whichever is commoner. It is written as the newer data
-// writes it, where that differs only in capitals (I'm).
-const writtenAs = new Map<string, { forms: Set<string>; size: number }>();
-for (const [, size, form] of scowl.matchAll(/^(\d+)[^:\n]*: (\p{L}+'\p{L}+) </gmu)) {
-  const key = form!.toLowerCase();
-  const found = writtenAs.get(key) ?? { forms: new Set<string>(), size: Infinity };
-  found.forms.add(form!);
-  found.size = Math.min(found.size, Number(size));
-  writtenAs.set(key, found);
-}
-let withApostrophes = 0;
-for (const key of Object.keys(cmu)) {
-  // An apostrophe at either end cannot be told from a quote mark ('bout, dogs').
-  if (!key.includes("'") || key.includes("(") || /^'|'$/.test(key)) continue;
-  const scowlForm = writtenAs.get(key);
-  const stems = [key.replace(/n't$/, ""), key.slice(0, key.indexOf("'"))];
-  const fromStem = stems.map((stem) => levelOf.get(stem)).find((l) => l !== undefined);
-  const fromScowl = scowlForm && LEVELS.find((l) => l >= scowlForm.size);
-  const level = Math.min(fromStem ?? Infinity, fromScowl ?? Infinity);
-  if (level === Infinity) continue;
-  const forms = scowlForm?.forms;
-  const word = !forms || forms.has(key) || forms.size > 1 ? key : [...forms][0]!;
-  if (!levelOf.has(word)) {
-    levelOf.set(word, level);
-    withApostrophes++;
-  }
-}
+for (const level of LEVELS)
+  for (const kind of KINDS)
+    for (const region of REGIONS) {
+      const file = join(lists, "final", `${region}-${kind}.${level}`);
+      if (!existsSync(file)) continue;
+      // The lists are written in ISO-8859-1 (Latin-1).
+      for (const word of readFileSync(file, "latin1").split(/\s+/))
+        if (word && !levelOf.has(word)) levelOf.set(word, level);
+    }
+copyFileSync(join(lists, "Copyright"), join(dataDir, "SCOWL-LICENSE.txt"));
 
 const levels: Record<string, string> = {};
 for (const level of LEVELS)
@@ -113,14 +120,15 @@ for (const level of LEVELS)
     .map(([w]) => w)
     .join(" ");
 
-const wordlistVersion = JSON.parse(
-  readFileSync(require.resolve("wordlist-english/package.json"), "utf8"),
-).version;
 writeData("words.json", {
-  about: `English words from SCOWL (wordlist-english ${wordlistVersion}), levels ${LEVELS.join(", ")}, every regional spelling, with words that have an apostrophe from the CMU Pronouncing Dictionary. See SCOWL-LICENSE.txt and CMUDICT-LICENSE.txt. Built by scripts/build-data.ts.`,
+  about: `English words from SCOWL ${SCOWL_LISTS_RELEASE}, levels ${LEVELS.join(", ")}: every regional spelling, and every kind of word (${KINDS.join(", ")}). See SCOWL-LICENSE.txt. Built by scripts/build-data.ts.`,
   levels,
 });
-console.log(`words.json: ${levelOf.size} words, ${withApostrophes} of them with apostrophes.`);
+const capitals = [...levelOf.keys()].filter((w) => w !== w.toLowerCase()).length;
+const apostrophes = [...levelOf.keys()].filter((w) => w.includes("'")).length;
+console.log(
+  `words.json: ${levelOf.size} words, ${capitals} with capitals and ${apostrophes} with apostrophes.`,
+);
 
 // ---- 2. How the words sound --------------------------------------------------------------
 

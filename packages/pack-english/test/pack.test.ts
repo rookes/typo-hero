@@ -42,8 +42,17 @@ describe("the English pack", () => {
       expect(lex.has(word), word).toBe(true);
     expect(lex.has("teh")).toBe(false);
     expect(lex.freq("the")).toBeGreaterThan(lex.freq("aardvark"));
-    // A contraction is as common as the word it is built on.
-    expect(lex.freq("don't")).toBe(lex.freq("do"));
+  });
+
+  it("knows which words are written with a capital", () => {
+    const lex = ctx.lexicon;
+    for (const word of ["I", "English", "Monday", "John", "TV", "café"])
+      expect(lex.has(word), word).toBe(true);
+    for (const word of ["english", "monday"]) expect(lex.has(word), word).toBe(false);
+    // "I" is among the commonest words, and so is "Will" starting a sentence.
+    const rarity = (w: string) => ctx.measures.encode("rarity", w);
+    expect(rarity("I")).toBe(0);
+    expect(rarity("Will")).toBe(rarity("will"));
   });
 
   it("measures how alike words sound", () => {

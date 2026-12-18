@@ -63,7 +63,9 @@ export function rarityMeasure(lexicon: Lexicon, segment: Segmenter): Measure<num
     return sorted.length ? lo / sorted.length : 0;
   };
   const wordRarity = (word: string) => {
-    const count = lexicon.freq(word) || lexicon.freq(word.toLowerCase());
+    // A word with a capital may be a common word starting a sentence ("Will"), so the
+    // commoner of the two spellings counts.
+    const count = Math.max(lexicon.freq(word), lexicon.freq(word.toLowerCase()));
     return count ? rankOf(count) : 1;
   };
   return {

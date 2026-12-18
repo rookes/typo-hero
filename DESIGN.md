@@ -117,7 +117,7 @@ A small pack ships all three in one package. Dependencies run one way: game pack
 
 Ratings run from about 1.5 to 5. A slip that leaves a real word ("form" for "from") is rated much harder, unless that word is much rarer.
 
-Its dictionary holds about 80,000 words in every regional spelling, from SCOWL (`wordlist-english`), whose size levels stand in for how common a word is. Contractions and possessives (I'm, dog's) and a sound measure come from the CMU Pronouncing Dictionary. Variant groups come from SCOWL's newer database, classed by the sound measure (see Standards). `npm run build:data` builds the data, which loads when a session is first built. It ships American and British spelling standards.
+Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for how common a word is. It keeps capitals (I, English, names), so "english" is not a word. A sound measure comes from the CMU Pronouncing Dictionary. Variant groups come from SCOWL's newer database, classed by the sound measure (see Standards). `npm run build:data` builds the data, which loads when a session is first built. It ships American and British spelling standards.
 
 **Later:** the Cantonese pack from the prototype, possibly in its own repository: the real test of these interfaces.
 

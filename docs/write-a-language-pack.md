@@ -36,7 +36,7 @@ export const englishLanguage = defineLanguage({
 
 `loadLexicon` returns a lexicon made with `createLexicon`. It tells rules which words exist, how common they are, any tags (such as "verb"), and which spellings are variants of each other. It loads only when a session is first built, so a large dictionary does not slow the app's start.
 
-English loads about 80,000 words from SCOWL, using SCOWL's size levels as a rough measure of how common each word is. Words with an apostrophe, such as I'm and dog's, come from the CMU Pronouncing Dictionary. `npm run build:data -w @typo-hero/pack-english` rebuilds the data files.
+English loads about 127,000 words from SCOWL, using SCOWL's size levels as a rough measure of how common each word is. It includes possessives (dog's), contractions (I'm), abbreviations (TV) and words written with a capital (I, English, names). Lookups match the case written, so "english" is not a word; rules that ignore case look up the lowercase form too. Rarity takes the commoner of a word and its lowercase form, since a capital may only start a sentence. `npm run build:data -w @typo-hero/pack-english` rebuilds the data files.
 
 **Character variants.** Some characters are only different ways to write the same thing. English lists straight and curly apostrophes (`characterVariants: ["'’"]`), so "it’s" is found as "it's", rules match either, and a typo keeps the style the line already uses.
 
