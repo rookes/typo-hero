@@ -3,7 +3,7 @@ import {
   applyEdit,
   changedRange,
   checkFix,
-  describe,
+  changeOf,
   hitZone,
   isHit,
   isValid,
@@ -37,8 +37,16 @@ group("edits", () => {
     expect(isValid("abc", { start: 1, end: 2, replacement: "b" })).toBe(false);
     expect(isValid("abc", { start: 2, end: 5, replacement: "" })).toBe(false);
     expect(isValid("a", { start: 0, end: 1, replacement: "" })).toBe(false);
-    expect(describe("cat sat", { start: 4, end: 4, replacement: "x" })).toBe("+x before s");
-    expect(describe("their", { start: 0, end: 5, replacement: "there" })).toBe("their → there");
+    expect(changeOf("cat sat", { start: 4, end: 4, replacement: "x" })).toEqual({
+      was: "",
+      now: "x",
+      next: "s",
+    });
+    expect(changeOf("their", { start: 0, end: 5, replacement: "there" })).toEqual({
+      was: "their",
+      now: "there",
+      next: null,
+    });
   });
 
   it("tighten keeps only the characters that change", () => {

@@ -53,13 +53,24 @@ export const checkFix = (original: string, typed: string): boolean =>
 /** Whether a typed line counts as the original: `checkFix`, or a standard's own test. */
 export type SameLine = (original: string, typed: string) => boolean;
 
-/** A short "before → after" label, such as "their → there" or "+the before cat". */
-export function describe(text: string, edit: Change): string {
+/** What an edit changed, as data for the app to put into words. */
+export interface ChangeParts {
+  /** The original text that was replaced or dropped; empty when text was added. */
+  was: string;
+  /** The text put in its place; empty when text was dropped. */
+  now: string;
+  /** The character after the edit, or null at the end of the line. */
+  next: string | null;
+}
+
+/** The parts of an edit: "their" became "there", or "the" was added before "c". */
+export function changeOf(text: string, edit: Change): ChangeParts {
   const c = chars(text);
-  const was = c.slice(edit.start, edit.end).join("");
-  if (!was) return `+${edit.replacement} before ${c[edit.start] ?? "the end"}`;
-  if (!edit.replacement) return `−${was}`;
-  return `${was} → ${edit.replacement}`;
+  return {
+    was: c.slice(edit.start, edit.end).join(""),
+    now: edit.replacement,
+    next: c[edit.end] ?? null,
+  };
 }
 
 /** Basic checks every planted edit must pass: in range, and it changes something. */

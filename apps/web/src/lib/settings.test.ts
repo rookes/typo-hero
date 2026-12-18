@@ -29,6 +29,13 @@ describe("settings", () => {
   });
 
   it("keep what still makes sense from older or damaged settings", () => {
+    expect(upgrade({ level: 2, clips: 3, standards: {}, ownLanguage: "cantonese" })).toEqual({
+      version: 1,
+      level: 2,
+      clips: 3,
+      standards: {},
+      ownLanguage: "cantonese",
+    });
     expect(upgrade({ level: 3, clips: 7, standards: { english: 5, french: null } })).toEqual({
       version: 1,
       level: 3,

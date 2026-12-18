@@ -2,7 +2,7 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-Sections marked **Later** describe planned work. The first release is a skeleton: every layer works end to end in a simple form, so the interfaces can be proven before features are added. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. **Next** is the Cantonese pack, the real test of the language interfaces. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 ## Overview
 
@@ -50,7 +50,7 @@ A library is a set of tracks to play. The app ships with one sample library and 
 
 **Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the known text against the recording with stable-ts, groups the words into lines of at most 42 characters and 6 seconds, trims the spoken LibriVox introduction, and checks the timing by transcribing a sample of lines. The audio (mono MP3, 48 kbps, 7 MB for both) and subtitles are stored in the library package. While a story plays, the screen shows its title card with the subtitles over it.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer.
+**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer. When more than one language pack is installed, the player says which language the file is in, and the choice is remembered.
 
 **Later:** YouTube videos, remembering the player's files between visits, and pairing many files at once by name.
 
@@ -58,7 +58,7 @@ A library is a set of tracks to play. The app ships with one sample library and 
 
 A session is a run of clips picked at random from a track. Each clip starts and ends on line boundaries, and its length varies between the shortest and longest lengths allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold no typos, one, or several. Lines left alone are shown exactly as written.
 
-**Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits, not numbers: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker shows each fruit, marks the easy and hard ends, and gives a one-line note on what to expect. The level's color tints the highlights in the game.
+**Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits, not numbers: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker shows each fruit, marks the easy and hard ends, and gives a one-line note on what to expect, from the language pack (`levelNotes`) or a general one. The level's color tints the highlights in the game.
 
 **Settings.** The setup screen offers what to play (a sample story, or the player's own subtitle file with optional audio or video), the level, the number of clips (3, 5 or 10) and the house style (see Standards). Under More options, a seed makes a session repeatable, which tests and bug reports rely on.
 
@@ -120,7 +120,7 @@ Ratings run from about 1.5 to 5; a slip that leaves a real word ("form" for "fro
 
 Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for how common a word is. It keeps capitals (I, English), so "english" is not a word. A sound measure comes from the CMU Pronouncing Dictionary. Variant groups come from SCOWL's newer database, classed by the sound measure (see Standards). `npm run build:data` builds the data, which loads when a session is first built. It ships American and British spelling standards.
 
-**Later:** the prototype's Cantonese pack, perhaps in its own repository: the real test of these interfaces.
+**Next:** a Cantonese pack, built from the prototype's: the real test of these interfaces.
 
 ## Measures
 
@@ -160,7 +160,7 @@ With no standard chosen, written-only forms count as the same, and spoken ones a
 
 ## Player
 
-The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. The first release has two:
+The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. There are two:
 
 - **Media** plays audio and video from a URL, including the player's own files. It uses the browser's own media element without its controls, since the app draws them. A track's clips share one loaded file, so moving to the next clip only seeks.
 - **Timer** plays subtitles with no media. Its time is a clock that starts, stops and seeks like media.
@@ -233,7 +233,7 @@ Typo Hero should feel like a game, not a website. Each screen is uncluttered, wi
 
 The game must be fully playable on a phone, and every browser test also runs on an emulated Android phone.
 
-**Layout.** Screens are designed for a phone in portrait first. The media spans the width, progress sits above it, and a thumb-sized control bar (Previous line, Stop or Resume, Next line, Submit) sits below it. While editing, the subtitle stays visible above the keyboard.
+**Layout.** Screens are designed for a phone in portrait first. The media spans the width, progress sits above it, and a thumb-sized control bar (Previous line, Stop or Play, Next line, Confirm) sits below it. While editing, the subtitle stays visible above the keyboard.
 
 **Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys are hidden on devices without a keyboard.
 
@@ -251,7 +251,9 @@ Saving the audio is hand-written, because a media element asks for pieces of a f
 
 App text is kept apart from language packs. Language packs describe the subtitles' language; app text is the app's own buttons and messages.
 
-**App text.** Every message lives in a catalog (Paraglide), not in the code, so the app can be translated later without hunting for strings. The first release ships English only.
+**App text.** Every message lives in a catalog (Paraglide), not in the code, so the app can be translated later without hunting for strings. The core returns data, never sentences, so a typo's change ("their → there") is worded by the app. The first release ships English only.
+
+**Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 
 **Settings.** Choices such as the level and the number of clips are remembered on the device in local storage. The stored settings carry a version number, so a later release can update old settings instead of losing them.
 

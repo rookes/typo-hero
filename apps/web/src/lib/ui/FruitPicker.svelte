@@ -3,13 +3,19 @@
   with its color when chosen. It is a group of radio buttons, so arrow keys move the choice.
 -->
 <script lang="ts">
-  import type { Level } from "@typo-hero/core";
+  import type { GamePack, Level } from "@typo-hero/core";
   import { m } from "../../paraglide/messages.js";
   import { LEVELS, levelName, levelNote } from "../levels";
   import Fruit from "./Fruit.svelte";
 
-  let { value = $bindable(1 as Level), name = "level" }: { value?: Level; name?: string } =
-    $props();
+  interface Props {
+    value?: Level;
+    name?: string;
+    /** The pack whose notes describe each level; the app's general notes without one. */
+    pack?: GamePack | null;
+  }
+
+  let { value = $bindable(1 as Level), name = "level", pack = null }: Props = $props();
 </script>
 
 <fieldset class="picker">
@@ -33,7 +39,7 @@
   </div>
   <p class="note" aria-live="polite">
     <strong>{levelName(value)}</strong>
-    {levelNote(value)}
+    {levelNote(value, pack)}
   </p>
 </fieldset>
 

@@ -135,7 +135,7 @@
         {#each clip.lines as line (line.index)}
           {@const marked = markTypo(line)}
           <li class={["line", line.outcome]}>
-            <span class="text">
+            <span class="text" lang={pack.language.code}>
               {marked.before}{#if line.edit}<mark class:gap={marked.gap}>
                   {marked.gap ? "‸" : marked.typo}
                 </mark>{/if}{marked.after}
@@ -189,7 +189,7 @@
           <li class={typo.line.outcome}>
             <Fruit level={typo.level} size={24} />
             <span class="kind">{typo.kind}</span>
-            <code>{typo.change}</code>
+            <code lang={pack.language.code}>{typo.change}</code>
             {#if typo.line.fixed === false && typo.line.typed}
               <span class="typed">{m.results_typed({ text: typo.line.typed })}</span>
             {/if}

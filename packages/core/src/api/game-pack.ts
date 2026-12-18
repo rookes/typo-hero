@@ -173,4 +173,10 @@ export interface GamePack {
    * when a session is built, and the spelling measure stands in.
    */
   needs?: string[];
+  /**
+   * One short sentence per level, easiest first, on the typos it holds, such as "Clear
+   * slips, like swapped or doubled letters." The setup screen shows it under the level
+   * picker. Default: the app's general notes.
+   */
+  levelNotes?: readonly [string, string, string, string, string];
 }

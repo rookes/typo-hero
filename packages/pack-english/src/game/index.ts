@@ -25,6 +25,14 @@ export const english = defineGamePack({
     { id: "added", label: "Repeated words" },
     { id: "capitals", label: "Missing capitals" },
   ],
+  // What each level holds, for the setup screen.
+  levelNotes: [
+    "Clear slips, like swapped or doubled letters.",
+    "Slips in short, common words.",
+    "Slips that still look like words.",
+    "Sound-alikes and missing words.",
+    "Typos that read almost right.",
+  ],
   // The measures the rules use: the language must have a sound measure.
   needs: ["sound"],
   // When two rules make the same change, the earlier one wins.

@@ -79,6 +79,12 @@ export function packFor(language: string): GamePack | null {
   );
 }
 
+/** The pack for the player's own files: the one they chose (by language id), or the first. */
+export const ownPackFor = (
+  languageId: string | undefined,
+  list: readonly GamePack[] = packs,
+): GamePack | null => list.find((p) => p.language.id === languageId) ?? list[0] ?? null;
+
 /** The standards a pack can play by. */
 export const standardsFor = (pack: GamePack): Standard[] =>
   standards.filter((s) => s.language === pack.language.id);

@@ -7,7 +7,7 @@
  * --rule shows every suggestion one rule makes for each line; --explain shows how each
  * difficulty was worked out; --standard plays by a standard, such as english-us.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
   applyEdit,
@@ -22,10 +22,20 @@ import {
   type GamePack,
   type Standard,
 } from "@typo-hero/core";
-import english, { englishStandards } from "@typo-hero/pack-english";
 
-const PACKS: Record<string, GamePack> = { english };
-const STANDARDS: Standard[] = [...englishStandards];
+/**
+ * Every language pack in packages/, found by name (pack-*). Each exports its game pack as
+ * the default and its standards as `standards`, so a new pack needs no change here.
+ */
+const PACKS: Record<string, GamePack> = {};
+const STANDARDS: Standard[] = [];
+const packages = new URL("../packages/", import.meta.url);
+for (const folder of readdirSync(packages).filter((name) => name.startsWith("pack-"))) {
+  const { name } = JSON.parse(readFileSync(new URL(`${folder}/package.json`, packages), "utf8"));
+  const found = (await import(name)) as { default: GamePack; standards?: Standard[] };
+  PACKS[found.default.id] = found.default;
+  STANDARDS.push(...(found.standards ?? []));
+}
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,

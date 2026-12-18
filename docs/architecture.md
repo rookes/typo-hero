@@ -48,7 +48,7 @@ Every plug-in interface is in `packages/core/src/api/`, with comments on each fi
 
 1. Create a package in `packages/`, named for its kind, such as `pack-french`.
 2. Depend on `@typo-hero/core` only. A language pack keeps its three layers in `src/language`, `src/standards` and `src/game`; the boundary check keeps them depending one way.
-3. Export one plug-in made with the matching `define…` function.
+3. Export the plug-in, made with the matching `define…` function, as the package's default. A language pack also exports its standards as `standards`.
 4. Add tests next to it. For a language pack, the shared tests check every rule's `examples` and `never` lines.
 5. List it in `apps/web/src/plugins.ts`.
 

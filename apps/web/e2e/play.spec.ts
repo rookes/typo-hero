@@ -59,6 +59,8 @@ async function startOwnGame(page: Page, { clips = "3", seed = "7" } = {}) {
   await page.getByLabel("Seed").fill(seed);
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+  // The subtitle is marked with its language, so the browser picks fonts for its script.
+  await expect(subtitle(page)).toHaveAttribute("lang", "en");
 }
 
 /** Stop, then step forward line by line until a line with a typo is open. */

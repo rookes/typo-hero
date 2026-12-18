@@ -7,7 +7,7 @@ import {
   type SessionLine,
 } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import { exportLog, levelOf, markTypo, resultsOf } from "./results";
+import { changeText, exportLog, levelOf, markTypo, resultsOf } from "./results";
 
 const typo = (start: number, end: number, replacement: string, difficulty = 2): Edit => ({
   start,
@@ -104,6 +104,14 @@ describe("markTypo", () => {
 describe("levelOf", () => {
   it("rounds a difficulty to the nearest level, from 1 to 5", () => {
     expect([0.2, 1.4, 2.5, 4.6, 7].map(levelOf)).toEqual([1, 1, 3, 5, 5]);
+  });
+});
+
+describe("changeText", () => {
+  it("puts a typo's change into words", () => {
+    expect(changeText("cat", { start: 0, end: 1, replacement: "b" })).toBe("c → b");
+    expect(changeText("cat", { start: 1, end: 2, replacement: "" })).toBe("−a");
+    expect(changeText("cat", { start: 3, end: 3, replacement: "s" })).toBe("+s at the end");
   });
 });
 

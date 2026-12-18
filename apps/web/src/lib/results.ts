@@ -3,13 +3,15 @@
  * grouped by clip with each typo marked, and the full log for export.
  */
 import {
+  changeOf,
   chars,
-  describe,
+  type Change,
   type Game,
   type GamePack,
   type Level,
   type PlayLine,
 } from "@typo-hero/core";
+import { m } from "../paraglide/messages.js";
 
 /** A line split around its typo, as it should read. `gap` marks a typo that added text. */
 export interface MarkedLine {
@@ -30,6 +32,15 @@ export function markTypo(line: Pick<PlayLine, "original" | "edit">): MarkedLine 
     after: c.slice(end).join(""),
     gap: start === end,
   };
+}
+
+/** A typo's change in words, such as "their → there" or "+the before c". */
+export function changeText(original: string, edit: Change): string {
+  const { was, now, next } = changeOf(original, edit);
+  if (!was)
+    return next ? m.results_change_added({ now, next }) : m.results_change_added_end({ now });
+  if (!now) return m.results_change_dropped({ was });
+  return m.results_change({ was, now });
 }
 
 /** A typo's difficulty as the nearest level's fruit. */
@@ -62,7 +73,7 @@ export function resultsOf(game: Game, pack: GamePack) {
       line,
       kind: kindName(line.edit!.kind),
       level: levelOf(line.edit!.difficulty),
-      change: describe(line.original, line.edit!),
+      change: changeText(line.original, line.edit!),
     }));
   return { summary, clips, longest, typos };
 }

@@ -30,7 +30,7 @@ export const englishLanguage = defineLanguage({
 });
 ```
 
-`code` is a BCP 47 language code. Standards name the language by its `id`.
+`code` is a BCP 47 language code. The app sets it as the subtitles' `lang`, so the browser picks fonts and glyph shapes for the script; include the script and region where they matter, such as `yue-Hant-HK`. A library's language matches a pack by the code or its first part (`yue`). Standards name the language by its `id`.
 
 ### The dictionary
 
@@ -47,24 +47,20 @@ English loads about 127,000 words from SCOWL, using SCOWL's size levels as a rou
 
 English takes its groups from SCOWL, and the build asks its sound measure whether each sounds the same. Where the measure does not know a word, the core's `classifySpeech` learns from the groups it does know: colour and color sound the same, and so do many other pairs that differ by a "u", so a "u" like that is taken as silent. When nothing can tell, the forms are kept apart, which is the safe choice.
 
-### Languages without spaces
+### Languages written in characters
 
-Two optional fields handle languages written differently from English.
+A few optional fields, and some parts of the rule kit, are there for languages such as Cantonese.
 
-- `segment` splits a line into words. The default is the built-in word splitter for your language code, which knows many languages. For languages written without spaces, `longestMatch(lexicon)` matches the longest dictionary words.
-- `clauseBreaks` lists the characters that end a clause. The default is punctuation and line breaks. Chinese subtitles often use spaces as commas, so a Chinese language would add `\s`.
-- `sentenceBreaks` lists the characters that end a sentence. The default is `. ! ? …`, line breaks and the full-width `。！？`.
+- `segment` splits a line into words. The default is the built-in word splitter for the language code. For text without spaces, `longestMatch(lexicon)` takes the longest dictionary word at each character.
+- `clauseBreaks` lists the characters that end a clause; Chinese subtitles often use spaces as commas, so add `\s`. `sentenceBreaks` already includes the full-width `。！？`.
+- **Readings.** Give `createLexicon` each character's readings, commonest first, as syllables such as Jyutping `lou6`. The rule kit's `R.sameSound()` then offers common characters with the same sound, and `R.soundAlike()` words whose syllables sound close, with costs your pack sets.
+- **Variants.** List characters that only write the same thing another way, such as 着 and 著, in `characterVariants`, and written-only and spoken groups (喇 and 啦, 嚟 and 來) as variant spellings.
+
+Positions always count characters, never UTF-16 units, so rare characters such as 𠻹 are safe everywhere.
 
 ### Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It has two steps: `encode` turns a text into the measure's own form, such as its phonemes, and `compare` compares two forms.
-
-Every measure is optional. The core always supplies two:
-
-- **spelling** (`edit-distance`): how many characters must change.
-- **rarity**: how rare a text is, from 0 (the commonest word) to 1 (unknown), by its rank in the dictionary's frequencies.
-
-A language adds its own with `loadMeasures`, which runs once the dictionary has loaded. Make each with `defineMeasure`, and give it a role, such as `"sound"`, so game packs can ask for "any sound measure". A measure with the same role as a built-in one replaces it.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike): `encode` turns a text into the measure's own form, such as its phonemes, and `compare` compares two forms. The core always supplies **spelling** (edit distance) and **rarity** (by rank in the dictionary's frequencies). A language adds its own with `loadMeasures`, made with `defineMeasure`, each with a role such as `"sound"` or `"sight"` so game packs can ask for any measure of that kind. One with the same role as a built-in measure replaces it.
 
 English adds a sound measure (`cmu-phonemes`, in `src/language/sound.ts`). Its data groups words by pronunciation, from the CMU dictionary. Two words are as far apart as their closest pronunciations: "their" and "there" are 0 apart, "then" and "than" a third.
 
@@ -82,7 +78,9 @@ Long lists can load on demand through `load`. English has American and British s
 
 ## 3. The game pack
 
-The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules.
+The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules. `levelNotes` (optional) gives one sentence per level for the setup screen, such as "Clear slips, like swapped or doubled letters."; without it the app shows general notes.
+
+The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 
 ```ts
 export const english = defineGamePack({
@@ -165,4 +163,4 @@ Three checks keep a pack honest.
    npm run typos -- my-subtitles.srt --pack english --level 3 --explain
    ```
 
-3. **Playing it.** Add the pack to `apps/web/src/plugins.ts` and try a few sessions at each level.
+3. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each level. With two or more packs, the setup screen asks which language a player's own subtitle file is in.
