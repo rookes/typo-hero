@@ -23,6 +23,8 @@ export const english = defineGamePack({
     { id: "dropped", label: "Dropped words" },
     { id: "added", label: "Repeated words" },
   ],
+  // The measures the rules use: the language must have a sound measure.
+  needs: ["sound"],
   // When two rules make the same change, the earlier one wins.
   rules: [...soundAlikeRules, ...wordRules, ...spellingRules],
   // Difficulty parts shared by every rule: a typo is harder to find in a long line, or in

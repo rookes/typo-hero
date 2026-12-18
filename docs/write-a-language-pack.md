@@ -23,6 +23,10 @@ export const englishLanguage = defineLanguage({
   name: "English",
   code: "en",
   loadLexicon: loadEnglishLexicon,
+  async loadMeasures(lexicon) {
+    const { default: data } = await import("../../data/sounds.json");
+    return [createSoundMeasure(data as SoundData, lexicon.fold)];
+  },
 });
 ```
 
@@ -32,14 +36,16 @@ export const englishLanguage = defineLanguage({
 
 `loadLexicon` returns a lexicon made with `createLexicon`. It tells rules which words exist, how common they are, any tags (such as "verb"), and which spellings are variants of each other. It loads only when a session is first built, so a large dictionary does not slow the app's start.
 
-English loads about 80,000 words from SCOWL, using SCOWL's size levels as a rough measure of how common each word is. `npm run build:data -w @typo-hero/pack-english` rebuilds the data files.
+English loads about 80,000 words from SCOWL, using SCOWL's size levels as a rough measure of how common each word is. Words with an apostrophe, such as I'm and dog's, come from the CMU Pronouncing Dictionary. `npm run build:data -w @typo-hero/pack-english` rebuilds the data files.
+
+**Character variants.** Some characters are only different ways to write the same thing. English lists straight and curly apostrophes (`characterVariants: ["'’"]`), so "it’s" is found as "it's", rules match either, and a typo keeps the style the line already uses.
 
 **Variant spellings.** A variant group lists forms of one word that are all accepted, and says whether they sound the same:
 
 - `"same"`: written-only variants, such as color and colour. With no standard chosen, these count as one word, so the engine never plants one as a typo for the other.
 - `"different"`: accepted rewrites that sound different, such as learned and learnt. These count as different words unless a standard says otherwise.
 
-English takes its groups from SCOWL. The build asks the CMU Pronouncing Dictionary whether each group sounds the same, and falls back on a short list of spelling patterns that are never heard (colour/color, realise/realize). When neither can tell, it keeps the forms apart, which is the safe choice.
+English takes its groups from SCOWL, and the build asks its sound measure whether each sounds the same. Where the measure does not know a word, the core's `classifySpeech` learns from the groups it does know: colour and color sound the same, and so do many other pairs that differ by a "u", so a "u" like that is taken as silent. When nothing can tell, the forms are kept apart, which is the safe choice.
 
 ### Languages without spaces
 
@@ -47,6 +53,7 @@ Two optional fields handle languages written differently from English.
 
 - `segment` splits a line into words. The default is the built-in word splitter for your language code, which knows many languages. For languages written without spaces, `longestMatch(lexicon)` matches the longest dictionary words.
 - `clauseBreaks` lists the characters that end a clause. The default is punctuation and line breaks. Chinese subtitles often use spaces as commas, so a Chinese language would add `\s`.
+- `sentenceBreaks` lists the characters that end a sentence. The default is `. ! ? …`, line breaks and the full-width `。！？`.
 
 ### Measures
 
@@ -58,6 +65,10 @@ Every measure is optional. The core always supplies two:
 - **rarity**: how rare a text is, from 0 (the commonest word) to 1 (unknown), by its rank in the dictionary's frequencies.
 
 A language adds its own with `loadMeasures`, which runs once the dictionary has loaded. Make each with `defineMeasure`, and give it a role, such as `"sound"`, so game packs can ask for "any sound measure". A measure with the same role as a built-in one replaces it.
+
+English adds a sound measure (`cmu-phonemes`, in `src/language/sound.ts`). Its data groups words by pronunciation, from the CMU dictionary. Two words are as far apart as their closest pronunciations: "their" and "there" are 0 apart, "then" and "than" a third.
+
+**Looking words up in reverse.** `ctx.measures.similar("there", { sound: 0 })` finds the dictionary words within a distance under each measure named. To answer quickly, a measure may offer `near(form, maxDistance)`, which lists candidates. The core builds two common kinds: `exactIndex` finds equal forms, and `oneEditIndex` finds forms one change away. Without `near`, every word is checked.
 
 ## 2. Standards
 
@@ -118,7 +129,7 @@ Each field answers one question.
 - **difficulty:** how hard is the result to spot, from 1 (obvious) to 5 (subtle)?
 - **examples** and **never:** lines the rule must be able to change, and lines it must leave alone. The tests check these.
 
-`R` is the rule kit: small helpers for common cases. Any field can be your own function instead. The sound-alike rules in `src/game/rules/sound-alike.ts` wrap `R.swapWithin` in a few lines of their own, to keep curly apostrophes curly.
+`R` is the rule kit: small helpers for common cases. Any field can be your own function instead. Some helpers use the language's measures: the same-sound rule in `src/game/rules/sound-alike.ts` is `R.similarWords({ by: { sound: 0 }, maxRarity: 0.1 })`, which offers common words that sound the same. The pack lists no homophones; its choice is only which ones make fair typos.
 
 **What counts as a typo.** Subtitles record what was said, so any change to the words is a typo, even when the result is still good grammar: "I think he's right" is wrong if the speaker said "I think that he's right". The engine drops only changes that write the same speech another accepted way, as the language's variant groups and the chosen standard define it (colour to color, with no standard). Rules do not need to check grammar, though a game pack may use it to judge how plausible a typo is.
 

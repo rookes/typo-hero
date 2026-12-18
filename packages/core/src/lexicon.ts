@@ -23,6 +23,12 @@ export interface LexiconOptions {
   freqFromCharacters?: boolean;
   /** Groups of variant spellings, such as color and colour. */
   variants?: Iterable<VariantGroup>;
+  /**
+   * Characters that are only different ways to write the same thing, each group as one
+   * string, such as ["'’"] for straight and curly apostrophes, or ["帶带"]. Lookups treat
+   * them as one, and a typo keeps the style the line already uses.
+   */
+  characterVariants?: readonly string[];
   /** Words with each tag. A string lists single characters; an array lists words. */
   tags?: Readonly<Record<string, string | readonly string[]>>;
   /** How easily two syllables are confused, from 0 (the same) to 1 (nothing alike). */
@@ -76,6 +82,10 @@ export interface Lexicon {
   frequencies(): ReadonlyMap<string, number>;
   /** The variant groups a form belongs to; none for most words. */
   variantsOf(form: string): readonly VariantGroup[];
+  /** A text with each character variant written as the first of its group, for comparing. */
+  fold(text: string): string;
+  /** The group of character variants a character belongs to, or "" when none. */
+  characterVariantsOf(ch: string): string;
   /** Other characters whose main reading matches this one's. */
   sameSound(ch: string): string[];
   /**
@@ -107,20 +117,46 @@ interface CostRow {
 
 /** Build a lexicon. */
 export function createLexicon(options: LexiconOptions = {}): Lexicon {
+  // Character variants: every key is stored, and every lookup made, in folded form.
+  const groupOfChar = new Map<string, string>();
+  for (const group of options.characterVariants ?? [])
+    for (const ch of chars(group)) groupOfChar.set(ch, group);
+  // Only characters that are not the first of their group change, so most texts are
+  // returned as they are after one quick test.
+  const others = [...groupOfChar].filter(([ch, group]) => chars(group)[0] !== ch);
+  const firstOf = new Map(others.map(([ch, group]) => [ch, chars(group)[0]!]));
+  const anyOther = new RegExp(
+    `[${others.map(([ch]) => ch.replace(/[\\\]^-]/g, "\\$&")).join("")}]`,
+    "u",
+  );
+  const fold = others.length
+    ? (text: string) =>
+        anyOther.test(text)
+          ? chars(text)
+              .map((ch) => firstOf.get(ch) ?? ch)
+              .join("")
+          : text
+    : (text: string) => text;
+
   const words = new Map<string, string[][]>();
   for (const [term, readings] of options.words ?? [])
     words.set(
-      term,
+      fold(term),
       readings.map((r) => r.split(" ")),
     );
   const charReadings = options.readings ?? {};
-  const counts: ReadonlyMap<string, number> =
+  const given: Iterable<[string, number]> =
     options.freq instanceof Map
       ? options.freq
-      : new Map(Object.entries((options.freq as Record<string, number> | undefined) ?? {}));
+      : Object.entries((options.freq as Record<string, number> | undefined) ?? {});
+  const counts: ReadonlyMap<string, number> =
+    groupOfChar.size || !(options.freq instanceof Map)
+      ? new Map([...given].map(([term, n]) => [fold(term), n]))
+      : options.freq;
 
   const groupsByForm = new Map<string, VariantGroup[]>();
-  for (const group of options.variants ?? []) {
+  for (const raw of options.variants ?? []) {
+    const group = { ...raw, forms: raw.forms.map(fold) };
     for (const form of group.forms) {
       const list = groupsByForm.get(form);
       if (list) list.push(group);
@@ -130,7 +166,8 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
 
   const tagsByTerm = new Map<string, Set<string>>();
   const termsByTag = new Map<string, Set<string>>();
-  function addTag(term: string, tag: string) {
+  function addTag(raw: string, tag: string) {
+    const term = fold(raw);
     let tags = tagsByTerm.get(term);
     if (!tags) tagsByTerm.set(term, (tags = new Set()));
     tags.add(tag);
@@ -252,15 +289,19 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
   }
 
   return {
-    has: (term) => words.has(term),
+    has: (term) => words.has(fold(term)),
     words: () => words.entries(),
-    tagsOf: (term) => tagsByTerm.get(term) ?? NONE,
-    hasTag: (term, tag) => !!tagsByTerm.get(term)?.has(tag),
+    tagsOf: (term) => tagsByTerm.get(fold(term)) ?? NONE,
+    hasTag: (term, tag) => !!tagsByTerm.get(fold(term))?.has(tag),
     withTag: (tag) => termsByTag.get(tag) ?? NONE,
     addTag,
     readingsOf: (ch) => charReadings[ch] ?? [],
 
-    freq(text) {
+    fold,
+    characterVariantsOf: (ch) => groupOfChar.get(ch) ?? "",
+
+    freq(raw) {
+      const text = fold(raw);
       const own = counts.get(text);
       if (own !== undefined) return own;
       if (!options.freqFromCharacters) return 0;
@@ -270,7 +311,7 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     },
 
     frequencies: () => counts,
-    variantsOf: (form) => groupsByForm.get(form) ?? [],
+    variantsOf: (form) => groupsByForm.get(fold(form)) ?? [],
 
     sameSound(ch) {
       if (!byMainReading) {

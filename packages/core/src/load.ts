@@ -36,6 +36,11 @@ export interface LoadOptions {
 export const segmenterFor = (language: Pick<Language, "segment" | "code">): Segmenter =>
   language.segment ?? ((text) => segmentWords(text, language.code));
 
+/** Every word in a dictionary. */
+function* dictionaryWords(lexicon: Lexicon): Iterable<string> {
+  for (const [word] of lexicon.words()) yield word;
+}
+
 const languages = new WeakMap<Language, Promise<LoadedLanguage>>();
 
 /**
@@ -55,6 +60,7 @@ export function loadLanguage(
       const measures = createMeasures(own, [rarityMeasure(lexicon, segment), spellingMeasure], {
         warn,
         language: language.name,
+        words: () => dictionaryWords(lexicon),
       });
       return { language, lexicon, measures, segment };
     })();
@@ -122,7 +128,11 @@ export function setupPack(
   const measures = createMeasures(
     options.measures ?? [],
     [rarityMeasure(lexicon, segment), spellingMeasure],
-    { warn: options.warn ?? consoleWarn, language: pack.language.name },
+    {
+      warn: options.warn ?? consoleWarn,
+      language: pack.language.name,
+      words: () => dictionaryWords(lexicon),
+    },
   );
   const rules = { ...standard, ...options.rules };
   return {

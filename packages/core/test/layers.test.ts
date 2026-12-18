@@ -3,6 +3,7 @@ import {
   API_VERSION,
   applyEdit,
   candidates,
+  classifySpeech,
   createLexicon,
   createMeasures,
   createRandom,
@@ -11,14 +12,17 @@ import {
   defineMeasure,
   defineStandard,
   editDistance,
+  exactIndex,
   judgeEdit,
   loadPack,
+  oneEditIndex,
   prepareTrack,
   R,
   rarityMeasure,
   readLine,
   segmentWords,
   setupPack,
+  speechOf,
   spellingMeasure,
   standardView,
   type Measure,
@@ -244,5 +248,236 @@ describe("defining and loading the layers", () => {
     const part = R.byMeasure("rarity", (gap) => (gap > 0.5 ? -0.5 : 0));
     expect(part.why).toBe("rarity distance");
     expect(part(edit, line, ctx)).toBe(-0.5);
+  });
+});
+
+describe("character variants", () => {
+  const apostrophes = createLexicon({
+    words: [
+      ["it's", []],
+      ["its", []],
+      ["dog's", []],
+    ],
+    freq: { "it's": 50 },
+    variants: [{ forms: ["its", "it's"], speech: "same" }],
+    characterVariants: ["'’"],
+  });
+
+  it("lookups treat character variants as one character", () => {
+    expect(apostrophes.has("it’s")).toBe(true);
+    expect(apostrophes.freq("it’s")).toBe(50);
+    expect(apostrophes.fold("it’s dog’s")).toBe("it's dog's");
+    expect(apostrophes.characterVariantsOf("’")).toBe("'’");
+    expect(apostrophes.characterVariantsOf("a")).toBe("");
+    expect(apostrophes.variantsOf("it’s")).toHaveLength(1);
+  });
+
+  it("standards and the rule kit match across character variants", () => {
+    const view = standardView(null, {}, apostrophes, segment);
+    expect(view.same("It’s here", "It's here")).toBe(true);
+    const line = readLine({ text: "It’s the dog’s.", start: 0, end: 1 }, anyLanguage, apostrophes);
+    const ctx = { lexicon: apostrophes } as unknown as RuleContext;
+    expect(R.tokens({ is: ["it's"], ignoreCase: true })(line, ctx)).toHaveLength(1);
+    expect(R.text(["dog's"])(line, ctx).map((t) => t.text)).toEqual(["dog’s"]);
+  });
+
+  it("a typo is written in the line's own style", () => {
+    const pack = defineGamePack({
+      ...generic,
+      id: "apostrophes",
+      kinds: [{ id: "k", label: "k" }],
+      rules: [
+        {
+          id: "its",
+          kind: "k",
+          about: "Writes its as it's.",
+          where: R.tokens({ is: ["its"] }),
+          change: () => [{ replacement: "it's" }],
+        },
+      ],
+    });
+    const ctx = prepareTrack(setupPack(pack, apostrophes, { rules: { prefer: ["its"] } }), []);
+    const shown = (text: string) =>
+      candidates({ text, start: 0, end: 3 }, ctx, createRandom(1)).map((e) => applyEdit(text, e));
+    expect(shown("Wag its tail, dog’s friend.")).toEqual(["Wag it’s tail, dog’s friend."]);
+    expect(shown("Wag its tail.")).toEqual(["Wag it's tail."]);
+  });
+});
+
+describe("reverse lookups", () => {
+  const sequences: [string, string[]][] = [
+    ["cat", ["k", "a", "t"]],
+    ["cut", ["k", "u", "t"]],
+    ["at", ["a", "t"]],
+    ["cart", ["k", "a", "r", "t"]],
+    ["dog", ["d", "o", "g"]],
+  ];
+
+  it("an exact index finds equal forms", () => {
+    const near = exactIndex(sequences.concat([["kat", ["k", "a", "t"]]]), (f) => f.join(""));
+    expect([...near(["k", "a", "t"], 0)].sort()).toEqual(["cat", "kat"]);
+  });
+
+  it("a one-edit index finds every form one change away", () => {
+    const near = oneEditIndex(() => sequences);
+    // Same form, one replaced (cut), one dropped (at) and one added (cart); never dog.
+    expect([...near(["k", "a", "t"], 1)].sort()).toEqual(["at", "cart", "cat", "cut"]);
+  });
+
+  it("finds similar words by several measures, using the first that can look up", () => {
+    const sound: Measure<string[]> = {
+      id: "letters",
+      role: "sound",
+      about: "Letters as sounds.",
+      encode: (t) => sequences.find(([w]) => w === t)?.[1] ?? null,
+      compare: (a, b) => editDistance(a, b) / Math.max(a.length, b.length),
+      near: oneEditIndex(() => sequences),
+    };
+    const measures = createMeasures([sound], [rarityMeasure(lexicon, segment), spellingMeasure]);
+    // Closest first; "at" and "cut" tie, so they come in alphabetical order.
+    expect(measures.similar("cat", { sound: 0.34 }).map((s) => s.word)).toEqual([
+      "cart",
+      "at",
+      "cut",
+    ]);
+    expect(measures.similar("cat", { sound: 0.34 }, 1)[0]!.distances).toEqual({ sound: 0.25 });
+    // A word the sound measure does not know has no sound-alikes.
+    expect(measures.similar("cot", { sound: 0.34 })).toEqual([]);
+  });
+
+  it("without an index, every word is checked, with one warning", () => {
+    const warnings: string[] = [];
+    const measures = createMeasures([], [spellingMeasure], {
+      warn: (m) => warnings.push(m),
+      words: () => ["the", "then", "than", "zebra"],
+    });
+    expect(measures.similar("then", { spelling: 0.25 }).map((s) => s.word)).toEqual([
+      "than",
+      "the",
+    ]);
+    measures.similar("than", { spelling: 0.25 });
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("the rule kit swaps words for common ones that sound the same", () => {
+    const heard: Record<string, string> = {
+      there: "DHR",
+      their: "DHR",
+      "they're": "DHR",
+      Thayer: "DHR",
+      thur: "DHR",
+      "I'll": "L",
+      aisle: "L",
+      isle: "L",
+    };
+    const homophones = createLexicon({
+      words: Object.keys(heard).map((w) => [w, []] as const),
+      freq: {
+        there: 90,
+        their: 80,
+        "they're": 70,
+        Thayer: 60,
+        "I'll": 50,
+        aisle: 40,
+        isle: 30,
+        thur: 1,
+      },
+      characterVariants: ["'’"],
+    });
+    const sound: Measure<string> = {
+      id: "toy-sound",
+      role: "sound",
+      about: "A toy.",
+      encode: (t) => heard[homophones.fold(t)] ?? heard[homophones.fold(t).toLowerCase()] ?? null,
+      compare: (a, b) => (a === b ? 0 : 1),
+      near: exactIndex(Object.entries(heard)),
+    };
+    const ctx = {
+      measures: setupPack(generic, homophones, { measures: [sound] }).measures,
+    } as unknown as RuleContext;
+    const swap = R.similarWords({ by: { sound: 0 }, maxRarity: 0.8 });
+    const offered = (text: string) => {
+      const line = readLine({ text, start: 0, end: 1 }, anyLanguage, homophones);
+      return swap(R.target(line, 0, line.tokens[0]!.end), line, ctx).map((s) => s.replacement);
+    };
+    // No names for a lowercase word, nothing too rare (thur), and the line's own capital.
+    expect(offered("there")).toEqual(["their", "they're"]);
+    expect(offered("There")).toEqual(["Thayer", "Their", "They're"]);
+    // A capital the word always has is not passed on; a curly apostrophe matches too.
+    expect(offered("I’ll")).toEqual(["aisle", "isle"]);
+    // Inside a sentence, a capital belongs to the word, even after a comma.
+    const line = readLine({ text: "So, There", start: 0, end: 1 }, anyLanguage, homophones);
+    expect(line.sentenceStartsAt(4)).toBe(false);
+    const quoted = readLine({ text: "Go. 'There", start: 0, end: 1 }, anyLanguage, homophones);
+    expect(quoted.sentenceStartsAt(5)).toBe(true);
+    const inside = swap(R.target(line, 4, 9), line, ctx).map((s) => s.replacement);
+    expect(inside).toEqual(["Thayer", "their", "they're"]);
+  });
+
+  it("a sound measure says whether variant spellings sound the same", () => {
+    const sound: Measure<string> = {
+      id: "s",
+      role: "sound",
+      about: "A toy.",
+      encode: (t) => ({ color: "KLR", colour: "KLR", toward: "TRD", towards: "TRDZ" })[t] ?? null,
+      compare: (a, b) => (a === b ? 0 : 1),
+    };
+    expect(speechOf(["color", "colour"], sound)).toBe("same");
+    expect(speechOf(["toward", "towards"], sound)).toBe("different");
+    expect(speechOf(["toward", "toowards"], sound)).toBeNull();
+  });
+
+  it("learns silent spelling differences from the variants the sound measure knows", () => {
+    const known: Record<string, string> = {
+      color: "KLR",
+      colour: "KLR",
+      honor: "HNR",
+      honour: "HNR",
+      favor: "FVR",
+      favour: "FVR",
+      toward: "TRD",
+      towards: "TRDZ",
+      among: "MNG",
+      amongst: "MNGST",
+    };
+    const sound: Measure<string> = {
+      id: "s",
+      role: "sound",
+      about: "A toy.",
+      encode: (t) => known[t] ?? null,
+      compare: (a, b) => (a === b ? 0 : 1),
+    };
+    const groups = [
+      ["color", "colour"],
+      ["honor", "honour"],
+      ["favor", "favour"],
+      ["toward", "towards"],
+      ["harbor", "harbour"], // unknown, but "u" was silent three times out of three
+      ["afterward", "afterwards"], // unknown, and "s" was heard: left for the caller
+      ["vapor", "vapour"],
+    ];
+    expect(classifySpeech(groups, sound)).toEqual([
+      "same",
+      "same",
+      "same",
+      "different",
+      "same",
+      null,
+      "same",
+    ]);
+    // Needing more examples leaves the unknown groups unclassed.
+    expect(classifySpeech(groups, sound, { minSeen: 4 })[4]).toBeNull();
+    // One pair heard differently in five is within the default share of 80%.
+    const heard: Record<string, string> = {
+      ...known,
+      vapor: "VPR",
+      vapour: "VPR",
+      armor: "RMR",
+      armour: "RMRU",
+    };
+    const noisy: Measure<string> = { ...sound, encode: (t) => heard[t] ?? null };
+    const withArmor = [...groups, ["armor", "armour"]];
+    expect(classifySpeech(withArmor, noisy)[4]).toBe("same");
+    expect(classifySpeech(withArmor, noisy, { minShare: 0.9 })[4]).toBeNull();
   });
 });

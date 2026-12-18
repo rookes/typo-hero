@@ -38,10 +38,31 @@ describe("the English pack", () => {
 
   it("knows common words and contractions", () => {
     const lex = ctx.lexicon;
-    for (const word of ["the", "there", "running", "they're", "it’s"])
+    for (const word of ["the", "there", "running", "they're", "it’s", "I'm", "ain't", "dog's"])
       expect(lex.has(word), word).toBe(true);
     expect(lex.has("teh")).toBe(false);
     expect(lex.freq("the")).toBeGreaterThan(lex.freq("aardvark"));
+    // A contraction is as common as the word it is built on.
+    expect(lex.freq("don't")).toBe(lex.freq("do"));
+  });
+
+  it("measures how alike words sound", () => {
+    const { measures } = ctx;
+    expect(measures.get("sound").id).toBe("cmu-phonemes");
+    expect(measures.distance("sound", "there", "their")).toBe(0);
+    expect(measures.distance("sound", "They’re", "there")).toBe(0);
+    expect(measures.distance("sound", "then", "than")).toBeCloseTo(1 / 3);
+    expect(measures.distance("sound", "there", "cat")).toBe(1);
+    const sameAsWeek = measures.similar("week", { sound: 0 }).map((s) => s.word);
+    expect(sameAsWeek).toContain("weak");
+    const nearThen = measures.similar("then", { sound: 0.34 }).map((s) => s.word);
+    expect(nearThen).toEqual(expect.arrayContaining(["than", "den", "ten"]));
+  });
+
+  it("offers only common words that sound the same", () => {
+    expect(shown("It was a long week.", "same-sound")).toEqual(["It was a long weak."]);
+    expect(shown("I knew it.", "same-sound")).toContain("I new it.");
+    expect(shown("I knew it.", "same-sound")).not.toContain("I gnu it.");
   });
 
   it("rates a slip that leaves a real word as harder", () => {

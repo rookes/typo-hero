@@ -54,7 +54,8 @@ export function candidates(
   const seen = new Set<string>();
   const out: Edit[] = [];
   for (const rule of rules ?? pack.rules) {
-    for (const raw of runRule(rule, line, runCtx)) {
+    for (const suggested of runRule(rule, line, runCtx)) {
+      const raw = { ...suggested, replacement: restyle(suggested.replacement, line) };
       if (!isValid(cue.text, raw)) continue;
       const edit = tighten(cue.text, raw);
       const key = applyEdit(cue.text, edit);
@@ -71,6 +72,21 @@ export function candidates(
         difficultyParts: parts,
       });
     }
+  }
+  return out;
+}
+
+/**
+ * Write a replacement in the line's own style: a character with variants (such as a straight
+ * or curly apostrophe) becomes the variant the line already uses, if it uses one.
+ */
+function restyle(replacement: string, line: LineView): string {
+  if (!replacement) return replacement;
+  let out = "";
+  for (const ch of chars(replacement)) {
+    const group = line.lexicon.characterVariantsOf(ch);
+    const keep = !group || line.chars.includes(ch);
+    out += (!keep && line.chars.find((c) => group.includes(c))) || ch;
   }
   return out;
 }

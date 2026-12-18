@@ -48,6 +48,11 @@ export interface LineView {
   clauseEndsAt(i: number): boolean;
   /** True when a clause starts at position i: after a clause break or at the line's start. */
   clauseStartsAt(i: number): boolean;
+  /**
+   * True when a sentence starts at position i: at the line's start or after a sentence
+   * break, with only spaces and other punctuation, such as quote marks, between.
+   */
+  sentenceStartsAt(i: number): boolean;
   /** How many letters and digits the line holds. */
   spoken: number;
 }

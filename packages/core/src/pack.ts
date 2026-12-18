@@ -33,7 +33,7 @@ export function defineLanguage(language: Language): Language {
   for (const key of ["segment", "loadLexicon", "loadMeasures"] as const)
     if (language[key] != null && typeof language[key] !== "function")
       fail(`"${key}" must be a function.`);
-  for (const key of ["clauseBreaks", "joiners"] as const)
+  for (const key of ["clauseBreaks", "sentenceBreaks", "joiners"] as const)
     if (language[key] != null && !(language[key] instanceof RegExp))
       fail(`"${key}" must be a regular expression, such as /[\\p{P}\\n]/u.`);
   return language;
