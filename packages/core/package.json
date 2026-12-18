@@ -10,5 +10,10 @@
   },
   "scripts": {
     "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "media-captions": "^0.0.18",
+    "mitt": "^3.0.1",
+    "pure-rand": "^8.4.2"
   }
 }

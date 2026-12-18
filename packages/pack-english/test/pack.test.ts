@@ -1,0 +1,190 @@
+import {
+  applyEdit,
+  buildSession,
+  candidates,
+  checkRule,
+  createRandom,
+  judgeEdit,
+  loadPack,
+  missingNeeds,
+  prepareTrack,
+  type Cue,
+  type Standard,
+} from "@typo-hero/core";
+import { beforeAll, describe, expect, it } from "vitest";
+import english, { americanSpelling, britishSpelling, englishLanguage } from "../src/index";
+
+let ctx: ReturnType<typeof prepareTrack>;
+beforeAll(async () => {
+  ctx = prepareTrack(await loadPack(english), []);
+});
+
+/** Every line the pack could show for `text`, playing by a standard. */
+const shownUnder = async (standard: Standard | null, text: string) => {
+  const under = prepareTrack(await loadPack(english, { standard }), []);
+  return candidates(cue(text), under, createRandom(1)).map((e) => applyEdit(text, e));
+};
+
+const cue = (text: string): Cue => ({ text, start: 0, end: 4 });
+const shown = (text: string, rule?: string) =>
+  candidates(cue(text), ctx, createRandom(1), {
+    rules: rule ? english.rules.filter((r) => r.id === rule) : undefined,
+  }).map((e) => applyEdit(text, e));
+
+describe("the English pack", () => {
+  it("every rule does what its examples say", () => {
+    for (const rule of english.rules) expect(checkRule(rule, ctx), rule.id).toEqual([]);
+  });
+
+  it("knows common words and contractions", () => {
+    const lex = ctx.lexicon;
+    for (const word of ["the", "there", "running", "they're", "it’s", "I'm", "ain't", "dog's"])
+      expect(lex.has(word), word).toBe(true);
+    expect(lex.has("teh")).toBe(false);
+    expect(lex.freq("the")).toBeGreaterThan(lex.freq("aardvark"));
+  });
+
+  it("knows which words are written with a capital", () => {
+    const lex = ctx.lexicon;
+    for (const word of ["I", "English", "Monday", "John", "TV", "café"])
+      expect(lex.has(word), word).toBe(true);
+    for (const word of ["english", "monday"]) expect(lex.has(word), word).toBe(false);
+    // "I" is among the commonest words, and so is "Will" starting a sentence.
+    const rarity = (w: string) => ctx.measures.encode("rarity", w);
+    expect(rarity("I")).toBe(0);
+    expect(rarity("Will")).toBe(rarity("will"));
+  });
+
+  it("measures how alike words sound", () => {
+    const { measures } = ctx;
+    expect(measures.get("sound").id).toBe("cmu-phonemes");
+    expect(measures.distance("sound", "there", "their")).toBe(0);
+    expect(measures.distance("sound", "They’re", "there")).toBe(0);
+    expect(measures.distance("sound", "then", "than")).toBeCloseTo(1 / 3);
+    expect(measures.distance("sound", "there", "cat")).toBe(1);
+    const sameAsWeek = measures.similar("week", { sound: 0 }).map((s) => s.word);
+    expect(sameAsWeek).toContain("weak");
+    const nearThen = measures.similar("then", { sound: 0.34 }).map((s) => s.word);
+    expect(nearThen).toEqual(expect.arrayContaining(["than", "den", "ten"]));
+  });
+
+  it("offers only common words that sound the same", () => {
+    expect(shown("It was a long week.", "same-sound")).toEqual(["It was a long weak."]);
+    expect(shown("I knew it.", "same-sound")).toContain("I new it.");
+    expect(shown("I knew it.", "same-sound")).not.toContain("I gnu it.");
+  });
+
+  it("rates a slip that leaves a real word as harder", () => {
+    const all = candidates(cue("I came from home."), ctx, createRandom(1), {
+      rules: english.rules.filter((r) => r.id === "swapped-letters"),
+    });
+    const form = all.find((e) => applyEdit("I came from home.", e) === "I came form home.")!;
+    const frmo = all.find((e) => applyEdit("I came from home.", e) === "I came frmo home.")!;
+    expect(form.difficulty).toBeGreaterThan(frmo.difficulty);
+    expect(form.difficultyParts.map((p) => p.why)).toContain("still a real word");
+  });
+
+  it("rates a slip that leaves a much rarer word as easier", () => {
+    const all = candidates(cue("Around the world."), ctx, createRandom(1), {
+      rules: english.rules.filter((r) => r.id === "dropped-letter"),
+    });
+    const wold = all.find((e) => applyEdit("Around the world.", e) === "Around the wold.")!;
+    expect(wold.difficultyParts).toContainEqual({ why: "much rarer word", amount: -0.5 });
+  });
+
+  it("keeps the line's apostrophes and capitals", () => {
+    expect(shown("They’re here.", "same-sound")).toContain("Their here.");
+    expect(shown("Their dog’s bed.", "same-sound")).toContain("They’re dog’s bed.");
+    expect(shown("THEN WHAT?", "confused-words")).toContain("THAN WHAT?");
+  });
+
+  it("plants any change to what was said, even one that leaves correct English", () => {
+    // Subtitles record speech: "I think he's right" is a typo if the speaker said "that".
+    expect(shown("I think that he's right.", "dropped-word")).toContain("I think he's right.");
+    expect(shown("She knew that it was wrong.", "repeated-word")).toContain(
+      "She knew that that it was wrong.",
+    );
+  });
+
+  it("treats spellings that sound the same as one word, unless a standard says otherwise", async () => {
+    // With no standard, color and colour are both right, so neither is planted as a typo.
+    expect(await shownUnder(null, "The colour red.")).not.toContain("The color red.");
+    expect(await shownUnder(britishSpelling, "The colour red.")).toContain("The color red.");
+    expect(await shownUnder(null, "We traveled far.")).not.toContain("We travelled far.");
+    expect(await shownUnder(americanSpelling, "We traveled far.")).toContain("We travelled far.");
+    // Under American spelling, "colour" is already wrong: changing it to "color" fixes the
+    // line, so it is not planted as a typo.
+    expect(await shownUnder(americanSpelling, "The colour red.")).not.toContain("The color red.");
+    // Toward and towards sound different, so dropping the s is a typo by default.
+    expect(await shownUnder(null, "We walked towards the car.")).toContain(
+      "We walked toward the car.",
+    );
+    // Straight and curly apostrophes write the same contraction, so swapping them is no typo.
+    expect(await shownUnder(null, "It's here.")).not.toContain("It’s here.");
+  });
+
+  it("accepts a fix in any spelling the standard allows", async () => {
+    const typo = {
+      original: "The colour red.",
+      shown: "The colpur red.",
+      edit: { start: 7, end: 8, replacement: "p" },
+    };
+    const none = (await loadPack(english)).standard;
+    const us = (await loadPack(english, { standard: americanSpelling })).standard;
+    expect(judgeEdit(typo, "The color red.", null, none.same).fixed).toBe(true);
+    expect(judgeEdit(typo, "The color red.", null, us.same).fixed).toBe(false);
+    expect(us.rejects("colour") && !us.rejects("color")).toBe(true);
+  });
+
+  it("has every measure it needs, and its standards name its language", async () => {
+    expect(missingNeeds(english, (await loadPack(english)).measures)).toEqual([]);
+    for (const s of [americanSpelling, britishSpelling])
+      expect(s.language).toBe(englishLanguage.id);
+  });
+
+  it("does not drop the first word of a sentence", () => {
+    expect(shown("The cat sat. The end.", "dropped-word")).toEqual([]);
+    expect(shown("Go to it.", "dropped-word")).toEqual(["Go it.", "Go to."]);
+  });
+
+  it("gives every typo a rating from 1 to 5 and a kind the pack lists", () => {
+    const kinds = new Set(english.kinds.map((k) => k.id));
+    for (const text of [
+      "Well, I think they're right about it.",
+      "Go to the shop on Monday, then come home!",
+    ]) {
+      const all = candidates(cue(text), ctx, createRandom(2));
+      expect(new Set(all.map((e) => e.kind))).toEqual(kinds);
+      for (const e of all) {
+        expect(e.difficulty).toBeGreaterThanOrEqual(1);
+        expect(e.difficulty).toBeLessThanOrEqual(5);
+        expect(kinds.has(e.kind)).toBe(true);
+      }
+    }
+  });
+
+  it("builds a session quickly", async () => {
+    const lines = [
+      "Where are you going?",
+      "I told you, I'm going to the shop.",
+      "Then I'll come with you.",
+      "It's too late for that now.",
+      "Their car was parked over there.",
+    ];
+    const cues = Array.from({ length: 300 }, (_, i) => ({
+      start: i * 3,
+      end: i * 3 + 2.5,
+      text: lines[i % lines.length]!,
+    }));
+    const started = Date.now();
+    const session = await buildSession([{ id: "t", cues }], english, {
+      level: 3,
+      clips: 10,
+      typoRate: 0.5,
+      seed: 4,
+    });
+    expect(Date.now() - started).toBeLessThan(2000);
+    const planted = session.clips.flatMap((c) => c.lines.filter((l) => l.edit));
+    expect(planted.length).toBeGreaterThan(10);
+  });
+});

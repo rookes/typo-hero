@@ -1,0 +1,577 @@
+/**
+ * The rule kit: small building blocks for writing typo rules, usually imported as `R`.
+ * Every helper returns a plain function, so a rule can mix helpers with its own code.
+ *
+ * Character tests ("specs") describe which characters a helper should accept:
+ *
+ * - `"abc"` or `["a", "b"]`: any of these characters
+ * - `{ tag: "verb" }`: characters the lexicon tags as verbs
+ * - `{ in: ctx => "…" }`: a list worked out from the context once
+ * - `{ han: true }`: Chinese characters; `{ letter: true }`: letters and digits
+ * - `{ not: spec }`: anything the inner spec rejects
+ * - `(ch, i, line) => boolean`: your own test
+ *
+ * Object specs can combine keys; every key must pass. Where there is no character (before
+ * the start or after the end of the line), every spec fails.
+ */
+import type {
+  DifficultyAmount,
+  DifficultyPart,
+  LineView,
+  RawEdit,
+  RuleContext,
+  Suggestion,
+  Target,
+} from "./api/game-pack";
+import { applyEdit } from "./edits";
+import type { Lexicon } from "./lexicon";
+import { chars, isHan, isLetter } from "./text";
+
+// ---- Specs ----------------------------------------------------------------------------------
+
+type List = string | readonly string[];
+
+export type CharSpec =
+  | null
+  | undefined
+  | List
+  | ((ch: string, i: number, line: LineView) => boolean)
+  | {
+      in?: List | ((ctx: RuleContext) => List);
+      tag?: string;
+      han?: boolean;
+      letter?: boolean;
+      not?: CharSpec;
+    };
+
+type CharTest = (line: LineView, i: number) => boolean;
+
+// Lists given as functions of the context are worked out once per lexicon.
+const cache = new WeakMap<object, Map<unknown, unknown>>();
+/** Work out a list that may depend on the context, once per lexicon. */
+export function resolve<T>(list: T | ((ctx: RuleContext) => T), ctx: RuleContext): T {
+  if (typeof list !== "function") return list;
+  const key: object = ctx.lexicon ?? ctx;
+  let store = cache.get(key);
+  if (!store) cache.set(key, (store = new Map()));
+  if (!store.has(list)) store.set(list, (list as (ctx: RuleContext) => T)(ctx));
+  return store.get(list) as T;
+}
+
+const asSet = (list: List) => new Set(typeof list === "string" ? chars(list) : list);
+
+/** Turn a spec into a test of the character at position i. */
+export function compile(spec: CharSpec, ctx: RuleContext): CharTest {
+  const test = compileInner(spec, ctx);
+  return (line, i) => i >= 0 && i < line.chars.length && test(line, i);
+}
+
+function compileInner(spec: CharSpec, ctx: RuleContext): CharTest {
+  if (spec == null) return () => true;
+  if (typeof spec === "function") return (line, i) => !!spec(line.chars[i]!, i, line);
+  if (typeof spec === "string" || Array.isArray(spec)) {
+    const set = asSet(spec as List);
+    return (line, i) => set.has(line.chars[i]!);
+  }
+  const s = spec as Exclude<CharSpec, null | undefined | List | ((...a: never[]) => unknown)>;
+  const tests: CharTest[] = [];
+  if (s.in != null) {
+    const set = asSet(resolve(s.in, ctx));
+    tests.push((line, i) => set.has(line.chars[i]!));
+  }
+  if (s.tag) {
+    const tag = s.tag;
+    tests.push((line, i) => line.lexicon.hasTag(line.chars[i]!, tag));
+  }
+  if (s.han) tests.push((line, i) => isHan(line.chars[i]));
+  if (s.letter) tests.push((line, i) => isLetter(line.chars[i]));
+  if (s.not != null) {
+    const inner = compileInner(s.not, ctx);
+    tests.push((line, i) => !inner(line, i));
+  }
+  return (line, i) => tests.every((t) => t(line, i));
+}
+
+/** A target covering characters start..end of a line. */
+export const target = (line: LineView, start: number, end: number): Target => ({
+  start,
+  end,
+  text: line.chars.slice(start, end).join(""),
+  before: line.chars[start - 1],
+  after: line.chars[end],
+});
+
+// ---- Where: the places a rule applies ------------------------------------------------------
+
+type Where = (line: LineView, ctx: RuleContext) => Target[];
+
+/**
+ * Each character that passes `is`. Options: `at` ("clause-end" or "clause-start"), and
+ * `after` / `before`, which test the neighboring characters.
+ */
+export function eachChar(
+  options: {
+    is?: CharSpec;
+    at?: "clause-end" | "clause-start";
+    after?: CharSpec;
+    before?: CharSpec;
+  } = {},
+): Where {
+  const { is, at, after, before } = options;
+  return (line, ctx) => {
+    const ok = compile(is, ctx);
+    const prev = after == null ? null : compile(after, ctx);
+    const next = before == null ? null : compile(before, ctx);
+    const out: Target[] = [];
+    for (let i = 0; i < line.chars.length; i++) {
+      if (!ok(line, i)) continue;
+      if (at === "clause-end" && !line.clauseEndsAt(i + 1)) continue;
+      if (at === "clause-start" && !line.clauseStartsAt(i)) continue;
+      if (prev && !prev(line, i - 1)) continue;
+      if (next && !next(line, i + 1)) continue;
+      out.push(target(line, i, i + 1));
+    }
+    return out;
+  };
+}
+
+/**
+ * Each gap between characters (and at both ends) where something could be added. Options:
+ * `after` (the character before the gap), `before` (the one after it), `at: "clause-end"`.
+ */
+export function gaps(
+  options: { after?: CharSpec; before?: CharSpec; at?: "clause-end" } = {},
+): Where {
+  const { after, before, at } = options;
+  return (line, ctx) => {
+    const prev = compile(after, ctx);
+    const next = compile(before, ctx);
+    const out: Target[] = [];
+    for (let i = 0; i <= line.chars.length; i++) {
+      if (after != null && !prev(line, i - 1)) continue;
+      if (before != null && !next(line, i)) continue;
+      if (at === "clause-end" && !line.clauseEndsAt(i)) continue;
+      out.push(target(line, i, i));
+    }
+    return out;
+  };
+}
+
+/** Every place a listed text appears, overlaps included. */
+export function text(list: readonly string[] | ((ctx: RuleContext) => readonly string[])): Where {
+  return (line, ctx) => {
+    const out: Target[] = [];
+    // Character variants match each other; folding keeps every character's place.
+    const folded = line.lexicon.fold(line.text);
+    for (const raw of new Set(resolve(list, ctx))) {
+      const word = line.lexicon.fold(raw);
+      const size = chars(word).length;
+      for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + 1)) {
+        const start = chars(folded.slice(0, at)).length;
+        out.push(target(line, start, start + size));
+      }
+    }
+    return out;
+  };
+}
+
+/** Every run of min..max characters in which each character passes `every`. */
+export function spans(options: { min?: number; max?: number; every?: CharSpec } = {}): Where {
+  const { min = 1, max = 4, every } = options;
+  return (line, ctx) => {
+    const ok = compile(every, ctx);
+    const out: Target[] = [];
+    for (let i = 0; i < line.chars.length; i++) {
+      for (let n = 1; n <= max && i + n <= line.chars.length; n++) {
+        if (!ok(line, i + n - 1)) break;
+        if (n >= min) out.push(target(line, i, i + n));
+      }
+    }
+    return out;
+  };
+}
+
+/**
+ * Each token (word) the parser found. Options:
+ * - `tag`: only tokens with this tag
+ * - `is`: only these words; with `ignoreCase`, "The" matches "the"
+ * - `words`: leave out punctuation
+ */
+export function tokens(
+  options: {
+    tag?: string;
+    is?: readonly string[] | ((ctx: RuleContext) => readonly string[]);
+    ignoreCase?: boolean;
+    words?: boolean;
+  } = {},
+): Where {
+  const { tag, is, ignoreCase = false, words = false } = options;
+  return (line, ctx) => {
+    // Character variants match each other: "it’s" matches "it's".
+    const fold = (s: string) => line.lexicon.fold(ignoreCase ? s.toLowerCase() : s);
+    const wanted = is == null ? null : new Set(resolve(is, ctx).map(fold));
+    return line.tokens
+      .filter((t) => !tag || t.tags.has(tag))
+      .filter((t) => !words || !t.tags.has("punctuation"))
+      .filter((t) => !wanted || wanted.has(fold(t.text)))
+      .map((t) => target(line, t.start, t.end));
+  };
+}
+
+// ---- When: extra conditions ----------------------------------------------------------------
+
+type When = (t: Target, line: LineView, ctx: RuleContext) => boolean;
+
+/**
+ * Never split a dictionary word: adding text between two characters that form a word is
+ * refused. Meant for languages written without spaces.
+ */
+export const keepsWords = (): When => (t, line) =>
+  !line.lexicon.has((t.before ?? "") + (t.after ?? ""));
+
+/** Only lines with at least n letters and digits. */
+export const minSpoken =
+  (n: number): When =>
+  (_t, line) =>
+    line.spoken >= n;
+
+/** Only targets inside a word of at least `minLength` characters. */
+export const inWord =
+  ({ minLength = 1 }: { minLength?: number } = {}): When =>
+  (t, line) => {
+    const token = line.tokenAt(t.start);
+    return !!token && !token.tags.has("punctuation") && token.end - token.start >= minLength;
+  };
+
+/** Every condition must pass. */
+export const all =
+  (...conditions: When[]): When =>
+  (t, line, ctx) =>
+    conditions.every((c) => c(t, line, ctx));
+
+// ---- Change: what the rule does to a target ------------------------------------------------
+
+type ChangeFn = (t: Target, line: LineView, ctx: RuleContext) => Suggestion[];
+
+/**
+ * True when a word's capital is its own, not just the start of a sentence: the dictionary
+ * lists the word with its capitals more often than without ("I", "English", "John"; not
+ * "Will", which is commoner as "will").
+ */
+export function ownCapital(word: string, lexicon: Lexicon): boolean {
+  const lower = word.toLowerCase();
+  return word !== lower && lexicon.freq(word) > lexicon.freq(lower);
+}
+
+/** Give `word` the same capitalization as `model`: all capitals, a capital first letter, or neither. */
+export function matchCase(model: string, word: string): string {
+  if (model.length > 1 && model === model.toUpperCase() && model !== model.toLowerCase())
+    return word.toUpperCase();
+  const first = model[0] ?? "";
+  if (first && first === first.toUpperCase() && first !== first.toLowerCase())
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  return word;
+}
+
+/** Swap text for its partner in a list of [right, wrong] pairs. */
+export function replace(
+  pairs:
+    | readonly (readonly [string, string])[]
+    | ((ctx: RuleContext) => readonly (readonly [string, string])[]),
+  note: (from: string, to: string) => string = (from, to) => `${from} written as ${to}`,
+): ChangeFn {
+  return (t, _line, ctx) =>
+    resolve(pairs, ctx)
+      .filter(([from, to]) => from === t.text && to !== t.text)
+      .map(([from, to]) => ({ replacement: to, note: note(from, to) }));
+}
+
+/**
+ * Swap text for another member of the same set: swapWithin([["their", "there", "they're"]]).
+ * A set given as one string is a set of single characters. With `ignoreCase`, "Their" matches
+ * and the replacement keeps its capital.
+ */
+export function swapWithin(
+  sets: readonly List[] | ((ctx: RuleContext) => readonly List[]),
+  { ignoreCase = false }: { ignoreCase?: boolean } = {},
+): ChangeFn {
+  return (t, line, ctx) => {
+    const fold = (s: string) => line.lexicon.fold(ignoreCase ? s.toLowerCase() : s);
+    const out: Suggestion[] = [];
+    const key = fold(t.text);
+    for (const set of resolve(sets, ctx)) {
+      const members = typeof set === "string" ? chars(set) : set;
+      if (!members.some((m) => fold(m) === key)) continue;
+      for (const other of members) {
+        if (fold(other) === key) continue;
+        const replacement = ignoreCase ? matchCase(t.text, other) : other;
+        out.push({ replacement, note: `${t.text} written as ${replacement}` });
+      }
+    }
+    return out;
+  };
+}
+
+/** Add text at a gap. A string gives one option per character; a list gives whole options. */
+export function insert(list: List | ((ctx: RuleContext) => List)): ChangeFn {
+  return (_t, _line, ctx) => {
+    const items = resolve(list, ctx);
+    return (typeof items === "string" ? chars(items) : items).map((x) => ({
+      replacement: x,
+      note: `${x} added`,
+    }));
+  };
+}
+
+/** Remove the target. */
+export const drop = (): ChangeFn => (t) => [{ replacement: "", note: `${t.text} dropped` }];
+
+/** Type the target twice. */
+export const double = (): ChangeFn => (t) => [
+  { replacement: t.text + t.text, note: `${t.text} doubled` },
+];
+
+/** Swap a character with the next one, when that is a different letter. */
+export const transpose = (): ChangeFn => (t) =>
+  isLetter(t.after) && t.after !== t.text
+    ? [{ end: t.end + 1, replacement: t.after! + t.text, note: "neighbors swapped" }]
+    : [];
+
+/** Remove a whole word with one of the spaces beside it, so no double space is left. */
+export const dropWord = (): ChangeFn => (t, line) => {
+  if (line.chars[t.end] === " ")
+    return [{ end: t.end + 1, replacement: "", note: `${t.text} dropped` }];
+  if (line.chars[t.start - 1] === " ")
+    return [{ start: t.start - 1, replacement: "", note: `${t.text} dropped` }];
+  return [];
+};
+
+/** Type a whole word twice, with a space between: "the the". */
+export const doubleWord = (): ChangeFn => (t) => [
+  { start: t.end, end: t.end, replacement: " " + t.text, note: `${t.text} typed twice` },
+];
+
+/** A character with the same main sound, among the commonest ones. */
+export function sameSound({
+  minFreq = 20,
+  top = 4,
+}: { minFreq?: number; top?: number } = {}): ChangeFn {
+  return (t, line) => {
+    const lex = line.lexicon;
+    const main = lex.readingsOf(t.text)[0];
+    return lex
+      .sameSound(t.text)
+      .filter((o) => lex.freq(o) >= minFreq)
+      .sort((a, b) => lex.freq(b) - lex.freq(a))
+      .slice(0, top)
+      .map((o) => ({ replacement: o, note: `same sound (${main})` }));
+  };
+}
+
+/**
+ * A dictionary word that sounds close to the target's syllables. `maxDistance` may depend on
+ * the number of syllables: { 1: 0.2, 2: 0.25 }. Exact single-syllable matches are left to
+ * spelling rules. Commoner words are likelier.
+ */
+export function soundAlike(
+  options: {
+    maxDistance?: number | Record<number, number>;
+    perSpan?: number;
+    readings?: number;
+  } = {},
+): ChangeFn {
+  const { maxDistance = 0.25, perSpan = 6, readings = 2 } = options;
+  return (t, line) => {
+    const lex = line.lexicon;
+    const span = chars(t.text);
+    const choices = span.map((ch) => lex.readingsOf(ch).slice(0, readings));
+    if (choices.some((o) => !o.length)) return [];
+    const n = span.length;
+    const limit = typeof maxDistance === "number" ? maxDistance : maxDistance[n];
+    if (limit == null) return [];
+    const commonness = (text: string) =>
+      Math.min(...chars(text).map((c) => Math.log1p(lex.freq(c)) / Math.log1p(500)), 1);
+    const found = lex
+      .soundsLike(choices, { maxDistance: limit, exclude: t.text })
+      .filter((w) => !(n === 1 && w.distance === 0))
+      .sort((a, b) => a.distance - b.distance || commonness(b.term) - commonness(a.term));
+    const seen = new Set<string>();
+    const out: Suggestion[] = [];
+    for (const w of found) {
+      if (seen.has(w.term) || seen.size >= perSpan) continue;
+      seen.add(w.term);
+      out.push({
+        replacement: w.term,
+        note: `${t.text} (${choices.map((o) => o[0]).join(" ")}) heard as ${w.term} (${w.syllables.join(" ")})`,
+        features: { distance: Math.round(w.distance * 1000) / 1000, syllables: n },
+        weight: 0.3 + commonness(w.term),
+      });
+    }
+    return out;
+  };
+}
+
+/**
+ * Swap a word for dictionary words like it under the measures in `by`, each within its own
+ * distance: `similarWords({ by: { sound: 0 } })` gives words that sound the same (there →
+ * their). Options:
+ * - `maxRarity`: offer only words at least this common, from 0 (the commonest) to 1
+ * - `limit`: offer at most this many, closest first
+ *
+ * Words that differ only in capitals or character variants are left out, and so are words
+ * with a capital (mostly names) unless the original has one. The replacement takes the
+ * original's capital when it starts a sentence ("There" gives "Their"), but not a capital the
+ * word always has ("I'll" gives "aisle").
+ */
+export function similarWords({
+  by,
+  maxRarity = 1,
+  limit = 6,
+}: {
+  by: Readonly<Record<string, number>>;
+  maxRarity?: number;
+  limit?: number;
+}): ChangeFn {
+  return (t, line, ctx) => {
+    const key = (s: string) => line.lexicon.fold(s.toLowerCase());
+    const own = key(t.text);
+    const capital = t.text !== t.text.toLowerCase();
+    // A capital that starts a sentence is passed on. One the word always has is not: a
+    // capital inside a sentence (I, a name), or one the dictionary gives the word (I'll).
+    const lex = line.lexicon;
+    const always =
+      capital &&
+      (!line.sentenceStartsAt(t.start) || (lex.has(t.text) && !lex.has(t.text.toLowerCase())));
+    const out: Suggestion[] = [];
+    for (const { word } of ctx.measures.similar(t.text, by)) {
+      if (out.length >= limit) break;
+      if (key(word) === own || (!capital && word !== word.toLowerCase())) continue;
+      if ((ctx.measures.encode("rarity", word) as number) > maxRarity) continue;
+      if (out.some((s) => key(s.replacement) === key(word))) continue;
+      const replacement = always ? word : matchCase(t.text, word);
+      out.push({ replacement, note: `${t.text} written as ${replacement}` });
+    }
+    return out;
+  };
+}
+
+/** A random letter from the subtitles being played, so a swap stays in the same script. */
+export function randomFromCorpus({ tries = 5 }: { tries?: number } = {}): ChangeFn {
+  return (t, _line, ctx) => {
+    const pool = ctx.corpus.letters;
+    if (pool.length < 2) return [];
+    let other = t.text;
+    for (let k = 0; k < tries && other === t.text; k++)
+      other = pool[Math.floor(ctx.rng() * pool.length)]!;
+    return other === t.text ? [] : [{ replacement: other, note: "random character" }];
+  };
+}
+
+// ---- Difficulty: parts that add up to a rating from 1 (obvious) to 5 (subtle) --------------
+
+type Part = Exclude<DifficultyPart, number>;
+
+/** Give a difficulty part a reason, shown when a rating is explained. */
+export const part = (
+  why: string,
+  fn: (edit: RawEdit, line: LineView, ctx: RuleContext) => number | DifficultyAmount | null,
+): Part => Object.assign(fn, { why });
+
+/** A starting point. */
+export const base = (n: number): Part => part("base", () => n);
+
+/** An amount worked out from one of the edit's features, such as its sound distance. */
+export const byFeature = (name: string, fn: (value: number, edit: RawEdit) => number): Part =>
+  part(name, (edit) => {
+    const value = edit.features[name];
+    return value == null ? null : fn(value, edit);
+  });
+
+/** The stretch of the original line an edit's word covers, or null if it touches no word. */
+function wordSpan(edit: RawEdit, line: LineView): { from: number; to: number } | null {
+  const token = line.tokenAt(edit.start) ?? line.tokenAt(edit.start - 1);
+  if (!token || token.tags.has("punctuation")) return null;
+  return { from: Math.min(token.start, edit.start), to: Math.max(token.end, edit.end) };
+}
+
+/** The word containing an edit, as it was before the edit, or null if it touches no word. */
+export function originalWord(edit: RawEdit, line: LineView): string | null {
+  const span = wordSpan(edit, line);
+  return span && line.chars.slice(span.from, span.to).join("");
+}
+
+/** The word containing an edit, as shown after the edit, or null if it touches no word. */
+export function shownWord(edit: RawEdit, line: LineView): string | null {
+  const span = wordSpan(edit, line);
+  if (!span) return null;
+  const piece = line.chars.slice(span.from, span.to).join("");
+  return applyEdit(piece, {
+    start: edit.start - span.from,
+    end: edit.end - span.from,
+    replacement: edit.replacement,
+  });
+}
+
+/**
+ * An amount worked out from how far the edited word moved under a measure, from 0 (the
+ * same) to 1 (nothing alike). Name the measure by id or role, such as "sound" or "rarity".
+ * Without such a measure, edit distance stands in (see DESIGN.md, Measures).
+ */
+export const byMeasure = (
+  name: string,
+  fn: (distance: number, edit: RawEdit) => number | null,
+  why = `${name} distance`,
+): Part =>
+  part(why, (edit, line, ctx) => {
+    const was = originalWord(edit, line);
+    const now = shownWord(edit, line);
+    if (was == null || now == null) return null;
+    return fn(ctx.measures.distance(name, was, now), edit);
+  });
+
+/**
+ * A typo that still leaves a real word is harder to notice (`yes`); one that leaves no word
+ * is easier (`no`). Capitals are ignored when looking the word up.
+ */
+export const ifShownIsWord =
+  (yes: number, no = 0): Part =>
+  (edit, line) => {
+    const word = shownWord(edit, line);
+    if (word == null || /\s/.test(word)) return null;
+    const known = line.lexicon.has(word) || line.lexicon.has(word.toLowerCase());
+    return known ? { why: "still a real word", amount: yes } : { why: "not a word", amount: no };
+  };
+
+/**
+ * A rare replacement stands out: `amount` when the new text's rarity (from 0, the commonest,
+ * to 1, unknown) is at least `from`.
+ */
+export const ifRare =
+  (amount: number, from = 0.9): Part =>
+  (edit, _line, ctx) => {
+    if (!edit.replacement) return null;
+    const rarity = ctx.measures.encode("rarity", edit.replacement);
+    return typeof rarity === "number" && rarity >= from
+      ? { why: "rare replacement", amount }
+      : null;
+  };
+
+/**
+ * Lines that flash by faster than usual for their track are harder: up to `most` extra
+ * difficulty, for a line read at 1.5 times the track's usual speed or faster.
+ */
+export const fastLine = (most = 1): Part =>
+  part("fast line", (_edit, line, ctx) => {
+    const letters = line.chars.filter((ch) => isLetter(ch)).length;
+    const speed = letters / Math.max(0.5, line.cue.end - line.cue.start);
+    const amount = Math.min(1, Math.max(0, (speed / ctx.medianSpeed - 1) / 0.5)) * most;
+    return Math.round(amount * 100) / 100;
+  });
+
+/** Bigger changes are easier to see: `amount` for each character beyond the first. */
+export const perExtraChar = (amount: number): Part =>
+  part(
+    "bigger change",
+    (edit) =>
+      amount * Math.max(0, Math.max(chars(edit.replacement).length, edit.end - edit.start) - 1),
+  );

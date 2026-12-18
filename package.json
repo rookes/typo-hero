@@ -16,12 +16,13 @@
     "build": "npm run build -w @typo-hero/web",
     "preview": "npm run preview -w @typo-hero/web",
     "check": "npm run typecheck && npm run lint && npm run boundaries",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tools",
     "lint": "eslint . && prettier --check .",
     "boundaries": "depcruise packages apps --config .dependency-cruiser.cjs",
     "format": "prettier --write .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "typos": "tsx tools/typos.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -34,6 +35,7 @@
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"

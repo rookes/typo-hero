@@ -1,0 +1,25 @@
+{
+  "name": "@typo-hero/pack-english",
+  "version": "0.1.0",
+  "description": "The English language pack for Typo Hero (language, standards and game layers), and the reference example for pack authors.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./language": "./src/language/index.ts",
+    "./standards": "./src/standards/index.ts",
+    "./game": "./src/game/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build:data": "tsx scripts/build-data.ts"
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  },
+  "devDependencies": {
+    "cmu-pronouncing-dictionary": "^3.0.0",
+    "tar": "^7.5.24"
+  }
+}

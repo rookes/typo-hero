@@ -1,0 +1,783 @@
+1
+00:00:00,500 --> 00:00:02,140
+“My aunt will be down presently,
+
+2
+00:00:02,140 --> 00:00:04,340
+Mr. Nuttel,” said a very self-possessed
+
+3
+00:00:04,340 --> 00:00:07,040
+young lady of fifteen; “in the meantime
+
+4
+00:00:07,360 --> 00:00:09,010
+you must try and put up with me.”
+
+5
+00:00:10,220 --> 00:00:12,340
+Framton Nuttel endeavoured to say
+
+6
+00:00:12,340 --> 00:00:14,620
+the correct something which should
+
+7
+00:00:14,620 --> 00:00:16,080
+duly flatter the niece of the
+
+8
+00:00:16,080 --> 00:00:18,440
+moment without unduly discounting
+
+9
+00:00:18,440 --> 00:00:20,080
+the aunt that was to come.
+
+10
+00:00:21,060 --> 00:00:22,780
+Privately he doubted more than ever
+
+11
+00:00:22,780 --> 00:00:24,900
+whether these formal visits on a
+
+12
+00:00:24,900 --> 00:00:26,980
+succession of total strangers would do
+
+13
+00:00:26,980 --> 00:00:28,840
+much towards helping the nerve cure
+
+14
+00:00:28,840 --> 00:00:31,420
+which he was supposed to be undergoing.
+
+15
+00:00:32,180 --> 00:00:33,820
+“I know how it will be,”
+
+16
+00:00:34,100 --> 00:00:36,020
+his sister had said when he was preparing
+
+17
+00:00:36,020 --> 00:00:38,480
+to migrate to this rural retreat;
+
+18
+00:00:39,140 --> 00:00:41,280
+“you will bury yourself down there and not
+
+19
+00:00:41,280 --> 00:00:43,400
+speak to a living soul, and your nerves
+
+20
+00:00:43,400 --> 00:00:45,340
+will be worse than ever from moping.
+
+21
+00:00:45,760 --> 00:00:47,040
+I shall just give you letters of
+
+22
+00:00:47,040 --> 00:00:48,680
+introduction to all the people I
+
+23
+00:00:48,680 --> 00:00:50,400
+know there. Some of them, as far as
+
+24
+00:00:50,400 --> 00:00:52,680
+I can remember, were quite nice.”
+
+25
+00:00:54,160 --> 00:00:56,640
+Framton wondered whether Mrs. Sappleton,
+
+26
+00:00:57,060 --> 00:00:58,320
+the lady to whom he was presenting
+
+27
+00:00:58,320 --> 00:01:00,140
+one of the letters of introduction,
+
+28
+00:01:00,540 --> 00:01:02,330
+came into the nice division.
+
+29
+00:01:04,060 --> 00:01:04,780
+“Do you know many of
+
+30
+00:01:04,780 --> 00:01:06,120
+the people round here?”
+
+31
+00:01:06,280 --> 00:01:08,440
+asked the niece, when she judged that they
+
+32
+00:01:08,440 --> 00:01:10,600
+had had sufficient silent communion.
+
+33
+00:01:11,160 --> 00:01:13,280
+“Hardly a soul,” said Framton.
+
+34
+00:01:14,140 --> 00:01:16,100
+“My sister was staying here, at the
+
+35
+00:01:16,100 --> 00:01:18,660
+rectory, you know, some four years ago,
+
+36
+00:01:18,940 --> 00:01:20,160
+and she gave me letters of introduction
+
+37
+00:01:20,160 --> 00:01:22,420
+to some of the people here.”
+
+38
+00:01:22,420 --> 00:01:24,490
+He made the last statement
+
+39
+00:01:24,820 --> 00:01:26,370
+in a tone of distinct regret.
+
+40
+00:01:27,100 --> 00:01:27,960
+“Then you know practically
+
+41
+00:01:27,960 --> 00:01:29,600
+nothing about my aunt?”
+
+42
+00:01:30,180 --> 00:01:32,060
+pursued the self-possessed young lady.
+
+43
+00:01:32,940 --> 00:01:34,960
+“Only her name and address,”
+
+44
+00:01:35,380 --> 00:01:36,380
+admitted the caller.
+
+45
+00:01:36,860 --> 00:01:38,580
+He was wondering whether Mrs. Sappleton
+
+46
+00:01:38,580 --> 00:01:41,020
+was in the married or widowed state.
+
+47
+00:01:41,300 --> 00:01:43,480
+An undefinable something about the room
+
+48
+00:01:43,480 --> 00:01:46,540
+seemed to suggest masculine habitation.
+
+49
+00:01:47,740 --> 00:01:49,900
+“Her great tragedy happened just
+
+50
+00:01:49,900 --> 00:01:52,520
+three years ago,” said the child;
+
+51
+00:01:52,660 --> 00:01:54,510
+“that would be since your sister’s time.”
+
+52
+00:01:55,600 --> 00:01:58,500
+“Her tragedy?” asked Framton;
+
+53
+00:01:58,500 --> 00:02:00,380
+somehow in this restful country
+
+54
+00:02:00,380 --> 00:02:02,680
+spot tragedies seemed out of place.
+
+55
+00:02:03,540 --> 00:02:05,720
+“You may wonder why we keep that window
+
+56
+00:02:05,720 --> 00:02:09,020
+wide open on an October afternoon,”
+
+57
+00:02:09,020 --> 00:02:10,680
+said the niece, indicating a large
+
+58
+00:02:10,680 --> 00:02:13,380
+French window that opened on to a lawn.
+
+59
+00:02:14,050 --> 00:02:16,320
+“It is quite warm for the time of the
+
+60
+00:02:16,320 --> 00:02:18,500
+year,” said Framton; “but has that window
+
+61
+00:02:18,500 --> 00:02:20,430
+got anything to do with the tragedy?”
+
+62
+00:02:21,880 --> 00:02:23,480
+“Out through that window,
+
+63
+00:02:23,940 --> 00:02:25,660
+three years ago to a day,
+
+64
+00:02:25,700 --> 00:02:27,320
+her husband and her two young brothers
+
+65
+00:02:27,320 --> 00:02:29,600
+went off for their day’s shooting.
+
+66
+00:02:30,160 --> 00:02:31,440
+They never came back.
+
+67
+00:02:31,880 --> 00:02:34,120
+In crossing the moor to their favourite
+
+68
+00:02:34,120 --> 00:02:36,620
+snipe-shooting ground they were all three
+
+69
+00:02:36,620 --> 00:02:39,360
+engulfed in a treacherous piece of bog.
+
+70
+00:02:40,460 --> 00:02:42,540
+It had been that dreadful wet summer, you
+
+71
+00:02:42,540 --> 00:02:44,780
+know, and places that were safe in other
+
+72
+00:02:44,780 --> 00:02:47,040
+years gave way suddenly without warning.
+
+73
+00:02:48,240 --> 00:02:49,980
+Their bodies were never recovered.
+
+74
+00:02:50,760 --> 00:02:52,640
+That was the dreadful part of it.”
+
+75
+00:02:53,260 --> 00:02:54,480
+Here the child’s voice lost
+
+76
+00:02:54,480 --> 00:02:55,940
+its self-possessed note
+
+77
+00:02:56,180 --> 00:02:57,980
+and became falteringly human.
+
+78
+00:02:58,760 --> 00:03:00,800
+“Poor aunt always thinks that
+
+79
+00:03:00,800 --> 00:03:02,480
+they will come back some day,
+
+80
+00:03:02,760 --> 00:03:04,260
+they and the little brown spaniel that
+
+81
+00:03:04,260 --> 00:03:05,940
+was lost with them, and walk in at
+
+82
+00:03:05,940 --> 00:03:08,200
+that window just as they used to do.
+
+83
+00:03:09,200 --> 00:03:11,060
+That is why the window is kept open
+
+84
+00:03:11,060 --> 00:03:13,380
+every evening till it is quite dusk.
+
+85
+00:03:14,260 --> 00:03:15,800
+Poor dear aunt,
+
+86
+00:03:16,500 --> 00:03:18,500
+she has often told me how they went out,
+
+87
+00:03:18,840 --> 00:03:20,160
+her husband with his white
+
+88
+00:03:20,160 --> 00:03:22,240
+waterproof coat over his arm,
+
+89
+00:03:22,380 --> 00:03:24,360
+and Ronnie, her youngest brother,
+
+90
+00:03:24,360 --> 00:03:26,840
+singing ‘Bertie, why do you bound?’
+
+91
+00:03:26,840 --> 00:03:28,480
+as he always did to tease her,
+
+92
+00:03:28,660 --> 00:03:30,320
+because she said it got on her nerves.
+
+93
+00:03:31,180 --> 00:03:33,720
+Do you know, sometimes on still,
+
+94
+00:03:33,720 --> 00:03:35,240
+quiet evenings like this,
+
+95
+00:03:35,760 --> 00:03:38,120
+I almost get a creepy feeling that they
+
+96
+00:03:38,120 --> 00:03:40,600
+will all walk in through that window—”
+
+97
+00:03:40,780 --> 00:03:43,020
+She broke off with a little shudder.
+
+98
+00:03:43,600 --> 00:03:45,820
+It was a relief to Framton when the
+
+99
+00:03:45,820 --> 00:03:47,840
+aunt bustled into the room with
+
+100
+00:03:47,840 --> 00:03:49,320
+a whirl of apologies for being
+
+101
+00:03:49,320 --> 00:03:51,240
+late in making her appearance.
+
+102
+00:03:52,500 --> 00:03:54,340
+“I hope Vera has been amusing you?”
+
+103
+00:03:54,440 --> 00:03:55,440
+she said.
+
+104
+00:03:56,240 --> 00:03:58,050
+“She has been very interesting,”
+
+105
+00:03:58,720 --> 00:03:59,720
+said Framton.
+
+106
+00:03:59,920 --> 00:04:01,920
+“I hope you don’t mind the open window,”
+
+107
+00:04:02,040 --> 00:04:03,600
+said Mrs. Sappleton briskly;
+
+108
+00:04:03,600 --> 00:04:04,780
+“my husband and brothers will
+
+109
+00:04:04,780 --> 00:04:06,340
+be home directly from shooting,
+
+110
+00:04:06,340 --> 00:04:08,040
+and they always come in this way.
+
+111
+00:04:08,440 --> 00:04:09,700
+They’ve been out for snipe in the
+
+112
+00:04:09,700 --> 00:04:11,220
+marshes to-day, so they’ll make a
+
+113
+00:04:11,220 --> 00:04:12,820
+fine mess over my poor carpets.
+
+114
+00:04:13,040 --> 00:04:14,680
+So like you men-folk, isn’t it?”
+
+115
+00:04:15,480 --> 00:04:17,580
+She rattled on cheerfully about the
+
+116
+00:04:17,580 --> 00:04:19,540
+shooting and the scarcity of birds,
+
+117
+00:04:19,740 --> 00:04:21,960
+and the prospects for duck in the winter.
+
+118
+00:04:22,380 --> 00:04:25,750
+To Framton it was all purely horrible.
+
+119
+00:04:26,440 --> 00:04:28,520
+He made a desperate but only partially
+
+120
+00:04:28,520 --> 00:04:30,780
+successful effort to turn the talk on to a
+
+121
+00:04:30,780 --> 00:04:33,240
+less ghastly topic; he was conscious
+
+122
+00:04:33,240 --> 00:04:35,200
+that his hostess was giving him only a
+
+123
+00:04:35,200 --> 00:04:37,180
+fragment of her attention, and her eyes
+
+124
+00:04:37,180 --> 00:04:39,100
+were constantly straying past him to
+
+125
+00:04:39,100 --> 00:04:41,190
+the open window and the lawn beyond.
+
+126
+00:04:41,360 --> 00:04:43,540
+It was certainly an unfortunate
+
+127
+00:04:43,540 --> 00:04:45,700
+coincidence that he should have paid
+
+128
+00:04:45,700 --> 00:04:47,660
+his visit on this tragic anniversary.
+
+129
+00:04:48,560 --> 00:04:52,440
+“The doctors agree in ordering me complete
+
+130
+00:04:52,440 --> 00:04:55,600
+rest, an absence of mental excitement,
+
+131
+00:04:55,640 --> 00:04:57,360
+and avoidance of anything in the
+
+132
+00:04:57,360 --> 00:04:59,930
+nature of violent physical exercise,”
+
+133
+00:05:00,660 --> 00:05:02,220
+announced Framton, who laboured under
+
+134
+00:05:02,220 --> 00:05:04,120
+the tolerably widespread delusion that
+
+135
+00:05:04,120 --> 00:05:05,840
+total strangers and chance acquaintances
+
+136
+00:05:05,840 --> 00:05:08,520
+are hungry for the least detail of
+
+137
+00:05:08,520 --> 00:05:10,360
+one’s ailments and infirmities,
+
+138
+00:05:10,360 --> 00:05:11,820
+their cause and cure.
+
+139
+00:05:13,260 --> 00:05:15,280
+“On the matter of diet they are not
+
+140
+00:05:15,280 --> 00:05:18,240
+so much in agreement,” he continued.
+
+141
+00:05:18,400 --> 00:05:20,340
+“No?” said Mrs. Sappleton,
+
+142
+00:05:20,460 --> 00:05:22,200
+in a voice which only replaced a yawn
+
+143
+00:05:22,200 --> 00:05:25,080
+at the last moment. Then she suddenly
+
+144
+00:05:25,080 --> 00:05:26,880
+brightened into alert attention—but
+
+145
+00:05:26,880 --> 00:05:28,760
+not to what Framton was saying.
+
+146
+00:05:29,580 --> 00:05:31,540
+“Here they are at last!” she cried.
+
+147
+00:05:31,600 --> 00:05:33,640
+“Just in time for tea, and don’t they look
+
+148
+00:05:33,640 --> 00:05:35,840
+as if they were muddy up to the eyes!”
+
+149
+00:05:36,620 --> 00:05:38,220
+Framton shivered slightly and turned
+
+150
+00:05:38,220 --> 00:05:39,800
+towards the niece with a look intended
+
+151
+00:05:39,800 --> 00:05:42,570
+to convey sympathetic comprehension.
+
+152
+00:05:44,000 --> 00:05:46,520
+The child was staring out through the open
+
+153
+00:05:46,520 --> 00:05:50,260
+window with dazed horror in her eyes.
+
+154
+00:05:50,520 --> 00:05:52,460
+In a chill shock of nameless fear
+
+155
+00:05:52,460 --> 00:05:54,580
+Framton swung round in his seat
+
+156
+00:05:54,800 --> 00:05:56,420
+and looked in the same direction.
+
+157
+00:05:57,440 --> 00:05:59,900
+In the deepening twilight three
+
+158
+00:05:59,900 --> 00:06:00,980
+figures were walking across
+
+159
+00:06:00,980 --> 00:06:03,380
+the lawn towards the window;
+
+160
+00:06:03,380 --> 00:06:05,660
+they all carried guns under their arms,
+
+161
+00:06:05,920 --> 00:06:07,640
+and one of them was additionally burdened
+
+162
+00:06:07,640 --> 00:06:10,120
+with a white coat hung over his shoulders.
+
+163
+00:06:10,800 --> 00:06:13,920
+A tired brown spaniel kept close at their
+
+164
+00:06:13,920 --> 00:06:17,800
+heels. Noiselessly they neared the house,
+
+165
+00:06:18,120 --> 00:06:19,500
+and then a hoarse young voice
+
+166
+00:06:19,500 --> 00:06:21,400
+chanted out of the dusk:
+
+167
+00:06:21,600 --> 00:06:23,810
+“I said, Bertie, why do you bound?”
+
+168
+00:06:25,500 --> 00:06:27,440
+Framton grabbed wildly at his stick and
+
+169
+00:06:27,440 --> 00:06:29,060
+hat; the hall-door, the gravel-drive,
+
+170
+00:06:29,060 --> 00:06:30,500
+and the front gate were dimly-noted
+
+171
+00:06:30,500 --> 00:06:32,940
+stages in his headlong retreat. A cyclist
+
+172
+00:06:33,140 --> 00:06:34,540
+coming along the road had to run into the
+
+173
+00:06:34,540 --> 00:06:36,580
+hedge to avoid an imminent collision.
+
+174
+00:06:38,160 --> 00:06:39,360
+“Here we are, my dear,”
+
+175
+00:06:39,640 --> 00:06:40,840
+said the bearer of the white mackintosh,
+
+176
+00:06:40,880 --> 00:06:42,580
+coming in through the window;
+
+177
+00:06:42,580 --> 00:06:45,160
+“fairly muddy, but most of it’s dry. Who
+
+178
+00:06:45,160 --> 00:06:47,240
+was that who bolted out as we came up?”
+
+179
+00:06:48,360 --> 00:06:49,540
+“A most extraordinary man,
+
+180
+00:06:49,680 --> 00:06:51,620
+a Mr. Nuttel,” said Mrs. Sappleton;
+
+181
+00:06:51,620 --> 00:06:53,380
+“could only talk about his illnesses,
+
+182
+00:06:53,460 --> 00:06:54,920
+and dashed off without a word of
+
+183
+00:06:54,920 --> 00:06:56,480
+good-bye or apology when you arrived.
+
+184
+00:06:56,900 --> 00:06:58,540
+One would think he had seen a ghost.”
+
+185
+00:06:59,900 --> 00:07:01,840
+“I expect it was the spaniel,”
+
+186
+00:07:02,000 --> 00:07:03,460
+said the niece calmly;
+
+187
+00:07:03,460 --> 00:07:05,320
+“he told me he had a horror of dogs.
+
+188
+00:07:05,740 --> 00:07:07,520
+He was once hunted into a cemetery
+
+189
+00:07:07,520 --> 00:07:09,700
+somewhere on the banks of the Ganges
+
+190
+00:07:09,920 --> 00:07:11,520
+by a pack of pariah dogs,
+
+191
+00:07:11,780 --> 00:07:13,580
+and had to spend the night in a newly dug
+
+192
+00:07:13,580 --> 00:07:15,960
+grave with the creatures snarling and
+
+193
+00:07:15,960 --> 00:07:18,020
+grinning and foaming just above him.
+
+194
+00:07:18,340 --> 00:07:20,340
+Enough to make anyone lose their nerve.”
+
+195
+00:07:21,960 --> 00:07:23,660
+Romance at short notice
+
+196
+00:07:24,340 --> 00:07:25,340
+was her speciality.

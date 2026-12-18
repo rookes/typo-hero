@@ -1,0 +1,17 @@
+{
+  "name": "@typo-hero/library-english-samples",
+  "version": "0.1.0",
+  "description": "Sample tracks for Typo Hero: public-domain English short stories read aloud by LibriVox volunteers, with timed subtitles.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  }
+}
