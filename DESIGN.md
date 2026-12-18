@@ -77,7 +77,7 @@ For each line, the engine:
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
 
-**Tuning:** `npm run preview -- <file.srt> --pack english` prints sample typos for any subtitle file. `--explain` shows how each difficulty was worked out, and `--rule` tries one rule.
+**Tuning:** `npm run typos -- <file.srt> --pack english` prints sample typos for any subtitle file. `--explain` shows how each difficulty was worked out, and `--rule` tries one rule.
 
 ## Rules
 
@@ -92,7 +92,7 @@ A rule describes one kind of mistake in plain terms, so anyone can add one. Each
 
 A helper kit covers common cases, and any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**, the pack's dictionary of words, readings, tags and frequencies. They can also use the **corpus**: statistics from the subtitles being played.
 
-The default parser is the browser's own word segmenter (`Intl.Segmenter`). A pack for a language without spaces can supply its own.
+The default parser is the browser's own word segmenter (`Intl.Segmenter`). A pack for a language without spaces can supply its own. Clauses end at punctuation and line breaks; a pack can add other breaks, such as the spaces Chinese subtitles use as commas.
 
 The lexicon's sound search is hand-written, because no library compares words by pronunciation with costs that a pack defines.
 
@@ -107,7 +107,9 @@ A language pack teaches the engine which mistakes are realistic in one language.
 - **Dropped:** a short word left out (the, a, to, of).
 - **Added:** a short word typed twice.
 
-Its lexicon comes from SCOWL (through the `wordlist-english` package), whose size levels stand in for how common a word is.
+Ratings run from about 1.5 for a slip that leaves no word to about 4.5 for a sound-alike in a long, fast line. A slip that leaves a real word ("form" for "from") is rated much harder.
+
+Its lexicon comes from SCOWL (through the `wordlist-english` package, about 74,000 words), whose size levels stand in for how common a word is. It loads only when a session is first built.
 
 **Later:** the Cantonese pack from the prototype, possibly in its own repository, which will be the real test of these interfaces.
 
