@@ -48,7 +48,7 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 A library is a set of tracks to play. The app ships with one sample library and also plays the player's own files.
 
-**Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg. A one-off script times the known text against the recording with stable-ts, groups the words into subtitle lines, and stores the audio, the subtitles and the credits in the library package. While a story plays, the screen shows its title card with the subtitles over it.
+**Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the known text against the recording with stable-ts, groups the words into lines of at most 42 characters and 6 seconds, trims the spoken LibriVox introduction, and checks the timing by transcribing a sample of lines. The audio (mono MP3, 48 kbps, 7 MB for both) and subtitles are stored in the library package. While a story plays, the screen shows its title card with the subtitles over it.
 
 **Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer.
 
