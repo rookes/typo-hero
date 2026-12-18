@@ -3,39 +3,92 @@
  *
  * A theme supplies design tokens as CSS custom properties, and reacts to game events. The
  * screens use only the tokens, so a theme can restyle everything without touching them.
+ * See docs/write-a-theme.md for a guide.
  *
- * The host element is the play stage. Inside it, the app marks the parts a theme may
- * decorate with `data-part` attributes:
+ * The app marks the parts of each screen a theme may decorate with `data-part` attributes:
  *
+ * - `data-part="screen"`: each whole screen, for a backdrop
+ * - `data-part="title"`: the title on the title screen
+ * - `data-part="stage"`: the play area, the host that `attach` is given
  * - `data-part="media"`: the area showing the video or title card
  * - `data-part="subtitle"`: the subtitle line; each character is a `data-i` span
  * - `data-part="controls"`: the control bar
+ * - `data-part="progress"`: the row of clip dots; each dot has `data-clip`, its index
+ *
+ * The app also sets `data-level` (1 to 5) on the page while a session is chosen or played.
  */
 import type { GameEvents } from "./events";
 
-/** The design tokens every theme must set, on `:root`. */
+/**
+ * The design tokens every theme must set, on `:root`.
+ *
+ * Colors must work in light and dark (CSS `light-dark()` is the simplest way):
+ *
+ * - `bg`, `surface` and `raised` are the page, panels, and things that stand up from them.
+ * - `text` and `muted` are for text on any of those three.
+ * - `line` draws borders, `focus` the focus ring; both must stand out from `bg`.
+ * - `accent` fills the main button before a level is chosen; `on-accent` is text on it.
+ * - `good` and `bad` mark right and wrong, as text on `bg`.
+ * - `leaf` colors the leaves and stems of the fruit icons.
+ * - `level-1` to `level-5` are the fruit colors, Mango to Plum. They are fills; text on
+ *   them uses the matching `on-level` color.
+ *
+ * The rest:
+ *
+ * - `font` is for text, `font-heading` for titles and buttons, `font-subtitle` for subtitles.
+ * - `radius` rounds corners; `border` is the width of borders.
+ * - `shadow` is a box shadow for raised panels.
+ * - `depth` is how far a button stands up from the page; pressing it sinks it that far.
+ *   `lift` is how far it rises under the pointer.
+ * - `motion` is the length of small movements, and `ease` their easing.
+ */
 export const THEME_TOKENS = [
   "--th-bg",
   "--th-surface",
+  "--th-raised",
   "--th-text",
   "--th-muted",
   "--th-line",
+  "--th-focus",
   "--th-accent",
+  "--th-on-accent",
   "--th-good",
   "--th-bad",
-  "--th-focus",
+  "--th-leaf",
+  "--th-level-1",
+  "--th-level-2",
+  "--th-level-3",
+  "--th-level-4",
+  "--th-level-5",
+  "--th-on-level-1",
+  "--th-on-level-2",
+  "--th-on-level-3",
+  "--th-on-level-4",
+  "--th-on-level-5",
   "--th-font",
   "--th-font-heading",
+  "--th-font-subtitle",
   "--th-radius",
+  "--th-border",
+  "--th-shadow",
+  "--th-depth",
+  "--th-lift",
   "--th-motion",
+  "--th-ease",
 ] as const;
+
+export type ThemeToken = (typeof THEME_TOKENS)[number];
 
 export interface Theme<Host = unknown> {
   apiVersion: 1;
   id: string;
   name: string;
-  /** A style sheet that sets every token in THEME_TOKENS, and may style the stage's parts. */
+  /** A style sheet that sets every token in THEME_TOKENS, and may decorate the parts. */
   css: string;
-  /** Start reacting to game events on a stage. Returns a function that stops it. */
+  /**
+   * Start reacting to game events on a stage (`data-part="stage"`). Returns a function that
+   * stops it and removes anything it added. Feedback must not block input. Movement should
+   * end within 400 ms; a stain or color change may fade for up to a second.
+   */
   attach(events: GameEvents, host: Host): () => void;
 }

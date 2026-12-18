@@ -1,22 +1,25 @@
+<!--
+  The app: one screen at a time. It opens on the title screen.
+  The gallery (#/gallery) shows every control and effect, for reviews.
+-->
 <script lang="ts">
-  import { API_VERSION } from "@typo-hero/core";
+  import Gallery from "./screens/Gallery.svelte";
+  import Title from "./screens/Title.svelte";
+
+  let route = $state(location.hash);
+
+  $effect(() => {
+    const follow = () => (route = location.hash);
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
+  });
+
+  const go = (hash: string) => (location.hash = hash);
 </script>
 
-<main>
-  <h1>Typo Hero</h1>
-  <p>Catch the typos in subtitles as they play.</p>
-  <p class="small">Plug-in interface version {API_VERSION}</p>
-</main>
-
-<style>
-  main {
-    max-width: 40rem;
-    margin: 0 auto;
-    padding: 1.5rem;
-    font-family: system-ui, sans-serif;
-  }
-  .small {
-    color: #555;
-    font-size: 0.875rem;
-  }
-</style>
+{#if route === "#/gallery"}
+  <Gallery onback={() => go("")} />
+{:else}
+  <!-- Until the setup screen arrives, Play opens the gallery. -->
+  <Title onplay={() => go("#/gallery")} />
+{/if}

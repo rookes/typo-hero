@@ -1,0 +1,84 @@
+/**
+ * The Plain theme's design tokens. They are kept as data, so the tests can check the
+ * contrast of every pair of colors that meet, and turned into CSS by `tokenCss`.
+ *
+ * The fruit colors are warm, so mistakes (`bad`) use a cold slate instead of red, and the
+ * two never clash. The fruit colors are the same in light and dark; they are fills, with
+ * dark text on them.
+ */
+import type { ThemeToken } from "@typo-hero/core";
+
+/** A color for each scheme. */
+export interface Pair {
+  light: string;
+  dark: string;
+}
+
+export const colors = {
+  "--th-bg": { light: "#fbf6ee", dark: "#15121c" },
+  "--th-surface": { light: "#fffdf9", dark: "#201b2b" },
+  "--th-raised": { light: "#ffffff", dark: "#2b2538" },
+  "--th-text": { light: "#1c1727", dark: "#f7f3ff" },
+  "--th-muted": { light: "#5c546d", dark: "#b9b0ca" },
+  "--th-line": { light: "#8d84a0", dark: "#706689" },
+  "--th-focus": { light: "#1f5fd1", dark: "#8fd3ff" },
+  "--th-accent": { light: "#08796a", dark: "#3fe0c5" },
+  "--th-on-accent": { light: "#ffffff", dark: "#0f1419" },
+  "--th-good": { light: "#1d7f3a", dark: "#6ee28a" },
+  "--th-bad": { light: "#4a5f85", dark: "#9fb2d8" },
+  "--th-leaf": { light: "#3e9a4c", dark: "#6fcf6b" },
+} satisfies Partial<Record<ThemeToken, Pair>>;
+
+/** The fruit colors, Mango to Plum, and the text color on each. */
+export const levels = {
+  "--th-level-1": "#ffbf3c",
+  "--th-level-2": "#ff8a3d",
+  "--th-level-3": "#ff6f9f",
+  "--th-level-4": "#ff4d5e",
+  "--th-level-5": "#b783ff",
+} satisfies Partial<Record<ThemeToken, string>>;
+
+export const onLevel = "#15121c";
+
+const shadow = "light-dark(rgb(60 30 90 / 0.28), rgb(0 0 0 / 0.6))";
+
+export const other = {
+  "--th-font": "'Atkinson Hyperlegible Next Variable', system-ui, sans-serif",
+  "--th-font-heading": "'Bricolage Grotesque Variable', system-ui, sans-serif",
+  "--th-font-subtitle": "'Atkinson Hyperlegible Next Variable', system-ui, sans-serif",
+  "--th-radius": "18px",
+  "--th-border": "2px",
+  "--th-shadow": `0 14px 34px -14px ${shadow}`,
+  "--th-depth": "5px",
+  "--th-lift": "4px",
+  "--th-motion": "160ms",
+  // Overshoots a little, so things settle with a bounce.
+  "--th-ease": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+} satisfies Partial<Record<ThemeToken, string>>;
+
+/** Every token and its CSS value. */
+export function tokenValues(): Record<ThemeToken, string> {
+  const values: Record<string, string> = {};
+  for (const [token, pair] of Object.entries(colors))
+    values[token] = `light-dark(${pair.light}, ${pair.dark})`;
+  for (const [token, color] of Object.entries(levels)) {
+    values[token] = color;
+    values[token.replace("--th-level", "--th-on-level")] = onLevel;
+  }
+  Object.assign(values, other);
+  return values as Record<ThemeToken, string>;
+}
+
+/** The tokens as a style sheet. With reduced motion, nothing rises or overshoots. */
+export function tokenCss(): string {
+  const lines = Object.entries(tokenValues()).map(([token, value]) => `  ${token}: ${value};`);
+  return [
+    ":root {",
+    "  color-scheme: light dark;",
+    ...lines,
+    "}",
+    "@media (prefers-reduced-motion: reduce) {",
+    "  :root { --th-lift: 0px; --th-ease: ease-out; }",
+    "}",
+  ].join("\n");
+}
