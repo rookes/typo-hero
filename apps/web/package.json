@@ -9,12 +9,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+    "typecheck": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy baseLocale --silent && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
-    "@typo-hero/core": "*"
+    "@inlang/paraglide-js": "^3.5.1",
+    "@lucide/svelte": "^1.94.0",
+    "@typo-hero/core": "*",
+    "@typo-hero/theme-plain": "*"
   },
   "devDependencies": {
+    "@inlang/plugin-message-format": "^4.6.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "svelte": "^5.61.1",

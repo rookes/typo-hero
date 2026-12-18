@@ -23,7 +23,7 @@ Other commands:
 | Command         | What it does                                            |
 | --------------- | ------------------------------------------------------- |
 | `npm run check` | Type checks, lint, formatting and module-boundary rules |
-| `npm test`      | Unit tests (the players' tests run in Chromium)         |
+| `npm test`      | Unit tests (some run in Chromium)                       |
 | `npm run e2e`   | Browser tests on desktop and an emulated Android phone  |
 | `npm run build` | Build the app into `apps/web/dist`                      |
 

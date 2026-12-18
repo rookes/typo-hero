@@ -1,0 +1,63 @@
+/*
+ * The app's own base styles. They use only the theme's tokens (see DESIGN.md, Look and feel).
+ * Shading such as a button's darker edge is mixed from a token with black or white.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--th-bg);
+  color: var(--th-text);
+  font: 1.0625rem/1.5 var(--th-font);
+}
+
+/* The level's color: the theme's accent until a level is chosen. */
+:root {
+  --level: var(--th-accent);
+  --on-level: var(--th-on-accent);
+}
+:root[data-level="1"] {
+  --level: var(--th-level-1);
+  --on-level: var(--th-on-level-1);
+}
+:root[data-level="2"] {
+  --level: var(--th-level-2);
+  --on-level: var(--th-on-level-2);
+}
+:root[data-level="3"] {
+  --level: var(--th-level-3);
+  --on-level: var(--th-on-level-3);
+}
+:root[data-level="4"] {
+  --level: var(--th-level-4);
+  --on-level: var(--th-on-level-4);
+}
+:root[data-level="5"] {
+  --level: var(--th-level-5);
+  --on-level: var(--th-on-level-5);
+}
+
+:focus-visible {
+  outline: 3px solid var(--th-focus);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--level) 45%, transparent);
+}
+
+/* Keyboard hints are hidden on devices without a keyboard. */
+@media (hover: none), (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+}

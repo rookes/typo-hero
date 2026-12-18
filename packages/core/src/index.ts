@@ -14,7 +14,7 @@ export type * from "./api/game-pack";
 export type * from "./api/library";
 export type * from "./api/player";
 export type * from "./api/session";
-export { THEME_TOKENS, type Theme } from "./api/theme";
+export { THEME_TOKENS, type Theme, type ThemeToken } from "./api/theme";
 export {
   createGameEvents,
   type GameEventMap,

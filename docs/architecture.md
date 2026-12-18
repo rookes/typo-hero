@@ -52,4 +52,4 @@ Every plug-in interface is in `packages/core/src/api/`, with comments on each fi
 4. Add tests next to it. For a language pack, the shared tests check every rule's `examples` and `never` lines.
 5. List it in `apps/web/src/plugins.ts`.
 
-Each kind of plug-in has a guide: [write-a-language-pack.md](write-a-language-pack.md), [add-a-library.md](add-a-library.md) and [write-a-player.md](write-a-player.md). A guide for themes will follow when the first theme is built.
+Each kind of plug-in has a guide: [write-a-language-pack.md](write-a-language-pack.md), [add-a-library.md](add-a-library.md), [write-a-player.md](write-a-player.md) and [write-a-theme.md](write-a-theme.md).

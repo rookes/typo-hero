@@ -40,7 +40,7 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 - **Language pack**, in three layers: a **Language** (dictionary, parser and measures), any number of **Standards** (house styles), and a **GamePack** (kinds of typo, rules and ratings). See Language packs.
 - **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media and its subtitle text.
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
-- **Theme:** a style sheet that sets every design token, and a function that listens to game events. The stage marks the parts a theme may decorate (`data-part`).
+- **Theme:** a style sheet that sets every design token, and a function that listens to game events. The screens mark the parts a theme may decorate (`data-part`).
 
 **Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
 
@@ -213,13 +213,19 @@ Every line that played is listed as it should read, grouped by clip, with its ti
 
 ## Look and feel
 
-Looks come in themes, swappable like language packs. A theme provides design tokens (colors, fonts, spacing and timing) as CSS custom properties, and listens to game events to draw and play feedback. The screens use only the tokens.
+Typo Hero should feel like a game, not a website. Each screen is uncluttered, with one main action and large type. Everything the player can press reacts: it rises under the pointer, sinks like a key when pressed, and shows a clear focus ring.
 
-**Plain** is the first theme: clear type, the level's color for success, and short color flashes for feedback. It follows the device's light or dark setting.
+**Title screen.** The app opens on its title, shown large. The title plays its own typo: "Tyop" is marked with a proofreader's swap mark and its letters change places. Play starts a game, and How to play explains it in three steps.
 
-**Motion.** Feedback lasts at most 400 ms and never blocks input. The device's reduced-motion setting turns movement off.
+**Themes.** Looks come in themes, swappable like language packs. A theme sets design tokens as CSS custom properties: colors for light and dark, a fill color for each fruit level, fonts, shape, depth and motion. It may decorate the parts each screen marks (`data-part`), and it listens to game events to draw feedback. The screens use only the tokens.
 
-**Later:** the prototype's **Ink** theme, with brush strokes (perfect-freehand), a seal on each catch, a gold sheen for rare finds at Plum, and sounds made with Web Audio. A gallery page will show every effect for screenshots.
+**Plain** is the first theme. The fruit colors are warm, so mistakes use a cold slate instead of red, and the two never clash. Titles and buttons use Bricolage Grotesque; text and subtitles use Atkinson Hyperlegible Next, designed for easy reading. Both ship with the app (Fontsource), so they work offline. A catch bursts in the level's color and a rare find in every fruit's; a mistake shakes the line. A test checks the contrast of every pair of colors that meet.
+
+**Motion.** Feedback lasts at most 400 ms and never blocks input. The device's reduced-motion setting turns movement off and keeps short color changes.
+
+**Gallery.** `#/gallery` shows every control and effect, in light and dark, for reviews and screenshots.
+
+**Later:** the prototype's **Ink** theme, with brush strokes (perfect-freehand), a seal on each catch and a gold sheen for rare finds at Plum, and sounds made with Web Audio.
 
 ## Phones, offline and accessibility
 
@@ -248,7 +254,7 @@ App text is kept apart from language packs. Language packs describe the subtitle
 Every change goes through a pull request, and CI must pass before it merges. CI runs:
 
 - type checks, lint and formatting, and the module-boundary check;
-- unit tests, including every rule's examples in every pack; the players' tests run in a real browser (Vitest browser mode), because playback cannot be faked faithfully;
+- unit tests, including every rule's examples in every pack; the players' and themes' tests run in a real browser (Vitest browser mode), because playback and animation cannot be faked faithfully;
 - browser tests on a desktop browser and an emulated Android phone, with the accessibility check;
 - the session-building speed budget, on a CPU slowed four times.
 
