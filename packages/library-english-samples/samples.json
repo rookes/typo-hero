@@ -1,0 +1,41 @@
+{
+  "about": "The stories in this library and where they come from. tools/build_sample.py reads this file to build the media; src/index.ts reads it for titles and credits.",
+  "samples": [
+    {
+      "id": "open-window",
+      "title": "The Open Window",
+      "author": "Saki",
+      "reader": "Justin Brett",
+      "recording": {
+        "page": "https://librivox.org/beasts-and-super-beasts-by-saki/",
+        "url": "https://www.archive.org/download/beasts_superbeasts_0907/beasts_06_saki_64kb.mp3",
+        "sha256": "b3e805d19632e82b2d1bfe290626eed23642a0299259f5a1110f4ec995c20450"
+      },
+      "text": {
+        "page": "https://www.gutenberg.org/ebooks/269",
+        "url": "https://www.gutenberg.org/cache/epub/269/pg269.txt",
+        "sha256": "058d0cda5a3c8449cbce06e0698048251881be4c6fc8d06fd0bc3a1bb8ec8587",
+        "from": "“My aunt will be down presently",
+        "to": "Romance at short notice was her speciality."
+      }
+    },
+    {
+      "id": "gift-of-the-magi",
+      "title": "The Gift of the Magi",
+      "author": "O. Henry",
+      "reader": "Betsie Bush",
+      "recording": {
+        "page": "https://librivox.org/the-gift-of-the-magi-by-o-henry/",
+        "url": "https://www.archive.org/download/giftofmagi/gift_of_the_magi_henry_blb_64kb.mp3",
+        "sha256": "4dfe1b8eb7d7617360b6ae3f6b27fc342f8e14a718ca80e603e4780c398717f9"
+      },
+      "text": {
+        "page": "https://www.gutenberg.org/ebooks/7256",
+        "url": "https://www.gutenberg.org/cache/epub/7256/pg7256.txt",
+        "sha256": "cdf8ad2aad68e48c58d6745a8a1ec418871176a6521fb458a8abc88f9a0649a3",
+        "from": "One dollar and eighty-seven cents.",
+        "to": "They are the magi."
+      }
+    }
+  ]
+}
