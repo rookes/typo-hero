@@ -1,0 +1,17 @@
+{
+  "name": "@typo-hero/player-timer",
+  "version": "0.1.0",
+  "description": "A Typo Hero player for subtitles with no media: a clock that starts, stops and seeks.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  }
+}
