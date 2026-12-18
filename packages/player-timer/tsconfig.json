@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The timer needs no browser features, so it runs and is tested anywhere.
+    "types": []
+  },
+  "include": ["src", "test"]
+}

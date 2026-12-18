@@ -160,7 +160,10 @@ With no standard chosen, written-only forms count as the same, and spoken ones a
 
 ## Player
 
-The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The first release has two players: one for audio and video (URLs and local files) and one that runs subtitles alone on a timer.
+The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. The first release has two:
+
+- **Media** plays audio and video from a URL, including the player's own files. It uses the browser's own media element without its controls, since the app draws them. A track's clips share one loaded file, so moving to the next clip only seeks.
+- **Timer** plays subtitles with no media. Its time is a clock that starts, stops and seeks like media.
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
 
@@ -245,7 +248,7 @@ App text is kept apart from language packs. Language packs describe the subtitle
 Every change goes through a pull request, and CI must pass before it merges. CI runs:
 
 - type checks, lint and formatting, and the module-boundary check;
-- unit tests, including every rule's examples in every pack;
+- unit tests, including every rule's examples in every pack; the players' tests run in a real browser (Vitest browser mode), because playback cannot be faked faithfully;
 - browser tests on a desktop browser and an emulated Android phone, with the accessibility check;
 - the session-building speed budget, on a CPU slowed four times.
 
