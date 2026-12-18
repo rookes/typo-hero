@@ -1,0 +1,105 @@
+/**
+ * Building a session: random clips from a set of tracks, with typos planted in some lines.
+ */
+import type { LanguagePack } from "./api/language-pack";
+import type { Level, Session, SessionClip } from "./api/session";
+import { applyEdit } from "./edits";
+import { loadLexicon, plantTypo, prepareTrack } from "./engine";
+import { createRandom, newSeed, type Rng } from "./random";
+import type { Cue } from "./subtitles";
+
+/** A track's id and its subtitle lines, ready for the builder. */
+export interface TrackCues {
+  id: string;
+  cues: readonly Cue[];
+}
+
+export interface SessionOptions {
+  level: Level;
+  /** How many clips to play. Default 5. */
+  clips?: number;
+  /** Clip lengths are drawn between these, in seconds. Default 20 to 60. */
+  minSeconds?: number;
+  maxSeconds?: number;
+  /** The share of lines that get a typo. Default 0.25. */
+  typoRate?: number;
+  /** Only these kinds of typo; all of the pack's kinds when left out. */
+  kinds?: readonly string[] | null;
+  /** Repeat an earlier session exactly. */
+  seed?: number;
+}
+
+/** A run of whole lines lasting about `seconds`, starting at a random line. */
+export function pickClip(
+  cues: readonly Cue[],
+  seconds: number,
+  rng: Rng,
+): { from: number; to: number } {
+  const first = Math.floor(rng() * cues.length);
+  const span = (a: number, b: number) => cues[b]!.end - cues[a]!.start;
+  let last = first;
+  while (last + 1 < cues.length && span(first, last) < seconds) last++;
+  // Near the end of the track, grow the clip backwards instead.
+  let start = first;
+  while (start > 0 && span(start, last) < seconds) start--;
+  return { from: start, to: last };
+}
+
+interface Chosen {
+  track: TrackCues;
+  from: number;
+  to: number;
+}
+const overlaps = (a: Chosen, b: Chosen) => a.track === b.track && a.from <= b.to && b.from <= a.to;
+
+/**
+ * Build a session. Each line keeps its original text, the text to show, and its planted
+ * typo (or null). The same seed and options always give the same session.
+ */
+export async function buildSession(
+  tracks: readonly TrackCues[],
+  pack: LanguagePack,
+  options: SessionOptions,
+): Promise<Session> {
+  const { level, clips = 5, typoRate = 0.25, kinds = null } = options;
+  const minSeconds = options.minSeconds ?? 20;
+  const maxSeconds = Math.max(minSeconds, options.maxSeconds ?? 60);
+  const seed = options.seed ?? newSeed();
+  const rng = createRandom(seed);
+  const usable = tracks.filter((t) => t.cues.length > 0);
+  const session: Session = { seed, level, pack: pack.id, clips: [] };
+  if (!usable.length) return session;
+
+  const lexicon = await loadLexicon(pack);
+  const contexts = new Map(usable.map((t) => [t, prepareTrack(pack, lexicon, t.cues)]));
+
+  const chosen: Chosen[] = [];
+  for (let i = 0; i < clips; i++) {
+    // Try a few times to avoid repeating a stretch already chosen.
+    let clip: Chosen | null = null;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const track = usable[Math.floor(rng() * usable.length)]!;
+      const seconds = minSeconds + rng() * (maxSeconds - minSeconds);
+      clip = { track, ...pickClip(track.cues, seconds, rng) };
+      if (!chosen.some((c) => overlaps(c, clip!))) break;
+    }
+    chosen.push(clip!);
+  }
+
+  session.clips = chosen.map(({ track, from, to }): SessionClip => {
+    const ctx = contexts.get(track)!;
+    const lines = track.cues.slice(from, to + 1).map((cue, k) => {
+      const edit = rng() < typoRate ? plantTypo(cue, ctx, { kinds, target: level, rng }) : null;
+      return {
+        index: from + k,
+        start: cue.start,
+        end: cue.end,
+        original: cue.text,
+        shown: edit ? applyEdit(cue.text, edit) : cue.text,
+        edit,
+      };
+    });
+    return { track: track.id, start: lines[0]!.start, end: lines[lines.length - 1]!.end, lines };
+  });
+  return session;
+}

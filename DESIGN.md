@@ -21,7 +21,7 @@ The app is a static web app with no server. Everything runs on the player's devi
 
 The code is one repository with several small packages. Each kind of plug-in has its own package, and the dependencies flow one way.
 
-- `packages/core` holds the logic: subtitles, typo rules, sessions, judging and stats. It uses no browser or Node features, so it runs and is tested anywhere.
+- `packages/core` holds the logic: subtitles, typo rules, sessions, the rules of play, judging and stats. It uses no browser or Node features, so it runs and is tested anywhere.
 - `packages/pack-*`, `library-*`, `player-*` and `theme-*` are plug-ins. Each depends only on the core.
 - `apps/web` is the app. It is the only place plug-ins meet, through one file, `apps/web/src/plugins.ts`, which lists them.
 
@@ -29,7 +29,9 @@ A check (dependency-cruiser) runs on every change and fails if the core uses a p
 
 Plug-ins are added when the app is built, not downloaded at run time, because running other people's code inside the app is a security question for later. Every plug-in states the interface version it was written for (`apiVersion`), and the app refuses a mismatch.
 
-The tools are TypeScript, Svelte 5 for the screens, Vite to build, Vitest for unit tests and Playwright for browser tests. The play loop and the editable subtitle line are plain TypeScript outside Svelte, because they need exact control of timing and the cursor.
+The tools are TypeScript, Svelte 5 for the screens, Vite to build, Vitest for unit tests and Playwright for browser tests.
+
+**The game** lives in the core with no screen attached. The app calls it with the media's time on every frame and with each thing the player does; the game decides what that means, keeps time and announces events. The screens only draw. The frame loop and the editable subtitle line are plain TypeScript outside Svelte, because they need exact control of timing and the cursor.
 
 ## Plug-in interfaces
 
@@ -37,10 +39,10 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 - **LanguagePack:** its language, kinds of typo, rules, an optional parser and a lexicon that loads on demand.
 - **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media and its subtitle text.
-- **Player:** loads one kind of media, then plays, pauses, seeks and reports the time.
-- **Theme:** a style sheet of design tokens, and a function that listens to game events.
+- **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
+- **Theme:** a style sheet that sets every design token, and a function that listens to game events. The stage marks the parts a theme may decorate (`data-part`).
 
-**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, catch, fix, wrong spot, false alarm, miss, clip end and session end. Stats, the theme and the screens each listen independently, so none of them call each other. Each event carries the typo's kind, difficulty and rule, so results can be logged for tuning.
+**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
 
 ## Content libraries
 
@@ -48,7 +50,7 @@ A library is a set of tracks to play. The app ships with one sample library and 
 
 **Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg. A one-off script times the known text against the recording with stable-ts, groups the words into subtitle lines, and stores the audio, the subtitles and the credits in the library package. While a story plays, the screen shows its title card with the subtitles over it.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the subsrt-ts library) with an optional audio or video file. A subtitle with no media plays on a timer.
+**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer.
 
 **Later:** YouTube videos, remembering the player's files between visits, and pairing many files at once by name.
 

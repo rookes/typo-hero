@@ -1,0 +1,116 @@
+/**
+ * Reading a subtitle line before rules look at it. A line is split into tokens (words,
+ * punctuation and other runs), each tagged from the pack's lexicon, and wrapped in a line
+ * view with helpers that rules share. Also builds the corpus: statistics about the subtitles.
+ */
+import type { Corpus, LanguagePack, LineView, Segmenter, Token } from "./api/language-pack";
+import type { Lexicon } from "./lexicon";
+import type { Cue } from "./subtitles";
+import { chars, isHan, isLetter, isSpace } from "./text";
+
+type Piece = Pick<Token, "text" | "start" | "end">;
+
+/**
+ * The default way to split a line into words: the built-in word segmenter (Intl.Segmenter),
+ * which knows many languages. Spaces are left out.
+ */
+export function segmentWords(text: string, language?: string): Piece[] {
+  const out: Piece[] = [];
+  let at = 0;
+  for (const part of new Intl.Segmenter(language, { granularity: "word" }).segment(text)) {
+    const size = chars(part.segment).length;
+    if (!isSpace(part.segment)) out.push({ text: part.segment, start: at, end: at + size });
+    at += size;
+  }
+  return out;
+}
+
+/** A simple splitter: runs of letters are tokens, and every other character stands alone. */
+export function runs(c: readonly string[]): Piece[] {
+  const out: Piece[] = [];
+  for (let i = 0; i < c.length;) {
+    if (isSpace(c[i])) {
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    if (isLetter(c[i]) && !isHan(c[i])) while (j < c.length && isLetter(c[j]) && !isHan(c[j])) j++;
+    out.push({ text: c.slice(i, j).join(""), start: i, end: j });
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * Dictionary longest-match, for languages written without spaces: at each Chinese
+ * character, take the longest dictionary word that starts there (up to `longest`
+ * characters). Other text is split into simple runs.
+ */
+export function longestMatch(lexicon: Lexicon, longest = 4): Segmenter {
+  return (text) => {
+    const c = chars(text);
+    const out: Piece[] = [];
+    for (let i = 0; i < c.length;) {
+      if (!isHan(c[i])) {
+        let j = i;
+        while (j < c.length && !isHan(c[j])) j++;
+        for (const t of runs(c.slice(i, j))) out.push({ ...t, start: t.start + i, end: t.end + i });
+        i = j;
+        continue;
+      }
+      let n = Math.min(longest, c.length - i);
+      while (n > 1 && !lexicon.has(c.slice(i, i + n).join(""))) n--;
+      out.push({ text: c.slice(i, i + n).join(""), start: i, end: i + n });
+      i += n;
+    }
+    return out;
+  };
+}
+
+/** Wrap a line for the rules: its characters, tagged tokens and shared helpers. */
+export function readLine(
+  cue: Cue,
+  pack: Pick<LanguagePack, "segment" | "language">,
+  lexicon: Lexicon,
+): LineView {
+  const text = cue.text;
+  const c = chars(text);
+  const segment = pack.segment ?? ((t: string) => segmentWords(t, pack.language));
+  const tokens: Token[] = segment(text).map((t) => ({
+    text: t.text,
+    start: t.start,
+    end: t.end,
+    tags: new Set(lexicon.tagsOf(t.text)),
+  }));
+  const tokenAt: (Token | null)[] = new Array(c.length).fill(null);
+  for (const t of tokens) for (let i = t.start; i < t.end; i++) tokenAt[i] = t;
+
+  const clauseEndsAt = (i: number) => i >= c.length || !isLetter(c[i]);
+  const clauseStartsAt = (i: number) => i <= 0 || !isLetter(c[i - 1]);
+  for (const t of tokens) {
+    if (!isLetter(c[t.start])) t.tags.add("punctuation");
+    if (clauseStartsAt(t.start)) t.tags.add("clause-start");
+    if (clauseEndsAt(t.end)) t.tags.add("clause-end");
+  }
+  return {
+    cue,
+    text,
+    chars: c,
+    tokens,
+    lexicon,
+    tokenAt: (i) => tokenAt[i] ?? null,
+    clauseEndsAt,
+    clauseStartsAt,
+    spoken: c.filter((ch) => isLetter(ch)).length,
+  };
+}
+
+/** Statistics about a set of subtitles. */
+export function buildCorpus(cues: readonly Pick<Cue, "text">[]): Corpus {
+  const charCount = new Map<string, number>();
+  for (const cue of cues) {
+    for (const ch of chars(cue.text))
+      if (isLetter(ch)) charCount.set(ch, (charCount.get(ch) ?? 0) + 1);
+  }
+  return { letters: [...charCount.keys()], charCount };
+}
