@@ -19,14 +19,17 @@
     "@typo-hero/pack-english": "*",
     "@typo-hero/player-media": "*",
     "@typo-hero/player-timer": "*",
-    "@typo-hero/theme-plain": "*"
+    "@typo-hero/theme-plain": "*",
+    "workbox-window": "^7.4.1"
   },
   "devDependencies": {
     "@inlang/plugin-message-format": "^4.6.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
+    "@vite-pwa/assets-generator": "^2.0.0",
     "svelte": "^5.61.1",
     "svelte-check": "^4.8.1",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

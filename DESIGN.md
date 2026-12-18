@@ -237,7 +237,11 @@ The game must be fully playable on a phone, and every browser test also runs on 
 
 **Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys are hidden on devices without a keyboard.
 
-**Offline.** The app is a progressive web app (vite-plugin-pwa). It caches its own files and pack data, and sample audio after its first play, but never the player's own files.
+**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, the pack data and the sample subtitles. Sample audio is large, so it is saved once a game with it ends. The player's own files are never saved: they are opened from the device each time.
+
+Saving the audio is hand-written, because a media element asks for pieces of a file, and a piece cannot be saved as the whole. The app asks for the whole file once; later plays cut their pieces from the saved copy.
+
+**Updates.** A new version downloads in the background. The title screen then offers an Update button, so a game is never reloaded halfway.
 
 **Accessibility.** Text contrast is at least 4.5:1, every control has a label and a visible focus ring, feedback is announced to screen readers, and keyboard-only play works. An automated check (axe) runs in the browser tests.
 
@@ -257,9 +261,9 @@ Every change goes through a pull request, and CI must pass before it merges. CI 
 
 - type checks, lint and formatting, and the module-boundary check;
 - unit tests, including every rule's examples in every pack; the players' and themes' tests run in a real browser (Vitest browser mode), because playback and animation cannot be faked faithfully;
-- browser tests on a desktop browser and an emulated Android phone, with the accessibility check;
+- browser tests on a desktop browser and an emulated Android phone, with the accessibility check and a game played offline;
 - the session-building speed budget, on a CPU slowed four times.
 
-Main deploys to GitHub Pages after its checks pass.
+Main deploys to GitHub Pages once its checks pass, publishing the same build the browser tests used. The app uses relative paths, so it runs from any folder.
 
 Hand-written code is kept for things no well-tested library does. When code is hand-written, this document says why.

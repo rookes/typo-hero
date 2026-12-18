@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- The app icon: the Mango, with the title's proofreader's swap mark drawn over it. -->
+  <path fill="#ffbf3c" stroke="#8a661f" stroke-width="2" d="M11 31c-4-10 4-21 15-22 10-1 15 7 13 15-2 11-12 18-20 17-4-1-7-5-8-10z"/>
+  <path fill="#3e9a4c" stroke="#24602d" stroke-width="1.5" stroke-linejoin="round" d="M25 10c3-6 9-8 15-6-2 6-8 8-15 6z"/>
+  <ellipse fill="#fff" opacity="0.45" cx="19" cy="20" rx="4" ry="2.6" transform="rotate(-35 19 20)"/>
+  <path fill="none" stroke="#1c1727" stroke-width="3.2" stroke-linecap="round" d="M12 26c0-7 9-9 12 0s12 7 12 0"/>
+</svg>

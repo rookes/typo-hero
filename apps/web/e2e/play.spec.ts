@@ -44,7 +44,7 @@ function originalOf(shown: string) {
 }
 
 async function openSetup(page: Page) {
-  await page.goto("/");
+  await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
 }

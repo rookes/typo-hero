@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible, settle } from "./helpers";
 
 test("the gallery shows every control, and passes the accessibility check", async ({ page }) => {
-  await page.goto("/#/gallery");
+  await page.goto("./#/gallery");
   await expect(page.getByRole("heading", { level: 1, name: "Gallery" })).toBeVisible();
   await expectAccessible(page);
 });
 
 test("choosing a level recolors the main buttons", async ({ page }) => {
-  await page.goto("/#/gallery");
+  await page.goto("./#/gallery");
   const play = page.getByRole("button", { name: "Play", exact: true });
   const face = () => play.evaluate((b) => getComputedStyle(b).backgroundColor);
   await page.getByRole("radio", { name: "Mango" }).check({ force: true });
@@ -23,7 +23,7 @@ test("choosing a level recolors the main buttons", async ({ page }) => {
 test("each effect plays on the stage, then clears away", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/#/gallery");
+  await page.goto("./#/gallery");
   const effects = page.locator(".effects");
   const stage = page.locator('[data-part="stage"]');
 
@@ -39,7 +39,7 @@ test("each effect plays on the stage, then clears away", async ({ page }) => {
 });
 
 test("the back button returns to the title", async ({ page }) => {
-  await page.goto("/#/gallery");
+  await page.goto("./#/gallery");
   await page.getByRole("button", { name: "Back to the title" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Typo Hero" })).toBeVisible();
   await expect(page.locator("html")).not.toHaveAttribute("data-level");

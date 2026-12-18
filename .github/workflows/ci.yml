@@ -1,6 +1,7 @@
 name: CI
 
 # Runs every check on pull requests and on main. A pull request can only be merged when this passes.
+# On main, once every check passes, the app is published to GitHub Pages.
 on:
   pull_request:
   push:
@@ -9,9 +10,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its older run. Runs on main all finish, so none is
+# cancelled halfway through publishing.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -32,6 +35,12 @@ jobs:
         run: npm test
       - name: Browser tests (desktop and Android)
         run: npm run e2e
+      # The browser tests ran against this build, so it is the one published.
+      - name: Keep the tested build for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/web/dist
       - name: Keep the browser test report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -39,3 +48,22 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # A deploy that has started is left to finish; the next one waits its turn.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
