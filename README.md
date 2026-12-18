@@ -2,6 +2,8 @@
 
 Typo Hero is a game that trains you to read and correct subtitles quickly. It plays short clips and quietly plants realistic typos in some of the subtitles. Stop the clip when you spot one, tap it, and type the fix.
 
+**Play it at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/).** It installs on your phone or computer and plays offline.
+
 The game works with any language. Everything specific to one language, such as which mistakes are realistic, lives in a language pack that anyone can write.
 
 ## Status

@@ -1,12 +1,15 @@
 <!--
   The title screen: the first thing the player sees. The title, one line on what the game
-  is, and two choices: Play, or How to play.
+  is, and two choices: Play, or How to play. When a new version has downloaded, it offers
+  to switch to it here, where no game can be cut short.
 -->
 <script lang="ts">
   import CircleHelp from "@lucide/svelte/icons/circle-question-mark";
   import Play from "@lucide/svelte/icons/play";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { m } from "../paraglide/messages.js";
   import { LEVELS } from "../lib/levels";
+  import { offline, takeUpdate } from "../lib/offline.svelte";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import HowToPlay from "../lib/ui/HowToPlay.svelte";
@@ -33,6 +36,14 @@
     </div>
   </div>
   <footer>
+    {#if offline.updateReady}
+      <p class="update">
+        <span>{m.title_update_ready()}</span>
+        <Button variant="secondary" icon={RefreshCw} onclick={takeUpdate}>
+          {m.title_update()}
+        </Button>
+      </p>
+    {/if}
     <a href="https://github.com/rookes/typo-hero">{m.title_source()}</a>
   </footer>
   <HowToPlay bind:this={how} />
@@ -91,8 +102,23 @@
     gap: 0.75rem;
   }
   footer {
-    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
     font-size: 0.9375rem;
+  }
+  .update {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.875rem;
+    margin: 0;
+    padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+    border: var(--th-border) solid var(--th-line);
+    border-radius: 999px;
+    background: var(--th-surface);
+    animation: drop 520ms var(--th-ease) backwards;
   }
   footer a {
     color: var(--th-muted);
@@ -102,7 +128,8 @@
     color: var(--th-text);
   }
   @media (prefers-reduced-motion: reduce) {
-    .fruit {
+    .fruit,
+    .update {
       animation: none;
     }
   }

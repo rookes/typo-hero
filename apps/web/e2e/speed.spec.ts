@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
  * It runs on its own, after the other tests, so they do not compete for the CPU.
  */
 test("a ten-clip game is ready within two seconds on a slow phone", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("radio", { name: "10", exact: true }).check({ force: true });
   const cdp = await page.context().newCDPSession(page);

@@ -1,11 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 4173;
+/** GitHub Pages serves the app from a folder named after the repository, so the tests do too. */
+const folder = "/typo-hero/";
+/** Tests that each run once, on their own, after the others. */
+const alone = ["update.spec.ts", "speed.spec.ts"];
 
 /**
  * Browser tests run against the production build, so they test what players get.
- * Every test runs on a desktop browser and on an emulated Android phone. The speed budget
- * runs once, on its own.
+ * Every test runs on a desktop browser and on an emulated Android phone. A few run once, on
+ * their own, after the rest.
  */
 export default defineConfig({
   testDir: "apps/web/e2e",
@@ -14,23 +18,30 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: `http://localhost:${port}${folder}`,
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "speed.spec.ts" },
-    { name: "android", use: { ...devices["Pixel 7"] }, testIgnore: "speed.spec.ts" },
-    // The speed budget runs alone, once the others are done, so nothing competes for the CPU.
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: alone },
+    { name: "android", use: { ...devices["Pixel 7"] }, testIgnore: alone },
+    // Publishing a new version changes the files every test is served, so it waits for them.
+    {
+      name: "update",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: "update.spec.ts",
+      dependencies: ["desktop", "android"],
+    },
+    // The speed budget runs last and alone, so nothing competes for the CPU.
     {
       name: "speed",
       use: { ...devices["Desktop Chrome"] },
       testMatch: "speed.spec.ts",
-      dependencies: ["desktop", "android"],
+      dependencies: ["update"],
     },
   ],
   webServer: {
-    command: `npm run build && npm run preview -w @typo-hero/web -- --port ${port} --strictPort`,
-    url: `http://localhost:${port}`,
+    command: `npm run build && npm run preview -w @typo-hero/web -- --port ${port} --strictPort --base ${folder}`,
+    url: `http://localhost:${port}${folder}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

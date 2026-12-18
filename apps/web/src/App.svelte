@@ -3,6 +3,7 @@
   and results. The gallery (#/gallery) shows every control and effect, for reviews.
 -->
 <script lang="ts">
+  import { keepMedia } from "./lib/offline.svelte";
   import { prepare, type Choices, type Prepared, type Source } from "./lib/prepare";
   import { loadSettings, saveSettings } from "./lib/settings";
   import Gallery from "./screens/Gallery.svelte";
@@ -61,6 +62,12 @@
     await start(prepared.source, choices, release);
   }
 
+  /** A game ended: show the results, and keep its media for offline play if it can be. */
+  function finished() {
+    show("results");
+    if (prepared) void keepMedia(prepared.source.media);
+  }
+
   function toSetup() {
     release?.();
     release = undefined;
@@ -75,7 +82,7 @@
   <Setup bind:settings onback={() => show("title")} onstart={start} />
 {:else if screen === "play" && prepared}
   {#key prepared}
-    <Play {prepared} ondone={() => show("results")} onback={toSetup} />
+    <Play {prepared} ondone={finished} onback={toSetup} />
   {/key}
 {:else if screen === "results" && prepared}
   <Results {prepared} onagain={again} onsettings={toSetup} />

@@ -5,7 +5,8 @@
     "types": ["svelte", "vite/client"],
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["src/**/*.ts", "src/**/*.svelte", "e2e/**/*.ts", "vite.config.ts"]
 }
