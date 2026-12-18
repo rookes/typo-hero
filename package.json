@@ -20,7 +20,7 @@
     "lint": "eslint . && prettier --check .",
     "boundaries": "depcruise packages apps --config .dependency-cruiser.cjs",
     "format": "prettier --write .",
-    "test": "vitest run",
+    "test": "npm run messages -w @typo-hero/web && vitest run",
     "e2e": "playwright test",
     "typos": "tsx tools/typos.ts"
   },
