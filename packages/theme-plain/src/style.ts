@@ -37,7 +37,18 @@ export const decorations = /* css */ `
   to { transform: rotate(1turn); }
 }
 
-/* Subtitles sit on a dark plate, so they read the same over any picture. */
+/*
+ * Subtitles sit on a dark plate, so they read the same over any picture. The line holds its
+ * own drawing layer, so juice can splat behind its words but above its plate; its letters
+ * can hop and shiver without changing how the line wraps.
+ */
+:where([data-part="subtitle"]) {
+  position: relative;
+  isolation: isolate;
+}
+[data-part="subtitle"] [data-i] {
+  position: relative;
+}
 [data-part="subtitle"] {
   font-family: var(--th-font-subtitle);
   color: #ffffff;

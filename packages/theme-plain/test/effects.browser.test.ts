@@ -1,22 +1,55 @@
 // These tests run in Chromium (Vitest browser mode), because they draw real animations.
-import { createGameEvents, type GameEventMap, type GameEvents } from "@typo-hero/core";
+import {
+  createGameEvents,
+  type Edit,
+  type GameEventMap,
+  type GameEvents,
+  type PlayLine,
+} from "@typo-hero/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachEffects, LONGEST } from "../src/effects";
+import { attachEffects, LINGER, MOTION } from "../src/effects";
+import { decorations } from "../src/style";
+
+// "presently" shown as "presnetly": the typo is the letters "ne", at 25 and 26.
+const original = "My aunt will be down presently,";
+const shown = "My aunt will be down presnetly,";
+const line = { original, shown } as PlayLine;
+const edit = { start: 25, end: 27, replacement: "ne" } as Edit;
+const aunt = { from: 3, to: 7 };
 
 let host: HTMLElement;
 let events: GameEvents;
 let detach: () => void;
 
-// The tests check what is drawn, not the details the game fills in.
 const emit = <K extends keyof GameEventMap>(name: K, event: Partial<GameEventMap[K]> = {}) =>
-  events.emit(name, event as GameEventMap[K]);
+  events.emit(name, { line, edit, ...event } as GameEventMap[K]);
 
 const part = (name: string) => host.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
+const letter = (i: number) => part("subtitle").querySelector<HTMLElement>(`[data-i="${i}"]`)!;
 const animationsOf = (element: Element) => element.getAnimations({ subtree: true });
-const transforms = (element: Element) =>
-  element
-    .getAnimations()
-    .filter((a) => (a.effect as KeyframeEffect).getKeyframes().some((k) => "transform" in k));
+const centerX = (box: DOMRect) => box.left + box.width / 2;
+
+/** The properties an animation changes. */
+const changes = (a: Animation) =>
+  new Set(
+    (a.effect as KeyframeEffect)
+      .getKeyframes()
+      .flatMap((k) => Object.keys(k))
+      .filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)),
+  );
+const MOVING = ["transform", "top", "left", "strokeDashoffset"];
+const moves = (a: Animation) => MOVING.some((p) => changes(a).has(p));
+
+/** Every color an effect used: in the elements it drew, and in its animations. */
+function colorsUsed(): string {
+  const drawn = [...host.querySelectorAll("[data-effect] *")].map(
+    (e) => `${(e as SVGElement).style.fill} ${(e as SVGElement).style.stroke}`,
+  );
+  const animated = animationsOf(host).map((a) =>
+    JSON.stringify((a.effect as KeyframeEffect).getKeyframes()),
+  );
+  return [...drawn, ...animated].join(" ");
+}
 
 function reduceMotion(on: boolean) {
   vi.spyOn(window, "matchMedia").mockImplementation(
@@ -24,13 +57,19 @@ function reduceMotion(on: boolean) {
   );
 }
 
+const style = document.createElement("style");
+style.textContent = decorations;
+document.head.append(style);
+
 beforeEach(() => {
   host = document.createElement("div");
   host.dataset.part = "stage";
   host.innerHTML = `
     <div data-part="progress"><span data-clip="0"></span><span data-clip="1"></span></div>
     <div data-part="media" style="height: 120px"></div>
-    <p data-part="subtitle" style="width: 300px">${[..."Thier house"]
+    <p data-part="subtitle" style="display: inline-block; font-size: 24px; padding: 4px 12px">${[
+      ...shown,
+    ]
       .map((c, i) => `<span data-i="${i}">${c}</span>`)
       .join("")}</p>
     <div data-part="controls"></div>`;
@@ -46,57 +85,111 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the Plain theme's feedback", () => {
-  it("bursts in the level's color on a catch, then tidies up", async () => {
+describe("good moments: juice in the level's color", () => {
+  it("splats juice behind the line, landing on the typo", () => {
     emit("catch", { level: 3, rare: false });
-    const layer = host.querySelector<HTMLElement>('[data-effect="burst"]')!;
-    expect(layer).not.toBeNull();
-    expect(layer.style.pointerEvents).toBe("none");
-    expect(layer.getAttribute("aria-hidden")).toBe("true");
-    const bits = [...layer.children] as HTMLElement[];
-    expect(bits).toHaveLength(12);
-    expect(new Set(bits.map((b) => b.style.background))).toEqual(new Set(["var(--th-level-3)"]));
-    expect(transforms(part("subtitle"))).toHaveLength(1);
-
-    await Promise.all(animationsOf(host).map((a) => a.finished));
-    await Promise.resolve();
-    expect(host.querySelector('[data-effect="burst"]')).toBeNull();
+    const splat = part("subtitle").querySelector<SVGSVGElement>('[data-effect="splat"]')!;
+    expect(splat).not.toBeNull();
+    // Behind the words, ignoring the pointer, and wider than the line.
+    expect(splat.style.zIndex).toBe("-1");
+    expect(splat.style.pointerEvents).toBe("none");
+    expect(splat.getBoundingClientRect().width).toBeGreaterThan(
+      part("subtitle").getBoundingClientRect().width,
+    );
+    // The bead falls on the typo, not the middle of the line.
+    const bead = [...splat.querySelectorAll("circle")].at(-1)!;
+    const typo =
+      (letter(25).getBoundingClientRect().left + letter(26).getBoundingClientRect().right) / 2;
+    expect(Number(bead.getAttribute("cx")) + splat.getBoundingClientRect().left).toBeCloseTo(
+      typo,
+      0,
+    );
+    expect(colorsUsed()).toContain("var(--th-level-3)");
+    // The typo's letters hop; the others stay put.
+    expect(letter(25).getAnimations()).toHaveLength(1);
+    expect(letter(3).getAnimations()).toHaveLength(0);
   });
 
-  it("bursts in every fruit's color on a rare find", () => {
+  it("turns the words dark while the juice is behind them", () => {
+    emit("catch", { level: 2, rare: false });
+    const tint = part("subtitle")
+      .getAnimations()
+      .find((a) => changes(a).has("color"))!;
+    expect(JSON.stringify((tint.effect as KeyframeEffect).getKeyframes())).toContain(
+      "var(--th-on-level-2)",
+    );
+  });
+
+  it("splats several fruits, with glints along the line, on a rare find", () => {
     emit("catch", { level: 5, rare: true });
-    const bits = [...host.querySelector('[data-effect="burst"]')!.children] as HTMLElement[];
-    expect(bits).toHaveLength(24);
-    expect(new Set(bits.map((b) => b.style.background)).size).toBe(5);
+    const fills = [...part("subtitle").querySelectorAll('[data-effect="splat"] path')].map(
+      (p) => (p as SVGElement).style.fill,
+    );
+    expect(new Set(fills.filter(Boolean)).size).toBeGreaterThanOrEqual(3);
+    const stars = [...part("subtitle").querySelectorAll('[data-effect="glints"] path')];
+    const xs = stars.map((s) => centerX(s.getBoundingClientRect()));
+    const box = part("subtitle").getBoundingClientRect();
+    expect(Math.min(...xs)).toBeLessThan(box.left + box.width * 0.25);
+    expect(Math.max(...xs)).toBeGreaterThan(box.left + box.width * 0.75);
   });
 
-  it("shakes the line on each kind of mistake", () => {
-    for (const name of ["wrong-spot", "false-alarm", "too-late"] as const) {
-      emit(name);
-      expect(transforms(part("subtitle")).length, name).toBeGreaterThan(0);
-      for (const a of part("subtitle").getAnimations()) a.cancel();
-    }
-  });
-
-  it("marks a correct fix, a stop, a miss and the end of a clip", () => {
+  it("pops a check mark over the fixed letters on a correct fix", () => {
     emit("fix", { correct: true });
-    expect(animationsOf(part("subtitle"))).toHaveLength(1);
+    const mark = part("subtitle").querySelector('[data-effect="check"] circle')!;
+    const end = letter(26).getBoundingClientRect().right;
+    expect(centerX(mark.getBoundingClientRect())).toBeCloseTo(end, -1);
     emit("fix", { correct: false });
-    expect(animationsOf(part("subtitle"))).toHaveLength(1);
-
-    emit("stop");
-    emit("miss");
-    expect(animationsOf(part("media"))).toHaveLength(2);
-
-    emit("clip-end", { clip: 1 });
-    expect(host.querySelector('[data-clip="1"]')!.getAnimations()).toHaveLength(1);
-    expect(host.querySelector('[data-clip="0"]')!.getAnimations()).toHaveLength(0);
+    expect(part("subtitle").querySelectorAll('[data-effect="check"]')).toHaveLength(1);
   });
 
-  it("never lasts longer than 400 ms", () => {
+  it("never uses the color for mistakes", () => {
     emit("catch", { level: 1, rare: true });
     emit("fix", { correct: true });
-    emit("wrong-spot");
+    expect(colorsUsed()).not.toMatch(/th-bad|#9fb2d8/i);
+  });
+});
+
+describe("mistakes: cold slate, never fruit", () => {
+  it("strikes through the wrong spot, and shivers only those letters", () => {
+    emit("wrong-spot", { range: aunt });
+    const strike = part("subtitle").querySelector('[data-effect="strike"]')!;
+    const box = strike.querySelector("path")!.getBoundingClientRect();
+    expect(box.left).toBeLessThan(letter(3).getBoundingClientRect().left + 2);
+    expect(box.right).toBeGreaterThan(letter(6).getBoundingClientRect().right - 2);
+    expect(letter(4).getAnimations().some(moves)).toBe(true);
+    expect(letter(25).getAnimations()).toHaveLength(0);
+  });
+
+  it("shakes its head on a false alarm, and sags when it is too late", () => {
+    emit("false-alarm");
+    expect(part("subtitle").getAnimations().some(moves)).toBe(true);
+    for (const a of animationsOf(host)) a.cancel();
+    emit("too-late");
+    expect(
+      part("subtitle")
+        .getAnimations()
+        .some((a) => changes(a).has("filter")),
+    ).toBe(true);
+    // The missed typo is struck out.
+    expect(part("subtitle").querySelector('[data-effect="strike"]')).not.toBeNull();
+  });
+
+  it("never uses a fruit color", () => {
+    emit("wrong-spot", { range: aunt });
+    emit("false-alarm");
+    emit("too-late");
+    emit("miss");
+    expect(colorsUsed()).not.toMatch(/th-level|th-accent/);
+  });
+});
+
+describe("timing and manners", () => {
+  it("stops moving within 400 ms, and fades within 900 ms", () => {
+    emit("catch", { level: 1, rare: true });
+    emit("fix", { correct: true });
+    emit("wrong-spot", { range: aunt });
+    emit("false-alarm");
+    emit("too-late");
     emit("nothing-chosen");
     emit("stop");
     emit("miss");
@@ -104,28 +197,36 @@ describe("the Plain theme's feedback", () => {
     const all = animationsOf(host);
     expect(all.length).toBeGreaterThan(20);
     for (const a of all) {
-      const timing = (a.effect as KeyframeEffect).getComputedTiming();
-      expect(Number(timing.endTime)).toBeLessThanOrEqual(LONGEST);
+      const end = Number((a.effect as KeyframeEffect).getComputedTiming().endTime);
+      expect(end, [...changes(a)].join()).toBeLessThanOrEqual(moves(a) ? MOTION : LINGER);
     }
   });
 
-  it("moves nothing with reduced motion, but still shows color", () => {
+  it("moves nothing with reduced motion, but still shows the juice", () => {
     reduceMotion(true);
     emit("catch", { level: 2, rare: true });
-    emit("wrong-spot");
+    emit("fix", { correct: true });
+    emit("wrong-spot", { range: aunt });
+    emit("false-alarm");
+    emit("too-late");
     emit("nothing-chosen");
     emit("clip-end", { clip: 0 });
-    expect(host.querySelector('[data-effect="burst"]')).toBeNull();
-    for (const a of animationsOf(host))
-      for (const k of (a.effect as KeyframeEffect).getKeyframes())
-        expect(k, "a moving keyframe").not.toHaveProperty("transform");
-    expect(animationsOf(part("subtitle")).length).toBe(2); // the two rings
+    expect(part("subtitle").querySelector('[data-effect="splat"]')).not.toBeNull();
+    for (const a of animationsOf(host)) expect(moves(a), [...changes(a)].join()).toBe(false);
+  });
+
+  it("clears its drawings once they fade", async () => {
+    emit("catch", { level: 4, rare: true });
+    emit("wrong-spot", { range: aunt });
+    await Promise.all(animationsOf(host).map((a) => a.finished));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(host.querySelector("[data-effect]")).toBeNull();
   });
 
   it("stops drawing, and clears what it drew, once detached", () => {
     emit("catch", { level: 4, rare: false });
     detach();
-    expect(host.querySelector('[data-effect="burst"]')).toBeNull();
+    expect(host.querySelector("[data-effect]")).toBeNull();
     expect(animationsOf(host)).toHaveLength(0);
     emit("catch", { level: 4, rare: false });
     emit("miss");

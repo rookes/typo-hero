@@ -31,12 +31,13 @@ A theme's style sheet may add backdrops, glows and plates to these parts. Layout
 `attach(events, stage)` starts drawing feedback on the play stage and returns a function that stops it. Listen to the game events in `events.ts` (`catch`, `miss`, `wrong-spot` and the rest), and draw on the stage's parts.
 
 - Feedback must never block input: anything drawn over the stage must ignore the pointer.
-- Each effect should last at most 400 ms.
+- Movement should end within 400 ms. A stain or color change may fade for up to a second.
 - With reduced motion, move nothing; color changes are fine.
 - The stop function must cancel running effects and remove everything added.
+- Make good and bad plainly different, and aim at the text: the events say which characters the typo or the wrong spot covers (`hitZone` turns a typo into characters), and each character is a `data-i` span.
 
-Plain uses the browser's own animations (`element.animate`). A catch bursts in the level's color, and a rare find in every fruit's. A mistake shakes the line.
+Plain uses the browser's own animations (`element.animate`) and draws with SVG. Good moments are juicy, in the level's fruit color: a catch drops a bead of juice on the typo and splats it behind the line, with drips; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late.
 
 ## Testing
 
-Test that every token is set, that colors that meet have enough contrast, and that each event draws within 400 ms and clears away. Plain's effect tests run in Chromium (`test/effects.browser.test.ts`), since they need real animations.
+Test that every token is set, that colors that meet have enough contrast, and that each event draws where it should, keeps to its time limits and clears away. Plain's effect tests run in Chromium (`test/effects.browser.test.ts`), since they need real animations.

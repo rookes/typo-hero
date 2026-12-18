@@ -50,9 +50,14 @@
   const events = createGameEvents();
   onMount(() => theme.attach(events, stage));
 
-  // The stage only draws, so the events carry stand-ins for the lines and typos.
-  const line = {} as PlayLine;
-  const edit = {} as Edit;
+  // A sample line with a typo: "presently" shown as "presnetly". The stage only draws, so
+  // the events carry just the parts of a line and typo that the effects look at.
+  const original = "My aunt will be down presently,";
+  const shown = "My aunt will be down presnetly,";
+  const line = { original, shown } as PlayLine;
+  const edit = { start: 25, end: 27, replacement: "ne" } as Edit;
+  /** "aunt": a correct part of the line, for the wrong-spot effect. */
+  const aunt = { from: 3, to: 7 };
   const fire = <K extends keyof GameEventMap>(name: K, event: GameEventMap[K]) =>
     events.emit(name, event);
 
@@ -68,7 +73,7 @@
     { label: m.effect_fix, run: () => fire("fix", { line, edit, correct: true }) },
     {
       label: m.effect_wrong_spot,
-      run: () => fire("wrong-spot", { line, range: { from: 0, to: 1 } }),
+      run: () => fire("wrong-spot", { line, range: aunt }),
     },
     { label: m.effect_false_alarm, run: () => fire("false-alarm", { line }) },
     { label: m.effect_too_late, run: () => fire("too-late", { line, edit }) },
@@ -87,7 +92,7 @@
   const colors = THEME_TOKENS.filter(
     (t) => !/font|radius|border|shadow|depth|lift|motion|ease/.test(t),
   );
-  const subtitle = [..."My aunt will be down presnetly,"];
+  const subtitle = [...shown];
 </script>
 
 <main class="gallery" data-part="screen">

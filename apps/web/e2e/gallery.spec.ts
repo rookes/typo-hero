@@ -27,9 +27,11 @@ test("each effect plays on the stage, then clears away", async ({ page }) => {
   const effects = page.locator(".effects");
   const stage = page.locator('[data-part="stage"]');
 
+  // A rare find splats juice behind the line, with glints, and both fade away.
   await effects.getByRole("button", { name: "Rare find" }).click();
-  await expect(stage.locator('[data-effect="burst"]')).toHaveCount(1);
-  await expect(stage.locator('[data-effect="burst"]')).toHaveCount(0);
+  await expect(stage.locator('[data-part="subtitle"] [data-effect="splat"]')).toHaveCount(1);
+  await expect(stage.locator('[data-effect="glints"]')).toHaveCount(1);
+  await expect(stage.locator("[data-effect]")).toHaveCount(0);
 
   for (const button of await effects.getByRole("button").all()) await button.click();
   await settle(page);

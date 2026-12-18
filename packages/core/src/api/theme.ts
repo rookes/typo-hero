@@ -87,8 +87,8 @@ export interface Theme<Host = unknown> {
   css: string;
   /**
    * Start reacting to game events on a stage (`data-part="stage"`). Returns a function that
-   * stops it and removes anything it added. Feedback must not block input, and should last
-   * at most 400 ms.
+   * stops it and removes anything it added. Feedback must not block input. Movement should
+   * end within 400 ms; a stain or color change may fade for up to a second.
    */
   attach(events: GameEvents, host: Host): () => void;
 }
