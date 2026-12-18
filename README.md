@@ -8,7 +8,7 @@ The game works with any language. Everything specific to one language, such as w
 
 ## Status
 
-Typo Hero is in early development. The first release is a skeleton: every part works in a simple form, with English as the only language. [DESIGN.md](DESIGN.md) describes how the app works and what is planned.
+The first release is live, with English as the only language. A Cantonese pack comes next. [DESIGN.md](DESIGN.md) describes how the app works and what is planned, and [docs/](docs/architecture.md) explains how to extend it.
 
 ## Developing
 

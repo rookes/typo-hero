@@ -81,6 +81,8 @@ export function defineGamePack(pack: GamePack): GamePack {
   if (!Array.isArray(pack.rules) || !pack.rules.length) fail(`needs at least one rule.`);
   if (pack.needs != null && !(Array.isArray(pack.needs) && pack.needs.every(isText)))
     fail(`"needs" must be a list of measure ids or roles, such as ["sound"].`);
+  if (pack.levelNotes != null && !(pack.levelNotes.length === 5 && pack.levelNotes.every(isText)))
+    fail(`"levelNotes" must be five sentences, one per level, easiest first.`);
   const kinds = new Set(pack.kinds.map((k) => k.id));
   const ids = new Set<string>();
   for (const rule of pack.rules) {

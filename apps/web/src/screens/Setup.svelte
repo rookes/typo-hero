@@ -9,8 +9,9 @@
   import type { ContentLibrary, Track } from "@typo-hero/core";
   import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { libraries } from "../plugins";
+  import { libraries, packs } from "../plugins";
   import {
+    ownPackFor,
     ownSource,
     packFor,
     standardsFor,
@@ -60,13 +61,14 @@
     }
   });
 
-  /** Own files take the first library's language until files can say their own. */
-  const language = $derived(
+  // A library's tracks are played with the pack for its language. Own files are played with
+  // the pack the player chose for them, or the first one installed.
+  const ownPack = $derived(ownPackFor(settings.ownLanguage));
+  const pack = $derived(
     chosen === OWN
-      ? (libraries[0]?.language ?? "en")
-      : (tracks.find((t) => t.key === chosen)?.library.language ?? "en"),
+      ? ownPack
+      : packFor(tracks.find((t) => t.key === chosen)?.library.language ?? ""),
   );
-  const pack = $derived(packFor(language));
   const styles = $derived(pack ? standardsFor(pack) : []);
   const NONE = "";
   let style = $state(NONE);
@@ -91,7 +93,8 @@
         problem = m.setup_need_subtitles();
         return;
       }
-      ({ source, release } = ownSource(subtitleFile, mediaFile, language));
+      if (!ownPack) return;
+      ({ source, release } = ownSource(subtitleFile, mediaFile, ownPack.language.code));
     } else {
       const item = tracks.find((t) => t.key === chosen);
       if (!item) return;
@@ -154,7 +157,7 @@
             <span class="file-label">{m.setup_subtitles()}</span>
             <input
               type="file"
-              accept=".srt,.vtt,text/vtt,application/x-subrip"
+              accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip"
               onchange={(e) => (subtitleFile = fileOf(e))}
             />
             <span class="hint">{m.setup_subtitles_hint()}</span>
@@ -164,11 +167,19 @@
             <input type="file" accept="audio/*,video/*" onchange={(e) => (mediaFile = fileOf(e))} />
             <span class="hint">{m.setup_media_hint()}</span>
           </label>
+          {#if packs.length > 1 && ownPack}
+            <Segmented
+              label={m.setup_language()}
+              name="language"
+              bind:value={() => ownPack.language.id, (id) => remember("ownLanguage", id)}
+              options={packs.map((p) => ({ value: p.language.id, label: p.language.name }))}
+            />
+          {/if}
         </div>
       {/if}
     </fieldset>
 
-    <FruitPicker bind:value={() => settings.level, (level) => remember("level", level)} />
+    <FruitPicker {pack} bind:value={() => settings.level, (level) => remember("level", level)} />
 
     <div class="row">
       <Segmented

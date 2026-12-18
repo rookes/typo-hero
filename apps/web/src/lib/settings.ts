@@ -12,6 +12,8 @@ export interface Settings {
   clips: number;
   /** The chosen standard for each language (by the language's id), or null for none. */
   standards: Record<string, string | null>;
+  /** The language (by id) of the player's own subtitle files, when they last chose one. */
+  ownLanguage?: string;
 }
 
 export const DEFAULTS: Settings = { version: 1, level: 1, clips: 5, standards: {} };
@@ -44,6 +46,7 @@ export function upgrade(stored: unknown): Settings {
     level: isLevel(old.level) ? old.level : DEFAULTS.level,
     clips: CLIP_CHOICES.includes(old.clips as never) ? (old.clips as number) : DEFAULTS.clips,
     standards,
+    ...(typeof old.ownLanguage === "string" && { ownLanguage: old.ownLanguage }),
   };
 }
 

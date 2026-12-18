@@ -29,6 +29,7 @@ An open-source web app that trains people to read and correct subtitles quickly.
 - The core must work with any language and any set of subtitles and media.
 - Language-specific behavior lives in language packs, in three layers: language (facts and measures), standards (house styles) and game pack (rules). English is the reference pack.
 - The earlier prototype lives in the `rookes/snap-sub-trainer` repo, as a reference only.
+- Where things stand and what comes next: the top of DESIGN.md.
 
 ## Commands
 

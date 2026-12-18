@@ -184,8 +184,10 @@
         aria-label={m.play_media_label()}
         onclick={() => play?.toggle()}
       ></button>
+      <!-- In the subtitles' own language, so the browser picks fonts that suit its script. -->
       <p
         class="subtitle"
+        lang={prepared.pack.language.code}
         bind:this={lineElement}
         onpointerdown={tapLine}
         class:editing={view.editing}

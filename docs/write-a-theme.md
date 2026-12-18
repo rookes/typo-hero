@@ -14,7 +14,7 @@ The style sheet must set every token in `THEME_TOKENS` on `:root`. `defineTheme`
 
 - **Colors** for the page and panels, text, borders and the focus ring, the main button (`accent`), right and wrong (`good`, `bad`), and the fruit icons' leaves. Use CSS `light-dark()` so each works in both schemes.
 - **A fill color for each level**, Mango to Plum (`level-1` to `level-5`), and the text color on each (`on-level-1` to `on-level-5`). The app shows the chosen level's color on its main buttons and highlights.
-- **Fonts** for text, headings and subtitles.
+- **Fonts** for text, headings and subtitles. End each list in a system font, so scripts your fonts lack, such as Chinese, still show. The subtitle line carries its language's `lang`, so the browser picks the right one.
 - **Shape and depth:** corner radius, border width, a shadow for raised panels, how far buttons stand up (`depth`) and how far they rise under the pointer (`lift`).
 - **Motion:** the length of small movements and their easing. Under `prefers-reduced-motion: reduce`, set `lift` to `0px`.
 
