@@ -1,0 +1,443 @@
+{
+ "clips L1 none": [
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "25: 3-4 \"\" dropped-letter 1.5",
+    "39: 24-25 \"e\" keyboard-slip 1.6",
+    "40: 23-23 \"d\" doubled-letter 3",
+    "42: 15-16 \"\" dropped-letter 1.6",
+    "43: 19-20 \"k\" keyboard-slip 1.5",
+    "47: 27-28 \"m\" keyboard-slip 2"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1,
+   "lines": [
+    "156: 10-11 \"\" dropped-letter 1.1",
+    "158: 12-13 \"w\" keyboard-slip 1.7",
+    "162: 14-16 \"ps\" swapped-letters 2.1",
+    "172: 7-7 \"w\" same-sound 3.7",
+    "175: 1-2 \"\" dropped-letter 1.2"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "101: 11-12 \"d\" keyboard-slip 1.3",
+    "102: 18-19 \"w\" keyboard-slip 1",
+    "104: 22-23 \"t\" keyboard-slip 1.5",
+    "105: 26-27 \"\" dropped-letter 1.1"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "309: 18-19 \"c\" keyboard-slip 1.8",
+    "310: 9-10 \"\" dropped-letter 1.7",
+    "311: 14-15 \"\" dropped-letter 1.6",
+    "314: 20-21 \"\" dropped-letter 1",
+    "317: 9-10 \"y\" keyboard-slip 1"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "240: 9-10 \"r\" keyboard-slip 1",
+    "241: 1-2 \"b\" keyboard-slip 2",
+    "256: 26-27 \"\" dropped-letter 1.2"
+   ]
+  }
+ ],
+ "clips L1 english-us": [
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "25: 3-4 \"\" dropped-letter 1.5",
+    "39: 24-25 \"e\" keyboard-slip 1.6",
+    "40: 23-23 \"d\" doubled-letter 3",
+    "42: 15-16 \"\" dropped-letter 1.6",
+    "43: 19-20 \"k\" keyboard-slip 1.5",
+    "47: 27-28 \"m\" keyboard-slip 2"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1,
+   "lines": [
+    "156: 10-11 \"\" dropped-letter 1.1",
+    "158: 12-13 \"w\" keyboard-slip 1.7",
+    "162: 14-16 \"ps\" swapped-letters 2.1",
+    "172: 7-7 \"w\" same-sound 3.7",
+    "175: 1-2 \"\" dropped-letter 1.2"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "101: 11-12 \"d\" keyboard-slip 1.3",
+    "102: 18-19 \"w\" keyboard-slip 1",
+    "104: 22-23 \"t\" keyboard-slip 1.5",
+    "105: 26-27 \"\" dropped-letter 1.1"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "309: 18-19 \"c\" keyboard-slip 1.8",
+    "310: 9-10 \"\" dropped-letter 1.7",
+    "311: 14-15 \"\" dropped-letter 1.6",
+    "314: 20-21 \"\" dropped-letter 1",
+    "317: 9-10 \"y\" keyboard-slip 1"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "240: 9-10 \"r\" keyboard-slip 1",
+    "241: 1-2 \"b\" keyboard-slip 2",
+    "256: 26-27 \"\" dropped-letter 1.2"
+   ]
+  }
+ ],
+ "run L1": [
+  "gift-of-the-magi#237 L1: ",
+  "gift-of-the-magi#238 L1: ",
+  "gift-of-the-magi#239 L1: ",
+  "gift-of-the-magi#240 L1: 3-4 \"d\" keyboard-slip 1.3",
+  "gift-of-the-magi#241 L1: ",
+  "gift-of-the-magi#242 L1: ",
+  "gift-of-the-magi#243 L1: 35-38 \"\" dropped-word 2.3",
+  "gift-of-the-magi#244 L1: ",
+  "gift-of-the-magi#245 L2: ",
+  "gift-of-the-magi#246 L2: 18-18 \"i\" doubled-letter 3.3",
+  "gift-of-the-magi#247 L2: 10-11 \"\" dropped-letter 1.7",
+  "gift-of-the-magi#248 L2: ",
+  "gift-of-the-magi#249 L2: ",
+  "gift-of-the-magi#250 L2: ",
+  "gift-of-the-magi#251 L2: ",
+  "gift-of-the-magi#252 L2: ",
+  "gift-of-the-magi#253 L3: ",
+  "gift-of-the-magi#254 L3: ",
+  "gift-of-the-magi#255 L3: ",
+  "gift-of-the-magi#256 L3: ",
+  "gift-of-the-magi#257 L3: 42-42 \" to\" repeated-word 3",
+  "gift-of-the-magi#258 L3: ",
+  "gift-of-the-magi#259 L3: 35-35 \" the\" repeated-word 3.5",
+  "gift-of-the-magi#260 L3: ",
+  "gift-of-the-magi#261 L4: ",
+  "gift-of-the-magi#262 L4: 7-8 \"\" confused-words 3.2",
+  "gift-of-the-magi#263 L4: ",
+  "gift-of-the-magi#264 L4: ",
+  "gift-of-the-magi#265 L4: ",
+  "gift-of-the-magi#266 L4: 8-12 \"\" dropped-word 3.7",
+  "gift-of-the-magi#267 L4: ",
+  "gift-of-the-magi#268 L4: ",
+  "gift-of-the-magi#269 L5: 4-6 \"en\" swapped-letters 4 | 20-22 \"ht\" swapped-letters 4",
+  "gift-of-the-magi#270 L5: 5-6 \"\" dropped-letter 3.3",
+  "gift-of-the-magi#271 L5: ",
+  "gift-of-the-magi#272 L5: ",
+  "gift-of-the-magi#273 L5: ",
+  "gift-of-the-magi#274 L5: ",
+  "gift-of-the-magi#275 L5: 6-7 \"\" dropped-letter 3 | 21-23 \"\" dropped-word 4",
+  "gift-of-the-magi#276 L5: "
+ ],
+ "page L1": [
+  "open-window#122: ",
+  "open-window#123: ",
+  "open-window#124: 17-18 \"b\" keyboard-slip 1",
+  "open-window#125: 20-22 \"nu\" swapped-letters 2.3",
+  "open-window#126: ",
+  "open-window#127: ",
+  "open-window#128: "
+ ],
+ "clips L3 none": [
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.15,
+   "lines": [
+    "222: 4-4 \" you\" repeated-word 3",
+    "226: 16-16 \"E\" doubled-letter 3.3"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "76: 24-24 \"'\" same-sound 3.8",
+    "83: 29-29 \" that\" repeated-word 3",
+    "87: 16-20 \"\" dropped-word 3.6",
+    "89: 7-8 \"f\" keyboard-slip 2.2",
+    "96: 7-8 \"d\" dropped-capital 2.7",
+    "97: 24-25 \"\" dropped-letter 2.6"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.1,
+   "lines": [
+    "107: 26-26 \" and\" repeated-word 3.6",
+    "108: 24-25 \"o\" confused-words 3.2",
+    "109: 30-30 \" and\" repeated-word 4",
+    "111: 21-21 \" the\" repeated-word 3",
+    "112: 4-4 \"r\" doubled-letter 3.3",
+    "114: 2-3 \"\" confused-words 3",
+    "116: 17-17 \" the\" repeated-word 3.6",
+    "118: 24-25 \"s\" keyboard-slip 3",
+    "119: 6-8 \"ey\" swapped-letters 2.6",
+    "120: 21-24 \"\" dropped-word 3.7",
+    "121: 16-16 \" the\" repeated-word 3.5",
+    "129: 12-12 \" it\" repeated-word 3"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1,
+   "lines": [
+    "141: 0-1 \"o\" confused-words 3.5",
+    "150: 2-2 \" to\" repeated-word 3"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.1,
+   "lines": [
+    "142: 37-39 \"en\" swapped-letters 2.5",
+    "143: 29-29 \"u\" same-sound 3.5",
+    "145: 9-9 \" that\" repeated-word 3"
+   ]
+  }
+ ],
+ "clips L3 english-us": [
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.15,
+   "lines": [
+    "222: 4-4 \" you\" repeated-word 3",
+    "226: 16-16 \"E\" doubled-letter 3.3"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1,
+   "lines": [
+    "76: 24-24 \"'\" same-sound 3.8",
+    "83: 29-29 \" that\" repeated-word 3",
+    "87: 16-20 \"\" dropped-word 3.6",
+    "89: 7-8 \"f\" keyboard-slip 2.2",
+    "96: 7-8 \"d\" dropped-capital 2.7",
+    "97: 24-25 \"\" dropped-letter 2.6"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.1,
+   "lines": [
+    "107: 26-26 \" and\" repeated-word 3.6",
+    "108: 24-25 \"o\" confused-words 3.2",
+    "109: 30-30 \" and\" repeated-word 4",
+    "111: 21-21 \" the\" repeated-word 3",
+    "112: 4-4 \"r\" doubled-letter 3.3",
+    "114: 2-3 \"\" confused-words 3",
+    "116: 17-17 \" the\" repeated-word 3.6",
+    "118: 24-25 \"s\" keyboard-slip 3",
+    "119: 6-8 \"ey\" swapped-letters 2.6",
+    "120: 21-24 \"\" dropped-word 3.7",
+    "121: 16-16 \" the\" repeated-word 3.5",
+    "129: 12-12 \" it\" repeated-word 3"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1,
+   "lines": [
+    "141: 0-1 \"o\" confused-words 3.5",
+    "150: 2-2 \" to\" repeated-word 3"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.1,
+   "lines": [
+    "142: 37-39 \"en\" swapped-letters 2.5",
+    "143: 29-29 \"u\" same-sound 3.5",
+    "145: 9-9 \" that\" repeated-word 3"
+   ]
+  }
+ ],
+ "run L3": [
+  "gift-of-the-magi#287 L3: ",
+  "gift-of-the-magi#288 L3: 0-1 \"Eye\" same-sound 3.5",
+  "gift-of-the-magi#289 L3: 0-1 \"U\" keyboard-slip 2.2",
+  "gift-of-the-magi#290 L3: ",
+  "gift-of-the-magi#291 L3: ",
+  "gift-of-the-magi#292 L3: ",
+  "gift-of-the-magi#293 L3: ",
+  "gift-of-the-magi#294 L3: ",
+  "gift-of-the-magi#295 L4: ",
+  "gift-of-the-magi#296 L4: ",
+  "gift-of-the-magi#297 L4: ",
+  "gift-of-the-magi#298 L4: ",
+  "gift-of-the-magi#299 L4: 2-2 \"'\" confused-words 3.5",
+  "gift-of-the-magi#300 L4: ",
+  "gift-of-the-magi#301 L4: 10-10 \"n\" doubled-letter 4.3 | 24-24 \"f\" confused-words 4",
+  "gift-of-the-magi#302 L4: ",
+  "gift-of-the-magi#303 L5: 34-34 \"'\" same-sound 3.5",
+  "gift-of-the-magi#304 L5: ",
+  "gift-of-the-magi#305 L5: ",
+  "gift-of-the-magi#306 L5: 9-10 \"eye\" same-sound 3.7",
+  "gift-of-the-magi#307 L5: ",
+  "gift-of-the-magi#308 L5: ",
+  "gift-of-the-magi#309 L5: 31-31 \"t\" doubled-letter 3.5",
+  "gift-of-the-magi#310 L5: "
+ ],
+ "page L3": [
+  "open-window#177: 4-9 \"\" dropped-word 3.1",
+  "open-window#178: ",
+  "open-window#179: ",
+  "open-window#180: ",
+  "open-window#181: 29-32 \"\" dropped-word 2.8",
+  "open-window#182: ",
+  "open-window#183: "
+ ],
+ "clips L5 none": [
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.25,
+   "lines": [
+    "279: 17-18 \"\" dropped-letter 4.8",
+    "284: 7-10 \"\" dropped-word 3.6",
+    "285: 0-1 \"i\" dropped-capital 3",
+    "286: 9-11 \"ev\" swapped-letters 3.8"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.2,
+   "lines": [
+    "37: 14-14 \" to\" repeated-word 3",
+    "42: 20-20 \"w\" same-sound 4",
+    "51: 18-18 \" a\" repeated-word 3",
+    "52: 9-11 \"i\" same-sound 4.2"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1.2,
+   "lines": [
+    "79: 2-2 \"h\" doubled-letter 4.3",
+    "87: 24-24 \"s\" doubled-letter 4.1",
+    "91: 24-27 \"\" dropped-word 3.9",
+    "92: 23-26 \"\" dropped-word 3.3",
+    "95: 14-17 \"\" dropped-word 3.6",
+    "99: 8-11 \"\" dropped-word 4.1"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.2,
+   "lines": [
+    "189: 6-6 \"t\" doubled-letter 3.6",
+    "192: 14-17 \"\" dropped-word 4.3",
+    "194: 3-7 \"\" dropped-word 3.3",
+    "197: 19-19 \"r\" doubled-letter 3.3",
+    "206: 29-31 \"\" dropped-word 4.7",
+    "207: 28-29 \"\" same-sound 3.6"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1.1,
+   "lines": [
+    "180: 26-26 \"s\" doubled-letter 4.5",
+    "185: 8-8 \"e\" doubled-letter 4.1",
+    "187: 25-25 \" a\" repeated-word 3.2",
+    "192: 9-13 \"\" dropped-word 3.5"
+   ]
+  }
+ ],
+ "clips L5 english-us": [
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.25,
+   "lines": [
+    "279: 17-18 \"\" dropped-letter 4.8",
+    "284: 7-10 \"\" dropped-word 3.6",
+    "285: 0-1 \"i\" dropped-capital 3",
+    "286: 9-11 \"ev\" swapped-letters 3.8"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.2,
+   "lines": [
+    "37: 14-14 \" to\" repeated-word 3",
+    "42: 20-20 \"w\" same-sound 4",
+    "51: 18-18 \" a\" repeated-word 3",
+    "52: 9-11 \"i\" same-sound 4.2"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1.2,
+   "lines": [
+    "79: 2-2 \"h\" doubled-letter 4.3",
+    "87: 24-24 \"s\" doubled-letter 4.1",
+    "91: 24-27 \"\" dropped-word 3.9",
+    "92: 23-26 \"\" dropped-word 3.3",
+    "95: 14-17 \"\" dropped-word 3.6",
+    "99: 8-11 \"\" dropped-word 4.1"
+   ]
+  },
+  {
+   "track": "gift-of-the-magi",
+   "rate": 1.2,
+   "lines": [
+    "189: 6-6 \"t\" doubled-letter 3.6",
+    "192: 14-17 \"\" dropped-word 4.3",
+    "194: 3-7 \"\" dropped-word 3.3",
+    "197: 19-19 \"r\" doubled-letter 3.3",
+    "206: 29-31 \"\" dropped-word 4.7",
+    "207: 28-29 \"\" same-sound 3.6"
+   ]
+  },
+  {
+   "track": "open-window",
+   "rate": 1.1,
+   "lines": [
+    "180: 26-26 \"s\" doubled-letter 4.5",
+    "185: 8-8 \"e\" doubled-letter 4.1",
+    "187: 25-25 \" a\" repeated-word 3.2",
+    "192: 9-13 \"\" dropped-word 3.5"
+   ]
+  }
+ ],
+ "run L5": [
+  "gift-of-the-magi#31 L5: ",
+  "gift-of-the-magi#32 L5: ",
+  "gift-of-the-magi#33 L5: 15-17 \"i\" same-sound 3.9 | 25-25 \"o\" doubled-letter 3.6",
+  "gift-of-the-magi#34 L5: ",
+  "gift-of-the-magi#35 L5: ",
+  "gift-of-the-magi#36 L5: 36-39 \"\" dropped-word 2.7",
+  "gift-of-the-magi#37 L5: ",
+  "gift-of-the-magi#38 L5: "
+ ],
+ "page L5": [
+  "gift-of-the-magi#40: 32-33 \"b\" keyboard-slip 3.2",
+  "gift-of-the-magi#41: ",
+  "gift-of-the-magi#42: 21-21 \" to\" repeated-word 3.5",
+  "gift-of-the-magi#43: ",
+  "gift-of-the-magi#44: ",
+  "gift-of-the-magi#45: ",
+  "gift-of-the-magi#46: "
+ ]
+}
