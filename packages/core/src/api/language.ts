@@ -77,10 +77,10 @@ export interface Language {
   /** The id of the script the dictionary is written in, such as "hant". Default "". */
   script?: string;
   /**
-   * Load the other scripts the language may be written in (see `Script`). Called once, with
-   * the dictionary.
+   * Load the other scripts the language may be written in (see `Script`). Called once, after
+   * the dictionary has loaded, so a script can use it to choose between conversions.
    */
-  loadScripts?: () => Promise<Script[]> | Script[];
+  loadScripts?: (lexicon: Lexicon) => Promise<Script[]> | Script[];
   /** Load the dictionary. Called once, when a session is first built. */
   loadLexicon?: () => Promise<Lexicon>;
   /**

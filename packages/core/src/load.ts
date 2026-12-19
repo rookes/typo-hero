@@ -81,10 +81,8 @@ export function loadLanguage(
   let found = languages.get(language);
   if (!found) {
     found = (async () => {
-      const [lexicon, scripts] = await Promise.all([
-        language.loadLexicon ? language.loadLexicon() : createLexicon(),
-        language.loadScripts ? language.loadScripts() : [],
-      ]);
+      const lexicon = language.loadLexicon ? await language.loadLexicon() : createLexicon();
+      const scripts = language.loadScripts ? await language.loadScripts(lexicon) : [];
       const segment = segmenterFor(language, lexicon);
       const own = language.loadMeasures ? await language.loadMeasures(lexicon) : [];
       const measures = createMeasures(own, [rarityMeasure(lexicon, segment), spellingMeasure], {

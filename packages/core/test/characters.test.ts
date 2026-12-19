@@ -13,6 +13,7 @@ import {
   defineLanguage,
   defineStandard,
   fitScript,
+  loadLanguage,
   longestMatch,
   prepareTrack,
   R,
@@ -92,7 +93,7 @@ const pack = defineGamePack({
 });
 
 const cue = (text: string) => ({ text, start: 0, end: 2 });
-const setup = (standard: Parameters<typeof setupPack>[2]["standard"] = null) =>
+const setup = (standard: NonNullable<Parameters<typeof setupPack>[2]>["standard"] = null) =>
   setupPack(pack, lexicon, { scripts: [simplified], standard });
 const shownFor = (text: string, s = setup()) =>
   candidates(cue(text), prepareTrack(s, [cue(text)]), createRandom(1)).map((e) =>
@@ -148,6 +149,16 @@ describe("a line in another script", () => {
     const view = setup().standard;
     expect(view.same("头发长", "頭髮長")).toBe(true);
     expect(view.rejects("头发")).toBe(false);
+  });
+
+  it("is loaded with the dictionary, so a script can choose conversions by it", async () => {
+    let given: unknown = null;
+    const loaded = await loadLanguage({
+      ...chinese,
+      loadScripts: (lex) => ((given = lex), [simplified]),
+    });
+    expect(given).toBe(lexicon);
+    expect(loaded.scripts).toEqual([simplified]);
   });
 
   it("is a mistake under a standard that accepts only the dictionary's script", () => {

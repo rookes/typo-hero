@@ -59,7 +59,7 @@ A few optional fields, and some parts of the rule kit, are there for languages s
 
 Positions always count characters, never UTF-16 units, so rare characters such as 𠻹 are safe everywhere.
 
-**Scripts.** A language may be written in more than one script, such as Traditional and Simplified Chinese. Name your dictionary's script with `script` (such as `"hant"`), and return the others from `loadScripts`. Each `Script` says how surely a text is written in it (`share`) and converts a text to the dictionary's script and back. A track takes the script most of its text is in. Rules then see every line in the dictionary's script, so they need nothing of their own for it; each typo is written back in the line's script, and a typo that disappears there, such as 髮 for 發 (both are 发 in Simplified), is never planted. With no standard, a fix typed in either script counts.
+**Scripts.** A language may be written in more than one script, such as Traditional and Simplified Chinese. Name your dictionary's script with `script` (such as `"hant"`), and return the others from `loadScripts`, which is given the loaded dictionary. Each `Script` says how surely a text is written in it (`share`) and converts a text to the dictionary's script and back. A track takes the script most of its text is in. Rules then see every line in the dictionary's script, so they need nothing of their own for it; each typo is written back in the line's script, and a typo that disappears there, such as 髮 for 發 (both are 发 in Simplified), is never planted. With no standard, a fix typed in either script counts.
 
 ### Measures
 
