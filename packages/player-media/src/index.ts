@@ -24,6 +24,8 @@ function create(host: HTMLElement): Player {
   let element: HTMLMediaElement | null = null;
   /** The URL the element holds, once its details have loaded. */
   let loaded: string | null = null;
+  /** The speed to play at, kept when the element is replaced. */
+  let rate = 1;
   /** Ways to give up on the events still awaited, when the media is replaced or removed. */
   const waiting = new Set<(reason: Error) => void>();
 
@@ -75,6 +77,8 @@ function create(host: HTMLElement): Player {
     const media = host.ownerDocument.createElement(type);
     media.preload = "auto";
     media.controls = false;
+    media.preservesPitch = true;
+    media.playbackRate = rate;
     if (media instanceof HTMLVideoElement) {
       media.playsInline = true;
       media.disablePictureInPicture = true;
@@ -119,6 +123,8 @@ function create(host: HTMLElement): Player {
         await ready;
         loaded = media.url;
       }
+      target.defaultPlaybackRate = rate;
+      target.playbackRate = rate;
       await seek(start);
     },
     async play() {
@@ -129,6 +135,13 @@ function create(host: HTMLElement): Player {
     },
     seek,
     time: () => element?.currentTime ?? 0,
+    setRate(next: number) {
+      rate = next;
+      if (!element) return;
+      // Loading new media resets the rate, so it is set again after each load too.
+      element.defaultPlaybackRate = next;
+      element.playbackRate = next;
+    },
     playing: () => !!element && !element.paused && !element.ended,
     destroy() {
       cancelWaiting("The player was closed.");

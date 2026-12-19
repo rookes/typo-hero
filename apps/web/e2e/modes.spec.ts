@@ -1,0 +1,155 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectAccessible } from "./helpers";
+
+/**
+ * Rush, Hunt and the daily climb. Rush and Hunt play the story file with no media, so the
+ * timer player runs them and every line is known: a line that differs from the file has a
+ * typo, and the first difference is where it is.
+ */
+const story = new URL("./fixtures/story.srt", import.meta.url);
+const originals = readFileSync(story, "utf8")
+  .split(/\r?\n\r?\n/)
+  .map((block) => block.split(/\r?\n/).slice(2).join(" ").trim())
+  .filter(Boolean);
+
+const said = (page: Page) => page.locator("[aria-live]");
+const lines = (page: Page) => page.locator('[data-part="subtitle"][data-line]');
+
+/** A line's text, without anything a theme drew inside it. */
+const textOf = (line: Locator) =>
+  line.evaluate((element) =>
+    [...element.querySelectorAll("[data-i]")].map((span) => span.textContent).join(""),
+  );
+
+/** Where a shown line first differs from the line it was made from, or null for a clean line. */
+function typoAt(shown: string): { at: number; original: string } | null {
+  if (originals.includes(shown)) return null;
+  let best = { at: 0, score: -1, original: "" };
+  for (const text of originals) {
+    let start = 0;
+    while (start < text.length && text[start] === shown[start]) start++;
+    let end = 0;
+    while (end < text.length - start && text.at(-1 - end) === shown.at(-1 - end)) end++;
+    if (start + end > best.score) best = { at: start, score: start + end, original: text };
+  }
+  return best;
+}
+
+async function startOwn(page: Page, mode: "Rush" | "Hunt", seed = "7") {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: mode, exact: true }).check({ force: true });
+  await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
+  await page.getByLabel(/^Subtitles/).setInputFiles(fileURLToPath(story));
+  await page.getByText("More options").click();
+  await page.getByLabel("Seed").fill(seed);
+  await page.getByRole("button", { name: "Start" }).click();
+}
+
+test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await startOwn(page, "Rush");
+  await expect(page.getByRole("img", { name: "3 of 3 lives left" })).toBeVisible();
+
+  // Wait for a line with a typo, and tap the word where it is.
+  let caught = false;
+  let wrong = false;
+  for (let tries = 0; tries < 120 && !(caught && wrong); tries++) {
+    for (const line of await lines(page).all()) {
+      const text = await textOf(line).catch(() => "");
+      if (!text) continue;
+      const typo = typoAt(text);
+      if (typo && !caught) {
+        await line
+          .locator(`[data-i="${Math.min(typo.at, text.length - 1)}"]`)
+          .dispatchEvent("pointerdown");
+        await expect(said(page).last()).toHaveText(/^(Caught it|Rare find)!$/);
+        caught = true;
+      } else if (
+        !typo &&
+        !wrong &&
+        (await line.getAttribute("class"))?.includes("done") === false
+      ) {
+        await line.locator('[data-i="0"]').dispatchEvent("pointerdown");
+        await expect(page.getByRole("img", { name: "2 of 3 lives left" })).toBeVisible();
+        wrong = true;
+      }
+    }
+    await page.waitForTimeout(250);
+  }
+  expect(caught && wrong).toBe(true);
+
+  // Space pauses; ending the run shows the results.
+  await page.keyboard.press("Space");
+  await expect(page.getByText("Paused")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "End the run" }).click();
+  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
+  await expect(page.locator(".card.caught")).toHaveCount(1);
+  await expect(page.locator(".share-box pre")).toContainText("Typo Hero · Rush");
+  await expect(page.locator(".share-box pre")).toContainText("🟨");
+  // A square and its card are chosen together.
+  await page.locator("button.square.caught").click();
+  await expect(page.locator(".card.chosen")).toHaveCount(1);
+  await expectAccessible(page);
+  expect(errors).toEqual([]);
+});
+
+test("Hunt: fix a line in place; a wrong edit is struck out", async ({ page }) => {
+  await startOwn(page, "Hunt");
+  await expect(lines(page)).toHaveCount(7);
+  let typo: { line: Locator; at: number; original: string } | null = null;
+  let clean: Locator | null = null;
+  for (const line of await lines(page).all()) {
+    const found = typoAt(await textOf(line));
+    if (found && !typo) typo = { line, ...found };
+    if (!found && !clean) clean = line;
+  }
+  expect(typo && clean).toBeTruthy();
+
+  // A click on a word opens the line for editing there.
+  await typo!.line.locator(`[data-i="${typo!.at}"]`).click();
+  const editor = page.getByRole("textbox", { name: "Edit this line" });
+  await expect(editor).toBeFocused();
+  await editor.fill(typo!.original);
+  await page.keyboard.press("Enter");
+  await expect(said(page).last()).toHaveText(/^(Fixed|Rare find)!$/);
+
+  await clean!.locator('[data-i="1"]').click();
+  await editor.press("End");
+  await editor.pressSequentially("zz");
+  await editor.press("Enter");
+  await expect(said(page).last()).toHaveText("Not a typo there.");
+  await expect(page.locator('[data-effect="strike"]')).not.toHaveCount(0);
+
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "End the hunt" }).click();
+  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
+  await expect(page.locator(".stat").filter({ hasText: "Fixed" }).locator("dd")).toHaveText("1");
+  await expect(page.locator(".share-box pre")).toContainText("1 wrong edit");
+});
+
+test("the daily climb starts from the title, and a second play is practice", async ({ page }) => {
+  await page.goto("./");
+  const daily = page.getByRole("button", { name: /^Daily climb #\d+$/ });
+  await daily.click();
+  const tap = page.getByRole("button", { name: "Tap to start" });
+  await expect(tap.or(lines(page).first())).toBeVisible({ timeout: 20_000 });
+  if (await tap.isVisible()) await tap.click();
+  await expect(lines(page).first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "End the run" }).click();
+  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
+  await expect(page.locator(".share-box pre")).toContainText(/Typo Hero · Daily climb #\d+\n/);
+
+  await page.getByRole("button", { name: "Home" }).click();
+  await expect(page.getByText(/^Today: reached Mango/)).toBeVisible();
+  await daily.click();
+  await expect(page.getByText(/Daily climb #\d+ · practice/).first()).toBeAttached({
+    timeout: 20_000,
+  });
+});

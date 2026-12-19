@@ -5,20 +5,27 @@
 import {
   buildSession,
   createGame,
+  createHunt,
+  createPlanter,
+  createRush,
   formatOf,
   loadPack,
   parseSubtitles,
   type ContentLibrary,
   type Game,
   type GamePack,
+  type Hunt,
   type Level,
   type MediaRef,
+  type Rush,
   type Standard,
   type SubtitleFormat,
   type Track,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import { packs, standards } from "../plugins";
+import type { Day } from "./daily";
+import type { Mode } from "./settings";
 
 /** Something to play: one track of media and subtitles. */
 export interface Source {
@@ -90,27 +97,32 @@ export const standardsFor = (pack: GamePack): Standard[] =>
   standards.filter((s) => s.language === pack.language.id);
 
 export interface Choices {
+  mode: Mode;
   level: Level;
   clips: number;
   /** The standard's id, or null for none. */
   standard: string | null;
-  /** Repeat an earlier session; a new one each time when left out. */
+  /** Repeat an earlier game; a new one each time when left out. */
   seed?: number;
 }
 
-export interface Prepared {
-  game: Game;
+interface Common {
   source: Source;
   pack: GamePack;
   choices: Choices;
 }
 
-/** Build a session from a source and start a game for it. */
-export async function prepare(source: Source, choices: Choices): Promise<Prepared> {
+/** A game ready to play, in one of the modes. */
+export type Prepared =
+  | (Common & { mode: "clips"; game: Game })
+  | (Common & { mode: "rush"; rush: Rush; daily: Day | null })
+  | (Common & { mode: "hunt"; hunt: Hunt });
+
+/** A source's pack, standard and subtitle lines, or a problem in plain words. */
+async function open(source: Source, standardId: string | null) {
   const pack = packFor(source.language);
   if (!pack) throw new Error(m.error_no_pack({ language: source.language }));
-  const standard = standardsFor(pack).find((s) => s.id === choices.standard) ?? null;
-
+  const standard = standardsFor(pack).find((s) => s.id === standardId) ?? null;
   let cues;
   try {
     cues = await parseSubtitles(await source.subtitles(), source.format);
@@ -118,15 +130,62 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
     throw new Error(m.error_subtitles());
   }
   if (!cues.length) throw new Error(m.error_no_lines());
+  return { pack, standard, cues };
+}
 
-  const session = await buildSession([{ id: source.id, cues }], pack, {
-    level: choices.level,
-    clips: choices.clips,
-    standard,
-    ...(choices.seed !== undefined && { seed: choices.seed }),
-  });
+/** Build a game from a source in the chosen mode. */
+export async function prepare(source: Source, choices: Choices): Promise<Prepared> {
+  const { pack, standard, cues } = await open(source, choices.standard);
+  const tracks = [{ id: source.id, cues }];
+  const seed = choices.seed !== undefined ? { seed: choices.seed } : {};
   // Already loaded by the builder, so this is quick. A fix in any accepted form counts.
-  const setup = await loadPack(pack, { standard });
-  const game = createGame(session, { same: (a, b) => setup.standard.same(a, b) });
-  return { game, source, pack, choices };
+  const same = async () => {
+    const setup = await loadPack(pack, { standard });
+    return (a: string, b: string) => setup.standard.same(a, b);
+  };
+
+  if (choices.mode === "clips") {
+    const session = await buildSession(tracks, pack, {
+      level: choices.level,
+      clips: choices.clips,
+      standard,
+      ...seed,
+    });
+    const game = createGame(session, { same: await same() });
+    return { mode: "clips", game, source, pack, choices };
+  }
+
+  const planter = await createPlanter(tracks, pack, { standard, ...seed });
+  const played = { ...choices, seed: planter.seed };
+  if (choices.mode === "rush") {
+    const lines = planter.run({ level: choices.level });
+    if (lines.length < 2) throw new Error(m.error_no_lines());
+    const rush = createRush(lines, { ...(pack.pace && { pace: pack.pace }) });
+    return { mode: "rush", rush, daily: null, source, pack, choices: played };
+  }
+  const hunt = createHunt(planter, { level: choices.level, same: await same() });
+  return { mode: "hunt", hunt, source, pack, choices: played };
+}
+
+/**
+ * The daily climb: Rush from Mango to Plum on a stretch of the sample stories, picked by the
+ * day's seed, so everyone plays the same lines and typos that day. No house style, so the
+ * typos are the same for everyone too.
+ */
+export async function prepareDaily(sources: readonly Source[], day: Day): Promise<Prepared> {
+  const first = sources[0];
+  if (!first) throw new Error(m.error_no_lines());
+  const pack = packFor(first.language);
+  if (!pack) throw new Error(m.error_no_pack({ language: first.language }));
+  const mine = sources.filter((s) => packFor(s.language) === pack);
+  const tracks = await Promise.all(
+    mine.map(async (s) => ({ id: s.id, cues: (await open(s, null)).cues })),
+  );
+  const planter = await createPlanter(tracks, pack, { seed: day.seed });
+  const lines = planter.run({ level: 1 });
+  const source = mine.find((s) => s.id === lines[0]?.track);
+  if (!source || lines.length < 2) throw new Error(m.error_no_lines());
+  const rush = createRush(lines, { ...(pack.pace && { pace: pack.pace }) });
+  const choices: Choices = { mode: "rush", level: 1, clips: 0, standard: null, seed: day.seed };
+  return { mode: "rush", rush, daily: day, source, pack, choices };
 }

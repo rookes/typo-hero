@@ -49,4 +49,7 @@ export const english = defineGamePack({
   ],
   // The pack's own factors, offered by tools beside the core's.
   factors: englishFactors,
+  // From Persimmon up, slow speech plays faster, so a level is never read more slowly than
+  // this many letters a second. Comfortable English subtitles run at about 15.
+  pace: { minSpeed: [0, 12.5, 13.5, 15, 16], maxRate: 1.25 },
 });

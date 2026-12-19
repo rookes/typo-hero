@@ -19,9 +19,13 @@ describe("settings", () => {
 
   it("are remembered", () => {
     const store = memory();
-    saveSettings({ version: 1, level: 4, clips: 10, standards: { english: "english-us" } }, store);
+    saveSettings(
+      { version: 1, mode: "rush", level: 4, clips: 10, standards: { english: "english-us" } },
+      store,
+    );
     expect(loadSettings(store)).toEqual({
       version: 1,
+      mode: "rush",
       level: 4,
       clips: 10,
       standards: { english: "english-us" },
@@ -31,13 +35,17 @@ describe("settings", () => {
   it("keep what still makes sense from older or damaged settings", () => {
     expect(upgrade({ level: 2, clips: 3, standards: {}, ownLanguage: "cantonese" })).toEqual({
       version: 1,
+      mode: "clips",
       level: 2,
       clips: 3,
       standards: {},
       ownLanguage: "cantonese",
     });
-    expect(upgrade({ level: 3, clips: 7, standards: { english: 5, french: null } })).toEqual({
+    expect(
+      upgrade({ mode: "drill", level: 3, clips: 7, standards: { english: 5, french: null } }),
+    ).toEqual({
       version: 1,
+      mode: "clips",
       level: 3,
       clips: DEFAULTS.clips,
       standards: { french: null },

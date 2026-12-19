@@ -1,0 +1,233 @@
+/**
+ * Planting typos for the modes that play one stretch of lines: Rush and the daily climb
+ * (a run of lines that climbs through the levels) and Hunt (pages of lines).
+ *
+ * Unlike a session's clips, a line here may hold several typos (see `extraTypos`).
+ */
+import type { Edit, GamePack } from "./api/game-pack";
+import type { Level } from "./api/session";
+import type { Standard } from "./api/standard";
+import { candidates, pick, plantTypo, prepareTrack, type TrackContext } from "./engine";
+import { loadPack } from "./load";
+import { apart } from "./marks";
+import type { Warn } from "./measures";
+import { createRandom, newSeed } from "./random";
+import { shuffle, type TrackCues } from "./session";
+import type { Cue } from "./subtitles";
+import { chars, clamp, isLetter } from "./text";
+
+/** A line to play, with the level it plays at and its typos (none, one or several). */
+export interface PlannedLine {
+  /** The id of its track, and its position in the track's subtitles. */
+  track: string;
+  index: number;
+  start: number;
+  end: number;
+  original: string;
+  level: Level;
+  /** Edits to the original line, in order and never overlapping. */
+  typos: Edit[];
+}
+
+/** How typos are planted in a run of lines. */
+export interface PlantOptions {
+  /** About one typo per this many letters, so a long line is likelier to get one. Default 100. */
+  lettersPerTypo?: number;
+  /**
+   * For each level, easiest first, the chance that a line with a typo gets another, and then
+   * a third. Default: from Cherry, 0.25, and 0.4 at Plum.
+   */
+  extraTypos?: readonly number[];
+  /** Only these kinds of typo; all of the pack's kinds when left out. */
+  kinds?: readonly string[] | null;
+}
+
+export interface PlanterOptions extends PlantOptions {
+  /** Repeat an earlier run exactly. */
+  seed?: number;
+  standard?: Standard | null;
+  warn?: Warn;
+}
+
+export interface RunOptions {
+  /** The level to start at. The run climbs one level every `linesPerLevel` lines. */
+  level: Level;
+  /** The last level. Default 5 (Plum). */
+  top?: Level;
+  /** Default 8. */
+  linesPerLevel?: number;
+  /** The fewest typos each level holds, where its lines allow. Default 2. */
+  minTypos?: number;
+}
+
+/** The chance of a second or third typo in a line, by level. */
+export const EXTRA_TYPOS = [0, 0, 0, 0.25, 0.4] as const;
+/** A line needs this many letters per typo it holds, so a short line keeps one. */
+const LETTERS_PER_EXTRA = 12;
+/** The highest chance of a typo in any one line. */
+const MOST_LIKELY = 0.85;
+
+const letters = (text: string) => chars(text).filter((ch) => isLetter(ch)).length;
+
+export type Planter = Awaited<ReturnType<typeof createPlanter>>;
+
+/**
+ * Get ready to plant typos in lines of these tracks: loads the pack once, and works out
+ * each track's context. The planter's methods are then quick and synchronous.
+ */
+export async function createPlanter(
+  tracks: readonly TrackCues[],
+  pack: GamePack,
+  options: PlanterOptions = {},
+) {
+  const seed = options.seed ?? newSeed();
+  const rng = createRandom(seed);
+  const usable = tracks.filter((t) => t.cues.length > 0);
+  const standard = options.standard ?? null;
+  const setup = await loadPack(pack, { standard, ...(options.warn && { warn: options.warn }) });
+  const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
+  const { lettersPerTypo = 100, extraTypos = EXTRA_TYPOS, kinds = null } = options;
+
+  /** A line of a track, with no typos yet. */
+  const bare = (track: TrackCues, k: number, level: Level): PlannedLine => {
+    const cue = track.cues[k]!;
+    return {
+      track: track.id,
+      index: k,
+      start: cue.start,
+      end: cue.end,
+      original: cue.text,
+      level,
+      typos: [],
+    };
+  };
+
+  /**
+   * Plant typos in one line: one at the line's chance, or for sure with `force`, then maybe
+   * more at the level's chance, unless `single`.
+   */
+  function plantLine(
+    track: TrackCues,
+    k: number,
+    level: Level,
+    { force = false, single = false } = {},
+  ): PlannedLine {
+    const cue = track.cues[k]!;
+    const line = bare(track, k, level);
+    const n = letters(cue.text);
+    const roll = rng();
+    if (n < 6 || (!force && roll >= Math.min(MOST_LIKELY, n / lettersPerTypo))) return line;
+    const ctx = contexts.get(track)!;
+    const first = plantTypo(cue, ctx, { kinds, target: level, rng });
+    if (!first) return line;
+    line.typos.push(first);
+    if (!single) addExtras(line, cue, ctx, extraTypos[level - 1] ?? 0, n);
+    return line;
+  }
+
+  /** More typos in a line that has one, each at least a whole word from the others. */
+  function addExtras(line: PlannedLine, cue: Cue, ctx: TrackContext, chance: number, n: number) {
+    while (
+      line.typos.length < 3 &&
+      chance > 0 &&
+      n >= LETTERS_PER_EXTRA * (line.typos.length + 1) &&
+      rng() < chance
+    ) {
+      const clear = (e: Edit) =>
+        line.typos.every((t) => e.end + 1 < t.start || e.start > t.end + 1);
+      let list = candidates(cue, ctx, rng).filter(clear);
+      let added = false;
+      for (let tries = 0; tries < 4 && list.length && !added; tries++) {
+        const edit = pick(list, { kinds, target: line.level, rng });
+        if (!edit) break;
+        const typos = [...line.typos, edit].sort((a, b) => a.start - b.start);
+        if (
+          apart(
+            line.original,
+            typos.map((e) => ({ edit: e, on: true })),
+          )
+        ) {
+          line.typos = typos;
+          added = true;
+        } else list = list.filter((e) => e !== edit);
+      }
+      if (!added) break;
+    }
+  }
+
+  /** A random track with at least `count` lines, or else the longest. */
+  function trackFor(count: number): TrackCues | null {
+    const long = usable.filter((t) => t.cues.length >= count);
+    if (long.length) return long[Math.floor(rng() * long.length)]!;
+    return usable.reduce<TrackCues | null>(
+      (a, t) => (!a || t.cues.length > a.cues.length ? t : a),
+      null,
+    );
+  }
+
+  return {
+    seed,
+    plantLine,
+
+    /**
+     * A run of lines from one track that climbs from `level` to `top`, `linesPerLevel` lines
+     * at each. The first line is a warm-up with no typo. A short track gives a shorter run.
+     */
+    run({ level, top = 5, linesPerLevel = 8, minTypos = 2 }: RunOptions): PlannedLine[] {
+      const levels: Level[] = [];
+      for (let lv = level; lv <= top; lv++)
+        for (let i = 0; i < linesPerLevel; i++) levels.push(lv as Level);
+      const track = trackFor(levels.length);
+      if (!track) return [];
+      const count = Math.min(levels.length, track.cues.length);
+      const from = Math.floor(rng() * (track.cues.length - count + 1));
+      const lines = levels
+        .slice(0, count)
+        .map((lv, i) => (i === 0 ? bare(track, from, lv) : plantLine(track, from + i, lv)));
+      // A level that drew too few typos gets more, on lines long enough to take one.
+      for (let lv = level; lv <= top; lv++) {
+        const at = lines.flatMap((l, i) => (l.level === lv && i > 0 ? [i] : []));
+        let have = at.filter((i) => lines[i]!.typos.length).length;
+        const open = at.filter((i) => !lines[i]!.typos.length && letters(lines[i]!.original) >= 10);
+        for (const i of shuffle(open, rng)) {
+          if (have >= minTypos) break;
+          const again = plantLine(track, from + i, lv as Level, { force: true });
+          if (again.typos.length) {
+            lines[i] = again;
+            have++;
+          }
+        }
+      }
+      return lines;
+    },
+
+    /**
+     * A page of `size` lines in a row from a random track, at one level, with two to four
+     * typos (about one per `lettersPerTypo` letters), one per line.
+     */
+    page(level: Level, size = 7): PlannedLine[] {
+      const track = trackFor(size);
+      if (!track) return [];
+      const count = Math.min(size, track.cues.length);
+      const from = Math.floor(rng() * (track.cues.length - count + 1));
+      const ks = Array.from({ length: count }, (_, i) => from + i);
+      const total = ks.reduce((sum, k) => sum + letters(track.cues[k]!.text), 0);
+      const want = clamp(Math.round(total / lettersPerTypo), 2, 4);
+      const lines = ks.map((k) => bare(track, k, level));
+      let have = 0;
+      for (const i of shuffle(
+        lines.map((_, i) => i),
+        rng,
+      )) {
+        if (have >= want) break;
+        if (letters(lines[i]!.original) < 10) continue;
+        const planted = plantLine(track, ks[i]!, level, { force: true, single: true });
+        if (planted.typos.length) {
+          lines[i] = planted;
+          have++;
+        }
+      }
+      return lines;
+    },
+  };
+}

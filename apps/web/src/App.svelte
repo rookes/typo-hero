@@ -1,16 +1,31 @@
 <!--
   The app: one screen at a time. It opens on the title screen, then goes through setup, play
-  and results. The gallery (#/gallery) shows every control and effect, for reviews.
+  (in the chosen mode) and results. The daily climb starts straight from the title screen.
+  The gallery (#/gallery) shows every control and effect, for reviews.
 -->
 <script lang="ts">
+  import { dayOf, saveDay } from "./lib/daily";
   import { keepMedia } from "./lib/offline.svelte";
-  import { prepare, type Choices, type Prepared, type Source } from "./lib/prepare";
+  import {
+    prepare,
+    prepareDaily,
+    trackSource,
+    type Choices,
+    type Prepared,
+    type Source,
+  } from "./lib/prepare";
+  import { clipsReport, huntReport, rushReport, type Report } from "./lib/results";
   import { loadSettings, saveSettings } from "./lib/settings";
+  import { m } from "./paraglide/messages.js";
+  import { libraries } from "./plugins";
   import Gallery from "./screens/Gallery.svelte";
+  import Hunt from "./screens/Hunt.svelte";
   import Play from "./screens/Play.svelte";
   import Results from "./screens/Results.svelte";
+  import Rush from "./screens/Rush.svelte";
   import Setup from "./screens/Setup.svelte";
   import Title from "./screens/Title.svelte";
+  import type { HuntResult, RushResult } from "@typo-hero/core";
 
   type Screen = "title" | "setup" | "play" | "results";
 
@@ -18,6 +33,8 @@
   let screen = $state<Screen>("title");
   let settings = $state(loadSettings());
   let prepared = $state.raw<Prepared | null>(null);
+  let report = $state.raw<Report | null>(null);
+  let problem = $state<string | null>(null);
   /** Frees the player's own media file, when one is in use. */
   let release: (() => void) | undefined;
 
@@ -29,12 +46,15 @@
 
   $effect(() => saveSettings(settings));
 
-  // The page takes the level's color: the one being chosen, or the one being played.
+  // The page takes the level's color: the one being chosen, or the one played. Rush and Hunt
+  // change it as their level rises.
   $effect(() => {
     const root = document.documentElement;
     if (route === "#/gallery") return;
     if (screen === "title") delete root.dataset.level;
-    else root.dataset.level = String(screen === "setup" ? settings.level : prepared?.choices.level);
+    else if (screen === "setup") root.dataset.level = String(settings.level);
+    else if (screen === "results" && report) root.dataset.level = String(report.level);
+    else if (prepared) root.dataset.level = String(prepared.choices.level);
   });
 
   const go = (hash: string) => (location.hash = hash);
@@ -55,17 +75,57 @@
     show("play");
   }
 
-  /** The same story and choices again, with a new seed. */
+  /** The sample stories, for the daily climb. */
+  async function samples(): Promise<Source[]> {
+    const lists = await Promise.all(
+      libraries.map(async (library) =>
+        (await library.tracks()).map((track) => trackSource(library, track)),
+      ),
+    );
+    return lists.flat();
+  }
+
+  /** Today's climb. Played already today, it is practice. */
+  async function daily() {
+    problem = null;
+    try {
+      const ready = await prepareDaily(await samples(), dayOf());
+      release?.();
+      release = undefined;
+      prepared = ready;
+      show("play");
+    } catch (error) {
+      problem = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  /** The same mode and choices again, with a new seed; the daily climb again, as practice. */
   async function again() {
     if (!prepared) return;
+    if (prepared.mode === "rush" && prepared.daily) return daily();
     const { seed: _, ...choices } = prepared.choices;
     await start(prepared.source, choices, release);
   }
 
   /** A game ended: show the results, and keep its media for offline play if it can be. */
-  function finished() {
+  function finished(result?: RushResult | HuntResult) {
+    if (!prepared) return;
+    if (prepared.mode === "clips") report = clipsReport(prepared.game, prepared.pack);
+    else if (prepared.mode === "rush") {
+      const run = result as RushResult;
+      report = rushReport(run, prepared.pack, prepared.daily);
+      if (prepared.daily) {
+        const caught = run.typos.filter((t) => t.outcome === "caught").length;
+        saveDay(prepared.daily, {
+          reached: run.reached,
+          cleared: run.cleared,
+          caught,
+          typos: run.typos.length,
+        });
+      }
+    } else report = huntReport(result as HuntResult, prepared.pack);
     show("results");
-    if (prepared) void keepMedia(prepared.source.media);
+    void keepMedia(prepared.source.media);
   }
 
   function toSetup() {
@@ -74,6 +134,17 @@
     prepared = null;
     show("setup");
   }
+
+  function toTitle() {
+    release?.();
+    release = undefined;
+    prepared = null;
+    show("title");
+  }
+
+  const againLabel = $derived(
+    prepared?.mode === "rush" && prepared.daily ? m.daily_practice() : m.results_again(),
+  );
 </script>
 
 {#if route === "#/gallery"}
@@ -82,10 +153,16 @@
   <Setup bind:settings onback={() => show("title")} onstart={start} />
 {:else if screen === "play" && prepared}
   {#key prepared}
-    <Play {prepared} ondone={finished} onback={toSetup} />
+    {#if prepared.mode === "clips"}
+      <Play {prepared} ondone={() => finished()} onback={toSetup} />
+    {:else if prepared.mode === "rush"}
+      <Rush {prepared} ondone={finished} onback={toSetup} />
+    {:else}
+      <Hunt {prepared} ondone={finished} onback={toSetup} />
+    {/if}
   {/key}
-{:else if screen === "results" && prepared}
-  <Results {prepared} onagain={again} onsettings={toSetup} />
+{:else if screen === "results" && prepared && report}
+  <Results {report} {prepared} {againLabel} onagain={again} onsettings={toSetup} onhome={toTitle} />
 {:else}
-  <Title onplay={() => show("setup")} />
+  <Title onplay={() => show("setup")} ondaily={daily} {problem} />
 {/if}

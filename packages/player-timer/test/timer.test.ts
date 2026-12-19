@@ -30,6 +30,19 @@ describe("the timer player", () => {
     expect(player.playing()).toBe(false);
   });
 
+  it("plays faster when asked, from the moment it is asked", async () => {
+    const { player, wait } = setup();
+    await player.load({ kind: "none" }, 10);
+    await player.play();
+    wait(2);
+    player.setRate!(1.5);
+    wait(2);
+    expect(player.time()).toBe(15);
+    player.pause();
+    wait(5);
+    expect(player.time()).toBe(15);
+  });
+
   it("keeps time while playing, and holds it while paused", async () => {
     const { player, wait } = setup();
     await player.load({ kind: "none" }, 10);

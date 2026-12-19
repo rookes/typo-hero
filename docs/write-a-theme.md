@@ -22,7 +22,7 @@ Keep text readable: at least 4.5:1 for text against what is behind it, and 3:1 f
 
 ## Decorating the parts
 
-The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the stage, the media area, the subtitle line (one `data-i` span per character), the controls and the progress dots. The list is at the top of `theme.ts`. The page also carries `data-level` while a level is chosen.
+The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the stage, the media area, the subtitle line (one `data-i` span per character), the controls and the progress dots. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`. The page also carries `data-level` while a level is chosen.
 
 A theme's style sheet may add backdrops, glows and plates to these parts. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, and a dark plate behind subtitles.
 
@@ -35,8 +35,9 @@ A theme's style sheet may add backdrops, glows and plates to these parts. Layout
 - With reduced motion, move nothing; color changes are fine.
 - The stop function must cancel running effects and remove everything added.
 - Make good and bad plainly different, and aim at the text: the events say which characters the typo or the wrong spot covers (`hitZone` turns a typo into characters), and each character is a `data-i` span.
+- In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `level-up` says when a run gets harder, and `spike` marks the first level with several typos a line.
 
-Plain uses the browser's own animations (`element.animate`) and draws with SVG. Good moments are juicy, in the level's fruit color: a catch drops a bead of juice on the typo and splats it behind the line, with drips; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late.
+Plain uses the browser's own animations (`element.animate`) and draws with SVG. Good moments are juicy, in the level's fruit color: a catch drops a bead of juice on the typo and splats it behind the line, with drips; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the level stays that hard.
 
 ## Testing
 

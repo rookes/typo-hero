@@ -34,6 +34,24 @@ export type GameEventMap = {
   miss: { line: PlayLine; edit: Edit };
   "clip-end": { clip: number };
   "session-end": { summary: Summary };
+
+  // Rush, the daily climb and Hunt show several lines at once. Their events name a line by
+  // its number, which the screen puts on the line's element as `data-line`, and give ranges
+  // of the characters it shows now.
+
+  /** A typo was found (Rush) or fixed (Hunt). `rare`: rated a level or more above the line's. */
+  hit: { line: number; range: Range; level: Level; rare: boolean };
+  /** A tap or edit on a correct part of a line. */
+  "wrong-tap": { line: number; range: Range };
+  /** A line left the screen with typos still in it; `ranges` shows where they were. */
+  "line-missed": { line: number; ranges: Range[] };
+  /**
+   * The run reached a new level. `spike`: the first level with several typos a line; `hot`:
+   * this level has them. `faster`: speech sped up. `lifeBack`: a lost life was returned.
+   */
+  "level-up": { level: Level; spike: boolean; hot: boolean; faster: boolean; lifeBack: boolean };
+  /** A run or hunt ended. */
+  "run-end": Record<string, never>;
 };
 
 export type GameEventName = keyof GameEventMap;

@@ -56,6 +56,16 @@ describe("the media player", () => {
     expect(player.time()).toBe(held);
   });
 
+  it("plays at the rate asked for, keeping the pitch, across loads", async () => {
+    player.setRate!(1.25);
+    await player.load(tone, 0);
+    const audio = host.querySelector("audio")!;
+    expect(audio.playbackRate).toBe(1.25);
+    expect(audio.preservesPitch).toBe(true);
+    player.setRate!(1);
+    expect(audio.playbackRate).toBe(1);
+  });
+
   it("seeks while paused, and while playing carries on from there", async () => {
     await player.load(tone, 0);
     await player.seek(3);

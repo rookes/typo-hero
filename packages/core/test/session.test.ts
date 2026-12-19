@@ -78,8 +78,13 @@ describe("sessions", () => {
         expect(line.shown).toBe(line.edit ? applyEdit(line.original, line.edit) : line.original);
     }
     expect(await buildSession(tracks, generic, options)).toEqual(s);
-    const none = await buildSession(tracks, generic, { ...options, typoRate: 0 });
+    const none = await buildSession(tracks, generic, { ...options, typoRate: 0, minTypos: 0 });
     expect(none.clips.every((c) => c.lines.every((l) => l.edit === null))).toBe(true);
+    // Every clip holds at least its minimum, whatever the rate drew.
+    const few = await buildSession(tracks, generic, { ...options, typoRate: 0, minTypos: 2 });
+    for (const clip of few.clips) expect(clip.lines.filter((l) => l.edit)).toHaveLength(2);
+    // With no pace, clips play at normal speed.
+    expect(s.clips.every((c) => c.rate === 1)).toBe(true);
     const every = await buildSession(tracks, generic, { ...options, typoRate: 1 });
     expect(every.clips.every((c) => c.lines.every((l) => l.edit !== null))).toBe(true);
   });
@@ -98,6 +103,7 @@ describe("sessions", () => {
       minSeconds: 15,
       maxSeconds: 90,
       typoRate: 0,
+      minTypos: 0,
       seed: 2,
     });
     const lengths = s.clips.map((c) => c.end - c.start);

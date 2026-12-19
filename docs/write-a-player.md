@@ -16,6 +16,7 @@ The game never touches the player. The app reads the player's time on every fram
 - `play()`, `pause()` and `seek(seconds)` behave like a media element. `seek` resolves once the new time is showing.
 - `time()` returns the current time in seconds, and `playing()` says whether time is moving. Both are called on every frame, so keep them cheap.
 - `destroy()` stops playback and removes everything the player added to its host.
+- `setRate(rate)` is optional. It plays faster or slower from now on, keeping the pitch, and the rate holds across `load`. Higher levels use it to speed up slow speech; a player without it plays at normal speed.
 
 Report problems by rejecting with an `Error` whose message the player could read, such as "The media could not be played: the file was not found". The app shows it as it is.
 

@@ -8,6 +8,7 @@ import { applyEdit } from "./edits";
 import { plantTypo, prepareTrack } from "./engine";
 import { loadPack } from "./load";
 import type { Warn } from "./measures";
+import { rateFor, stretchSpeed } from "./pace";
 import { createRandom, newSeed, type Rng } from "./random";
 import type { Cue } from "./subtitles";
 
@@ -26,6 +27,8 @@ export interface SessionOptions {
   maxSeconds?: number;
   /** The share of lines that get a typo. Default 0.25. */
   typoRate?: number;
+  /** The fewest typos a clip may hold, where its lines allow. Default 1. */
+  minTypos?: number;
   /** Only these kinds of typo; all of the pack's kinds when left out. */
   kinds?: readonly string[] | null;
   /** Repeat an earlier session exactly. */
@@ -52,6 +55,16 @@ export function pickClip(
   return { from: start, to: last };
 }
 
+/** The items in a random order (Fisher–Yates). */
+export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
 interface Chosen {
   track: TrackCues;
   from: number;
@@ -68,7 +81,7 @@ export async function buildSession(
   pack: GamePack,
   options: SessionOptions,
 ): Promise<Session> {
-  const { level, clips = 5, typoRate = 0.25, kinds = null } = options;
+  const { level, clips = 5, typoRate = 0.25, minTypos = 1, kinds = null } = options;
   const minSeconds = options.minSeconds ?? 20;
   const maxSeconds = Math.max(minSeconds, options.maxSeconds ?? 60);
   const seed = options.seed ?? newSeed();
@@ -102,8 +115,22 @@ export async function buildSession(
 
   session.clips = chosen.map(({ track, from, to }): SessionClip => {
     const ctx = contexts.get(track)!;
-    const lines = track.cues.slice(from, to + 1).map((cue, k) => {
-      const edit = rng() < typoRate ? plantTypo(cue, ctx, { kinds, target: level, rng }) : null;
+    const cues = track.cues.slice(from, to + 1);
+    const plant = (cue: Cue) => plantTypo(cue, ctx, { kinds, target: level, rng });
+    const edits = cues.map((cue) => (rng() < typoRate ? plant(cue) : null));
+    // Top up a clip that drew too few typos, on lines picked at random.
+    const empty = shuffle(
+      cues.flatMap((_, k) => (edits[k] ? [] : [k])),
+      rng,
+    );
+    let count = edits.filter(Boolean).length;
+    for (const k of empty) {
+      if (count >= minTypos) break;
+      edits[k] = plant(cues[k]!);
+      if (edits[k]) count++;
+    }
+    const lines = cues.map((cue, k) => {
+      const edit = edits[k] ?? null;
       return {
         index: from + k,
         start: cue.start,
@@ -113,7 +140,13 @@ export async function buildSession(
         edit,
       };
     });
-    return { track: track.id, start: lines[0]!.start, end: lines[lines.length - 1]!.end, lines };
+    return {
+      track: track.id,
+      start: lines[0]!.start,
+      end: lines[lines.length - 1]!.end,
+      lines,
+      rate: rateFor(pack.pace, level, stretchSpeed(cues)),
+    };
   });
   return session;
 }

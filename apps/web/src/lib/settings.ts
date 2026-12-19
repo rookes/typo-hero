@@ -6,8 +6,13 @@ import type { Level } from "@typo-hero/core";
 
 export const CLIP_CHOICES = [3, 5, 10] as const;
 
+/** The ways to play from the setup screen. The daily climb starts from the title screen. */
+export const MODES = ["clips", "rush", "hunt"] as const;
+export type Mode = (typeof MODES)[number];
+
 export interface Settings {
   version: 1;
+  mode: Mode;
   level: Level;
   clips: number;
   /** The chosen standard for each language (by the language's id), or null for none. */
@@ -16,7 +21,7 @@ export interface Settings {
   ownLanguage?: string;
 }
 
-export const DEFAULTS: Settings = { version: 1, level: 1, clips: 5, standards: {} };
+export const DEFAULTS: Settings = { version: 1, mode: "clips", level: 1, clips: 5, standards: {} };
 
 const KEY = "typo-hero:settings";
 
@@ -43,6 +48,7 @@ export function upgrade(stored: unknown): Settings {
       if (typeof id === "string" || id === null) standards[language] = id;
   return {
     version: 1,
+    mode: MODES.includes(old.mode as never) ? (old.mode as Mode) : DEFAULTS.mode,
     level: isLevel(old.level) ? old.level : DEFAULTS.level,
     clips: CLIP_CHOICES.includes(old.clips as never) ? (old.clips as number) : DEFAULTS.clips,
     standards,

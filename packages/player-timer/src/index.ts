@@ -22,10 +22,11 @@ export function createTimerPlayer(options: TimerOptions = {}): PlayerPlugin<unkn
     id: "timer",
     canPlay: (media) => media.kind === "none",
     create(): Player {
-      // The time is `base` seconds, plus the time since `since` while playing.
+      // The time is `base` seconds, plus the time since `since` while playing, at `rate`.
       let base = 0;
       let since: number | null = null;
-      const time = () => (since == null ? base : base + (now() - since) / 1000);
+      let rate = 1;
+      const time = () => (since == null ? base : base + ((now() - since) / 1000) * rate);
 
       return {
         async load(media, start) {
@@ -47,6 +48,13 @@ export function createTimerPlayer(options: TimerOptions = {}): PlayerPlugin<unkn
         },
         time,
         playing: () => since != null,
+        setRate(next) {
+          if (since != null) {
+            base = time();
+            since = now();
+          }
+          rate = next;
+        },
         destroy() {
           since = null;
         },

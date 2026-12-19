@@ -82,7 +82,7 @@ Long lists can load on demand through `load`. English has American and British s
 
 ## 3. The game pack
 
-The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules. `levelNotes` (optional) gives one sentence per level for the setup screen, such as "Clear slips, like swapped or doubled letters."; without it the app shows general notes.
+The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules. `levelNotes` (optional) gives one sentence per level for the setup screen, such as "Clear slips, like swapped or doubled letters."; without it the app shows general notes. `pace` (optional) gives each level a slowest reading speed, in letters a second, and a limit on how much faster slow speech may play; English uses `{ minSpeed: [0, 12.5, 13.5, 15, 16], maxRate: 1.25 }`. Set the speeds for your script: a language written with fewer, denser characters reads at fewer a second.
 
 The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 

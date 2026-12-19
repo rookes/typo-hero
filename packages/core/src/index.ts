@@ -84,7 +84,27 @@ export {
   type TrackContext,
 } from "./engine";
 export { createRandom, newSeed, weightedPick, type Rng } from "./random";
-export { buildSession, pickClip, type SessionOptions, type TrackCues } from "./session";
+export { buildSession, pickClip, shuffle, type SessionOptions, type TrackCues } from "./session";
+export { MAX_RATE, rateFor, stretchSpeed } from "./pace";
+export {
+  createPlanter,
+  EXTRA_TYPOS,
+  type PlannedLine,
+  type PlanterOptions,
+  type PlantOptions,
+  type Planter,
+  type RunOptions,
+} from "./plan";
+export {
+  apart,
+  compose,
+  overlap,
+  restoredZone,
+  tapAt,
+  tapZone,
+  wordsOf,
+  type PlacedTypo,
+} from "./marks";
 
 // Playing and results.
 export {
@@ -98,3 +118,22 @@ export {
   type SubmitResult,
 } from "./game";
 export { isRareFind, summarize } from "./stats";
+export {
+  createRush,
+  type Rush,
+  type RushLine,
+  type RushLineState,
+  type RushOptions,
+  type RushResult,
+  type RushTypo,
+  type RunTypo,
+} from "./rush";
+export {
+  createHunt,
+  type Hunt,
+  type HuntLine,
+  type HuntOptions,
+  type HuntPage,
+  type HuntResult,
+  type HuntVerdict,
+} from "./hunt";

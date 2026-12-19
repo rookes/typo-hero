@@ -17,6 +17,7 @@ import {
   type PlayLine,
   type Range,
 } from "@typo-hero/core";
+import { createEmbers, type Embers } from "./embers";
 import { colors } from "./tokens";
 
 /** Movement ends by this many milliseconds. */
@@ -96,6 +97,10 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
   const still = () =>
     doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches ?? false;
   const part = (name: string) => host.querySelector<HTMLElement>(`[data-part="${name}"]`);
+  /** A numbered line, in the modes that show several. */
+  const lineNumber = (n: number) =>
+    host.querySelector<HTMLElement>(`[data-part="subtitle"][data-line="${n}"]`);
+  let embers: Embers | null = null;
 
   const running = new Set<Animation>();
   const layers = new Set<Element>();
@@ -580,6 +585,67 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
         });
     },
 
+    // ---- Rush, the daily climb and Hunt: several numbered lines ----
+
+    hit(event) {
+      const line = lineNumber(event.line);
+      if (!line) return;
+      const letters = spans(line, event.range);
+      const others = [1, 2, 3, 4, 5].filter((l) => l !== event.level).slice(0, 2);
+      splat(
+        line,
+        around(line, letters),
+        event.rare ? [event.level, ...others] : [event.level],
+        event.rare,
+      );
+      if (event.rare) glints(line);
+      hop(letters, event.rare ? "-0.4em" : "-0.28em");
+    },
+
+    "wrong-tap"({ line: n, range }) {
+      const line = lineNumber(n);
+      if (!line) return;
+      const letters = spans(line, range);
+      strike(line, around(line, letters));
+      for (const letter of letters) tint(letter, SLATE);
+      shiver(letters);
+    },
+
+    "line-missed"({ line: n, ranges }) {
+      const line = lineNumber(n);
+      if (!line) return;
+      for (const range of ranges) strike(line, around(line, spans(line, range)));
+      play(line, [{ filter: "grayscale(1) brightness(0.7)" }, { filter: "none" }], {
+        duration: LINGER,
+      });
+    },
+
+    "level-up"({ level: to, spike, hot }) {
+      level = to;
+      // The theme is usually attached to the stage itself.
+      const stage = host.matches('[data-part="stage"]') ? host : part("stage");
+      if (!stage) return;
+      if (!still()) {
+        // Over the picture's own background, under the lines.
+        embers ??= createEmbers(part("media") ?? stage);
+        embers.color(
+          getComputedStyle(stage).getPropertyValue(`--th-level-${to}`).trim() || "#ff4d5e",
+        );
+        if (spike) embers.burst(140);
+        embers.steady(hot ? 24 : 0);
+      }
+      if (spike && !still())
+        play(
+          stage,
+          [0, -10, 9, -7, 5, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+          { duration: MOTION - 20 },
+        );
+    },
+
+    "run-end"() {
+      embers?.steady(0);
+    },
+
     "clip-end"({ clip }) {
       const dot = host.querySelector(`[data-part="progress"] [data-clip="${clip}"]`);
       if (!dot || still()) return;
@@ -605,6 +671,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     for (const [name, handler] of entries) events.off(name, handler);
     for (const animation of running) animation.cancel();
     for (const layer of layers) layer.remove();
+    embers?.destroy();
     running.clear();
     layers.clear();
   };

@@ -92,6 +92,14 @@ export function defineGamePack(pack: GamePack): GamePack {
     const problem = partsProblem(kind.difficulty);
     if (problem) fail(`kind "${kind.id}": ${problem}`);
   }
+  if (pack.pace != null) {
+    const { minSpeed, maxRate = 1.25 } = pack.pace;
+    const speeds = Array.isArray(minSpeed) && minSpeed.length === 5;
+    if (!speeds || !minSpeed.every((x) => Number.isFinite(x) && x >= 0))
+      fail(`"pace.minSpeed" must be five speeds of 0 or more, one per level, easiest first.`);
+    if (!Number.isFinite(maxRate) || maxRate < 1 || maxRate > 4)
+      fail(`"pace.maxRate" must be a number from 1 to 4.`);
+  }
   if (pack.adjust != null) {
     const problem = Array.isArray(pack.adjust) ? partsProblem(pack.adjust) : "must be a list.";
     if (problem) fail(`"adjust" ${problem}`);
