@@ -1,0 +1,623 @@
+/**
+ * Builds the Cantonese pack's data files. Run it with
+ * `npm run build:data -w @typo-hero/pack-cantonese`.
+ *
+ * - data/lexicon.json: the dictionary. Words and readings come from words.hk, the authority
+ *   for Cantonese, and from rime-cantonese, which adds the words of standard written
+ *   Chinese. Unihan gives readings for characters neither has. How common each word is
+ *   comes from counting the human-made subtitles of the CantoCaptions project. It also
+ *   holds parts of speech, variant forms and the groups of characters that are only
+ *   different ways to write the same thing, all from words.hk.
+ * - data/scripts.json: the characters that tell Simplified from Traditional writing, from
+ *   Unihan.
+ * - data/sight.json: each character's lookalikes, found by drawing every character in the
+ *   Chiron Hei HK font and comparing the ink.
+ *
+ * The downloads come from fixed releases, are checked against known checksums, and are
+ * kept in .cache/. words.hk and the CantoCaptions subtitles are read from local copies,
+ * given with --wordshk, --subtitles and --manifest (defaults: the sibling folders
+ * cantocaptions-proofread, CantoCaptions and cantocaptions-dataset next to this repo).
+ * --skip-sight keeps data/sight.json, which takes a few minutes to build.
+ * See data/NOTICE.md for each source's terms.
+ */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { gzipSync } from "node:zlib";
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+import { chars, createLexicon, isHan, longestMatch, parseSubtitles } from "@typo-hero/core";
+import { parse as parseCsv } from "csv-parse/sync";
+import { unzipSync } from "fflate";
+import { splitSyllable } from "../src/language/jyutping";
+import { LONGEST_WORD } from "../src/language/lexicon";
+import { SIGHT } from "../src/language/sight";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, "../../..");
+const dataDir = join(here, "../data");
+const cacheDir = join(here, "../.cache");
+
+const { values: args } = parseArgs({
+  options: {
+    wordshk: {
+      type: "string",
+      default: join(repo, "../cantocaptions-proofread/dictionaries/words.hk-ordered.csv"),
+    },
+    subtitles: { type: "string", default: join(repo, "../CantoCaptions/Subtitles") },
+    manifest: {
+      type: "string",
+      default: join(repo, "../cantocaptions-dataset/data/manifest.json"),
+    },
+    // Keep data/sight.json as it is: finding lookalikes takes a few minutes.
+    "skip-sight": { type: "boolean", default: false },
+  },
+});
+
+/** A file from the web, downloaded once into .cache/ and checked against its checksum. */
+async function download(url: string, name: string, sha256: string): Promise<string> {
+  const file = join(cacheDir, name);
+  if (!existsSync(file)) {
+    console.log(`Downloading ${url}`);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Download failed: ${response.status}`);
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  }
+  const sum = createHash("sha256").update(readFileSync(file)).digest("hex");
+  if (sum !== sha256)
+    throw new Error(`${file} has checksum ${sum}, expected ${sha256}. Delete it and retry.`);
+  return file;
+}
+
+// rime-cantonese: Jyutping for characters and for the words of standard written Chinese.
+const RIME_COMMIT = "259f0e48bba840c3a2e0d117539e96937f3d89bc";
+const RIME_FILES = {
+  "jyut6ping3.chars.dict.yaml": "9b053a594c80eae76545bcdd83239884a49b1ba48b89ca0ab9e8daac79f33013",
+  "jyut6ping3.words.dict.yaml": "54d174ad2bb997e4a678b7b076b84e4dc5914481b32467cdea3b43e88b7d5474",
+  "jyut6ping3.lettered.dict.yaml":
+    "61ba23bb0e5f6add9f9f4a2f8efa539c351dc4f086a3134283cf83688040d839",
+};
+const rimeFile = (name: keyof typeof RIME_FILES) =>
+  download(
+    `https://raw.githubusercontent.com/rime/rime-cantonese/${RIME_COMMIT}/${name}`,
+    name,
+    RIME_FILES[name],
+  );
+
+// Unihan: readings for rare characters, and Simplified and Traditional forms.
+const UNIHAN_URL = "https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip";
+const UNIHAN_SHA256 = "4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e";
+
+// Chiron Hei HK, the font CantoCaptions recommends for subtitles, to draw characters with.
+const FONT_COMMIT = "ddb5fd115d7c059fefd53927f0c67f16945f30dd";
+const FONT_URL = `https://raw.githubusercontent.com/chiron-fonts/chiron-hei-hk/${FONT_COMMIT}/STATIC_TTF/ChironHeiHK-R.ttf`;
+const FONT_SHA256 = "e6e2788c4dcb9c9a4d0f936d3b30d8dc2622eed04e2ed1a2db4534c982bfb0bb";
+
+/** A word the segmenter can find: Chinese characters only, or letters and digits only. */
+const usable = (term: string) =>
+  chars(term).length <= LONGEST_WORD &&
+  (/^\p{Script=Han}+$/u.test(term) || /^[A-Za-z0-9]+$/.test(term));
+
+/** A reading written the usual way: tone changes ("loe1*2") as the tone said ("loe2"). */
+function cleanReading(raw: string): string | null {
+  const syllables = raw
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .map((s) => s.replace(/^([a-z]+)[1-6]\*([1-6])$/, "$1$2"));
+  return syllables.length && syllables.every((s) => splitSyllable(s)) ? syllables.join(" ") : null;
+}
+
+/** Adds an item to the list kept under a key. */
+function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key);
+  if (list) {
+    if (!list.includes(value)) list.push(value);
+  } else map.set(key, [value]);
+}
+
+// ---- words.hk -------------------------------------------------------------------------
+
+/** Parts of speech and labels from words.hk, as the tags rules ask for. */
+const TAGS: Record<string, string> = {
+  名詞: "noun",
+  動詞: "verb",
+  形容詞: "adjective",
+  副詞: "adverb",
+  量詞: "measure",
+  代詞: "pronoun",
+  助詞: "particle",
+  連詞: "conjunction",
+  介詞: "preposition",
+  數詞: "number",
+  感嘆詞: "interjection",
+  擬聲詞: "onomatopoeia",
+  語素: "morpheme",
+  專名: "name",
+  詞綴: "affix",
+  區別詞: "attributive",
+  語句: "phrase",
+  粗俗: "vulgar",
+  俚語: "slang",
+  非標準: "nonstandard",
+  書面語: "written",
+  外來語: "loanword",
+  舊式: "dated",
+};
+
+interface Entry {
+  term: string;
+  alts: string[];
+  readings: string[];
+  tags: Set<string>;
+}
+
+function readWordsHk(file: string): Entry[] {
+  const rows = parseCsv(readFileSync(file), { columns: true, relax_quotes: true }) as Record<
+    string,
+    string
+  >[];
+  const byId = new Map<string, Entry>();
+  let skipped = 0;
+  for (const row of rows) {
+    const labels = (row.Labels_Yue ?? "").split("、");
+    // Entries for common miswritings are not words to accept.
+    if (labels.includes("錯字")) continue;
+    let entry = byId.get(row.ID!);
+    if (!entry) {
+      const readings = [row.Reading, ...(row.Alt_Reading ?? "").split(/[,，;]/)]
+        .map((r) => (r ? cleanReading(r) : null))
+        .filter((r): r is string => !!r);
+      if (!readings.length && row.Reading) skipped++;
+      entry = {
+        term: row.Term!.trim(),
+        alts: (row.Altterm ?? "")
+          .split(/[,，]/)
+          .map((a) => a.trim())
+          .filter(Boolean),
+        readings: [...new Set(readings)],
+        tags: new Set(),
+      };
+      byId.set(row.ID!, entry);
+    }
+    // The part of speech is also written in the explanation, sometimes more plainly.
+    const told = /\(pos:([^)]*)\)/.exec(row.Explanation ?? "")?.[1] ?? "";
+    for (const label of [...(row.POS_Yue ?? "").split("、"), ...told.split("、"), ...labels])
+      if (TAGS[label]) entry.tags.add(TAGS[label]);
+  }
+  console.log(`words.hk: ${byId.size} entries (${skipped} readings not in Jyutping)`);
+  return [...byId.values()];
+}
+
+// ---- rime-cantonese -------------------------------------------------------------------
+
+/** A rime dictionary's entries: term, reading and weight (a percentage, or 100). */
+function readRime(file: string): [string, string, number][] {
+  const text = readFileSync(file, "utf8");
+  const body = text.slice(text.indexOf("\n...") + 4);
+  const out: [string, string, number][] = [];
+  for (const line of body.split("\n")) {
+    if (!line || line.startsWith("#")) continue;
+    const [term, raw, weight] = line.split("\t");
+    const reading = raw ? cleanReading(raw) : null;
+    if (term && reading) out.push([term, reading, weight ? parseFloat(weight) : 100]);
+  }
+  return out;
+}
+
+// ---- Unihan ---------------------------------------------------------------------------
+
+interface Unihan {
+  cantonese: Map<string, string[]>;
+  simplified: Map<string, string[]>;
+  traditional: Map<string, string[]>;
+  /** Characters Unihan gives as the same character in another shape, or with the same meaning. */
+  variants: Map<string, string[]>;
+}
+
+function readUnihan(zip: string): Unihan {
+  const files = unzipSync(readFileSync(zip), {
+    filter: (f) => /Unihan_(Readings|Variants)\.txt$/.test(f.name),
+  });
+  const out: Unihan = {
+    cantonese: new Map(),
+    simplified: new Map(),
+    traditional: new Map(),
+    variants: new Map(),
+  };
+  const fields: Record<string, Map<string, string[]>> = {
+    kCantonese: out.cantonese,
+    kSimplifiedVariant: out.simplified,
+    kTraditionalVariant: out.traditional,
+    kZVariant: out.variants,
+    kSemanticVariant: out.variants,
+  };
+  const point = (cp: string) => String.fromCodePoint(parseInt(cp.slice(2), 16));
+  for (const data of Object.values(files)) {
+    for (const line of new TextDecoder().decode(data).split("\n")) {
+      const [cp, field, value] = line.split("\t");
+      const map = field && fields[field];
+      if (!map || !cp || !value) continue;
+      const values = value.split(" ");
+      const list = field === "kCantonese" ? values : values.map((v) => point(v.split("<")[0]!));
+      map.set(point(cp), [...(map.get(point(cp)) ?? []), ...list]);
+    }
+  }
+  return out;
+}
+
+// ---- The corpus -----------------------------------------------------------------------
+
+/** The text of every human-made subtitle file in the CantoCaptions corpus, once per episode. */
+async function corpusLines(): Promise<string[]> {
+  if (!existsSync(args.manifest) || !existsSync(args.subtitles))
+    throw new Error(
+      "The CantoCaptions corpus was not found. Give --subtitles and --manifest (see the top of this file).",
+    );
+  const { records } = JSON.parse(readFileSync(args.manifest, "utf8")) as {
+    records: { srt_path: string; sync_variant_key: string }[];
+  };
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const record of records) {
+    // An episode can have several releases with near-identical text: count it once.
+    if (seen.has(record.sync_variant_key)) continue;
+    seen.add(record.sync_variant_key);
+    const file = join(args.subtitles, record.srt_path);
+    if (!existsSync(file)) continue;
+    for (const cue of await parseSubtitles(readFileSync(file, "utf8"), "srt"))
+      lines.push(...cue.text.split("\n"));
+  }
+  console.log(`Corpus: ${seen.size} episodes, ${lines.length} lines`);
+  return lines;
+}
+
+// ---- Lookalike characters -------------------------------------------------------------
+
+/** How many bits there are set in a number. */
+function popcount(x: number) {
+  x -= (x >>> 1) & 0x55555555;
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+interface Glyph {
+  ink: Uint32Array;
+  near: Uint32Array;
+  count: number;
+}
+
+/**
+ * Characters drawn in a small square, to compare how they look. Two characters are compared
+ * by the ink of each that the other lacks, allowing a pixel of shift. The cost counts that
+ * ink in pixels, not as a share, so two dense characters do not look alike only because
+ * both are mostly ink.
+ */
+async function glyphs() {
+  GlobalFonts.registerFromPath(
+    await download(FONT_URL, "ChironHeiHK-R.ttf", FONT_SHA256),
+    "Chiron",
+  );
+  const n = SIGHT.size;
+  const words = Math.ceil((n * n) / 32);
+  const canvas = createCanvas(n, n);
+  const ctx = canvas.getContext("2d");
+  ctx.font = `${n * 0.9}px Chiron`;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  const drawn = new Map<string, Glyph>();
+  const set = (bits: Uint32Array, i: number) => (bits[i >> 5]! |= 1 << (i & 31));
+  function draw(ch: string): Glyph {
+    let glyph = drawn.get(ch);
+    if (glyph) return glyph;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, n, n);
+    ctx.fillStyle = "#000";
+    ctx.fillText(ch, n / 2, n / 2);
+    const pixels = ctx.getImageData(0, 0, n, n).data;
+    glyph = { ink: new Uint32Array(words), near: new Uint32Array(words), count: 0 };
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        if (pixels[(y * n + x) * 4]! >= 128) continue;
+        glyph.count++;
+        set(glyph.ink, y * n + x);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const yy = y + dy;
+            const xx = x + dx;
+            if (yy >= 0 && yy < n && xx >= 0 && xx < n) set(glyph.near, yy * n + xx);
+          }
+      }
+    drawn.set(ch, glyph);
+    return glyph;
+  }
+  /** The pixels of ink one glyph has and the other lacks. */
+  function unlike(a: Glyph, b: Glyph) {
+    let covered = 0;
+    for (let w = 0; w < words; w++)
+      covered += popcount(a.ink[w]! & b.near[w]!) + popcount(b.ink[w]! & a.near[w]!);
+    return a.count + b.count - covered;
+  }
+  const cost = (pixels: number) =>
+    Math.min(1, Math.round((100 * pixels) / SIGHT.fullDifference) / 100);
+  return {
+    /** How unlike two characters look, from 0 to 1. */
+    cost: (a: string, b: string) => cost(unlike(draw(a), draw(b))),
+    /**
+     * The lookalikes of each character in `from`, cheapest first, among `among`. Glyphs are
+     * compared in order of how much ink they have, since two glyphs whose ink differs by
+     * more than the limit cannot look alike.
+     */
+    lookalikes(from: Iterable<string>, among: Iterable<string>): Map<string, [string, number][]> {
+      const sources = new Set(from);
+      const all = [...new Set([...sources, ...among])]
+        .map((ch) => ({ ch, glyph: draw(ch), source: sources.has(ch) }))
+        .filter((g) => g.glyph.count)
+        .sort((a, b) => a.glyph.count - b.glyph.count);
+      const most = SIGHT.keep * SIGHT.fullDifference;
+      const found = new Map<string, [string, number][]>();
+      all.forEach((a, i) => {
+        if (!a.source) return;
+        const look = (b: (typeof all)[number]) => {
+          if (b.ch === a.ch) return;
+          const pixels = unlike(a.glyph, b.glyph);
+          if (pixels <= most) push(found, a.ch, [b.ch, cost(pixels)] as [string, number]);
+        };
+        for (let j = i + 1; j < all.length && all[j]!.glyph.count - a.glyph.count <= most; j++)
+          look(all[j]!);
+        for (let j = i - 1; j >= 0 && a.glyph.count - all[j]!.glyph.count <= most; j--)
+          look(all[j]!);
+      });
+      // Rare characters only take a few places, so they do not crowd out common ones.
+      for (const [ch, list] of found) {
+        list.sort((x, y) => x[1] - y[1]);
+        const common = list.filter(([o]) => sources.has(o)).slice(0, SIGHT.mostLookalikes);
+        const rare = list.filter(([o]) => !sources.has(o)).slice(0, SIGHT.mostRare);
+        found.set(
+          ch,
+          [...common, ...rare].sort((x, y) => x[1] - y[1]),
+        );
+      }
+      return found;
+    },
+  };
+}
+
+// ---- Building -------------------------------------------------------------------------
+
+/** True when a text splits wholly into two or more dictionary words, one of them joining. */
+function splitsIntoWords(
+  c: string[],
+  words: ReadonlySet<string>,
+  joining: ReadonlySet<string>,
+): boolean {
+  // For the first i characters: can they split into words (any[i]), with a joining one
+  // among them (joined[i])?
+  const any = new Array<boolean>(c.length + 1).fill(false);
+  const joined = new Array<boolean>(c.length + 1).fill(false);
+  any[0] = true;
+  for (let i = 1; i <= c.length; i++)
+    for (let j = 0; j < i; j++) {
+      if (j === 0 && i === c.length) continue;
+      const word = c.slice(j, i).join("");
+      if (!words.has(word)) continue;
+      if (any[j]) any[i] = true;
+      if (joined[j] || (any[j] && joining.has(word))) joined[i] = true;
+    }
+  return joined[c.length]!;
+}
+
+function writeData(name: string, data: unknown) {
+  const text = JSON.stringify(data) + "\n";
+  writeFileSync(join(dataDir, name), text);
+  const kb = (bytes: number) => `${Math.round(bytes / 1024)} KB`;
+  console.log(
+    `Wrote data/${name}: ${kb(Buffer.byteLength(text))}, ${kb(gzipSync(text).length)} gzipped`,
+  );
+}
+
+async function main() {
+  const entries = readWordsHk(args.wordshk);
+  const rimeChars = readRime(await rimeFile("jyut6ping3.chars.dict.yaml"));
+  const rimeWords = [
+    ...readRime(await rimeFile("jyut6ping3.words.dict.yaml")),
+    ...readRime(await rimeFile("jyut6ping3.lettered.dict.yaml")),
+  ];
+  const unihan = readUnihan(await download(UNIHAN_URL, "Unihan.zip", UNIHAN_SHA256));
+
+  const glyph = await glyphs();
+
+  // Character variants: pairs that words.hk gives as a word and its other form, differing
+  // in one character, in several words (説 and 說 differ in 62 words), and that Unihan
+  // links or that look alike. A character joins one group at most, the commonest pair
+  // first, so a chain of pairs (鍊 錬, 錬 煉) does not join characters words.hk keeps apart.
+  const pairCounts = new Map<string, number>();
+  for (const e of entries)
+    for (const alt of e.alts) {
+      const a = chars(e.term);
+      const b = chars(alt);
+      if (a.length !== b.length) continue;
+      const diff = a.flatMap((ch, i) => (ch === b[i] ? [] : [ch + b[i]]));
+      if (diff.length === 1) pairCounts.set(diff[0]!, (pairCounts.get(diff[0]!) ?? 0) + 1);
+    }
+  const groupOf = new Map<string, string>();
+  for (const [pair, count] of [...pairCounts].sort((x, y) => y[1] - x[1])) {
+    const [a, b] = chars(pair) as [string, string];
+    if (count < MIN_VARIANT_WORDS || groupOf.has(a) || groupOf.has(b)) continue;
+    const linked = unihan.variants.get(a)?.includes(b) || unihan.variants.get(b)?.includes(a);
+    if (!linked && glyph.cost(a, b) > VARIANT_LOOKS) {
+      console.log(`  Not variants: ${pair} (${count} words, look ${glyph.cost(a, b)} unlike)`);
+      continue;
+    }
+    groupOf.set(a, pair);
+    groupOf.set(b, pair);
+  }
+  const characterVariants = [...new Set(groupOf.values())];
+  const fold = (text: string) =>
+    chars(text)
+      .map((ch) => chars(groupOf.get(ch) ?? ch)[0])
+      .join("");
+  console.log(`Character variants: ${characterVariants.join(" ")}`);
+
+  // Words with their readings: words.hk's first, then rime-cantonese's.
+  const readings = new Map<string, string[]>();
+  const tags = new Map<string, string[]>();
+  const variants: string[][] = [];
+  for (const e of entries) {
+    const forms = [e.term, ...e.alts].filter(usable);
+    for (const form of forms) {
+      for (const r of e.readings) push(readings, form, r);
+      if (!e.readings.length && !readings.has(form)) readings.set(form, []);
+      for (const tag of e.tags) push(tags, tag, form);
+    }
+    if (new Set(forms.map(fold)).size > 1) variants.push(forms);
+  }
+  const fromWordsHk = readings.size;
+  for (const [term, reading] of rimeWords) if (usable(term)) push(readings, term, reading);
+  // rime-cantonese also lists phrases for typing, such as 我哋而家 (我哋 + 而家) and 想我好
+  // (想 + 我 + 好). One is a phrase, not a word, when it splits wholly into dictionary
+  // words, one of which only joins others, by words.hk's parts of speech: a pronoun,
+  // particle, adverb, conjunction or preposition, or a verb of one character that is not
+  // also a noun (去, but not 局). Words of two characters (如果, 頭先) and compounds
+  // (電腦室, 管理局) stay.
+  const joining = new Set(
+    ["pronoun", "particle", "adverb", "conjunction", "preposition"].flatMap(
+      (tag) => tags.get(tag) ?? [],
+    ),
+  );
+  const naming = new Set(["noun", "measure", "adjective"].flatMap((tag) => tags.get(tag) ?? []));
+  for (const verb of tags.get("verb") ?? [])
+    if (chars(verb).length === 1 && !naming.has(verb)) joining.add(verb);
+  // Any character with a reading counts as a word here.
+  const isWord = new Set([...readings.keys(), ...rimeChars.map(([ch]) => ch)]);
+  // Idioms are made of such words too (隨叫隨到), so longer entries need a pronoun or particle.
+  const joiningLonger = new Set(["pronoun", "particle"].flatMap((tag) => tags.get(tag) ?? []));
+  const fromRime = [...readings.keys()].slice(fromWordsHk);
+  const phrases = fromRime.filter((term) => {
+    const c = chars(term);
+    return c.length === 3
+      ? splitsIntoWords(c, isWord, joining)
+      : c.length > 3 && splitsIntoWords(c, isWord, joiningLonger);
+  });
+  for (const term of phrases) readings.delete(term);
+  console.log(
+    `Words: ${fromWordsHk} from words.hk, ${fromRime.length - phrases.length} more from rime (${phrases.length} phrases left out, such as ${phrases.filter((_, i) => i % 997 === 0).join(" ")})`,
+  );
+
+  // Count the corpus with a dictionary of these words.
+  const counting = createLexicon({ words: [...readings.keys()].map((w) => [w, []] as const) });
+  const segment = longestMatch(counting, LONGEST_WORD);
+  const wordCount = new Map<string, number>();
+  const charCount = new Map<string, number>();
+  for (const line of await corpusLines()) {
+    for (const ch of chars(line)) if (isHan(ch)) charCount.set(ch, (charCount.get(ch) ?? 0) + 1);
+    for (const piece of segment(line)) {
+      const term = readings.has(piece.text) ? piece.text : null;
+      if (term && chars(term).length > 1) wordCount.set(term, (wordCount.get(term) ?? 0) + 1);
+    }
+  }
+
+  // Characters' readings: their own entries in words.hk and rime-cantonese, or Unihan's,
+  // with the reading the corpus uses most first.
+  const used = new Map<string, number>();
+  for (const [term, list] of readings) {
+    const count = wordCount.get(term) ?? 0;
+    const syllables = list[0]?.split(" ");
+    const c = chars(term);
+    if (!count || !syllables || syllables.length !== c.length) continue;
+    c.forEach((ch, i) => used.set(ch + syllables[i], (used.get(ch + syllables[i]) ?? 0) + count));
+  }
+  const rimeWeight = new Map<string, number>();
+  const charReadings = new Map<string, string[]>();
+  for (const [ch, reading, weight] of rimeChars) {
+    if (chars(ch).length !== 1) continue;
+    rimeWeight.set(ch + reading, weight);
+    push(charReadings, ch, reading);
+  }
+  const allChars = new Set([...readings.keys()].flatMap(chars).filter(isHan));
+  for (const ch of charCount.keys()) allChars.add(ch);
+  const charData = new Map<string, string[]>();
+  for (const ch of allChars) {
+    const own = [...(readings.get(ch) ?? []), ...(charReadings.get(ch) ?? [])];
+    const list = [...new Set(own.length ? own : (unihan.cantonese.get(ch) ?? []))];
+    const score = (r: string) => used.get(ch + r) ?? 0;
+    list.sort(
+      (a, b) =>
+        score(b) - score(a) || (rimeWeight.get(ch + b) ?? 0) - (rimeWeight.get(ch + a) ?? 0),
+    );
+    charData.set(ch, list);
+  }
+
+  // The dictionary file. A word's readings are left out when they are just its
+  // characters' first readings, which most are.
+  const main = (term: string) =>
+    chars(term)
+      .map((ch) => charData.get(ch)?.[0] ?? "?")
+      .join(" ");
+  const wordLines: string[] = [];
+  for (const [term, list] of readings) {
+    if (chars(term).length === 1 && isHan(term)) continue;
+    const count = wordCount.get(term) ?? "";
+    const own = list.length === 1 && list[0] === main(term) ? [] : list;
+    wordLines.push([term, count, ...own].join("\t"));
+  }
+  // Single characters: words.hk's single-character entries, and characters seen in the
+  // corpus, are words; the rest only give readings for the words they are in.
+  const headwords = new Set(entries.map((e) => e.term));
+  const charLines: string[] = [];
+  for (const [ch, list] of charData) {
+    const word = headwords.has(ch) || charCount.has(ch);
+    charLines.push([ch, charCount.get(ch) ?? "", word ? "w" : "", ...list].join("\t"));
+  }
+  writeData("lexicon.json", {
+    words: wordLines.join("\n"),
+    chars: charLines.join("\n"),
+    tags: Object.fromEntries([...tags].map(([tag, list]) => [tag, list.join("\n")])),
+    variants: variants.map((forms) => forms.join("\n")),
+    characterVariants,
+  });
+
+  // Telling characters: those written only in one script.
+  const known = new Set(charData.keys());
+  const hant = [...known].filter((ch) => unihan.simplified.get(ch)?.every((s) => s !== ch));
+  const hans = [...unihan.traditional]
+    .filter(([ch, trad]) => trad.every((t) => t !== ch) && trad.some((t) => known.has(t)))
+    .map(([ch]) => ch);
+  // Simplified characters that stand for several Traditional ones the dictionary knows, such
+  // as 系 for 係, 系 and 繫. A Simplified character that is also a Traditional one is one of
+  // its own forms.
+  const choices = [...unihan.traditional].flatMap(([ch, trad]) => {
+    const forms = [...new Set([...(known.has(ch) ? [ch] : []), ...trad])].filter((t) =>
+      known.has(t),
+    );
+    return forms.length > 1 ? [ch + forms.join("")] : [];
+  });
+  writeData("scripts.json", {
+    hant: hant.join(""),
+    hans: hans.join(""),
+    choices: choices.join("\n"),
+  });
+
+  if (args["skip-sight"]) return;
+  // Lookalikes for the characters people use, among those an input method offers.
+  const seen = [...known].filter((ch) => charCount.has(ch) || readings.has(ch));
+  const sight = glyph.lookalikes(seen, charReadings.keys());
+  writeData("sight.json", {
+    size: SIGHT.size,
+    lookalikes: [...sight]
+      .map(([ch, list]) => ch + "\t" + list.map(([o, c]) => o + Math.round(c * 100)).join(" "))
+      .join("\n"),
+  });
+}
+
+/** The fewest words.hk words a character pair must differ in to count as variants. */
+const MIN_VARIANT_WORDS = 3;
+/**
+ * How unlike, at most, two characters may look to count as variants without Unihan's word.
+ * Unrelated characters cost 1; real variants can differ in a part (拋 抛 cost 0.61).
+ */
+const VARIANT_LOOKS = 0.75;
+
+await main();

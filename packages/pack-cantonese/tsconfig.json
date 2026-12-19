@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Language packs run anywhere, like the core, so they get no browser types.
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src", "test", "data/*.json"]
+}

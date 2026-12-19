@@ -49,7 +49,7 @@ English takes its groups from SCOWL, and the build asks its sound measure whethe
 
 ### Languages written in characters
 
-A few optional fields, and some parts of the rule kit, are there for languages such as Cantonese.
+A few optional fields, and some parts of the rule kit, are there for languages such as Cantonese. The Cantonese pack's language layer (`packages/pack-cantonese/src/language`) uses each of them.
 
 - `segment` splits a line into words, and is given the loaded dictionary. The default is the built-in word splitter for the language code. For text without spaces, `segment: (text, lexicon) => longestMatch(lexicon)(text)` takes the longest dictionary word at each character.
 - `wordBreaks: "segmenter"` makes the words a player taps in Rush and Hunt, and the words a theme moves as one, come from `segment`. The default, `"spaces"`, takes the runs between spaces, which suits languages written with them.

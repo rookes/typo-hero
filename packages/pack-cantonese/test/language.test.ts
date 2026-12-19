@@ -1,0 +1,159 @@
+// The Cantonese language layer: Jyutping, the dictionary, the measures and Simplified writing.
+import { loadLanguage, scriptOf, type LoadedLanguage } from "@typo-hero/core";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  cantoneseLanguage,
+  chooseForms,
+  splitSyllable,
+  syllableCost,
+  toneIndex,
+} from "../src/language";
+
+let loaded: LoadedLanguage;
+beforeAll(async () => {
+  loaded = await loadLanguage(cantoneseLanguage);
+});
+
+const words = (text: string) => loaded.segment(text).map((p) => p.text);
+
+describe("Jyutping", () => {
+  it("splits a syllable into initial, final and tone", () => {
+    expect(splitSyllable("gwong2")).toEqual({ initial: "gw", final: "ong", tone: "2" });
+    expect(splitSyllable("ngo5")).toEqual({ initial: "ng", final: "o", tone: "5" });
+    expect(splitSyllable("aa3")).toEqual({ initial: "", final: "aa", tone: "3" });
+    expect(splitSyllable("m4")).toEqual({ initial: "", final: "m", tone: "4" });
+    expect(splitSyllable("hello")).toBeNull();
+  });
+
+  it("makes easily confused syllables cheap, and others dear", () => {
+    expect(syllableCost("hai6", "hai6")).toBe(0);
+    // n and l are often merged, and tones 3 and 6 are close.
+    expect(syllableCost("nei5", "lei5")).toBeCloseTo(0.035);
+    expect(syllableCost("si3", "si6")).toBeCloseTo(0.05);
+    expect(syllableCost("si4", "si6")).toBeCloseTo(0.1);
+    expect(syllableCost("am1", "aam1")).toBeCloseTo(0.12);
+    expect(syllableCost("hai6", "gaa3")).toBeGreaterThan(0.7);
+    expect(syllableCost("nei5", "lei5")).toBe(syllableCost("lei5", "nei5"));
+  });
+
+  it("searches the tone patterns close to a word's, its own first", () => {
+    expect(toneIndex.key(["lou5", "zou2"])).toBe("2:52");
+    const near = toneIndex.nearby([["lou5"], ["zou2"]]);
+    expect(near[0]).toBe("2:52");
+    expect(near).toContain("2:62");
+  });
+});
+
+describe("the dictionary", () => {
+  it("holds written Cantonese, standard Chinese and English loanwords", () => {
+    for (const word of ["而家", "鍾意", "嘢", "唔該", "電腦", "政府", "BB"])
+      expect(loaded.lexicon.has(word), word).toBe(true);
+  });
+
+  it("knows how common words are, from the subtitles", () => {
+    const lex = loaded.lexicon;
+    expect(lex.freq("係")).toBeGreaterThan(lex.freq("系"));
+    expect(lex.freq("而家")).toBeGreaterThan(lex.freq("宜家"));
+    // An unlisted word made of common characters is still common.
+    expect(lex.freq("食完飯")).toBeGreaterThan(0);
+  });
+
+  it("puts each character's commonest reading first", () => {
+    const lex = loaded.lexicon;
+    expect(lex.readingsOf("係")[0]).toBe("hai6");
+    expect(lex.readingsOf("行")[0]).toBe("hang4");
+    expect(lex.readingsOf("行")).toContain("hong4");
+    expect(lex.sameSound("係")).toContain("系");
+  });
+
+  it("treats character variants as one, written the words.hk way", () => {
+    const lex = loaded.lexicon;
+    expect(lex.fold("小說")).toBe("小説");
+    expect(lex.characterVariantsOf("裡")).toBe("裏裡");
+    expect(lex.has("搵食")).toBe(true);
+    // Different characters that look alike stay apart.
+    expect(lex.fold("巿")).toBe("巿");
+  });
+
+  it("tags parts of speech and labels", () => {
+    expect(loaded.lexicon.hasTag("啦", "particle")).toBe(true);
+    expect(loaded.lexicon.hasTag("食", "verb")).toBe(true);
+  });
+
+  it("finds words that sound alike", () => {
+    const found = loaded.lexicon.soundsLike([["si4"], ["gaan3"]], { maxDistance: 0.15 });
+    expect(found[0]!.term).toBe("時間");
+    expect(found.map((w) => w.term)).toEqual(expect.arrayContaining(["時價", "事關"]));
+  });
+});
+
+describe("words", () => {
+  it("are the longest dictionary words at each place", () => {
+    expect(words("我哋而家去食飯")).toEqual(["我哋", "而家", "去", "食飯"]);
+  });
+
+  it("keep English words whole", () => {
+    expect(words("佢好nice")).toEqual(["佢", "好", "nice"]);
+  });
+
+  it("are what a tap reaches", () => {
+    expect(loaded.words("我哋而家去食飯")).toContainEqual({ from: 2, to: 4 });
+  });
+});
+
+describe("the measures", () => {
+  const distance = (by: string, a: string, b: string) => loaded.measures.distance(by, a, b);
+
+  it("hear the same sound in different characters", () => {
+    expect(distance("sound", "係", "系")).toBe(0);
+    expect(distance("sound", "時間", "事關")).toBeLessThan(0.2);
+    expect(distance("sound", "時間", "電腦")).toBeGreaterThan(0.5);
+  });
+
+  it("read words that are not in the dictionary by their characters", () => {
+    expect(loaded.measures.encode("sound", "食完飯")).not.toBeNull();
+    expect(loaded.measures.encode("sound", "!!")).toBeNull();
+  });
+
+  it("see lookalike characters", () => {
+    expect(distance("sight", "己", "已")).toBeLessThan(0.2);
+    expect(distance("sight", "未來", "末來")).toBeLessThan(0.15);
+    expect(distance("sight", "市", "巿")).toBeLessThan(0.05);
+    expect(distance("sight", "己", "好")).toBe(1);
+  });
+
+  it("find dictionary words one lookalike away", () => {
+    const similar = loaded.measures.similar("己經", { sight: 0.2 }).map((w) => w.word);
+    expect(similar).toContain("已經");
+  });
+});
+
+describe("Simplified writing", () => {
+  const simplified = () => loaded.scripts.find((s) => s.id === "hans")!;
+
+  it("is told from Traditional by its telling characters", () => {
+    expect(scriptOf("我头发好长", loaded.scripts)?.id).toBe("hans");
+    expect(scriptOf("我頭髮好長", loaded.scripts)).toBeNull();
+    expect(scriptOf("我好鍾意", loaded.scripts)).toBeNull();
+  });
+
+  it("is read as Hong Kong Traditional, and written back", () => {
+    expect(simplified().toLexicon("头发")).toBe("頭髮");
+    expect(simplified().toLexicon("发财")).toBe("發財");
+    expect(simplified().fromLexicon("頭髮")).toBe("头发");
+  });
+
+  it("lets the dictionary choose Cantonese forms where OpenCC has no phrase", () => {
+    const toLexicon = simplified().toLexicon;
+    expect(toLexicon("我系学生")).toBe("我係學生");
+    expect(toLexicon("系咪真㗎")).toBe("係咪真㗎");
+    expect(toLexicon("关系")).toBe("關係");
+    expect(toLexicon("系统")).toBe("系統");
+    expect(toLexicon("食晒啲嘢")).toBe("食晒啲嘢");
+  });
+
+  it("keeps a conversion that changes a text's length as it is", () => {
+    const longer = chooseForms((text) => text + "!", "系係系", loaded.lexicon);
+    expect(longer("我系")).toBe("我系!");
+  });
+});
