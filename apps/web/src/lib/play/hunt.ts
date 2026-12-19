@@ -1,0 +1,239 @@
+/**
+ * Playing a Hunt: the clock, the narration and the page, joining the hunt (in the core), the
+ * media player and the screen. The narration plays the page's lines on its own and loops;
+ * it only jumps when the player asks to hear a line. Editing happens on the screen, which
+ * hands each finished line to `submit`.
+ *
+ * Plain TypeScript, outside Svelte, because it needs exact control of timing.
+ */
+import type { HuntResult, HuntVerdict, Level, PlayerPlugin } from "@typo-hero/core";
+import { m } from "../../paraglide/messages.js";
+import type { Prepared } from "../prepare";
+
+/** How long a cleared page stays before the next. */
+const CLEARED_MS = 750;
+
+export interface HuntRow {
+  number: number;
+  text: string;
+  start: number;
+  result: "fixed" | "found" | null;
+}
+
+export interface HuntState {
+  loading: boolean;
+  needsTap: boolean;
+  error: string | null;
+  /** Seconds left, and the share of a full clock they fill. */
+  time: number;
+  share: number;
+  level: Level;
+  page: number;
+  rows: HuntRow[];
+  /** Each typo on the page, in order: still hidden, found, or fixed. */
+  slots: ("hidden" | "found" | "fixed")[];
+  /** The line the narration is reading, if any. */
+  reading: number | null;
+  listening: boolean;
+  cleared: boolean;
+}
+
+export interface HuntPlayOptions {
+  prepared: Extract<Prepared, { mode: "hunt" }>;
+  players: PlayerPlugin<HTMLElement>[];
+  mediaHost: HTMLElement;
+  onState(state: HuntState): void;
+  onDone(result: HuntResult): void;
+}
+
+export type HuntPlay = ReturnType<typeof createHuntPlay>;
+
+/** The clock bar is full at this many seconds. */
+const FULL = 60;
+
+export function createHuntPlay(options: HuntPlayOptions) {
+  const { prepared, onState, onDone } = options;
+  const { hunt } = prepared;
+  const media = prepared.source.media;
+  const plugin = options.players.find((p) => p.canPlay(media));
+  if (!plugin) throw new Error(m.error_no_player());
+  const player = plugin.create(options.mediaHost);
+
+  let frame = 0;
+  let last = 0;
+  let loading = true;
+  let needsTap = false;
+  let error: string | null = null;
+  let listening = true;
+  let closed = false;
+  let over = false;
+  let reading: number | null = null;
+  let shownSecond = -1;
+  let next: ReturnType<typeof setTimeout> | undefined;
+  /** Moving back to the page's first line, so the loop does not ask twice. */
+  let restarting = false;
+
+  function restart(at: number, andPlay = false) {
+    restarting = true;
+    void player
+      .seek(at)
+      .then(() => (andPlay && listening ? playMedia() : true))
+      .finally(() => (restarting = false));
+  }
+
+  const state = (): HuntState => {
+    const page = hunt.page;
+    return {
+      loading,
+      needsTap,
+      error,
+      time: hunt.time,
+      share: Math.min(1, hunt.time / FULL),
+      level: page.level,
+      page: page.number,
+      rows: page.lines.map((l) => ({
+        number: l.number,
+        text: l.shown,
+        start: l.start,
+        result: l.result,
+      })),
+      slots: page.lines.filter((l) => l.typos.length).map((l) => l.result ?? "hidden"),
+      reading,
+      listening,
+      cleared: hunt.cleared,
+    };
+  };
+  const changed = () => onState(state());
+
+  function loop() {
+    cancelAnimationFrame(frame);
+    last = performance.now();
+    const step = (now: number) => {
+      tick(now);
+      if (!over) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+
+  function tick(now: number) {
+    const seconds = (now - last) / 1000;
+    last = now;
+    if (loading || over || closed) return;
+    if (hunt.tick(seconds)) return finish();
+    // Follow the narration, and loop the page when it ends.
+    const lines = hunt.page.lines;
+    const first = lines[0];
+    const end = lines.at(-1);
+    let line = reading;
+    if (first && end && player.playing()) {
+      const t = player.time();
+      if (t > end.end + 1 && !restarting) restart(first.start);
+      const at = lines.findLast((l) => t >= l.start - 0.05);
+      const until = at ? (lines[at.number + 1]?.start ?? at.end + 0.5) : 0;
+      line = at && t < until ? at.number : null;
+    } else if (listening && !needsTap && first && !restarting) {
+      // The media ended by itself, or the device paused it: start the page again.
+      restart(first.start, true);
+    }
+    const second = Math.ceil(hunt.time);
+    if (line !== reading || second !== shownSecond) {
+      reading = line;
+      shownSecond = second;
+      changed();
+    }
+  }
+
+  async function playMedia(): Promise<boolean> {
+    try {
+      await player.play();
+      needsTap = false;
+      return true;
+    } catch {
+      needsTap = true;
+      changed();
+      return false;
+    }
+  }
+
+  async function hear(number: number) {
+    const line = hunt.page.lines[number];
+    if (!line || over) return;
+    listening = true;
+    await player.seek(line.start);
+    await playMedia();
+    changed();
+  }
+
+  function finish() {
+    if (over) return;
+    over = true;
+    clearTimeout(next);
+    cancelAnimationFrame(frame);
+    player.pause();
+    onDone(hunt.finish());
+  }
+
+  return {
+    hunt,
+    get state() {
+      return state();
+    },
+
+    async start() {
+      changed();
+      try {
+        await player.load(media, hunt.page.lines[0]?.start ?? 0);
+      } catch (problem) {
+        error = problem instanceof Error ? problem.message : String(problem);
+        loading = false;
+        return changed();
+      }
+      if (closed) return;
+      loading = false;
+      changed();
+      await playMedia();
+      loop();
+    },
+
+    async tapToStart() {
+      await playMedia();
+      changed();
+    },
+
+    /** The player left line `number` reading `text`. */
+    submit(number: number, text: string): HuntVerdict {
+      const verdict = hunt.submit(number, text);
+      if (verdict.cleared) {
+        clearTimeout(next);
+        next = setTimeout(() => {
+          if (over || closed) return;
+          const page = hunt.nextPage();
+          changed();
+          if (listening && page.lines[0]) void hear(0);
+        }, CLEARED_MS);
+      }
+      changed();
+      return verdict;
+    },
+
+    /** Play the narration from a line. */
+    hear,
+
+    /** Space, or the narration button. */
+    toggleListening() {
+      listening = !listening;
+      if (listening) void playMedia();
+      else player.pause();
+      changed();
+    },
+
+    quit: finish,
+
+    destroy() {
+      closed = true;
+      clearTimeout(next);
+      cancelAnimationFrame(frame);
+      player.destroy();
+    },
+  };
+}

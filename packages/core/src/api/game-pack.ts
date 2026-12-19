@@ -261,4 +261,20 @@ export interface GamePack {
    * picker. Default: the app's general notes.
    */
   levelNotes?: readonly [string, string, string, string, string];
+  /**
+   * Faster speech at higher levels. A clip read more slowly than its level's speed plays
+   * faster, up to `maxRate`. Default: every level plays at normal speed.
+   */
+  pace?: Pace;
+}
+
+/** How fast each level's speech should be read. See `GamePack.pace`. */
+export interface Pace {
+  /**
+   * For each level, easiest first, the slowest reading speed in letters and digits a
+   * second, or 0 to leave the level's speed alone.
+   */
+  minSpeed: readonly [number, number, number, number, number];
+  /** The fastest the media may play, as a multiple of normal speed. Default 1.25. */
+  maxRate?: number;
 }

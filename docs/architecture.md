@@ -24,7 +24,7 @@ A game passes through these steps.
 1. **A library lists tracks.** Each track has media and subtitle text (`ContentLibrary`, `Track`).
 2. **The core reads the subtitles** into lines with start and end times (`parseSubtitles`).
 3. **The session builder picks clips** and asks the typo engine for typos (`buildSession`). The engine runs the language pack's rules on each line, rates what they suggest, and picks one near the player's level, passing over any change that is still correct under the chosen standard.
-4. **The game runs the session** (`createGame`). On every frame the app calls `game.tick(time)` with the media's time. When the player stops, edits or jumps, the app calls `stopAt`, `submit`, `resume` or `jumpTo`. The game decides what each action means, keeps time, and records what happened.
+4. **The game runs the session** (`createGame`). Rush and the daily climb use `createPlanter` and `createRush` instead, and Hunt `createHunt`; each works the same way, with its own actions. On every frame the app calls `game.tick(time)` with the media's time. When the player stops, edits or jumps, the app calls `stopAt`, `submit`, `resume` or `jumpTo`. The game decides what each action means, keeps time, and records what happened.
 5. **Events announce what happened.** The game emits events such as `catch` and `miss` on a typed event bus (`GameEvents`). The theme and the screens listen; nothing calls the theme directly.
 6. **The results add up the log** (`summarize`). The full log can be exported for tuning.
 

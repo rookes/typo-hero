@@ -1,22 +1,44 @@
 <!--
   The title screen: the first thing the player sees. The title, one line on what the game
-  is, and two choices: Play, or How to play. When a new version has downloaded, it offers
+  is, and three choices: Play, today's daily climb, or How to play. When a new version has downloaded, it offers
   to switch to it here, where no game can be cut short.
 -->
 <script lang="ts">
   import CircleHelp from "@lucide/svelte/icons/circle-question-mark";
+  import Mountain from "@lucide/svelte/icons/mountain";
   import Play from "@lucide/svelte/icons/play";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { m } from "../paraglide/messages.js";
-  import { LEVELS } from "../lib/levels";
+  import { dayOf, loadDays } from "../lib/daily";
+  import { LEVELS, levelName } from "../lib/levels";
   import { offline, takeUpdate } from "../lib/offline.svelte";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import HowToPlay from "../lib/ui/HowToPlay.svelte";
   import Wordmark from "../lib/ui/Wordmark.svelte";
 
-  let { onplay }: { onplay: () => void } = $props();
+  interface Props {
+    onplay: () => void;
+    /** Start today's daily climb. */
+    ondaily: () => Promise<void>;
+    /** Why the daily climb could not start, if it could not. */
+    problem?: string | null;
+  }
+  let { onplay, ondaily, problem = null }: Props = $props();
   let how: HowToPlay;
+  let busy = $state(false);
+
+  const day = dayOf();
+  const today = loadDays()[day.key];
+
+  async function daily() {
+    busy = true;
+    try {
+      await ondaily();
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
 <main class="title-screen" data-part="screen">
@@ -30,7 +52,22 @@
     </div>
     <div class="actions">
       <Button size="xl" icon={Play} onclick={onplay}>{m.title_play()}</Button>
-      <Button variant="secondary" size="lg" icon={CircleHelp} onclick={() => how.open()}>
+      <Button variant="secondary" size="lg" icon={Mountain} onclick={daily} disabled={busy}>
+        {m.daily_title({ number: day.number })}
+      </Button>
+      {#if today}
+        <p class="today">
+          {today.cleared && today.reached === 5
+            ? m.title_daily_through({ caught: today.caught, total: today.typos })
+            : m.title_daily_reached({
+                fruit: levelName(today.reached),
+                caught: today.caught,
+                total: today.typos,
+              })}
+        </p>
+      {/if}
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      <Button variant="quiet" size="lg" icon={CircleHelp} onclick={() => how.open()}>
         {m.title_how()}
       </Button>
     </div>
@@ -100,6 +137,14 @@
     display: grid;
     justify-items: center;
     gap: 0.75rem;
+  }
+  .today,
+  .problem {
+    margin: 0;
+    color: var(--th-muted);
+  }
+  .problem {
+    color: var(--th-bad);
   }
   footer {
     display: grid;

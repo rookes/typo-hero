@@ -2,7 +2,7 @@
 
 This player plays audio and video with the browser's own media element, so it plays any file the browser can. It has no controls of its own, because the app draws them.
 
-It plays any track whose media is a URL (`{ kind: "url" }`). The app turns a player's own file into an object URL before handing it over. A track's clips share one file, so moving to the next clip only seeks. Audio adds a hidden element; video fills the stage's media area.
+It plays any track whose media is a URL (`{ kind: "url" }`). The app turns a player's own file into an object URL before handing it over. A track's clips share one file, so moving to the next clip only seeks. Audio adds a hidden element; video fills the stage's media area. `setRate` plays faster for higher levels, with the pitch kept.
 
 The app lists it in `apps/web/src/plugins.ts`; see [docs/write-a-player.md](../../docs/write-a-player.md).
 

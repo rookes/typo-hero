@@ -2,7 +2,9 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. **Next** is the Cantonese pack, the real test of the language interfaces. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **Next** is the Cantonese pack, the real test of the language interfaces. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+
+**The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Difficulty).
 
 ## Overview
 
@@ -42,7 +44,7 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
 - **Theme:** a style sheet that sets every design token, and a function that listens to game events. The screens mark the parts a theme may decorate (`data-part`).
 
-**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
+**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. Rush and Hunt, which show several lines, announce hits, wrong taps, missed lines and level-ups by line number; each line on screen is marked `data-line`. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
 
 ## Content libraries
 
@@ -56,13 +58,28 @@ A library is a set of tracks to play. The app ships with one sample library and 
 
 ## Session builder
 
-A session is a run of clips picked at random from a track. Each clip starts and ends on line boundaries, and its length varies between the shortest and longest lengths allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold no typos, one, or several. Lines left alone are shown exactly as written.
+A session is a run of clips picked at random from a track. Each clip is whole lines, of a length between the shortest and longest allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold one typo or several. A clip that drew fewer than its minimum (one) gets more, on lines that can take one. Lines left alone are shown exactly as written.
 
-**Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits, not numbers: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker shows each fruit, marks the easy and hard ends, and gives a one-line note on what to expect, from the language pack (`levelNotes`) or a general one. The level's color tints the highlights in the game.
+**Pace.** At higher levels, slow speech plays faster. A game pack may give each level a slowest reading speed (`pace`, in letters a second, since what counts as fast depends on the script). A slower clip plays faster, up to a limit (1.25 times for English), with the pitch kept. Players that cannot change speed play as usual.
 
-**Settings.** The setup screen offers what to play (a sample story, or the player's own subtitle file with optional audio or video), the level, the number of clips (3, 5 or 10) and the house style (see Standards). Under More options, a seed makes a session repeatable, which tests and bug reports rely on.
+**Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker gives a one-line note on what to expect, from the language pack (`levelNotes`) or a general one. The level's color tints the game.
 
-**Speed:** building a 10-clip session must take under 2 seconds on a phone-class CPU. A browser test checks this on a CPU slowed four times. Asking the standard whether a change is really a typo costs the most, so the engine asks only about the edit it picks, and picks again if the answer is no. The builder is async, so it can move to a background worker if needed.
+**Settings.** The setup screen offers the mode, what to play (a sample story, or the player's own files), the level, the number of clips (3, 5 or 10) and the house style. Under More options, a seed makes a session repeatable.
+
+**Speed:** building a 10-clip session must take under 2 seconds on a CPU slowed four times, which a browser test checks. Asking the standard whether a change is really a typo costs the most, so the engine asks only about the edit it picks. The builder is async, so it can move to a background worker.
+
+## Modes
+
+There are four ways to play, each a state machine in the core with its own screen, sharing the engine, the theme's events and the results screen.
+
+- **Clips:** the stop-and-edit game described under Editing.
+- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back and speeding up slow speech (see Pace). Each level plants at least two typos.
+- **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops on its own; clicking a line's words edits it in place, clicking elsewhere plays from that line, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder.
+- **Daily climb:** Rush from Mango to Plum on a sample story, the same for everyone that day: its seed is a hash of the date (FNV-1a, six hand-written lines), so no server is needed. The first play counts; later ones are practice.
+
+**Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas, far smaller than a particle library) that drift while the level stays that hard.
+
+**Later:** Hunt with video, rank titles for streaks of daily climbs, and history across days.
 
 ## Typo engine
 
@@ -191,7 +208,9 @@ The player shows each clip with its own subtitle layer instead of the browser's 
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
-**Later:** YouTube (with the iframe kept from taking clicks and keys), audio-track choice for videos with several tracks, a strip of line marks, automatic advance, fullscreen and landscape layouts, and harder modes without jumping.
+**Speed.** A player may offer `setRate`, to play faster for Pace; both players do, the media player keeping the pitch.
+
+**Later:** YouTube (with the iframe kept from taking clicks and keys), audio-track choice for videos with several tracks, automatic advance, and fullscreen and landscape layouts.
 
 ## Editing
 
@@ -227,17 +246,19 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 ## Results
 
-The results screen leads with the percent caught, in the session's color, with its name ("You played Cherry"). Caught and missed counts, time spent and time per character follow.
+Every mode ends on the same results screen. It leads with the headline in the level's color: the percent caught, the level reached, or the pages cleared. A few counts follow (caught, false alarms, time, time per character).
 
-Every line that played is listed as it should read, grouped by clip, with its time drawn as a short bar. Lines with typos have the typo's characters marked and a ✓ or ✗. Details adds what the screen doesn't already show: wrong spots, false alarms, stops with no edit, fixes and reaction time (counts of zero are left out), then each typo's kind, level and change, with what the player typed if their fix was wrong.
+**The typos.** A row of juice splotches per clip (Clips) or per level (Rush, Hunt), one per typo in the order played: full of the level's color when caught, half full when found but not fixed, a dry dashed outline when missed. Each splotch's shape comes from its place in the order, so it looks the same everywhere. Under them, one card per typo, in the same order, shows the line as it should read with the typo's words marked. A splotch and its card light each other up under the pointer, and choosing one selects both and scrolls the card into view. The cards scroll inside their own box. Details, on request, add each typo's kind, change, rating and what the player typed.
 
-**Export JSON** saves the full log.
+**Share.** A small image: the mode, the headline on a big splotch, the title and counts, the rows of splotches, the mistakes and the app's address. Phones share it through the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn on a canvas in the theme's light colors and fonts, by hand: the browser's canvas does it all, and emoji squares look different in every app. **Copy as text** gives the same rows as plain marks (● caught, ◐ found, ○ missed); the text is also the image's description.
+
+Clips also shows wrong spots, stops with no edit and correct fixes under Details, with the seed and **Export JSON** for the full log.
 
 ## Look and feel
 
 Typo Hero should feel like a game, not a website. Each screen is uncluttered, with one main action and large type. Everything the player can press reacts: it rises under the pointer, sinks like a key when pressed, and shows a clear focus ring.
 
-**Title screen.** The app opens on its title, shown large. The title plays its own typo: "Tyop" gets a proofreader's swap mark and its letters change places. Play starts a game; How to play explains it in three steps.
+**Title screen.** The app opens on its title, shown large. The title plays its own typo: "Tyop" gets a proofreader's swap mark and its letters change places. Play goes to setup; Daily climb starts today's climb; How to play explains it in three steps.
 
 **Themes.** A theme sets design tokens as CSS custom properties: colors for light and dark, a fill for each fruit level, fonts, shape, depth and motion. It may decorate the parts each screen marks (`data-part`), and draws feedback for game events. The screens use only the tokens.
 
@@ -275,7 +296,7 @@ App text is kept apart from language packs. Language packs describe the subtitle
 
 **Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 
-**Settings.** Choices such as the level and the number of clips are remembered on the device in local storage. The stored settings carry a version number, so a later release can update old settings instead of losing them.
+**Settings.** Choices such as the mode, the level and the number of clips are remembered on the device in local storage. The stored settings carry a version number, so a later release can update old settings instead of losing them.
 
 ## Quality
 

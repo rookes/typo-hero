@@ -1,6 +1,6 @@
 <!--
-  The setup screen: what to play (a sample story or the player's own files), the level, the
-  number of clips and the house style. One big Start button builds the game.
+  The setup screen: the mode, what to play (a sample story or the player's own files), the
+  level, the number of clips and the house style. One big Start button builds the game.
 -->
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -19,7 +19,7 @@
     type Choices,
     type Source,
   } from "../lib/prepare";
-  import { CLIP_CHOICES, type Settings } from "../lib/settings";
+  import { CLIP_CHOICES, MODES, type Mode, type Settings } from "../lib/settings";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
   import FruitPicker from "../lib/ui/FruitPicker.svelte";
@@ -82,6 +82,17 @@
   const remember = (key: keyof Settings, value: unknown) =>
     (settings = { ...settings, [key]: value });
 
+  const MODE_NAMES: Record<Mode, () => string> = {
+    clips: m.mode_clips,
+    rush: m.mode_rush,
+    hunt: m.mode_hunt,
+  };
+  const MODE_NOTES: Record<Mode, () => string> = {
+    clips: m.mode_clips_note,
+    rush: m.mode_rush_note,
+    hunt: m.mode_hunt_note,
+  };
+
   async function start(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
@@ -111,6 +122,7 @@
       await onstart(
         source,
         {
+          mode: settings.mode,
           level: settings.level,
           clips: settings.clips,
           standard: style || null,
@@ -135,6 +147,16 @@
   </header>
 
   <form onsubmit={start} aria-busy={busy}>
+    <div class="mode">
+      <Segmented
+        label={m.mode_label()}
+        name="mode"
+        bind:value={() => settings.mode, (mode) => remember("mode", mode)}
+        options={MODES.map((mode) => ({ value: mode, label: MODE_NAMES[mode]() }))}
+      />
+      <p class="mode-note">{MODE_NOTES[settings.mode]()}</p>
+    </div>
+
     <fieldset class="what">
       <legend>{m.setup_what()}</legend>
       <div class="cards">
@@ -182,12 +204,14 @@
     <FruitPicker {pack} bind:value={() => settings.level, (level) => remember("level", level)} />
 
     <div class="row">
-      <Segmented
-        label={m.clips_label()}
-        name="clips"
-        bind:value={() => settings.clips, (clips) => remember("clips", clips)}
-        options={CLIP_CHOICES.map((n) => ({ value: n, label: String(n) }))}
-      />
+      {#if settings.mode === "clips"}
+        <Segmented
+          label={m.clips_label()}
+          name="clips"
+          bind:value={() => settings.clips, (clips) => remember("clips", clips)}
+          options={CLIP_CHOICES.map((n) => ({ value: n, label: String(n) }))}
+        />
+      {/if}
       {#if styles.length}
         <Segmented
           label={m.setup_style()}
@@ -242,6 +266,10 @@
   form {
     display: grid;
     gap: 2rem;
+  }
+  .mode-note {
+    margin: 0.5rem 0 0;
+    color: var(--th-muted);
   }
   fieldset {
     min-width: 0;

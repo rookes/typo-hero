@@ -30,7 +30,7 @@ export interface PlayState {
 }
 
 export interface PlayOptions {
-  prepared: Prepared;
+  prepared: Extract<Prepared, { mode: "clips" }>;
   players: PlayerPlugin<HTMLElement>[];
   /** Where the player draws (video), in the stage's media area. */
   mediaHost: HTMLElement;
@@ -131,6 +131,8 @@ export function createPlay(options: PlayOptions) {
     changed();
     try {
       await player.load(media, game.clip().start);
+      // Slow speech plays faster at higher levels (see the game pack's pace).
+      player.setRate?.(game.clip().rate);
     } catch (problem) {
       error = problem instanceof Error ? problem.message : String(problem);
       loading = false;

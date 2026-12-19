@@ -17,6 +17,11 @@ export interface Player {
   /** The current time in seconds. */
   time(): number;
   playing(): boolean;
+  /**
+   * Optional: play at `rate` times normal speed, keeping the pitch, until told otherwise.
+   * A player without it always plays at normal speed.
+   */
+  setRate?(rate: number): void;
   /** Remove everything the player added to its host. */
   destroy(): void;
 }

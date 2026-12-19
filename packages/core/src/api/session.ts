@@ -28,6 +28,8 @@ export interface SessionClip {
   start: number;
   end: number;
   lines: SessionLine[];
+  /** How fast to play the clip: 1 for normal speed (see the game pack's `pace`). */
+  rate: number;
 }
 
 /** A built session: everything needed to play it, and to replay it from its seed. */

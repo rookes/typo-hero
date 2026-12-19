@@ -1,53 +1,65 @@
 <!--
-  The results screen: the share of typos caught, in the level's color, then the counts and
-  times, every line that played with its typo marked, and the details.
+  The results screen, the same for every mode: the headline in the level's color, a few
+  counts, then the typos. Each typo is a juice splotch in its row (a clip, or a level) and a
+  card in the list below, in the same order; a splotch and its card light each other up, and
+  choosing one selects both. The cards scroll in their own box. Then the share image, and
+  what next.
 -->
 <script lang="ts">
+  import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
+  import Home from "@lucide/svelte/icons/house";
+  import ImageIcon from "@lucide/svelte/icons/image";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Settings from "@lucide/svelte/icons/settings-2";
-  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import Share from "@lucide/svelte/icons/share-2";
+  import { tick } from "svelte";
   import { m } from "../paraglide/messages.js";
   import { levelName } from "../lib/levels";
   import type { Prepared } from "../lib/prepare";
-  import { exportLog, markTypo, resultsOf } from "../lib/results";
+  import { exportLog, type Mark, type Report } from "../lib/results";
+  import { canShareImage, drawShare, pngOf, sendImage, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import Splotch from "../lib/ui/Splotch.svelte";
 
-  let {
-    prepared,
-    onagain,
-    onsettings,
-  }: { prepared: Prepared; onagain: () => Promise<void>; onsettings: () => void } = $props();
-
-  const { game, pack, source } = $derived(prepared);
-  const level = $derived(game.session.level);
-  const results = $derived(resultsOf(game, pack));
-  const summary = $derived(results.summary);
-  let busy = $state(false);
-
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(undefined, {
-      maximumFractionDigits: digits,
-      minimumFractionDigits: digits,
-    }).format(value);
-  const percent = (share: number) =>
-    new Intl.NumberFormat(undefined, { style: "percent" }).format(share);
-  /** Seconds as "1:05", or "42 s" under a minute. */
-  function clock(seconds: number) {
-    if (seconds < 60) return m.seconds({ value: number(seconds) });
-    const s = Math.round(seconds);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  interface Props {
+    report: Report;
+    prepared: Prepared;
+    /** The words on the main button: "Play again", or "Practice this climb". */
+    againLabel: string;
+    onagain: () => Promise<void>;
+    onsettings: () => void;
+    onhome: () => void;
   }
+  let { report, prepared, againLabel, onagain, onsettings, onhome }: Props = $props();
 
-  const details = $derived(
-    [
-      { label: m.results_wrong_spots(), value: summary.wrongSpots },
-      { label: m.results_false_alarms(), value: summary.falseAlarms },
-      { label: m.results_idle(), value: summary.idleStops },
-      { label: m.results_fixes(), value: summary.correctFixes },
-    ].filter((d) => d.value > 0),
-  );
+  let busy = $state(false);
+  let lit = $state<number | null>(null);
+  let chosen = $state<number | null>(null);
+  let details = $state(false);
+  let copied = $state<string | null>(null);
+  /** The share image, once drawn, and whether this device shares it through a share sheet. */
+  let image = $state<{ url: string; blob: Blob; sheet: boolean } | null>(null);
+  let box = $state<HTMLElement>();
+  let above = $state(false);
+  let below = $state(false);
+
+  const lang = $derived(prepared.pack.language.code);
+  /** Every card, numbered in the order the splotches show them. */
+  const cards = $derived(report.rows.flatMap((r) => r.cards).map((card, i) => ({ ...card, i })));
+  const rows = $derived.by(() => {
+    let i = 0;
+    return report.rows.map((row) => ({
+      ...row,
+      cards: row.cards.map((card) => ({ ...card, i: i++ })),
+    }));
+  });
+  const STATUS: Record<Mark, () => string> = {
+    caught: m.results_status_caught,
+    found: m.results_status_found,
+    missed: m.results_status_missed,
+  };
 
   async function again() {
     busy = true;
@@ -58,7 +70,70 @@
     }
   }
 
+  /** Choose a typo, or let it go if it was chosen; a splotch brings its card into view. */
+  async function choose(i: number, scroll: boolean) {
+    chosen = chosen === i ? null : i;
+    if (chosen === null || !scroll) return;
+    await tick();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box
+      ?.querySelector(`[data-card="${i}"]`)
+      ?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }
+
+  /** Shade the box's edges where more cards are hidden. */
+  function edges() {
+    if (!box) return;
+    above = box.scrollTop > 2;
+    below = box.scrollTop + box.clientHeight < box.scrollHeight - 2;
+  }
+  $effect(() => {
+    void details;
+    void tick().then(edges);
+  });
+
+  // Draw the share image for this report.
+  $effect(() => {
+    const shown = report;
+    let url: string | null = null;
+    let gone = false;
+    drawShare(shown)
+      .then(pngOf)
+      .then((blob) => {
+        if (gone) return;
+        url = URL.createObjectURL(blob);
+        image = { url, blob, sheet: canShareImage(blob) };
+      })
+      .catch(() => (image = null));
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  });
+
+  async function send() {
+    if (!image) return;
+    const sent = await sendImage(image.blob, "typo-hero");
+    copied =
+      sent === "copied"
+        ? m.results_image_copied()
+        : sent === "saved"
+          ? m.results_image_saved()
+          : null;
+  }
+
+  async function copyText() {
+    try {
+      await navigator.clipboard.writeText(report.share);
+      copied = m.results_copied();
+    } catch {
+      copied = m.results_copy_failed();
+    }
+  }
+
   function save() {
+    if (prepared.mode !== "clips") return;
+    const { game, source } = prepared;
     const data = JSON.stringify(exportLog(game, { id: source.id, title: source.title }), null, 2);
     const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
     const link = Object.assign(document.createElement("a"), {
@@ -74,132 +149,162 @@
   <h1 class="sr-only">{m.results_title()}</h1>
 
   <section class="lead">
+    <p class="kicker">{report.kicker}</p>
     <div class="badge">
-      <span class="fruit"><Fruit {level} size={64} /></span>
-      {#if summary.percent === null}
-        <span class="share small">{m.results_no_typos()}</span>
-      {:else}
-        <span class="share">{percent(summary.percent)}</span>
-        <span class="share-label">{m.results_caught_share()}</span>
-      {/if}
+      <span class="fruit"><Fruit level={report.level} size={64} /></span>
+      <span class="share" class:small={report.headline.length > 5}>{report.headline}</span>
+      <span class="share-label">{report.headlineLabel}</span>
     </div>
-    <p class="played">{m.results_played({ fruit: levelName(level) })}</p>
-    {#if summary.rareFinds}
-      <p class="rare">
-        <Sparkles size={20} aria-hidden="true" />
-        {summary.rareFinds === 1
-          ? m.results_rare_one()
-          : m.results_rare({ count: summary.rareFinds })}
-      </p>
-    {/if}
+    <p class="played">{report.title}</p>
   </section>
 
   <dl class="stats">
-    <div class="stat good">
-      <dt>{m.results_caught()}</dt>
-      <dd>{summary.caught}</dd>
-    </div>
-    <div class="stat bad">
-      <dt>{m.results_missed()}</dt>
-      <dd>{summary.missed}</dd>
-    </div>
-    <div class="stat">
-      <dt>{m.results_time()}</dt>
-      <dd>{clock(summary.seconds)}</dd>
-    </div>
-    <div class="stat">
-      <dt>{m.results_per_char()}</dt>
-      <dd>
-        {summary.perCharacter === null
-          ? "–"
-          : m.seconds({ value: number(summary.perCharacter, 2) })}
-      </dd>
-    </div>
+    {#each report.stats as stat (stat.label)}
+      <div class={["stat", stat.tone]}>
+        <dt>{stat.label}</dt>
+        <dd>{stat.value}</dd>
+      </div>
+    {/each}
   </dl>
 
-  <div class="actions">
-    <Button size="lg" icon={RotateCcw} onclick={again} disabled={busy}>{m.results_again()}</Button>
-    <Button variant="secondary" size="lg" icon={Settings} onclick={onsettings}>
-      {m.results_settings()}
-    </Button>
-  </div>
-
-  <section class="lines">
-    <h2>{m.results_lines()}</h2>
-    {#each results.clips as clip (clip.number)}
-      <h3>
-        {m.results_clip({ number: clip.number })}
-        {#if clip.skipped}<span class="skipped">{m.results_skipped()}</span>{/if}
-      </h3>
-      <ol>
-        {#each clip.lines as line (line.index)}
-          {@const marked = markTypo(line)}
-          <li class={["line", line.outcome]}>
-            <span class="text" lang={pack.language.code}>
-              {marked.before}{#if line.edit}<mark class:gap={marked.gap}>
-                  {marked.gap ? "‸" : marked.typo}
-                </mark>{/if}{marked.after}
-            </span>
-            {#if line.outcome === "caught"}
-              <span class="verdict">
-                <span aria-hidden="true">✓</span><span class="sr-only">
-                  {m.results_line_caught()}
-                </span>
-              </span>
-            {:else if line.outcome === "missed"}
-              <span class="verdict">
-                <span aria-hidden="true">✗</span><span class="sr-only">
-                  {m.results_line_missed()}
-                </span>
-              </span>
-            {/if}
-            <span
-              class="bar"
-              style:--share={line.time / results.longest}
-              title={m.seconds({ value: number(line.time / 1000, 1) })}
-            ></span>
-          </li>
+  <section class="typos">
+    <h2>{m.results_typos_heading()}</h2>
+    {#if cards.length}
+      <div class="rows" aria-label={m.results_marks_label()}>
+        {#each rows as row (row.label)}
+          <span class="row-label" style:--row={`var(--th-level-${row.level})`}>{row.label}</span>
+          <span class="spots">
+            {#each row.cards as card (card.i)}
+              <button
+                type="button"
+                class={["spot", card.mark]}
+                class:lit={lit === card.i}
+                class:chosen={chosen === card.i}
+                aria-label={`${STATUS[card.mark]()}: ${card.change}`}
+                aria-pressed={chosen === card.i}
+                onpointerenter={() => (lit = card.i)}
+                onpointerleave={() => (lit = null)}
+                onfocus={() => (lit = card.i)}
+                onblur={() => (lit = null)}
+                onclick={() => choose(card.i, true)}
+              >
+                <Splotch seed={card.i} level={card.level} mark={card.mark} />
+              </button>
+            {/each}
+          </span>
+          <span class="row-count">
+            {row.cards.filter((c) => c.mark === "caught").length}/{row.cards.length}
+          </span>
         {/each}
-      </ol>
-    {/each}
+      </div>
+      <p class="note">{report.note}</p>
+
+      <div class="box" class:above class:below>
+        <ol class="cards" bind:this={box} onscroll={edges}>
+          {#each cards as card (card.i)}
+            <li
+              data-card={card.i}
+              class={["card", card.mark]}
+              class:lit={lit === card.i}
+              class:chosen={chosen === card.i}
+              style:--sq={`var(--th-level-${card.level})`}
+            >
+              <button
+                type="button"
+                class="card-button"
+                aria-expanded={details || chosen === card.i}
+                onpointerenter={() => (lit = card.i)}
+                onpointerleave={() => (lit = null)}
+                onfocus={() => (lit = card.i)}
+                onblur={() => (lit = null)}
+                onclick={() => choose(card.i, false)}
+              >
+                <span class="spot small" aria-hidden="true">
+                  <Splotch seed={card.i} level={card.level} mark={card.mark} />
+                </span>
+                <span class="sentence" {lang}>
+                  {card.line.before}<mark class:gap={card.line.gap}>
+                    {card.line.gap ? "‸" : card.line.typo}
+                  </mark>{card.line.after}
+                </span>
+                <span class="sr-only">{STATUS[card.mark]()}</span>
+              </button>
+              {#if details || chosen === card.i}
+                <p class="about">
+                  <b>{STATUS[card.mark]()}</b> · {card.kind}:
+                  <code {lang}>{card.change}</code>
+                  · <Fruit level={card.fruit} size={18} />
+                  {m.results_rated({ rating: card.rating.toFixed(1) })}
+                  {#if card.typed}
+                    · {m.results_typed({ text: card.typed })}
+                  {/if}
+                </p>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      </div>
+      <Button variant="quiet" onclick={() => (details = !details)}>
+        {details ? m.results_hide_details() : m.results_show_details()}
+      </Button>
+    {:else}
+      <p class="note">{m.results_none_played()}</p>
+    {/if}
   </section>
 
-  <details class="details">
-    <summary>{m.results_details()}</summary>
-    {#if details.length || summary.averageReaction !== null}
-      <dl class="counts">
-        {#each details as d (d.label)}
-          <div>
-            <dt>{d.label}</dt>
-            <dd>{d.value}</dd>
-          </div>
-        {/each}
-        {#if summary.averageReaction !== null}
-          <div>
-            <dt>{m.results_reaction()}</dt>
-            <dd>{m.seconds({ value: number(summary.averageReaction, 1) })}</dd>
-          </div>
-        {/if}
-      </dl>
+  <section class="share-box">
+    <h2>{m.results_share()}</h2>
+    <div class="share-frame" style:--w="{WIDTH}px">
+      {#if image}
+        <img class="share-image" src={image.url} alt={report.share} width={WIDTH} />
+      {/if}
+    </div>
+    <div class="share-actions">
+      <Button
+        variant="secondary"
+        icon={image?.sheet ? Share : ImageIcon}
+        onclick={send}
+        disabled={!image}
+      >
+        {image?.sheet ? m.results_share_image() : m.results_copy_image()}
+      </Button>
+      <Button variant="quiet" icon={Copy} onclick={copyText}>{m.results_copy_text()}</Button>
+      <span class="copied" role="status">{copied ?? ""}</span>
+    </div>
+  </section>
+
+  <div class="actions">
+    <Button size="lg" icon={RotateCcw} onclick={again} disabled={busy}>{againLabel}</Button>
+    {#if prepared.mode === "rush" && prepared.daily}
+      <Button variant="secondary" size="lg" icon={Home} onclick={onhome}>{m.results_home()}</Button>
+    {:else}
+      <Button variant="secondary" size="lg" icon={Settings} onclick={onsettings}>
+        {m.results_settings()}
+      </Button>
     {/if}
-    {#if results.typos.length}
-      <h3>{m.results_typos()}</h3>
-      <ul class="typos">
-        {#each results.typos as typo (typo.line)}
-          <li class={typo.line.outcome}>
-            <Fruit level={typo.level} size={24} />
-            <span class="kind">{typo.kind}</span>
-            <code lang={pack.language.code}>{typo.change}</code>
-            {#if typo.line.fixed === false && typo.line.typed}
-              <span class="typed">{m.results_typed({ text: typo.line.typed })}</span>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    <p class="seed">{m.results_seed({ seed: game.session.seed })}</p>
-    <Button variant="secondary" icon={Download} onclick={save}>{m.results_export()}</Button>
-  </details>
+  </div>
+
+  {#if report.details.length || prepared.mode === "clips"}
+    <details class="details">
+      <summary>{m.results_details()}</summary>
+      {#if report.details.length}
+        <dl class="counts">
+          {#each report.details as d (d.label)}
+            <div>
+              <dt>{d.label}</dt>
+              <dd>{d.value}</dd>
+            </div>
+          {/each}
+        </dl>
+      {/if}
+      {#if prepared.mode === "clips"}
+        <p class="seed">
+          {m.results_seed({ seed: prepared.game.session.seed })} · {levelName(report.level)}
+        </p>
+        <Button variant="secondary" icon={Download} onclick={save}>{m.results_export()}</Button>
+      {/if}
+    </details>
+  {/if}
 </main>
 
 <style>
@@ -212,12 +317,19 @@
     margin-inline: auto;
   }
 
-  /* The share caught, large, on a badge of the level's color that pops in. */
+  /* The headline, large, on a badge of the level's color that pops in. */
   .lead {
     display: grid;
     justify-items: center;
     gap: 0.6rem;
     text-align: center;
+  }
+  .kicker {
+    margin: 0;
+    color: var(--th-muted);
+    font: 700 1rem var(--th-font-heading);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .badge {
     --edge: color-mix(in oklab, var(--level) 58%, black);
@@ -248,26 +360,15 @@
     letter-spacing: -0.03em;
   }
   .share.small {
-    max-width: 9rem;
-    font-size: 1.5rem;
-    line-height: 1.1;
+    font-size: clamp(2.5rem, 11vw, 3.25rem);
   }
   .share-label {
+    max-width: 9rem;
     font: 700 1.125rem var(--th-font-heading);
   }
   .played {
     margin: 0.5rem 0 0;
     font: 800 clamp(1.5rem, 6vw, 2rem) / 1.1 var(--th-font-heading);
-  }
-  .rare {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0.3rem 0.9rem;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--level) 22%, var(--th-raised));
-    font-weight: 700;
   }
   @keyframes pop {
     from {
@@ -310,77 +411,199 @@
     color: var(--th-bad);
   }
 
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1rem;
-    margin-top: 2rem;
-  }
-
   h2 {
-    margin: 2.5rem auto 0.5rem;
+    margin: 2.5rem auto 0.75rem;
     font: 800 1.75rem/1.1 var(--th-font-heading);
   }
-  h3 {
+
+  /* Rows of splotches: one per clip or level. */
+  .rows {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .row-label {
+    color: color-mix(in oklab, var(--row) 55%, var(--th-text));
+    font: 700 1rem var(--th-font-heading);
+  }
+  .row-count {
+    color: var(--th-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .spots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem;
+  }
+  .spot {
+    display: block;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    transition:
+      transform var(--th-motion) var(--th-ease),
+      box-shadow var(--th-motion) var(--th-ease);
+  }
+  .spot.small {
+    flex: none;
+    align-self: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    cursor: inherit;
+  }
+  .spot.lit,
+  button.spot:hover {
+    transform: translateY(-3px) scale(1.15) rotate(-8deg);
+  }
+  .spot.chosen {
+    box-shadow:
+      0 0 0 2px var(--th-bg),
+      0 0 0 5px var(--th-focus);
+  }
+  .spot:focus-visible {
+    outline: 3px solid var(--th-focus);
+    outline-offset: 1px;
+  }
+  .note {
+    margin: 0.75rem 0;
+    color: var(--th-muted);
+  }
+
+  /* The cards scroll in their own box; shading at the edges says there is more. */
+  .box {
+    position: relative;
+  }
+  .box::before,
+  .box::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: 1.5rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--th-motion);
+  }
+  .box::before {
+    top: 0;
+    background: linear-gradient(var(--th-bg), transparent);
+  }
+  .box::after {
+    bottom: 0;
+    background: linear-gradient(transparent, var(--th-bg));
+  }
+  .box.above::before,
+  .box.below::after {
+    opacity: 1;
+  }
+  .cards {
+    display: grid;
+    gap: 0.4rem;
+    max-height: min(26rem, 55dvh);
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+  }
+  .card {
+    border: 2px solid transparent;
+    border-radius: calc(var(--th-radius) * 0.6);
+    background: var(--th-surface);
+    transition:
+      border-color var(--th-motion),
+      transform var(--th-motion) var(--th-ease);
+  }
+  .card.lit {
+    border-color: color-mix(in oklab, var(--sq) 70%, transparent);
+  }
+  .card.chosen {
+    border-color: var(--th-focus);
+  }
+  .card-button {
     display: flex;
     align-items: baseline;
     gap: 0.6rem;
-    margin: 1.25rem 0 0.4rem;
-    font: 700 1.125rem var(--th-font-heading);
+    width: 100%;
+    padding: 0.55rem 0.8rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
   }
-  .skipped {
-    color: var(--th-muted);
-    font: 400 0.9375rem var(--th-font);
+  .card-button:focus-visible {
+    outline: 3px solid var(--th-focus);
+    outline-offset: -3px;
+    border-radius: inherit;
   }
-  ol,
-  .typos {
-    display: grid;
-    gap: 0.35rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .line {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 0.15rem 0.75rem;
-    padding: 0.45rem 0.8rem;
-    border-radius: calc(var(--th-radius) * 0.6);
-    background: var(--th-surface);
+  .sentence {
     font-family: var(--th-font-subtitle);
   }
   mark {
     padding: 0 0.1em;
     border-radius: 0.25em;
-    background: color-mix(in oklab, var(--level) 55%, transparent);
+    background: color-mix(in oklab, var(--sq) 55%, transparent);
     color: inherit;
   }
   .missed mark {
-    background: color-mix(in oklab, var(--th-bad) 30%, transparent);
+    background: color-mix(in oklab, var(--th-bad) 25%, transparent);
     text-decoration: underline wavy var(--th-bad);
+    text-underline-offset: 0.2em;
   }
   mark.gap {
     font-weight: 700;
   }
-  .verdict {
-    font: 800 1.25rem var(--th-font-heading);
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0 0.8rem 0.6rem 2.4rem;
+    color: var(--th-muted);
+    font-size: 0.9375rem;
   }
-  .caught .verdict {
-    color: color-mix(in oklab, var(--level) 45%, var(--th-text));
+  .about b {
+    color: var(--th-text);
   }
-  .missed .verdict {
-    color: var(--th-bad);
+
+  /* The image at its own size, or narrower on small screens; the frame keeps its place. */
+  .share-frame {
+    width: min(100%, var(--w));
+    min-height: 8rem;
+    margin: 0 0 0.75rem;
+    border-radius: calc(var(--th-radius) * 0.75);
+    overflow: hidden;
+    background: var(--th-surface);
+    box-shadow: var(--th-shadow);
   }
-  /* The time spent on a line, as a short bar under it. */
-  .bar {
-    grid-column: 1 / -1;
-    width: calc(var(--share) * 100%);
-    min-width: 4px;
-    height: 4px;
-    border-radius: 2px;
-    background: color-mix(in oklab, var(--th-text) 25%, transparent);
+  .share-image {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .share-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+  .copied {
+    color: var(--th-muted);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 2.5rem;
   }
 
   .details {
@@ -408,18 +631,6 @@
   .counts dd {
     margin: 0;
     font-weight: 700;
-  }
-  .typos li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .kind {
-    font-weight: 700;
-  }
-  .typed {
-    color: var(--th-muted);
   }
   .seed {
     color: var(--th-muted);

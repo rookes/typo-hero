@@ -183,6 +183,36 @@ describe("mistakes: cold slate, never fruit", () => {
   });
 });
 
+describe("modes with several lines", () => {
+  // Rush and Hunt name a line by number; the plain line here is line 7.
+  beforeEach(() => (part("subtitle").dataset.line = "7"));
+
+  it("splats a hit on its numbered line, and strikes a wrong tap there", () => {
+    events.emit("hit", { line: 7, range: { from: 25, to: 27 }, level: 3, rare: false });
+    expect(part("subtitle").querySelector('[data-effect="splat"]')).not.toBeNull();
+    events.emit("wrong-tap", { line: 7, range: aunt });
+    events.emit("line-missed", { line: 7, ranges: [aunt] });
+    expect(part("subtitle").querySelectorAll('[data-effect="strike"]').length).toBe(2);
+    // A line that is not on screen is left alone.
+    events.emit("hit", { line: 8, range: aunt, level: 3, rare: false });
+    expect(part("subtitle").querySelectorAll('[data-effect="splat"]').length).toBe(1);
+  });
+
+  it("throws embers at the spike, keeps a few while hot, and stops at the end", () => {
+    events.emit("level-up", { level: 4, spike: true, hot: true, faster: true, lifeBack: false });
+    expect(host.querySelector('canvas[data-effect="embers"]')).not.toBeNull();
+    events.emit("run-end", {});
+    detach();
+    expect(host.querySelector("canvas")).toBeNull();
+  });
+
+  it("throws no embers with reduced motion", () => {
+    reduceMotion(true);
+    events.emit("level-up", { level: 4, spike: true, hot: true, faster: false, lifeBack: false });
+    expect(host.querySelector("canvas")).toBeNull();
+  });
+});
+
 describe("timing and manners", () => {
   it("stops moving within 400 ms, and fades within 900 ms", () => {
     emit("catch", { level: 1, rare: true });

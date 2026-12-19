@@ -1,0 +1,532 @@
+<!--
+  The Hunt screen: the clock, the page's typos as fruits to fill, and a page of lines. The
+  narration reads the page on its own. Clicking a line's words edits it in place, with the
+  clicked word selected; Enter saves and Esc cancels. Clicking elsewhere on a line plays the
+  narration from it, and Space pauses or plays the narration.
+-->
+<script lang="ts">
+  import Pause from "@lucide/svelte/icons/pause";
+  import PlayIcon from "@lucide/svelte/icons/play";
+  import X from "@lucide/svelte/icons/x";
+  import { chars, tapAt, type GameEventMap, type HuntResult } from "@typo-hero/core";
+  import { onMount, tick } from "svelte";
+  import { m } from "../paraglide/messages.js";
+  import { levelName } from "../lib/levels";
+  import { createHuntPlay, type HuntPlay, type HuntState } from "../lib/play/hunt";
+  import type { Prepared } from "../lib/prepare";
+  import { theme } from "../lib/theme";
+  import { players } from "../plugins";
+  import Button from "../lib/ui/Button.svelte";
+  import Fruit from "../lib/ui/Fruit.svelte";
+
+  interface Props {
+    prepared: Extract<Prepared, { mode: "hunt" }>;
+    ondone: (result: HuntResult) => void;
+    onback: () => void;
+  }
+  let { prepared, ondone, onback }: Props = $props();
+
+  let stage: HTMLElement;
+  let mediaHost: HTMLElement;
+  let play: HuntPlay | undefined;
+  let view = $state<HuntState>({
+    loading: true,
+    needsTap: false,
+    error: null,
+    time: 45,
+    share: 0.75,
+    level: 1,
+    page: 0,
+    rows: [],
+    slots: [],
+    reading: null,
+    listening: true,
+    cleared: false,
+  });
+  let editing = $state<{ number: number; text: string } | null>(null);
+  let area = $state<HTMLTextAreaElement>();
+  let said = $state("");
+
+  const source = $derived(prepared.source);
+  const lang = $derived(prepared.pack.language.code);
+
+  $effect(() => {
+    document.documentElement.dataset.level = String(view.level);
+  });
+
+  function say(text: string) {
+    said = "";
+    void tick().then(() => (said = text));
+  }
+
+  function listen(events: HuntPlay["hunt"]["events"]) {
+    const hit = (e: GameEventMap["hit"]) => say(e.rare ? m.say_rare() : m.hunt_say_fixed());
+    const wrong = () => say(m.hunt_say_wrong());
+    events.on("hit", hit);
+    events.on("wrong-tap", wrong);
+    return () => {
+      events.off("hit", hit);
+      events.off("wrong-tap", wrong);
+    };
+  }
+
+  onMount(() => {
+    const controller = createHuntPlay({
+      prepared,
+      players,
+      mediaHost,
+      onState: (state) => (view = state),
+      onDone: ondone,
+    });
+    play = controller;
+    const detachTheme = theme.attach(controller.hunt.events, stage);
+    const quiet = listen(controller.hunt.events);
+    void controller.start();
+    return () => {
+      quiet();
+      detachTheme();
+      controller.destroy();
+    };
+  });
+
+  /** The page changed: close any line still open. */
+  const page = $derived(view.page);
+  $effect(() => {
+    void page;
+    editing = null;
+  });
+
+  const clock = (seconds: number) => {
+    const s = Math.floor(seconds);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+
+  /** Open a line for editing, with the clicked word selected (or the caret at a gap). */
+  async function open(number: number, index: number) {
+    const row = view.rows[number];
+    if (!row || row.result) return;
+    if (editing) await save();
+    const text = view.rows[number]!.text.replace(/\s/g, " ");
+    editing = { number, text };
+    await tick();
+    if (!area) return;
+    area.focus();
+    const reach = tapAt(text, index);
+    const units = (n: number) => chars(text).slice(0, n).join("").length;
+    if (reach && !reach.gap) area.setSelectionRange(units(reach.from), units(reach.to));
+    else area.setSelectionRange(units(index), units(index));
+    size();
+  }
+
+  /** Close the open line and judge it, once the line is back on the page for the feedback. */
+  async function save() {
+    const open = editing;
+    if (!open || !area) return;
+    const text = area.value;
+    editing = null;
+    await tick();
+    play?.submit(open.number, text);
+  }
+
+  function cancel() {
+    editing = null;
+  }
+
+  function size() {
+    if (!area) return;
+    area.style.height = "auto";
+    area.style.height = `${area.scrollHeight}px`;
+  }
+
+  /** A click on a line's words edits it; anywhere else on the row plays it. */
+  function clickRow(event: MouseEvent, number: number) {
+    if (!play) return;
+    const letter = (event.target as HTMLElement).closest<HTMLElement>("[data-i]");
+    const row = view.rows[number];
+    if (letter && row && !row.result) void open(number, Number(letter.dataset.i));
+    else {
+      if (editing) void save();
+      void play.hear(number);
+    }
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (!play || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target as HTMLElement;
+    if (target?.localName === "textarea" || target?.closest?.("button, a")) return;
+    if (event.key === " ") {
+      event.preventDefault();
+      if (view.needsTap) void play.tapToStart();
+      else play.toggleListening();
+    }
+  }
+
+  function areaKeys(event: KeyboardEvent) {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void save();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancel();
+    }
+  }
+</script>
+
+<svelte:window {onkeydown} />
+
+<!-- A line's characters, one span each, so taps and the theme's feedback find them. -->
+{#snippet letters(text: string)}
+  {#each chars(text) as ch, i (i)}<span data-i={i}>{ch}</span>{/each}
+{/snippet}
+
+<main class="hunt" data-part="screen">
+  <h1 class="sr-only">{m.mode_hunt()}</h1>
+  <header class="hud">
+    <span class="tier">{levelName(view.level)}</span>
+    <span
+      class="slots"
+      role="img"
+      aria-label={m.hunt_slots({
+        found: view.slots.filter((s) => s !== "hidden").length,
+        total: view.slots.length,
+      })}
+    >
+      {#each view.slots as slot, i (`${view.page}-${i}`)}
+        <span class={["slot", slot]}><Fruit level={view.level} size={28} /></span>
+      {/each}
+    </span>
+    <span
+      class="clock"
+      class:low={view.time < 10}
+      role="timer"
+      aria-label={m.hunt_time({ time: clock(view.time) })}
+    >
+      <i style:width={`${view.share * 100}%`}></i>
+    </span>
+    <b class="seconds" aria-hidden="true">{clock(view.time)}</b>
+    <span class="grow"></span>
+    <Button
+      variant="quiet"
+      icon={view.listening ? Pause : PlayIcon}
+      label={view.listening ? m.hunt_listen_pause() : m.hunt_listen_play()}
+      onclick={() => play?.toggleListening()}
+    />
+    <Button variant="quiet" icon={X} label={m.hunt_end()} onclick={() => play?.quit()} />
+  </header>
+
+  <div class="stage" data-part="stage" bind:this={stage}>
+    <div class="host" bind:this={mediaHost} aria-hidden="true"></div>
+    <p class="page-title">
+      {source.title} · {m.hunt_page({ number: view.page + 1 })}
+    </p>
+    <ol class="page" class:cleared={view.cleared}>
+      {#each view.rows as row (`${view.page}-${row.number}`)}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <li
+          class={["row", row.result]}
+          class:reading={view.reading === row.number}
+          onclick={(e) => clickRow(e, row.number)}
+        >
+          <button
+            type="button"
+            class="time"
+            aria-label={m.hunt_hear({ time: clock(row.start) })}
+            onclick={(e) => {
+              e.stopPropagation();
+              void play?.hear(row.number);
+            }}
+          >
+            <PlayIcon size={14} aria-hidden="true" />{clock(row.start)}
+          </button>
+          {#if editing?.number === row.number}
+            <span class="editor">
+              <textarea
+                bind:this={area}
+                rows="1"
+                value={editing.text}
+                spellcheck="false"
+                autocapitalize="off"
+                aria-label={m.hunt_edit_label()}
+                {lang}
+                oninput={size}
+                onkeydown={areaKeys}
+                onblur={() => void save()}></textarea>
+              <span class="edit-hint">{m.hunt_edit_hint()}</span>
+            </span>
+          {:else if row.result}
+            <p class="line" data-part="subtitle" data-line={row.number} {lang}>
+              {@render letters(row.text)}
+            </p>
+          {:else}
+            <!-- Enter opens the line from the keyboard; a click opens it at the word clicked. -->
+            <div
+              class="line"
+              data-part="subtitle"
+              data-line={row.number}
+              {lang}
+              tabindex="0"
+              role="button"
+              aria-label={m.hunt_line_label({ text: row.text })}
+              onkeydown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void open(row.number, 0);
+                }
+              }}
+            >
+              {@render letters(row.text)}
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ol>
+
+    {#if view.error}
+      <div class="overlay" role="alert">
+        <p class="message">{view.error}</p>
+        <Button onclick={onback}>{m.play_error_back()}</Button>
+      </div>
+    {:else if view.needsTap}
+      <div class="overlay">
+        <Button size="xl" icon={PlayIcon} onclick={() => play?.tapToStart()}>{m.play_tap()}</Button>
+      </div>
+    {:else if view.loading}
+      <div class="overlay quiet" role="status" aria-label={m.play_loading()}>
+        <span class="spinner" aria-hidden="true"></span>
+      </div>
+    {/if}
+  </div>
+
+  <p class="hint">{m.hunt_hint()}</p>
+  <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
+</main>
+
+<style>
+  .hunt {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    min-height: 100dvh;
+    padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 1rem;
+  }
+  .hunt > * {
+    width: 100%;
+    max-width: 52rem;
+    margin-inline: auto;
+  }
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .grow {
+    flex: 1;
+  }
+  /* On a phone, the clock takes a row of its own under the level and buttons. */
+  @media (max-width: 40rem) {
+    .clock {
+      order: 1;
+      flex-basis: calc(100% - 3.5rem);
+    }
+    .seconds {
+      order: 2;
+    }
+  }
+  .tier {
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    background: var(--level);
+    color: var(--on-level);
+    font: 800 1.125rem var(--th-font-heading);
+  }
+  .slots {
+    display: inline-flex;
+    gap: 0.15rem;
+  }
+  .slot {
+    display: inline-flex;
+    transition: filter var(--th-motion);
+  }
+  .slot.hidden {
+    filter: grayscale(1) opacity(0.3);
+  }
+  .slot.found {
+    filter: saturate(0.4) opacity(0.7);
+  }
+  .clock {
+    position: relative;
+    flex: 1;
+    min-width: 5rem;
+    height: 0.875rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--th-text) 12%, transparent);
+    overflow: hidden;
+  }
+  .clock i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--level);
+    transition: width 300ms linear;
+  }
+  .clock.low i {
+    background: var(--th-bad);
+  }
+  .seconds {
+    min-width: 2.75rem;
+    font: 800 1.125rem var(--th-font-heading);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stage {
+    position: relative;
+    padding: 0.75rem;
+    border-radius: var(--th-radius);
+    background: var(--th-surface);
+  }
+  .host {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+  .page-title {
+    margin: 0 0 0.5rem 0.25rem;
+    color: var(--th-muted);
+  }
+  .page {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    transition: opacity 300ms;
+  }
+  .page.cleared {
+    opacity: 0.55;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem;
+    border-radius: calc(var(--th-radius) * 0.6);
+    cursor: pointer;
+    transition: background var(--th-motion);
+  }
+  .row.reading {
+    background: color-mix(in oklab, var(--level) 18%, transparent);
+  }
+  .time {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.3rem 0.4rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    color: var(--th-muted);
+    font: 600 0.9rem var(--th-font);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .time:hover {
+    color: var(--th-text);
+  }
+  .time:focus-visible,
+  .line:focus-visible {
+    outline: 3px solid var(--th-focus);
+    outline-offset: 2px;
+  }
+  .line {
+    justify-self: start;
+    margin: 0;
+    font-family: var(--th-font-subtitle);
+    padding: 0.2em 0.6em;
+    font-size: clamp(1.05rem, 3vw, 1.35rem);
+    line-height: 1.35;
+    white-space: pre-wrap;
+    cursor: text;
+  }
+  .line span {
+    position: relative;
+  }
+  .row.fixed .line,
+  .row.found .line {
+    cursor: default;
+  }
+  .row.fixed .line {
+    box-shadow: inset 4px 0 0 var(--level);
+  }
+  .row.found .line {
+    box-shadow: inset 4px 0 0 color-mix(in oklab, var(--level) 45%, var(--th-muted));
+  }
+  .editor {
+    display: grid;
+    gap: 0.2rem;
+  }
+  textarea {
+    width: 100%;
+    padding: 0.2em 0.6em;
+    border: 3px solid var(--level);
+    border-radius: 0.5rem;
+    background: var(--th-bg);
+    color: var(--th-text);
+    font: clamp(1.05rem, 3vw, 1.35rem) / 1.35 var(--th-font-subtitle);
+    resize: none;
+    overflow: hidden;
+  }
+  textarea:focus {
+    outline: none;
+  }
+  .edit-hint {
+    color: var(--th-muted);
+    font-size: 0.875rem;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1rem;
+    border-radius: inherit;
+    background: rgb(12 10 18 / 0.72);
+    color: white;
+    text-align: center;
+  }
+  .overlay.quiet {
+    background: transparent;
+  }
+  .message {
+    max-width: 30rem;
+    margin: 0;
+  }
+  .spinner {
+    width: 44px;
+    height: 44px;
+    border: 5px solid rgb(255 255 255 / 0.25);
+    border-top-color: var(--level);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  .hint {
+    margin-block: 0;
+    color: var(--th-muted);
+    text-align: center;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+    }
+  }
+</style>

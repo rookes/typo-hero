@@ -22,8 +22,15 @@
   import Button from "../lib/ui/Button.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
 
-  let { prepared, ondone, onback }: { prepared: Prepared; ondone: () => void; onback: () => void } =
-    $props();
+  let {
+    prepared,
+    ondone,
+    onback,
+  }: {
+    prepared: Extract<Prepared, { mode: "clips" }>;
+    ondone: () => void;
+    onback: () => void;
+  } = $props();
 
   let stage: HTMLElement;
   let mediaHost: HTMLElement;
