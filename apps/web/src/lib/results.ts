@@ -1,6 +1,6 @@
 /**
  * What the results screen shows, worked out from a finished game in any mode: the headline,
- * a few counts, a row of squares per clip or level with a card per typo, the share text,
+ * a few counts, a row of splotches per clip or level with a card per typo, the share text,
  * and for Clips the full log for export.
  */
 import {
@@ -55,9 +55,9 @@ export const levelOf = (difficulty: number): Level =>
 /** How a typo went: caught (in Hunt, fixed), found but not fixed, or missed. */
 export type Mark = "caught" | "found" | "missed";
 
-/** One typo on the results screen: a square in its row and a card in the list. */
+/** One typo on the results screen: a splotch in its row and a card in the list. */
 export interface TypoCard {
-  /** The level whose color its square takes. */
+  /** The level whose color its splotch takes. */
   level: Level;
   mark: Mark;
   /** The line as it should read, with the typo's characters picked out. */
@@ -71,7 +71,7 @@ export interface TypoCard {
   typed: string | null;
 }
 
-/** A row of squares: one clip (Clips) or one level (the other modes). */
+/** A row of splotches: one clip (Clips) or one level (the other modes). */
 export interface ReportRow {
   label: string;
   level: Level;
@@ -97,10 +97,13 @@ export interface Report {
   details: { label: string; value: string }[];
 }
 
-/** The share text's square for a typo: the level's color, white when found, dark when missed. */
-export const SQUARES: Record<Level, string> = { 1: "🟨", 2: "🟧", 3: "💗", 4: "🟥", 5: "🟪" };
-const square = (card: Pick<TypoCard, "level" | "mark">) =>
-  card.mark === "caught" ? SQUARES[card.level] : card.mark === "found" ? "⬜" : "⬛";
+/**
+ * The share text's mark for a typo: full when caught, half when found but not fixed, empty
+ * when missed. Plain shapes rather than emoji, so they look the same everywhere; the share
+ * image carries the colors.
+ */
+export const MARKS: Record<Mark, string> = { caught: "●", found: "◐", missed: "○" };
+const symbol = (card: Pick<TypoCard, "mark">) => MARKS[card.mark];
 
 const plural = (n: number, one: () => string, many: (p: { count: number }) => string) =>
   n === 1 ? one() : many({ count: n });
@@ -137,9 +140,9 @@ function cardOf(
   };
 }
 
-/** The share text: a heading, the rows of squares, then the mistakes. */
+/** The share text: a heading, the rows of marks, then the mistakes. */
 function shareOf(head: string[], rows: ReportRow[], foot: string[]): string {
-  const lines = rows.map((r) => `${r.cards.map(square).join("") || "—"} ${r.label}`);
+  const lines = rows.map((r) => `${r.cards.map(symbol).join("") || "—"} ${r.label}`);
   return [`${m.app_name()} · ${head[0]}`, ...head.slice(1), ...lines, ...foot].join("\n");
 }
 

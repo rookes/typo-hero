@@ -132,7 +132,7 @@ describe("changeText", () => {
 });
 
 describe("clipsReport", () => {
-  it("has a row of squares per clip, a card per typo, and a share text to compare", () => {
+  it("has a row of splotches per clip, a card per typo, and a share text to compare", () => {
     const report = clipsReport(played(), pack);
     expect(report.headline).toBe("50%");
     expect(report.rows.map((r) => [r.label, r.cards.map((c) => c.mark)])).toEqual([
@@ -143,8 +143,8 @@ describe("clipsReport", () => {
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Persimmon",
       "1 of 2 caught",
-      "🟧 Clip 1",
-      "⬛ Clip 2",
+      "● Clip 1",
+      "○ Clip 2",
       "0 false alarms",
       "Seed 7",
     ]);
@@ -177,14 +177,14 @@ describe("rushReport and huntReport", () => {
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Daily climb #12",
       "Reached Cherry · 2 of 3 caught",
-      "🟨⬛ Mango",
-      "🟥 Cherry",
+      "●○ Mango",
+      "● Cherry",
       "1 false alarm",
     ]);
     expect(report.stats.find((s) => s.label === "Characters a second")!.value).toBe("15");
   });
 
-  it("show a typo found but not fixed as half a square", () => {
+  it("show a typo found but not fixed as half a mark", () => {
     const report = huntReport(
       {
         startLevel: 1,
@@ -197,7 +197,7 @@ describe("rushReport and huntReport", () => {
       },
       pack,
     );
-    expect(report.share).toContain("🟨⬜ Mango");
+    expect(report.share).toContain("●◐ Mango");
     expect(report.rows[0]!.cards[1]!.typed).toBe("I wnt home.");
   });
 });

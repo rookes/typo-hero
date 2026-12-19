@@ -90,10 +90,12 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
   await page.getByRole("button", { name: "End the run" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
   await expect(page.locator(".card.caught")).toHaveCount(1);
-  await expect(page.locator(".share-box pre")).toContainText("Typo Hero · Rush");
-  await expect(page.locator(".share-box pre")).toContainText("🟨");
-  // A square and its card are chosen together.
-  await page.locator("button.square.caught").click();
+  // The share image is drawn, with the share text as its description.
+  const image = page.locator("img.share-image");
+  await expect(image).toHaveAttribute("alt", /^Typo Hero · Rush\n[^]*●/);
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(960);
+  // A splotch and its card are chosen together.
+  await page.locator("button.spot.caught").click();
   await expect(page.locator(".card.chosen")).toHaveCount(1);
   await expectAccessible(page);
   expect(errors).toEqual([]);
@@ -130,7 +132,7 @@ test("Hunt: fix a line in place; a wrong edit is struck out", async ({ page }) =
   await page.getByRole("button", { name: "End the hunt" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
   await expect(page.locator(".stat").filter({ hasText: "Fixed" }).locator("dd")).toHaveText("1");
-  await expect(page.locator(".share-box pre")).toContainText("1 wrong edit");
+  await expect(page.locator("img.share-image")).toHaveAttribute("alt", /1 wrong edit/);
 });
 
 test("the daily climb starts from the title, and a second play is practice", async ({ page }) => {
@@ -144,7 +146,10 @@ test("the daily climb starts from the title, and a second play is practice", asy
   await page.getByRole("button", { name: "Pause" }).click();
   await page.getByRole("button", { name: "End the run" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
-  await expect(page.locator(".share-box pre")).toContainText(/Typo Hero · Daily climb #\d+\n/);
+  await expect(page.locator("img.share-image")).toHaveAttribute(
+    "alt",
+    /^Typo Hero · Daily climb #\d+\n/,
+  );
 
   await page.getByRole("button", { name: "Home" }).click();
   await expect(page.getByText(/^Today: reached Mango/)).toBeVisible();

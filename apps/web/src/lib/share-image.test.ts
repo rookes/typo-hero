@@ -1,0 +1,116 @@
+import type { Level } from "@typo-hero/core";
+import { describe, expect, it } from "vitest";
+import type { Mark, Report, TypoCard } from "./results";
+import { shareLayout, siteOf, WIDTH, type Measure } from "./share-image";
+import { splotch } from "./splotch";
+
+/** A rough measure: each character is half the font's size wide. */
+const measure: Measure = (text, font) => text.length * Number(/(\d+)px/.exec(font)![1]) * 0.5;
+
+const card = (level: Level, mark: Mark) => ({ level, mark }) as TypoCard;
+
+const report = (rows: [string, Level, Mark[]][]): Report => ({
+  level: 4,
+  kicker: "Daily climb #3",
+  headline: "5/6",
+  headlineLabel: "caught",
+  title: "Reached Cherry",
+  stats: [
+    { label: "Caught", value: "5" },
+    { label: "Missed", value: "1" },
+  ],
+  rows: rows.map(([label, level, marks]) => ({
+    label,
+    level,
+    cards: marks.map((mark) => card(level, mark)),
+  })),
+  note: "1 false alarm",
+  share: "",
+  details: [],
+});
+
+const lay = (r: Report) =>
+  shareLayout(r, { measure, site: "example.org/typo-hero", heading: "H", body: "B" });
+
+describe("shareLayout", () => {
+  it("puts one splotch per typo, in order, inside the card and clear of the labels", () => {
+    const layout = lay(
+      report([
+        ["Mango", 1, ["caught", "missed"]],
+        ["Persimmon", 2, ["found"]],
+        ["Cherry", 4, ["caught", "caught", "caught"]],
+      ]),
+    );
+    expect(layout.marks.map((m) => [m.seed, m.level, m.mark])).toEqual([
+      [0, 1, "caught"],
+      [1, 1, "missed"],
+      [2, 2, "found"],
+      [3, 4, "caught"],
+      [4, 4, "caught"],
+      [5, 4, "caught"],
+    ]);
+    const labelEnd = 24 + measure("Persimmon", "700 15px H");
+    for (const m of layout.marks) {
+      expect(m.x).toBeGreaterThan(labelEnd);
+      expect(m.x + m.size).toBeLessThanOrEqual(WIDTH - 24);
+      expect(m.y + m.size).toBeLessThan(layout.rule);
+    }
+    expect(layout.texts.map((t) => t.text)).toEqual(
+      expect.arrayContaining([
+        "Typo Hero",
+        "DAILY CLIMB #3",
+        "5/6",
+        "Reached Cherry",
+        "1/2",
+        "3/3",
+      ]),
+    );
+    expect(layout.texts.find((t) => t.text === "example.org/typo-hero")!.y).toBeLessThan(
+      layout.height,
+    );
+  });
+
+  it("wraps a long row and grows to fit", () => {
+    const short = lay(report([["Mango", 1, Array<Mark>(3).fill("caught")]]));
+    const long = lay(report([["Mango", 1, Array<Mark>(30).fill("caught")]]));
+    const rows = new Set(long.marks.map((m) => m.y));
+    expect(rows.size).toBeGreaterThan(1);
+    expect(long.height - short.height).toBe((rows.size - 1) * 34);
+    for (const m of long.marks) expect(m.x + m.size).toBeLessThanOrEqual(WIDTH - 24);
+  });
+
+  it("shrinks a long headline to fit its splotch and shortens a long title", () => {
+    const r = report([["Mango", 1, ["caught"]]]);
+    const layout = lay({ ...r, headline: "100%", title: "A".repeat(80) });
+    const headline = layout.texts.find((t) => t.text === "100%")!;
+    expect(measure("100%", headline.font)).toBeLessThanOrEqual(104 * 0.5);
+    const title = layout.texts.find((t) => t.font.startsWith("800 24px"))!;
+    expect(title.text.endsWith("…")).toBe(true);
+    expect(title.x + measure(title.text, title.font)).toBeLessThanOrEqual(WIDTH - 24);
+  });
+});
+
+describe("splotch", () => {
+  it("draws the same shape for the same number, a different one for another", () => {
+    expect(splotch(3).path).toBe(splotch(3).path);
+    expect(splotch(3).path).not.toBe(splotch(4).path);
+  });
+
+  it("stays inside its square", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const numbers = splotch(seed, 32)
+        .path.match(/-?\d+(\.\d+)?/g)!
+        .map(Number);
+      // Arc commands carry radii and flags, which are small; every point is in the square.
+      for (const n of numbers) expect(n).toBeGreaterThanOrEqual(-3.5);
+      for (const n of numbers) expect(n).toBeLessThanOrEqual(32);
+    }
+  });
+});
+
+describe("siteOf", () => {
+  it("gives the app's address without the scheme or a trailing slash", () => {
+    expect(siteOf("/typo-hero/", "https://rookes.github.io")).toBe("rookes.github.io/typo-hero");
+    expect(siteOf("/", "http://localhost:5173")).toBe("localhost:5173");
+  });
+});

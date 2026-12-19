@@ -1,22 +1,27 @@
 <!--
   The results screen, the same for every mode: the headline in the level's color, a few
-  counts, then the typos. Each typo is a square in its row (a clip, or a level) and a card in
-  the list below, in the same order; a square and its card light each other up, and choosing
-  one selects both. The cards scroll in their own box. Then the share text and what next.
+  counts, then the typos. Each typo is a juice splotch in its row (a clip, or a level) and a
+  card in the list below, in the same order; a splotch and its card light each other up, and
+  choosing one selects both. The cards scroll in their own box. Then the share image, and
+  what next.
 -->
 <script lang="ts">
   import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
   import Home from "@lucide/svelte/icons/house";
+  import ImageIcon from "@lucide/svelte/icons/image";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Settings from "@lucide/svelte/icons/settings-2";
+  import Share from "@lucide/svelte/icons/share-2";
   import { tick } from "svelte";
   import { m } from "../paraglide/messages.js";
   import { levelName } from "../lib/levels";
   import type { Prepared } from "../lib/prepare";
   import { exportLog, type Mark, type Report } from "../lib/results";
+  import { canShareImage, drawShare, pngOf, sendImage, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import Splotch from "../lib/ui/Splotch.svelte";
 
   interface Props {
     report: Report;
@@ -34,12 +39,14 @@
   let chosen = $state<number | null>(null);
   let details = $state(false);
   let copied = $state<string | null>(null);
+  /** The share image, once drawn, and whether this device shares it through a share sheet. */
+  let image = $state<{ url: string; blob: Blob; sheet: boolean } | null>(null);
   let box = $state<HTMLElement>();
   let above = $state(false);
   let below = $state(false);
 
   const lang = $derived(prepared.pack.language.code);
-  /** Every card, numbered in the order the squares show them. */
+  /** Every card, numbered in the order the splotches show them. */
   const cards = $derived(report.rows.flatMap((r) => r.cards).map((card, i) => ({ ...card, i })));
   const rows = $derived.by(() => {
     let i = 0;
@@ -63,7 +70,7 @@
     }
   }
 
-  /** Choose a typo, or let it go if it was chosen; a square brings its card into view. */
+  /** Choose a typo, or let it go if it was chosen; a splotch brings its card into view. */
   async function choose(i: number, scroll: boolean) {
     chosen = chosen === i ? null : i;
     if (chosen === null || !scroll) return;
@@ -85,7 +92,37 @@
     void tick().then(edges);
   });
 
-  async function copy() {
+  // Draw the share image for this report.
+  $effect(() => {
+    const shown = report;
+    let url: string | null = null;
+    let gone = false;
+    drawShare(shown)
+      .then(pngOf)
+      .then((blob) => {
+        if (gone) return;
+        url = URL.createObjectURL(blob);
+        image = { url, blob, sheet: canShareImage(blob) };
+      })
+      .catch(() => (image = null));
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  });
+
+  async function send() {
+    if (!image) return;
+    const sent = await sendImage(image.blob, "typo-hero");
+    copied =
+      sent === "copied"
+        ? m.results_image_copied()
+        : sent === "saved"
+          ? m.results_image_saved()
+          : null;
+  }
+
+  async function copyText() {
     try {
       await navigator.clipboard.writeText(report.share);
       copied = m.results_copied();
@@ -133,17 +170,16 @@
   <section class="typos">
     <h2>{m.results_typos_heading()}</h2>
     {#if cards.length}
-      <div class="rows" aria-label={m.results_squares_label()}>
+      <div class="rows" aria-label={m.results_marks_label()}>
         {#each rows as row (row.label)}
           <span class="row-label" style:--row={`var(--th-level-${row.level})`}>{row.label}</span>
-          <span class="squares">
+          <span class="spots">
             {#each row.cards as card (card.i)}
               <button
                 type="button"
-                class={["square", card.mark]}
+                class={["spot", card.mark]}
                 class:lit={lit === card.i}
                 class:chosen={chosen === card.i}
-                style:--sq={`var(--th-level-${card.level})`}
                 aria-label={`${STATUS[card.mark]()}: ${card.change}`}
                 aria-pressed={chosen === card.i}
                 onpointerenter={() => (lit = card.i)}
@@ -151,7 +187,9 @@
                 onfocus={() => (lit = card.i)}
                 onblur={() => (lit = null)}
                 onclick={() => choose(card.i, true)}
-              ></button>
+              >
+                <Splotch seed={card.i} level={card.level} mark={card.mark} />
+              </button>
             {/each}
           </span>
           <span class="row-count">
@@ -181,7 +219,9 @@
                 onblur={() => (lit = null)}
                 onclick={() => choose(card.i, false)}
               >
-                <span class={["square", "small", card.mark]} aria-hidden="true"></span>
+                <span class="spot small" aria-hidden="true">
+                  <Splotch seed={card.i} level={card.level} mark={card.mark} />
+                </span>
                 <span class="sentence" {lang}>
                   {card.line.before}<mark class:gap={card.line.gap}>
                     {card.line.gap ? "‸" : card.line.typo}
@@ -214,9 +254,21 @@
 
   <section class="share-box">
     <h2>{m.results_share()}</h2>
-    <pre>{report.share}</pre>
+    <div class="share-frame" style:--w="{WIDTH}px">
+      {#if image}
+        <img class="share-image" src={image.url} alt={report.share} width={WIDTH} />
+      {/if}
+    </div>
     <div class="share-actions">
-      <Button variant="secondary" icon={Copy} onclick={copy}>{m.results_copy()}</Button>
+      <Button
+        variant="secondary"
+        icon={image?.sheet ? Share : ImageIcon}
+        onclick={send}
+        disabled={!image}
+      >
+        {image?.sheet ? m.results_share_image() : m.results_copy_image()}
+      </Button>
+      <Button variant="quiet" icon={Copy} onclick={copyText}>{m.results_copy_text()}</Button>
       <span class="copied" role="status">{copied ?? ""}</span>
     </div>
   </section>
@@ -364,7 +416,7 @@
     font: 800 1.75rem/1.1 var(--th-font-heading);
   }
 
-  /* Rows of squares: one per clip or level. */
+  /* Rows of splotches: one per clip or level. */
   .rows {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -379,49 +431,43 @@
     color: var(--th-muted);
     font-variant-numeric: tabular-nums;
   }
-  .squares {
+  .spots {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: 0.15rem;
   }
-  .square {
-    width: 1.75rem;
-    height: 1.75rem;
+  .spot {
+    display: block;
+    width: 2rem;
+    height: 2rem;
     padding: 0;
-    border: 2px solid color-mix(in oklab, var(--sq) 60%, black);
-    border-radius: 0.4rem;
-    background: var(--sq);
+    border: 0;
+    border-radius: 50%;
+    background: none;
     cursor: pointer;
     transition:
       transform var(--th-motion) var(--th-ease),
       box-shadow var(--th-motion) var(--th-ease);
   }
-  .square.found {
-    background: linear-gradient(135deg, var(--sq) 50%, var(--th-surface) 50%);
-  }
-  .square.missed {
-    border-color: var(--th-line);
-    background: color-mix(in oklab, var(--th-text) 70%, var(--th-bg));
-  }
-  .square.small {
+  .spot.small {
     flex: none;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 0.25rem;
+    align-self: center;
+    width: 1.25rem;
+    height: 1.25rem;
     cursor: inherit;
   }
-  .square.lit,
-  .square:hover {
-    transform: translateY(-3px) scale(1.12);
+  .spot.lit,
+  button.spot:hover {
+    transform: translateY(-3px) scale(1.15) rotate(-8deg);
   }
-  .square.chosen {
+  .spot.chosen {
     box-shadow:
-      0 0 0 3px var(--th-bg),
-      0 0 0 6px var(--th-focus);
+      0 0 0 2px var(--th-bg),
+      0 0 0 5px var(--th-focus);
   }
-  .square:focus-visible {
+  .spot:focus-visible {
     outline: 3px solid var(--th-focus);
-    outline-offset: 2px;
+    outline-offset: 1px;
   }
   .note {
     margin: 0.75rem 0;
@@ -527,18 +573,26 @@
     color: var(--th-text);
   }
 
-  .share-box pre {
+  /* The image at its own size, or narrower on small screens; the frame keeps its place. */
+  .share-frame {
+    width: min(100%, var(--w));
+    min-height: 8rem;
     margin: 0 0 0.75rem;
-    padding: 0.9rem 1rem;
-    border-radius: var(--th-radius);
+    border-radius: calc(var(--th-radius) * 0.75);
+    overflow: hidden;
     background: var(--th-surface);
-    font: 1rem/1.5 var(--th-font);
-    white-space: pre-wrap;
+    box-shadow: var(--th-shadow);
+  }
+  .share-image {
+    display: block;
+    width: 100%;
+    height: auto;
   }
   .share-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
   }
   .copied {
     color: var(--th-muted);

@@ -100,7 +100,7 @@ test("a typo is caught and fixed with the keyboard, and the results show it", as
   await expect(page.getByText("You played Mango")).toBeVisible();
   await expect(page.locator(".stat.good dd")).toHaveText("1");
   await expect(page.locator(".card.caught")).toHaveCount(1);
-  await expect(page.locator(".share-box pre")).toContainText("🟨 Clip 1");
+  await expect(page.locator("img.share-image")).toHaveAttribute("alt", /\n● Clip 1\n/);
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });
