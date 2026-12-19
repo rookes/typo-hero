@@ -24,6 +24,7 @@
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
   import FruitPicker from "../lib/ui/FruitPicker.svelte";
+  import LineText from "../lib/ui/LineText.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
 
@@ -92,7 +93,6 @@
   const colors = THEME_TOKENS.filter(
     (t) => !/font|radius|border|shadow|depth|lift|motion|ease/.test(t),
   );
-  const subtitle = [...shown];
 </script>
 
 <main class="gallery" data-part="screen">
@@ -161,7 +161,7 @@
           <p class="byline">Saki</p>
         </div>
         <p class="subtitle" data-part="subtitle">
-          {#each subtitle as char, i (i)}<span data-i={i}>{char}</span>{/each}
+          <LineText text={shown} />
         </p>
       </div>
       <div class="controls" data-part="controls">

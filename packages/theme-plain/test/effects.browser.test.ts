@@ -26,6 +26,22 @@ const emit = <K extends keyof GameEventMap>(name: K, event: Partial<GameEventMap
 
 const part = (name: string) => host.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
 const letter = (i: number) => part("subtitle").querySelector<HTMLElement>(`[data-i="${i}"]`)!;
+const wordOf = (i: number) => letter(i).closest<HTMLElement>("[data-word]")!;
+
+/** A line as the app draws it: a span per character, each word's characters in a span. */
+function lineHtml(text: string) {
+  let html = "";
+  let word = "";
+  [...text].forEach((c, i) => {
+    const span = `<span data-i="${i}">${c}</span>`;
+    if (c === " ") {
+      if (word) html += `<span data-word>${word}</span>`;
+      word = "";
+      html += span;
+    } else word += span;
+  });
+  return html + (word ? `<span data-word>${word}</span>` : "");
+}
 const animationsOf = (element: Element) => element.getAnimations({ subtree: true });
 const centerX = (box: DOMRect) => box.left + box.width / 2;
 
@@ -66,12 +82,8 @@ beforeEach(() => {
   host.dataset.part = "stage";
   host.innerHTML = `
     <div data-part="progress"><span data-clip="0"></span><span data-clip="1"></span></div>
-    <div data-part="media" style="height: 120px"></div>
-    <p data-part="subtitle" style="display: inline-block; font-size: 24px; padding: 4px 12px">${[
-      ...shown,
-    ]
-      .map((c, i) => `<span data-i="${i}">${c}</span>`)
-      .join("")}</p>
+    <div data-part="media" style="position: relative; height: 120px"></div>
+    <p data-part="subtitle" style="display: inline-block; font-size: 24px; padding: 4px 12px">${lineHtml(shown)}</p>
     <div data-part="controls"></div>`;
   document.body.append(host);
   events = createGameEvents();
@@ -86,33 +98,35 @@ afterEach(() => {
 });
 
 describe("good moments: juice in the level's color", () => {
-  it("splats juice behind the line, landing on the typo", () => {
+  it("splats juice on the typo's word, which hops, and the stage glows", () => {
     emit("catch", { level: 3, rare: false });
     const splat = part("subtitle").querySelector<SVGSVGElement>('[data-effect="splat"]')!;
     expect(splat).not.toBeNull();
-    // Behind the words, ignoring the pointer, and wider than the line.
+    // Behind the words and ignoring the pointer.
     expect(splat.style.zIndex).toBe("-1");
     expect(splat.style.pointerEvents).toBe("none");
-    expect(splat.getBoundingClientRect().width).toBeGreaterThan(
-      part("subtitle").getBoundingClientRect().width,
-    );
-    // The bead falls on the typo, not the middle of the line.
-    const bead = [...splat.querySelectorAll("circle")].at(-1)!;
-    const typo =
-      (letter(25).getBoundingClientRect().left + letter(26).getBoundingClientRect().right) / 2;
-    expect(Number(bead.getAttribute("cx")) + splat.getBoundingClientRect().left).toBeCloseTo(
-      typo,
-      0,
-    );
+    // The juice covers the typo's word, and only about that much of the line.
+    for (const a of splat.getAnimations({ subtree: true })) a.finish();
+    const blob = splat.querySelector("path")!.getBoundingClientRect();
+    const word = wordOf(25).getBoundingClientRect();
+    expect(blob.left).toBeLessThan(word.left);
+    expect(blob.right).toBeGreaterThan(word.right);
+    expect(blob.width).toBeLessThan(part("subtitle").getBoundingClientRect().width / 2);
     expect(colorsUsed()).toContain("var(--th-level-3)");
-    // The typo's letters hop; the others stay put.
-    expect(letter(25).getAnimations()).toHaveLength(1);
-    expect(letter(3).getAnimations()).toHaveLength(0);
+    // The typo's word hops as one; the others stay put.
+    expect(wordOf(25).getAnimations().some(moves)).toBe(true);
+    expect(wordOf(3).getAnimations()).toHaveLength(0);
+    // The stage's glow flares.
+    expect(
+      part("media")
+        .getAnimations({ subtree: true })
+        .some((a) => changes(a).has("filter")),
+    ).toBe(true);
   });
 
   it("turns the words dark while the juice is behind them", () => {
     emit("catch", { level: 2, rare: false });
-    const tint = part("subtitle")
+    const tint = wordOf(25)
       .getAnimations()
       .find((a) => changes(a).has("color"))!;
     expect(JSON.stringify((tint.effect as KeyframeEffect).getKeyframes())).toContain(
@@ -150,14 +164,21 @@ describe("good moments: juice in the level's color", () => {
 });
 
 describe("mistakes: cold slate, never fruit", () => {
-  it("strikes through the wrong spot, and shivers only those letters", () => {
+  it("strikes through the wrong word, and shakes only that word", () => {
     emit("wrong-spot", { range: aunt });
     const strike = part("subtitle").querySelector('[data-effect="strike"]')!;
     const box = strike.querySelector("path")!.getBoundingClientRect();
     expect(box.left).toBeLessThan(letter(3).getBoundingClientRect().left + 2);
     expect(box.right).toBeGreaterThan(letter(6).getBoundingClientRect().right - 2);
-    expect(letter(4).getAnimations().some(moves)).toBe(true);
-    expect(letter(25).getAnimations()).toHaveLength(0);
+    expect(wordOf(4).getAnimations().some(moves)).toBe(true);
+    expect(wordOf(25).getAnimations()).toHaveLength(0);
+  });
+
+  it("aims at the words either side of a gap", () => {
+    emit("wrong-spot", { range: { from: 7, to: 8 } });
+    expect(wordOf(4).getAnimations().some(moves)).toBe(true);
+    expect(wordOf(9).getAnimations().some(moves)).toBe(true);
+    expect(wordOf(25).getAnimations()).toHaveLength(0);
   });
 
   it("shakes its head on a false alarm, and sags when it is too late", () => {
@@ -213,6 +234,32 @@ describe("modes with several lines", () => {
   });
 });
 
+describe("marks the app asks for", () => {
+  it("puts a found word on a splotch of juice, and leaves a missed word dry", () => {
+    document.documentElement.dataset.level = "4";
+    wordOf(25).dataset.mark = "found";
+    wordOf(3).dataset.mark = "missed";
+    const juice = getComputedStyle(wordOf(25), "::before");
+    expect(juice.maskImage).toContain("data:image/svg+xml");
+    expect(juice.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(wordOf(3)).textDecorationStyle).toBe("wavy");
+    delete document.documentElement.dataset.level;
+  });
+});
+
+describe("sound", () => {
+  it("plays only while sound is on", () => {
+    const tones = vi.spyOn(AudioContext.prototype, "createOscillator");
+    document.documentElement.dataset.sound = "off";
+    emit("catch", { level: 1, rare: false });
+    events.emit("page-clear", { page: 1 });
+    expect(tones).not.toHaveBeenCalled();
+    delete document.documentElement.dataset.sound;
+    emit("catch", { level: 1, rare: false });
+    expect(tones).toHaveBeenCalled();
+  });
+});
+
 describe("timing and manners", () => {
   it("stops moving within 400 ms, and fades within 900 ms", () => {
     emit("catch", { level: 1, rare: true });
@@ -224,6 +271,8 @@ describe("timing and manners", () => {
     emit("stop");
     emit("miss");
     emit("clip-end", { clip: 0 });
+    events.emit("level-up", { level: 4, spike: true, hot: false, faster: true, lifeBack: false });
+    events.emit("page-clear", { page: 1 });
     const all = animationsOf(host);
     expect(all.length).toBeGreaterThan(20);
     for (const a of all) {

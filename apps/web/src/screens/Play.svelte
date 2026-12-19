@@ -21,6 +21,7 @@
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
+  import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   let {
     prepared,
@@ -166,13 +167,16 @@
   <header class="bar">
     <Button variant="quiet" icon={X} label={m.play_quit()} onclick={() => play?.quit()} />
     <ProgressDots total={view.clips} current={view.clip} />
-    <Button
-      variant="quiet"
-      icon={ChevronsRight}
-      label={m.play_skip()}
-      disabled={view.mode === "ready" || view.mode === "done"}
-      onclick={() => play?.skip()}
-    />
+    <span class="bar-end">
+      <SoundToggle variant="quiet" />
+      <Button
+        variant="quiet"
+        icon={ChevronsRight}
+        label={m.play_skip()}
+        disabled={view.mode === "ready" || view.mode === "done"}
+        onclick={() => play?.skip()}
+      />
+    </span>
   </header>
 
   <div class="stage" data-part="stage" bind:this={stage}>
@@ -280,6 +284,10 @@
     max-width: 56rem;
     margin-inline: auto;
   }
+  .bar-end {
+    display: flex;
+    gap: 0.25rem;
+  }
   .stage {
     display: grid;
     align-content: start;
@@ -308,17 +316,20 @@
     visibility: hidden;
   }
   .card {
+    position: relative;
     padding: 0 1.5rem 18%;
     text-align: center;
   }
   .story {
     margin: 0;
+    color: color-mix(in oklab, var(--level) 45%, white);
     font: 800 clamp(1.5rem, 6vw, 3rem) / 1.05 var(--th-font-heading);
     letter-spacing: -0.01em;
+    opacity: 0.9;
   }
   .byline {
     margin: 0.4rem 0 0;
-    opacity: 0.75;
+    color: #b9b0ca;
     font-size: clamp(1rem, 3vw, 1.25rem);
   }
   .tap-layer {
@@ -337,9 +348,9 @@
     z-index: 1;
     max-width: 92%;
     margin: 0;
-    padding: 0.2em 0.6em;
+    padding: 0.25em 0.6em;
     font-size: clamp(1.25rem, 4.2vw, 2rem);
-    line-height: 1.3;
+    line-height: 1.35;
     text-align: center;
     white-space: pre-wrap;
     cursor: pointer;

@@ -1,13 +1,15 @@
 /**
- * The Plain theme's feedback, drawn on the stage when game events happen.
+ * The Plain theme's feedback, drawn and heard on the stage when game events happen.
  *
- * Good moments are juicy and use the level's fruit color: a catch drops a bead of juice on
- * the typo and splats it behind the whole line; a rare find splats several fruits and
- * glints; a correct fix pops a check mark over the fixed letters. Mistakes are cold and dry,
- * in slate and never in fruit colors: a scribbled strike, a head-shake, a grey sag.
+ * Good moments are juicy and use the level's fruit color: a catch splats juice on the typo's
+ * words with a pop, the words hop and the stage's glow flares; a rare find splats several
+ * fruits and glints; a correct fix pops a check mark over the fixed letters. Mistakes are
+ * cold and dry, in slate and never in fruit colors: a scribble, a head-shake, a grey sag.
+ * A found word keeps its splotch through the style sheet (`data-mark`), so the splash here
+ * fades once the app has marked it.
  *
- * Movement ends within 400 ms and stains fade within 900 ms. Nothing takes the pointer, so
- * feedback never gets in the way. With reduced motion nothing moves; only colors show.
+ * Movement ends within 400 ms and splashes fade within 900 ms. Nothing takes the pointer,
+ * so feedback never gets in the way. With reduced motion nothing moves; only colors show.
  */
 import {
   chars,
@@ -18,12 +20,17 @@ import {
   type Range,
 } from "@typo-hero/core";
 import { createEmbers, type Embers } from "./embers";
+import { soundsFor } from "./sounds";
 import { colors } from "./tokens";
 
 /** Movement ends by this many milliseconds. */
 export const MOTION = 400;
-/** Stains and color changes fade by this many milliseconds. */
+/** Splashes and color changes fade by this many milliseconds. */
 export const LINGER = 900;
+/** A splat stays this long before fading, by when the app has marked the word it found. */
+const SPLAT = 650;
+/** The bouncy ease the theme's tokens use, for animations that cannot read a token. */
+const BOUNCE = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 /** Subtitles sit on a dark plate in both schemes, so mistakes on them use the dark slate. */
 const SLATE = colors["--th-bad"].dark;
@@ -50,43 +57,22 @@ function smoothPath(points: Point[]): string {
   return `${d}Z`;
 }
 
-/** How a blob is shaped. */
-interface BlobShape {
-  /** Where the juice landed: the blob is fattest there and thins away from it. */
-  landing: Point;
-  /** 0.5 is boxy enough to cover a line's corners; 1 is an ellipse. */
-  roundness: number;
-  /** How ragged the edge is, as a share of the height. */
-  ragged: number;
-}
-
 /**
- * A splat: a blob with a ragged edge, fattest where the juice landed, with a few splash
- * arms reaching out on that side.
+ * A juice blob around a box: a rounded, slightly boxy shape with a ragged edge and a few
+ * bulges, so it covers the words' corners and never looks drawn with a ruler.
  */
-function blobPath(cx: number, cy: number, rx: number, ry: number, shape: BlobShape): string {
-  const count = 40;
-  const [lx, ly] = shape.landing;
-  const toward = Math.atan2(ly - cy, lx - cx);
-  const arms = [toward + random(-0.5, 0.5), toward + random(-1.2, 1.2), random(0, 2 * Math.PI)];
+export function blobPath(cx: number, cy: number, rx: number, ry: number): string {
+  const count = 22;
   const points: Point[] = [];
   for (let i = 0; i < count; i++) {
     const a = (i / count) * 2 * Math.PI;
+    const k = 1 + random(-0.14, 0.14) + (i % 6 === 0 ? random(0, 0.4) : 0);
     const cos = Math.cos(a);
     const sin = Math.sin(a);
-    let x = Math.sign(cos) * Math.abs(cos) ** shape.roundness * rx;
-    // Thick where it landed, thinning toward the far end, like juice dragged along.
-    const taper = 1.18 - 0.42 * Math.min(1, Math.abs(cx + x - lx) / (2 * rx));
-    let y = Math.sign(sin) * Math.abs(sin) ** shape.roundness * ry * taper;
-    const length = Math.hypot(x, y) || 1;
-    let push = random(-1, 1) * shape.ragged * ry;
-    for (const arm of arms) {
-      const gap = Math.abs(Math.atan2(Math.sin(a - arm), Math.cos(a - arm)));
-      if (gap < 0.14) push += ry * random(0.5, 1) * (1 - gap / 0.14);
-    }
-    x += (x / length) * push;
-    y += (y / length) * push;
-    points.push([cx + x, cy + y]);
+    points.push([
+      cx + Math.sign(cos) * Math.abs(cos) ** 0.7 * rx * k,
+      cy + Math.sign(sin) * Math.abs(sin) ** 0.7 * ry * k,
+    ]);
   }
   return smoothPath(points);
 }
@@ -101,6 +87,9 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
   const lineNumber = (n: number) =>
     host.querySelector<HTMLElement>(`[data-part="subtitle"][data-line="${n}"]`);
   let embers: Embers | null = null;
+  const sounds = soundsFor(doc);
+  /** Catches in a row, which raise the pitch of the next. */
+  let streak = 0;
 
   const running = new Set<Animation>();
   const layers = new Set<Element>();
@@ -132,7 +121,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
    * A drawing layer over (or behind) a subtitle line, in the line's own coordinates,
    * reaching `pad` pixels past each edge. It removes itself once it has faded.
    */
-  function layerOver(line: HTMLElement, pad: number, behind: boolean) {
+  function layerOver(line: HTMLElement, pad: number, behind: boolean, linger = LINGER) {
     const box = line.getBoundingClientRect();
     const width = box.width + pad * 2;
     const height = box.height + pad * 2;
@@ -151,7 +140,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     line.append(layer);
     layers.add(layer);
     const fade = play(layer, [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
-      duration: LINGER,
+      duration: linger,
       fill: "forwards",
     });
     const remove = () => {
@@ -185,6 +174,23 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     return new DOMRect(left, top, right - left, bottom - top);
   }
 
+  /**
+   * The words some characters belong to, so they can move as one. Spaces alone (a typo
+   * that dropped a word) reach the words either side.
+   */
+  function wordsOf(line: HTMLElement, letters: HTMLElement[]): HTMLElement[] {
+    const words = new Set<HTMLElement>();
+    for (const letter of letters) {
+      const word = letter.closest<HTMLElement>("[data-word]");
+      if (word && line.contains(word)) words.add(word);
+    }
+    if (!words.size)
+      for (const letter of letters)
+        for (const near of [letter.previousElementSibling, letter.nextElementSibling])
+          if (near instanceof HTMLElement && near.matches("[data-word]")) words.add(near);
+    return words.size ? [...words] : letters;
+  }
+
   /** Where a line's typo is shown: its hit zone. */
   function typoSpans(
     line: HTMLElement,
@@ -194,26 +200,41 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     return spans(line, hitZone(event.edit, chars(shown).length));
   }
 
-  /** Letters hop, one after another. */
-  function hop(letters: HTMLElement[], height: string) {
+  /** Words hop up and swell, and land with a little bounce. */
+  function hop(words: HTMLElement[], rare: boolean) {
     if (still()) return;
-    letters.forEach((letter, i) =>
-      play(letter, [{ top: "0" }, { top: height, offset: 0.4 }, { top: "0" }], {
-        delay: 110 + Math.min(i, 3) * 20,
-        duration: 220,
-      }),
-    );
+    const up = rare ? "-0.45em" : "-0.32em";
+    for (const word of words)
+      play(
+        word,
+        [
+          { transform: "none" },
+          { transform: `translateY(${up}) scale(${rare ? 1.18 : 1.12})`, offset: 0.4 },
+          { transform: "none" },
+        ],
+        { duration: 380, easing: BOUNCE },
+      );
   }
 
-  /** Letters shiver sideways. */
-  function shiver(letters: HTMLElement[]) {
+  /** Words shake their head. */
+  function shake(words: HTMLElement[]) {
     if (still()) return;
-    for (const letter of letters)
+    for (const word of words)
       play(
-        letter,
-        [0, -4, 4, -3, 2, 0].map((x) => ({ left: `${x}px` })),
-        { duration: 280 },
+        word,
+        [0, -7, 6, -4, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+        { duration: 360, easing: "ease-in-out" },
       );
+  }
+
+  /** The stage's glow flares for a moment. */
+  function flare() {
+    const media = part("media");
+    if (!media) return;
+    play(media, [{ filter: "brightness(1.9) saturate(1.2)" }, { filter: "none" }], {
+      duration: 700,
+      pseudoElement: "::before",
+    });
   }
 
   /** Text takes a color for a moment, then returns to its own. */
@@ -226,136 +247,69 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
   // ---- Good: juice -----------------------------------------------------------------------
 
-  /** A bead of juice falls on the typo and splats behind the whole line. */
-  function splat(line: HTMLElement, target: DOMRect, fruits: number[], rare: boolean) {
-    const pad = Math.max(12, line.offsetHeight * 0.45);
-    const { layer, box, width, height, local } = layerOver(line, pad, true);
+  /**
+   * Juice splats on the typo's words: a blob just bigger than them, with droplets around
+   * it, that bursts out from the middle. A rare find splats bigger, and its droplets mix in
+   * other fruits.
+   */
+  function splat(line: HTMLElement, words: HTMLElement[], fruits: number[], rare: boolean) {
+    const pad = 40;
+    const { layer, local } = layerOver(line, pad, true, SPLAT + 250);
     layer.dataset.effect = "splat";
-    const [ix, iy] = local(target.left + target.width / 2, target.top + target.height / 2);
-    const cx = width / 2;
-    const cy = height / 2;
-    const rx = box.width / 2 + pad * 0.5;
-    const ry = box.height / 2 + pad * 0.45;
-    const toward = Math.atan2(iy - cy, ix - cx);
+    const target = around(line, words);
+    const [cx, cy] = local(target.left + target.width / 2, target.top + target.height / 2);
+    const big = rare || fruits[0]! >= 3;
+    const rx = target.width / 2 + (big ? 16 : 9);
+    const ry = target.height / 2 + (big ? 8 : 4);
     const main = juice(fruits[0]!);
-    const landing: Point = [ix, iy];
 
-    // The juice spreads out from where it landed.
-    const spread = svg("g", {}, { transformBox: "view-box", transformOrigin: `${ix}px ${iy}px` });
-    spread.append(
-      svg(
-        "path",
-        { d: blobPath(cx, cy, rx, ry, { landing, roundness: 0.5, ragged: 0.16 }) },
-        { fill: main },
-      ),
-    );
-    // A rare find mixes in other fruits: rounder splashes, landing along the line.
+    const spread = svg("g", {}, { transformBox: "view-box", transformOrigin: `${cx}px ${cy}px` });
+    spread.append(svg("path", { d: blobPath(cx, cy, rx, ry) }, { fill: main }));
+    // A rare find mixes in other fruits: smaller blobs at either end of the first.
     fruits.slice(1).forEach((other, k) => {
-      const ox = pad + ((k + 0.5 + random(-0.25, 0.25)) / (fruits.length - 1)) * box.width;
-      const oy = cy + random(-0.25, 0.25) * ry;
-      const size = Math.min(box.width * 0.22, ry * 2.2);
-      const shape = { landing: [ox, oy] as Point, roundness: 0.9, ragged: 0.28 };
+      const side = k % 2 ? -1 : 1;
+      const ox = cx + side * rx * random(0.55, 0.8);
+      const oy = cy + random(-0.3, 0.3) * ry;
       spread.append(
-        svg("path", { d: blobPath(ox, oy, size, ry * 0.95, shape) }, { fill: juice(other) }),
+        svg("path", { d: blobPath(ox, oy, ry * 1.1, ry * 0.9) }, { fill: juice(other) }),
       );
     });
-    // A streak of light along the top, so the juice looks wet.
+    for (let i = 0; i < (rare ? 9 : big ? 7 : 4); i++) {
+      const a = random(0, 2 * Math.PI);
+      const reach = random(1.15, 1.75);
+      spread.append(
+        svg(
+          "circle",
+          {
+            cx: (cx + Math.cos(a) * rx * reach).toFixed(1),
+            cy: (cy + Math.sin(a) * ry * reach * 1.3).toFixed(1),
+            r: random(2, big ? 6 : 4).toFixed(1),
+          },
+          { fill: juice(fruits[i % fruits.length]!) },
+        ),
+      );
+    }
+    // A glint of light along the top, so the juice looks wet.
     spread.append(
       svg(
         "ellipse",
-        { cx: (cx + ix) / 2, cy: cy - ry * 0.62, rx: rx * 0.45, ry: Math.max(1.5, ry * 0.09) },
-        { fill: "#ffffff", opacity: "0.28" },
+        { cx: cx - rx * 0.2, cy: cy - ry * 0.55, rx: rx * 0.4, ry: Math.max(1.5, ry * 0.12) },
+        { fill: "#ffffff", opacity: "0.3" },
       ),
     );
     layer.append(spread);
 
-    // Drips run down from the bottom edge.
-    const drips: SVGElement[] = [];
-    for (let i = 0; i < (rare ? 4 : 3); i++) {
-      const x = cx + random(-0.8, 0.8) * rx;
-      const top = cy + ry * 0.72;
-      const drip = svg(
-        "path",
-        { d: `M${x.toFixed(1)} ${top.toFixed(1)}v${(ry * random(0.5, 1.1)).toFixed(1)}` },
-        {
-          stroke: main,
-          strokeWidth: `${Math.max(4, ry * 0.2)}px`,
-          strokeLinecap: "round",
-          transformBox: "fill-box",
-          transformOrigin: "top",
-        },
-      );
-      layer.append(drip);
-      drips.push(drip);
-    }
-
-    // Droplets fly out from the landing point and settle beyond the edge.
-    const droplets: [SVGElement, number, number][] = [];
-    for (let i = 0; i < (rare ? 12 : 7); i++) {
-      const a = toward + random(-1.6, 1.6);
-      const reach = random(1.1, 1.45);
-      const x = cx + Math.cos(a) * rx * reach;
-      const y = cy + Math.sin(a) * ry * reach;
-      const drop = svg(
-        "circle",
-        { cx: x.toFixed(1), cy: y.toFixed(1), r: random(1.5, Math.max(2.5, ry * 0.16)).toFixed(1) },
-        {
-          fill: juice(fruits[i % fruits.length]!),
-          transformBox: "fill-box",
-          transformOrigin: "center",
-        },
-      );
-      layer.append(drop);
-      droplets.push([drop, ix - x, iy - y]);
-    }
-
     // The words take the color that reads on the juice while it lasts.
-    tint(line, onJuice(fruits[0]!), still() ? 0 : 110, 650);
+    for (const word of words) tint(word, onJuice(fruits[0]!), 0, SPLAT);
 
-    if (still()) return;
-
-    // The bead falls onto the typo.
-    const bead = svg("circle", { cx: ix, cy: iy, r: Math.max(5, ry * 0.3) }, { fill: main });
-    layer.append(bead);
-    play(
-      bead,
-      [
-        { transform: `translateY(${-(iy + 36)}px)`, opacity: 1 },
-        { transform: "none", opacity: 1, offset: 0.9 },
-        { transform: "scale(1.6, 0.4)", opacity: 0 },
-      ],
-      { duration: 120, easing: "ease-in", fill: "forwards" },
-    );
-    play(
-      spread,
-      [
-        { transform: "scale(0.12, 0.3)", opacity: 0 },
-        { transform: "scale(0.3, 0.5)", opacity: 1, offset: 0.15 },
-        { transform: "scale(1.05, 1.1)", offset: 0.7 },
-        { transform: "none" },
-      ],
-      { delay: 110, duration: 260, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)", fill: "backwards" },
-    );
-    for (const drip of drips)
-      play(drip, [{ transform: "scaleY(0)" }, { transform: "none" }], {
-        delay: 200 + random(0, 40),
-        duration: 150,
-        easing: "ease-in",
-        fill: "backwards",
-      });
-    for (const [drop, dx, dy] of droplets)
+    if (!still())
       play(
-        drop,
+        spread,
         [
-          { transform: `translate(${dx}px, ${dy}px) scale(0.3)`, opacity: 0 },
-          {
-            transform: `translate(${dx * 0.8}px, ${dy * 0.8}px) scale(0.5)`,
-            opacity: 1,
-            offset: 0.15,
-          },
-          { transform: "none" },
+          { transform: "scale(0.2)", opacity: 0.4 },
+          { transform: "none", opacity: 1 },
         ],
-        { delay: 110, duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "backwards" },
+        { duration: 340, easing: BOUNCE, fill: "backwards" },
       );
   }
 
@@ -469,6 +423,31 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       });
   }
 
+  /** A typo caught on a line: juice on its words, which hop, and the stage flares. */
+  function caught(line: HTMLElement, letters: HTMLElement[], lv: number, rare: boolean) {
+    const words = wordsOf(line, letters);
+    const others = [1, 2, 3, 4, 5].filter((l) => l !== lv).slice(0, 2);
+    splat(line, words, rare ? [lv, ...others] : [lv], rare);
+    if (rare) glints(line);
+    hop(words, rare);
+    flare();
+  }
+
+  /** A wrong spot or tap: a scribble through those words, which shake. */
+  function wrong(line: HTMLElement, range: Range) {
+    mistake("wrong");
+    const words = wordsOf(line, spans(line, range));
+    strike(line, around(line, words));
+    for (const word of words) tint(word, SLATE);
+    shake(words);
+  }
+
+  /** A mistake ends the streak, with its sound. */
+  function mistake(sound: "wrong" | "miss") {
+    streak = 0;
+    sounds.play(sound);
+  }
+
   // ---- Events ----------------------------------------------------------------------------
 
   const handlers: Handlers = {
@@ -478,20 +457,17 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
     catch(event) {
       level = event.level;
+      sounds.play("catch", streak++);
       const line = part("subtitle");
       if (!line) return;
-      const letters = typoSpans(line, event);
-      const fruits = event.rare
-        ? [event.level, ...[1, 2, 3, 4, 5].filter((l) => l !== event.level).slice(0, 2)]
-        : [event.level];
-      splat(line, around(line, letters), fruits, event.rare);
-      if (event.rare) glints(line);
-      hop(letters, event.rare ? "-0.4em" : "-0.28em");
+      caught(line, typoSpans(line, event), event.level, event.rare);
     },
 
     fix({ edit, correct }) {
       const line = part("subtitle");
-      if (!line || !correct) return;
+      if (!correct) return;
+      sounds.play("stamp", streak);
+      if (!line) return;
       // The fixed letters, as the original line has them; for dropped text, its neighbors.
       const range =
         edit.end > edit.start
@@ -502,14 +478,12 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
     "wrong-spot"({ range }) {
       const line = part("subtitle");
-      if (!line) return;
-      const letters = spans(line, range);
-      strike(line, around(line, letters));
-      for (const letter of letters) tint(letter, SLATE);
-      shiver(letters);
+      if (line) wrong(line, range);
+      else mistake("wrong");
     },
 
     "false-alarm"() {
+      mistake("wrong");
       const line = part("subtitle");
       if (!line) return;
       tint(line, SLATE);
@@ -524,6 +498,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     },
 
     "too-late"(event) {
+      mistake("miss");
       const line = part("subtitle");
       if (!line) return;
       // Show where the typo was, crossed out, as the line greys and sags.
@@ -563,6 +538,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     },
 
     miss() {
+      mistake("miss");
       const media = part("media");
       if (!media) return;
       play(
@@ -588,30 +564,19 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     // ---- Rush, the daily climb and Hunt: several numbered lines ----
 
     hit(event) {
+      sounds.play("catch", streak++);
       const line = lineNumber(event.line);
-      if (!line) return;
-      const letters = spans(line, event.range);
-      const others = [1, 2, 3, 4, 5].filter((l) => l !== event.level).slice(0, 2);
-      splat(
-        line,
-        around(line, letters),
-        event.rare ? [event.level, ...others] : [event.level],
-        event.rare,
-      );
-      if (event.rare) glints(line);
-      hop(letters, event.rare ? "-0.4em" : "-0.28em");
+      if (line) caught(line, spans(line, event.range), event.level, event.rare);
     },
 
     "wrong-tap"({ line: n, range }) {
       const line = lineNumber(n);
-      if (!line) return;
-      const letters = spans(line, range);
-      strike(line, around(line, letters));
-      for (const letter of letters) tint(letter, SLATE);
-      shiver(letters);
+      if (line) wrong(line, range);
+      else mistake("wrong");
     },
 
     "line-missed"({ line: n, ranges }) {
+      mistake("miss");
       const line = lineNumber(n);
       if (!line) return;
       for (const range of ranges) strike(line, around(line, spans(line, range)));
@@ -620,8 +585,10 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       });
     },
 
-    "level-up"({ level: to, spike, hot }) {
+    "level-up"({ level: to, spike, hot, faster }) {
       level = to;
+      sounds.play(spike ? "spike" : faster ? "up-faster" : "up");
+      flare();
       // The theme is usually attached to the stage itself.
       const stage = host.matches('[data-part="stage"]') ? host : part("stage");
       if (!stage) return;
@@ -634,16 +601,39 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
         if (spike) embers.burst(140);
         embers.steady(hot ? 24 : 0);
       }
-      if (spike && !still())
+      // Only the backdrop shakes: the lines never move under the player's finger.
+      const media = part("media");
+      if (spike && media && !still())
         play(
-          stage,
-          [0, -10, 9, -7, 5, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
-          { duration: MOTION - 20 },
+          media,
+          [0, -14, 14, -10, 7, -3, 0].map((x, i) => ({
+            transform: `translate(${x}px, ${i % 2 ? 3 : -2}px)`,
+          })),
+          { duration: MOTION - 20, pseudoElement: "::before" },
+        );
+    },
+
+    "page-clear"() {
+      sounds.play("clear");
+      if (!still())
+        play(
+          host,
+          [
+            { transform: "none" },
+            { transform: "scale(1.02) rotate(-0.6deg)", offset: 0.5 },
+            { transform: "none" },
+          ],
+          { duration: 380, easing: BOUNCE },
         );
     },
 
     "run-end"() {
       embers?.steady(0);
+      sounds.play("end");
+    },
+
+    "session-end"() {
+      sounds.play("end");
     },
 
     "clip-end"({ clip }) {

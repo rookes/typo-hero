@@ -11,11 +11,16 @@
  * - `data-part="title"`: the title on the title screen
  * - `data-part="stage"`: the play area, the host that `attach` is given
  * - `data-part="media"`: the area showing the video or title card
- * - `data-part="subtitle"`: the subtitle line; each character is a `data-i` span
+ * - `data-part="subtitle"`: the subtitle line; each character is a `data-i` span. The
+ *   characters of each word sit together in a `data-word` span, so a word can move as one;
+ *   the spaces between words stay outside. A word may carry `data-mark="found"` (a typo
+ *   there was caught, and the word reads as it should) or `data-mark="missed"`.
  * - `data-part="controls"`: the control bar
  * - `data-part="progress"`: the row of clip dots; each dot has `data-clip`, its index
  *
- * The app also sets `data-level` (1 to 5) on the page while a session is chosen or played.
+ * The app also sets `data-level` (1 to 5) on the page while a session is chosen or played,
+ * and on a line whose level differs from the page's. It sets `data-sound="off"` on the page
+ * when the player has turned sound off.
  */
 import type { GameEvents } from "./events";
 
@@ -86,9 +91,10 @@ export interface Theme<Host = unknown> {
   /** A style sheet that sets every token in THEME_TOKENS, and may decorate the parts. */
   css: string;
   /**
-   * Start reacting to game events on a stage (`data-part="stage"`). Returns a function that
-   * stops it and removes anything it added. Feedback must not block input. Movement should
-   * end within 400 ms; a stain or color change may fade for up to a second.
+   * Start reacting to game events on a stage (`data-part="stage"`), with drawings and
+   * sounds. Returns a function that stops it and removes anything it added. Feedback must not
+   * block input. Movement should end within 400 ms; a splash or color change may fade for up
+   * to a second. Marks the app asks for (`data-mark`) stay with their words.
    */
   attach(events: GameEvents, host: Host): () => void;
 }

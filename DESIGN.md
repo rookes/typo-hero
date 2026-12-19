@@ -256,19 +256,19 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 ## Look and feel
 
-Typo Hero should feel like a game, not a website. Each screen is uncluttered, with one main action and large type. Everything the player can press reacts: it rises under the pointer, sinks like a key when pressed, and shows a clear focus ring.
+Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Everything the player can press rises under the pointer, sinks like a key when pressed, and shows a clear focus ring.
 
-**Title screen.** The app opens on its title, shown large. The title plays its own typo: "Tyop" gets a proofreader's swap mark and its letters change places. Play goes to setup; Daily climb starts today's climb; How to play explains it in three steps.
+**Title screen.** The title plays its own typo: "Tyop" swaps its letters. Play goes to setup; Daily climb starts today's climb.
 
-**Themes.** A theme sets design tokens as CSS custom properties: colors for light and dark, a fill for each fruit level, fonts, shape, depth and motion. It may decorate the parts each screen marks (`data-part`), and draws feedback for game events. The screens use only the tokens.
+**Themes.** A theme sets design tokens (colors for light and dark, a fill per fruit, fonts, shape, depth, motion), decorates the parts each screen marks (`data-part`), and plays feedback for game events. The screens use only the tokens.
 
-**Plain** is the first theme. Its fruit colors are warm. Titles use Bricolage Grotesque, and text and subtitles Atkinson Hyperlegible Next, designed for easy reading; both ship with the app. Good moments are juicy: a catch splats the level's fruit juice behind the line, spreading from the typo, and a rare find splats several fruits with glints. Mistakes are cold and dry, in slate, never fruit colors: a strike through the wrong spot, a head-shake, or a grey sag. A test checks the contrast of every pair of colors that meet.
+**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles and Atkinson Hyperlegible Next for text. Subtitles are bold, on a dark plate over a dark stage lit by the level's fruit. A catch splats juice on the typo's words, which hop, and the stage glows; fixed words keep their splotch while the line shows. Rare finds splat several fruits with glints. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. A test checks every color pair's contrast; `#/gallery` shows every control and effect.
 
-**Motion.** Feedback never blocks input. Movement ends within 400 ms; a stain may fade for up to a second. Reduced motion turns movement off and keeps the colors.
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch that climbs with a streak, a buzz for a mistake, a falling note for a miss, an arpeggio for a level-up, a rumble for a spike, a chime for a cleared page. A speaker button turns sound off; the app marks this with `data-sound="off"`.
 
-**Gallery.** `#/gallery` shows every control and effect, in light and dark, for reviews and screenshots.
+**Motion.** Feedback never blocks input. Movement ends within 400 ms; a splash fades within a second, and a mark the app asks for stays with its words. Reduced motion keeps the colors and drops the movement.
 
-**Later:** the prototype's **Ink** theme, with brush strokes, a seal on each catch and a gold sheen for rare finds, and sounds made with Web Audio.
+**Later:** an **Ink** theme with brush strokes.
 
 ## Phones, offline and accessibility
 

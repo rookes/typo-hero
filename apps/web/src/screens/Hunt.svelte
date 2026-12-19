@@ -18,6 +18,8 @@
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import LineText from "../lib/ui/LineText.svelte";
+  import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   interface Props {
     prepared: Extract<Prepared, { mode: "hunt" }>;
@@ -175,11 +177,6 @@
 
 <svelte:window {onkeydown} />
 
-<!-- A line's characters, one span each, so taps and the theme's feedback find them. -->
-{#snippet letters(text: string)}
-  {#each chars(text) as ch, i (i)}<span data-i={i}>{ch}</span>{/each}
-{/snippet}
-
 <main class="hunt" data-part="screen">
   <h1 class="sr-only">{m.mode_hunt()}</h1>
   <header class="hud">
@@ -206,13 +203,14 @@
     </span>
     <b class="seconds" aria-hidden="true">{clock(view.time)}</b>
     <span class="grow"></span>
+    <SoundToggle />
     <Button
-      variant="quiet"
+      variant="secondary"
       icon={view.listening ? Pause : PlayIcon}
       label={view.listening ? m.hunt_listen_pause() : m.hunt_listen_play()}
       onclick={() => play?.toggleListening()}
     />
-    <Button variant="quiet" icon={X} label={m.hunt_end()} onclick={() => play?.quit()} />
+    <Button variant="secondary" icon={X} label={m.hunt_end()} onclick={() => play?.quit()} />
   </header>
 
   <div class="stage" data-part="stage" bind:this={stage}>
@@ -256,7 +254,7 @@
             </span>
           {:else if row.result}
             <p class="line" data-part="subtitle" data-line={row.number} {lang}>
-              {@render letters(row.text)}
+              <LineText text={row.text} marks={row.marks} />
             </p>
           {:else}
             <!-- Enter opens the line from the keyboard; a click opens it at the word clicked. -->
@@ -275,7 +273,7 @@
                 }
               }}
             >
-              {@render letters(row.text)}
+              <LineText text={row.text} marks={row.marks} />
             </div>
           {/if}
         </li>
@@ -359,9 +357,9 @@
     position: relative;
     flex: 1;
     min-width: 5rem;
-    height: 0.875rem;
+    height: 1rem;
     border-radius: 999px;
-    background: color-mix(in oklab, var(--th-text) 12%, transparent);
+    background: color-mix(in oklab, var(--th-line) 25%, transparent);
     overflow: hidden;
   }
   .clock i {
@@ -372,6 +370,12 @@
   }
   .clock.low i {
     background: var(--th-bad);
+    animation: low 500ms ease-in-out infinite alternate;
+  }
+  @keyframes low {
+    to {
+      opacity: 0.5;
+    }
   }
   .seconds {
     min-width: 2.75rem;
@@ -379,11 +383,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A page of script: ink on paper, raised from the table. */
   .stage {
     position: relative;
-    padding: 0.75rem;
+    padding: 0.875rem 0.75rem;
+    border: 2px solid color-mix(in oklab, var(--th-line) 30%, transparent);
     border-radius: var(--th-radius);
     background: var(--th-surface);
+    box-shadow: var(--th-shadow);
   }
   .host {
     position: absolute;
@@ -440,15 +447,25 @@
     outline: 3px solid var(--th-focus);
     outline-offset: 2px;
   }
+  /* The lines are printed on the page, so they drop the theme's dark plate. */
   .line {
     justify-self: start;
     margin: 0;
-    font-family: var(--th-font-subtitle);
-    padding: 0.2em 0.6em;
-    font-size: clamp(1.05rem, 3vw, 1.35rem);
+    padding: 0.15em 0.3em;
+    background: none;
+    color: var(--th-text);
+    font-size: clamp(1.0625rem, 3vw, 1.3125rem);
     line-height: 1.35;
     white-space: pre-wrap;
     cursor: text;
+  }
+  .line :global([data-word]) {
+    border-radius: 5px;
+  }
+  @media (hover: hover) {
+    .row:not(.fixed, .found) .line :global([data-word]:hover) {
+      background: color-mix(in oklab, var(--level) 25%, transparent);
+    }
   }
   .line span {
     position: relative;
@@ -474,7 +491,8 @@
     border-radius: 0.5rem;
     background: var(--th-bg);
     color: var(--th-text);
-    font: clamp(1.05rem, 3vw, 1.35rem) / 1.35 var(--th-font-subtitle);
+    font: 700 clamp(1.0625rem, 3vw, 1.3125rem) / 1.35 var(--th-font-subtitle);
+    word-spacing: 0.1em;
     resize: none;
     overflow: hidden;
   }
