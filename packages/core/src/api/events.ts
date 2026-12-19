@@ -50,6 +50,8 @@ export type GameEventMap = {
    * this level has them. `faster`: speech sped up. `lifeBack`: a lost life was returned.
    */
   "level-up": { level: Level; spike: boolean; hot: boolean; faster: boolean; lifeBack: boolean };
+  /** Hunt's page has no typos left; `page` counts the pages cleared so far. */
+  "page-clear": { page: number };
   /** A run or hunt ended. */
   "run-end": Record<string, never>;
 };

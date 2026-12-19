@@ -1,12 +1,14 @@
 /**
  * The subtitle line. While playing it shows the line as one span per character (`data-i`),
- * so themes can find each letter. When play stops it becomes a plain-text editable field,
+ * with each word's characters inside a `data-word` span, so themes can find each letter and
+ * move each word. When play stops it becomes a plain-text editable field,
  * so any keyboard or input method can change it.
  *
  * It is plain TypeScript, not Svelte, because it needs exact control of the text and the
  * cursor. Anything else inside the element, such as a theme's drawings, is left alone.
  */
 import { chars, type Range } from "@typo-hero/core";
+import { runsOf } from "./words";
 
 /** The UTF-16 offset of character `index` (a code point) in a text. */
 const offsetOf = (text: string, index: number) => chars(text).slice(0, index).join("").length;
@@ -53,12 +55,22 @@ export class SubtitleLine {
     this.clearText();
     const doc = this.element.ownerDocument;
     const letters = doc.createDocumentFragment();
-    chars(text).forEach((ch, i) => {
-      const span = doc.createElement("span");
-      span.dataset.i = String(i);
-      span.textContent = ch;
-      letters.append(span);
-    });
+    const all = chars(text);
+    for (const run of runsOf(text)) {
+      let parent: ParentNode = letters;
+      if (run.word) {
+        const word = doc.createElement("span");
+        word.dataset.word = "";
+        letters.append(word);
+        parent = word;
+      }
+      for (let i = run.from; i < run.to; i++) {
+        const span = doc.createElement("span");
+        span.dataset.i = String(i);
+        span.textContent = all[i]!;
+        parent.append(span);
+      }
+    }
     this.element.prepend(letters);
     this.element.toggleAttribute("data-empty", !text);
   }
@@ -121,7 +133,11 @@ export class SubtitleLine {
   /** Remove the letters or text, keeping anything else (such as a theme's drawings). */
   private clearText() {
     for (const node of [...this.element.childNodes])
-      if (node.nodeType === Node.TEXT_NODE || (node as HTMLElement).dataset?.i !== undefined)
+      if (
+        node.nodeType === Node.TEXT_NODE ||
+        (node as HTMLElement).dataset?.i !== undefined ||
+        (node as HTMLElement).dataset?.word !== undefined
+      )
         node.remove();
   }
 

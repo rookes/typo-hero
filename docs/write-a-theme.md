@@ -22,22 +22,25 @@ Keep text readable: at least 4.5:1 for text against what is behind it, and 3:1 f
 
 ## Decorating the parts
 
-The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the stage, the media area, the subtitle line (one `data-i` span per character), the controls and the progress dots. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`. The page also carries `data-level` while a level is chosen.
+The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the stage, the media area, the subtitle line, the controls and the progress dots. In a subtitle, each character is a `data-i` span, and each word's characters sit in a `data-word` span, so a word can hop as one. A word marked `data-mark="found"` had a typo the player caught and now reads as it should; `data-mark="missed"` marks one they missed. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`.
 
-A theme's style sheet may add backdrops, glows and plates to these parts. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, and a dark plate behind subtitles.
+The page carries `data-level` while a level is chosen, and a line from another level carries its own. The page carries `data-sound="off"` when the player has turned sound off.
+
+A theme's style sheet may add backdrops, glows and plates to these parts, set the subtitle type, and style marked words. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, a dark stage lit by the level's fruit, bold subtitles on a dark plate, a juice splotch under each found word and a slate wavy line under each missed one.
 
 ## Feedback
 
-`attach(events, stage)` starts drawing feedback on the play stage and returns a function that stops it. Listen to the game events in `events.ts` (`catch`, `miss`, `wrong-spot` and the rest), and draw on the stage's parts.
+`attach(events, stage)` starts drawing feedback and playing sounds on the play stage, and returns a function that stops it. Listen to the game events in `events.ts` (`catch`, `miss`, `wrong-spot` and the rest), and draw on the stage's parts.
 
 - Feedback must never block input: anything drawn over the stage must ignore the pointer.
-- Movement should end within 400 ms. A stain or color change may fade for up to a second.
+- Movement should end within 400 ms. A splash or color change may fade for up to a second; marks stay with their words.
+- Play no sound when the page has `data-sound="off"`, and keep sounds short and quiet.
 - With reduced motion, move nothing; color changes are fine.
 - The stop function must cancel running effects and remove everything added.
 - Make good and bad plainly different, and aim at the text: the events say which characters the typo or the wrong spot covers (`hitZone` turns a typo into characters), and each character is a `data-i` span.
-- In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `level-up` says when a run gets harder, and `spike` marks the first level with several typos a line.
+- In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `level-up` says when a run gets harder, and `spike` marks the first level with several typos a line. `page-clear` says Hunt's page is done.
 
-Plain uses the browser's own animations (`element.animate`) and draws with SVG. Good moments are juicy, in the level's fruit color: a catch drops a bead of juice on the typo and splats it behind the line, with drips; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the level stays that hard.
+Plain uses the browser's own animations (`element.animate`), draws with SVG and makes its sounds with Web Audio. Good moments are juicy, in the level's fruit color: a catch splats juice on the typo's words with a pop, the words hop and the stage glows; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the level stays that hard.
 
 ## Testing
 

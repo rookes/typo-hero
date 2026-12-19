@@ -2,9 +2,11 @@ import { mount } from "svelte";
 import "./app.css";
 import App from "./App.svelte";
 import { startOffline } from "./lib/offline.svelte";
+import { applySound } from "./lib/sound.svelte";
 import { applyTheme } from "./lib/theme";
 
 applyTheme();
+applySound();
 startOffline();
 
 const target = document.getElementById("app");

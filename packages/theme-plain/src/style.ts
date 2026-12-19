@@ -1,8 +1,79 @@
 /**
  * How the Plain theme decorates the parts the screens mark with `data-part`.
- * Layout belongs to the screens; this adds only backdrops, glows and the subtitle plate.
+ * Layout belongs to the screens; this adds backdrops, glows, the subtitle plate and type,
+ * and the marks on found and missed words.
  */
+
+/** A small seeded random source, so the splotch shapes are the same on every visit. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A juice splotch as an SVG image, for masking the color under a found word: a wide blob
+ * with a ragged edge and a couple of drops beside it. Its box is 100 by 50.
+ */
+export function splotchSvg(seed: number): string {
+  const rng = seeded(seed);
+  const range = (lo: number, hi: number) => lo + rng() * (hi - lo);
+  const points: [number, number][] = [];
+  const count = 22;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * 2 * Math.PI;
+    const k = 1 + range(-0.07, 0.07) + (i % 5 === 0 ? range(0, 0.12) : 0);
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    points.push([
+      50 + Math.sign(cos) * Math.abs(cos) ** 0.6 * 40 * k,
+      25 + Math.sign(sin) * Math.abs(sin) ** 0.6 * 17 * k,
+    ]);
+  }
+  const at = (i: number) => points[(i + count) % count]!;
+  const f = (p: [number, number]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+  let d = `M${f(at(0))}`;
+  for (let i = 0; i < count; i++) {
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    d += `C${f([p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6])} ${f([p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6])} ${f(p2)}`;
+  }
+  const drops = [
+    [range(4, 9), range(7, 13), range(2.6, 3.8)],
+    [range(89, 95), range(37, 44), range(3, 4.4)],
+    [range(68, 80), range(2.5, 5), range(1.8, 2.6)],
+  ]
+    .map(
+      ([x, y, r]) => `<circle cx="${x!.toFixed(1)}" cy="${y!.toFixed(1)}" r="${r!.toFixed(1)}"/>`,
+    )
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="none"><path d="${d}Z"/>${drops}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const splotches = [1, 2, 3].map(splotchSvg);
+
 export const decorations = /* css */ `
+/* The juice of the level in play: the page's level, or a line's own. */
+@property --th-plain-juice {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffbf3c;
+}
+:root {
+  --th-plain-juice: var(--th-accent);
+  --th-plain-on-juice: var(--th-on-accent);
+}
+${[1, 2, 3, 4, 5]
+  .map(
+    (n) =>
+      `[data-level="${n}"] { --th-plain-juice: var(--th-level-${n}); --th-plain-on-juice: var(--th-on-level-${n}); }`,
+  )
+  .join("\n")}
+
 [data-part="screen"] {
   background-color: var(--th-bg);
   background-image: radial-gradient(
@@ -38,29 +109,77 @@ export const decorations = /* css */ `
 }
 
 /*
- * Subtitles sit on a dark plate, so they read the same over any picture. The line holds its
- * own drawing layer, so juice can splat behind its words but above its plate; its letters
- * can hop and shiver without changing how the line wraps.
+ * Subtitles are bold and a little widely spaced, on a dark plate, so they read the same
+ * over any picture. The line holds its own drawing layer, so juice can splat behind its
+ * words but above its plate. Each word is one box, so it hops and shakes as a whole.
  */
 :where([data-part="subtitle"]) {
   position: relative;
   isolation: isolate;
 }
-[data-part="subtitle"] [data-i] {
-  position: relative;
-}
 [data-part="subtitle"] {
   font-family: var(--th-font-subtitle);
+  font-weight: 700;
+  word-spacing: 0.1em;
   color: #ffffff;
   background: rgb(12 10 18 / 0.88);
   border-radius: calc(var(--th-radius) * 0.6);
 }
+[data-part="subtitle"] [data-i] {
+  position: relative;
+}
+[data-part="subtitle"] [data-word] {
+  position: relative;
+  display: inline-block;
+  word-spacing: normal;
+}
 
-/* The picture area is dark in both schemes, like a screen. */
+/* A found word sits on a splotch of juice for as long as its line shows. */
+[data-part="subtitle"] [data-word][data-mark="found"] {
+  color: var(--th-plain-on-juice);
+}
+[data-part="subtitle"] [data-word][data-mark="found"]::before {
+  content: "";
+  position: absolute;
+  inset: -0.3em -0.55em;
+  z-index: -1;
+  background: var(--th-plain-juice);
+  mask: ${splotches[0]} center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+[data-part="subtitle"] [data-word][data-mark="found"]:nth-of-type(3n + 1)::before {
+  mask-image: ${splotches[1]};
+}
+[data-part="subtitle"] [data-word][data-mark="found"]:nth-of-type(3n + 2)::before {
+  mask-image: ${splotches[2]};
+}
+/* A missed word is left dry, in slate, with a wavy line under it. */
+[data-part="subtitle"] [data-word][data-mark="missed"] {
+  color: #9fb2d8;
+  text-decoration: underline wavy #9fb2d8 2px;
+  text-underline-offset: 0.25em;
+}
+
+/*
+ * The picture area is a dark stage in both schemes, lit from above by the level's fruit.
+ * The glow flares on a catch and shakes at a difficulty spike; the words never move.
+ */
 [data-part="media"] {
   border-radius: var(--th-radius);
-  background: light-dark(#2a2338, #0c0a12);
+  background: #0c0a12;
   color: #ffffff;
+  box-shadow: var(--th-shadow);
+}
+[data-part="media"]::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    color-mix(in oklab, var(--th-plain-juice) 34%, transparent),
+    transparent 60%
+  );
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

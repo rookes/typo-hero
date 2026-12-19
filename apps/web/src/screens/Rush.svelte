@@ -18,6 +18,8 @@
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import LineText from "../lib/ui/LineText.svelte";
+  import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   interface Props {
     prepared: Extract<Prepared, { mode: "rush" }>;
@@ -155,9 +157,6 @@
       else play.toggle();
     }
   }
-
-  const markOf = (slot: NonNullable<RushState["slots"][number]>, i: number) =>
-    slot.marks.find((mk) => i >= mk.from && i < mk.to)?.kind ?? null;
 </script>
 
 <svelte:window {onkeydown} />
@@ -184,10 +183,14 @@
       {#each { length: view.levelLines } as _, i (i)}
         <i class:on={i < view.levelDone}></i>
       {/each}
+      <span class="pips-label">
+        {view.level < view.top ? m.rush_next_level() : m.rush_last_level()}
+      </span>
     </span>
     <span class="grow"></span>
+    <SoundToggle />
     <Button
-      variant="quiet"
+      variant="secondary"
       icon={view.paused ? PlayIcon : Pause}
       label={view.paused ? m.rush_resume() : m.rush_pause()}
       disabled={view.loading}
@@ -218,12 +221,11 @@
                   class:done={slot.done}
                   data-part="subtitle"
                   data-line={slot.number}
+                  data-level={slot.level === view.level ? undefined : slot.level}
                   {lang}
                   onpointerdown={(e) => tapLine(e, slot.number)}
                 >
-                  {#each slot.chars as ch, i (i)}<span data-i={i} class={markOf(slot, i)}>
-                      {ch}
-                    </span>{/each}
+                  <LineText text={slot.text} marks={slot.marks} />
                 </p>
               {/key}
             {/if}
@@ -275,7 +277,9 @@
     </div>
   </div>
 
-  <p class="hint">{m.rush_hint()} <span class="keys">{m.rush_hint_keys()}</span></p>
+  <p class="hint">
+    {m.rush_hint()} <span class="keys"><kbd>Space</kbd> {m.rush_hint_pauses()}</span>
+  </p>
   <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
 </main>
 
@@ -283,96 +287,121 @@
   .rush {
     display: grid;
     align-content: start;
-    gap: 0.6rem;
+    gap: 0.75rem;
     min-height: 100dvh;
-    padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 1rem;
+    padding: 1rem clamp(0.5rem, 3vw, 2rem) 1rem;
   }
   .rush > * {
     width: 100%;
-    max-width: 56rem;
+    max-width: 54rem;
     margin-inline: auto;
   }
 
   .hud {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.6rem;
     flex-wrap: wrap;
   }
   .lives {
     display: inline-flex;
-    gap: 0.2rem;
+    gap: 0.25rem;
   }
   .life {
     display: inline-flex;
     transition:
-      transform var(--th-motion) var(--th-ease),
-      filter var(--th-motion);
+      transform 300ms var(--th-ease),
+      filter 300ms,
+      opacity 300ms;
   }
   .life.gone {
-    filter: grayscale(1) opacity(0.35);
-    transform: scale(0.8);
+    opacity: 0.35;
+    filter: grayscale(1);
+    transform: scale(0.75) rotate(-20deg);
   }
   .tier {
-    padding: 0.35rem 0.9rem;
+    padding: 0.45rem 0.9rem;
     border-radius: 999px;
     background: var(--level);
     color: var(--on-level);
-    font: 800 1.125rem var(--th-font-heading);
+    font: 800 1.0625rem / 1 var(--th-font-heading);
+    transition: background 600ms;
   }
   .speed {
-    font: 700 1rem var(--th-font-heading);
-    color: var(--th-muted);
+    padding: 0.4rem 0.6rem;
+    border: 2px solid var(--level);
+    border-radius: 999px;
+    font: 800 0.875rem / 1 var(--th-font-heading);
   }
   .pips {
     display: inline-flex;
+    align-items: center;
     gap: 0.25rem;
   }
   .pips i {
-    width: 0.6rem;
-    height: 0.6rem;
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 2px solid var(--th-line);
     border-radius: 50%;
-    background: color-mix(in oklab, var(--th-text) 20%, transparent);
+    transition:
+      background 200ms,
+      border-color 200ms;
   }
   .pips i.on {
+    border-color: var(--level);
     background: var(--level);
+  }
+  .pips-label {
+    margin-left: 0.25rem;
+    color: var(--th-muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
   }
   .grow {
     flex: 1;
   }
   .track {
     height: 6px;
-    border-radius: 3px;
-    background: color-mix(in oklab, var(--th-text) 12%, transparent);
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--th-line) 25%, transparent);
     overflow: hidden;
   }
   .track i {
     display: block;
     height: 100%;
+    border-radius: 4px;
     background: var(--level);
-    transition: width 300ms linear;
+    transition: width 300ms;
   }
 
   .stage {
     position: relative;
     border-radius: var(--th-radius);
-    transition: box-shadow 600ms;
-  }
-  /* Levels with several typos a line run hot: a glow at the edges. */
-  .stage.hot {
-    box-shadow:
-      0 0 0 3px color-mix(in oklab, var(--level) 60%, transparent),
-      0 0 36px 6px color-mix(in oklab, var(--level) 45%, transparent);
   }
   .media {
     position: relative;
     display: grid;
     width: 100%;
-    /* 16:9 where there is room; tall enough for the title and both slots on a phone. */
-    height: min(62dvh, max(19rem, 56.25vw));
+    height: min(62dvh, max(21rem, 56.25vw), 33rem);
     place-items: center;
-    overflow: hidden;
+    overflow: clip;
     user-select: none;
+  }
+  /* Levels with several typos a line run hot: a glow that breathes at the edges. */
+  .stage.hot .media {
+    animation: hot 2.6s ease-in-out infinite alternate;
+  }
+  @keyframes hot {
+    from {
+      box-shadow:
+        var(--th-shadow),
+        inset 0 0 50px 0 color-mix(in oklab, var(--level) 22%, transparent);
+    }
+    to {
+      box-shadow:
+        var(--th-shadow),
+        inset 0 0 100px 8px color-mix(in oklab, var(--level) 50%, transparent);
+    }
   }
   .host {
     position: absolute;
@@ -382,124 +411,188 @@
     visibility: hidden;
   }
   .card {
+    position: relative;
     align-self: start;
-    padding: 8% 1.5rem 0;
+    padding: 9% 1.5rem 0;
     text-align: center;
+    pointer-events: none;
   }
   .story {
     margin: 0;
-    font: 800 clamp(1.25rem, 5vw, 2.5rem) / 1.05 var(--th-font-heading);
+    color: color-mix(in oklab, var(--level) 45%, white);
+    font: 800 clamp(1.75rem, 6vw, 2.875rem) / 1.05 var(--th-font-heading);
+    opacity: 0.9;
   }
   .byline,
   .mode {
-    margin: 0.3rem 0 0;
-    opacity: 0.75;
+    margin: 0.4rem 0 0;
+    color: #b9b0ca;
+  }
+  .mode {
+    font-size: 0.875rem;
   }
 
-  /* Two fixed slots, low on the picture: lines take turns, and never move. */
+  /*
+   * Two fixed slots, low on the picture, sitting together: lines take turns, so a line never
+   * moves while it is on screen. The newest is flagged in the level's color.
+   */
   .slots {
     position: absolute;
-    inset: auto 0 5% 0;
+    inset: auto 0 1.4rem 0;
     z-index: 1;
     display: grid;
-    gap: 0.5rem;
-    justify-items: center;
-    padding-inline: 4%;
+    gap: 0.6rem;
+    padding-inline: 0.9rem;
+    font-size: clamp(1.1875rem, 3.6vw, 1.6875rem);
   }
   .slot {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    min-height: calc(2 * 1.3em + 0.4em);
-    font-size: clamp(1.125rem, 3.8vw, 1.75rem);
+    display: flex;
+    justify-content: center;
+    min-height: calc(2 * 1.35em + 0.8rem);
+  }
+  .slot:first-child {
+    align-items: flex-end;
+  }
+  .slot:last-child {
+    align-items: flex-start;
   }
   .line {
     max-width: 100%;
     margin: 0;
-    padding: 0.2em 0.6em;
-    line-height: 1.3;
+    padding: 0.25em 0.6em;
+    line-height: 1.35;
     text-align: center;
     white-space: pre-wrap;
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    animation: enter 240ms var(--th-ease);
+    transition:
+      opacity 220ms,
+      box-shadow 220ms;
+    animation: enter 140ms ease-out;
+  }
+  .line:not(.leaving) {
+    box-shadow: inset 4px 0 0 var(--level);
   }
   .line.leaving {
-    opacity: 0.72;
+    opacity: 0.55;
   }
   .line.done {
     cursor: default;
   }
-  .line span {
-    position: relative;
+  .line :global([data-word]) {
+    border-radius: 5px;
   }
-  .line .found {
-    text-decoration: underline 3px var(--level);
-    text-underline-offset: 0.18em;
-  }
-  .line .missed {
-    text-decoration: underline wavy var(--th-bad);
-    text-underline-offset: 0.18em;
+  @media (hover: hover) {
+    .line:not(.done) :global([data-word]:hover) {
+      background: rgb(255 255 255 / 0.14);
+    }
   }
   @keyframes enter {
     from {
       opacity: 0;
-      transform: translateY(6px);
     }
   }
 
+  /* The level's name lands big in its color; a difficulty spike slams in. */
   .banner {
     position: absolute;
-    top: 30%;
+    inset: 28% 0 auto;
     z-index: 2;
     display: grid;
     justify-items: center;
-    gap: 0.2rem;
-    padding: 0.8rem 1.5rem;
-    border-radius: var(--th-radius);
-    background: var(--level);
-    color: var(--on-level);
+    padding-inline: 1rem;
     text-align: center;
     pointer-events: none;
-    animation: banner 2200ms var(--th-ease) forwards;
+    animation: banner 1700ms var(--th-ease) forwards;
   }
   .banner b {
-    font: 800 clamp(1.75rem, 6vw, 2.75rem) / 1 var(--th-font-heading);
+    color: var(--level);
+    font: 800 clamp(2.125rem, 8vw, 3.875rem) / 1 var(--th-font-heading);
+    text-shadow: 0 4px 0 rgb(0 0 0 / 0.5);
+  }
+  .banner span {
+    margin-top: 0.5rem;
+    color: #f7f3ff;
+    font-weight: 700;
   }
   .banner em {
-    font: 800 0.875rem var(--th-font-heading);
+    margin-bottom: 0.6rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: var(--level);
+    color: var(--on-level);
+    font: 800 0.8125rem / 1 var(--th-font-heading);
     font-style: normal;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
   .banner.spike {
-    box-shadow: 0 0 40px 8px color-mix(in oklab, var(--level) 60%, transparent);
+    animation: slam 2400ms var(--th-ease) forwards;
+  }
+  .banner.spike b {
+    font-size: clamp(3.25rem, 13vw, 6rem);
+    text-shadow:
+      0 0 28px var(--level),
+      0 5px 0 rgb(0 0 0 / 0.55);
+  }
+  .banner.spike span {
+    font-size: 1.125rem;
   }
   @keyframes banner {
     0% {
       opacity: 0;
-      transform: scale(0.7);
+      transform: scale(0.6);
     }
-    12%,
+    15% {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+    75% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-24px);
+    }
+  }
+  @keyframes slam {
+    0% {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+    12% {
+      opacity: 1;
+      transform: scale(0.92);
+    }
+    20% {
+      transform: scale(1.04);
+    }
+    28%,
     80% {
       opacity: 1;
       transform: scale(1);
     }
     100% {
       opacity: 0;
-      transform: scale(1);
+      transform: translateY(-28px);
     }
   }
+  /* What a mistake was, in cold slate. */
   .strip {
     position: absolute;
     top: 0.75rem;
     z-index: 2;
+    max-width: calc(100% - 1.5rem);
     margin: 0;
-    padding: 0.4rem 1rem;
-    border-radius: 999px;
-    background: rgb(12 10 18 / 0.8);
-    color: white;
+    padding: 0.5rem 0.9rem;
+    border-radius: 0.75rem;
+    background: #2b3650;
+    color: #e6ecf7;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    text-align: center;
     pointer-events: none;
     animation: strip 2400ms ease-out forwards;
   }
@@ -526,11 +619,13 @@
     gap: 1.25rem;
     padding: 1rem;
     background: rgb(12 10 18 / 0.72);
+    backdrop-filter: blur(12px);
     color: white;
     text-align: center;
   }
   .overlay.quiet {
     background: transparent;
+    backdrop-filter: none;
   }
   .row {
     display: flex;
@@ -544,7 +639,7 @@
     font-size: 1.125rem;
   }
   .message.big {
-    font: 800 clamp(1.75rem, 6vw, 2.75rem) / 1 var(--th-font-heading);
+    font: 800 clamp(2rem, 6vw, 2.5rem) / 1 var(--th-font-heading);
   }
   .spinner {
     width: 44px;
@@ -563,17 +658,39 @@
   .hint {
     margin: 0.25rem auto 0;
     color: var(--th-muted);
+    font-size: 0.9375rem;
     text-align: center;
   }
-  @media (hover: none) {
-    .keys {
+  kbd {
+    padding: 0.2rem 0.35rem;
+    border: 1.5px solid currentColor;
+    border-radius: 0.375rem;
+    font: 700 0.75rem / 1 var(--th-font);
+    opacity: 0.8;
+  }
+
+  @media (max-width: 35rem) {
+    .hud {
+      flex-wrap: nowrap;
+      gap: 0.4rem;
+    }
+    .tier {
+      padding: 0.4rem 0.6rem;
+      font-size: 0.9375rem;
+    }
+    .pips i {
+      width: 0.5rem;
+      height: 0.5rem;
+    }
+    .pips-label {
       display: none;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .line,
-    .spinner {
+    .spinner,
+    .stage.hot .media {
       animation: none;
     }
     .banner,
