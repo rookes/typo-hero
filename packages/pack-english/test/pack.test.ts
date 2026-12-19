@@ -90,6 +90,12 @@ describe("the English pack", () => {
   it("measures how alike any spellings would sound, made-up words included", () => {
     const key = (a: string, b: string) => ctx.measures.distance("sound-key", a, b);
     expect(key("but", "buut")).toBe(0);
+    // A silent final "e" is no vowel sound, so homophones match.
+    expect(key("there", "their")).toBe(0);
+    expect(key("made", "maid")).toBe(0);
+    expect(key("table", "tabel")).toBe(0);
+    // Another reading counts too: "thier" can be read like "there".
+    expect(key("there", "thier")).toBe(0);
     expect(key("but", "bust")).toBeGreaterThan(0);
     // "bdt" has the same consonants, but no vowel to read it with.
     expect(key("but", "bdt")).toBeGreaterThan(key("but", "bust"));

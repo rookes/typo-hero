@@ -3,16 +3,18 @@
  * spelling, made-up words included. The CMU sound measure only knows dictionary words, so it
  * cannot say that "buut" sounds like "but".
  *
- * A spelling's key is its Double Metaphone code (from the `double-metaphone` library), which
- * keeps the consonant sounds: "but", "buut" and "bdt" are all "PT". Double Metaphone ignores
- * vowels, so the key also counts vowel sounds: "bdt" has none, so it cannot be read like "but".
+ * A spelling's key is its Double Metaphone codes (from the `double-metaphone` library), which
+ * keep the consonant sounds: "but", "buut" and "bdt" are all "PT". Each spelling has a main
+ * code and another way to read it, and two keys are as close as their closest pair of codes.
+ * Double Metaphone ignores vowels, so the key also counts vowel sounds: "bdt" has none, so it
+ * cannot be read like "but".
  */
 import { doubleMetaphone } from "double-metaphone";
 import { defineMeasure, editDistance, type Measure } from "@typo-hero/core";
 
 export interface SoundKey {
-  /** The Double Metaphone code. */
-  code: string;
+  /** The Double Metaphone codes: the main one, then another reading if there is one. */
+  codes: string[];
   /** How many vowel sounds the spelling has: runs of vowels, with "y" after a consonant. */
   vowels: number;
 }
@@ -20,7 +22,11 @@ export interface SoundKey {
 /** How far apart two keys are when only their vowel counts differ. */
 const VOWEL_GAP = 0.5;
 
-/** Runs of vowels, counting "y" as a vowel after a consonant ("by", but not "yes"). */
+/**
+ * How many vowel sounds a spelling has: runs of vowels, counting "y" after a consonant ("by",
+ * but not "yes"). A final "e" after a consonant is silent ("there", "made"), unless it is the
+ * only vowel ("the") or ends a sounded "-le" ("table").
+ */
 function vowelSounds(letters: string) {
   let count = 0;
   let inVowel = false;
@@ -30,7 +36,13 @@ function vowelSounds(letters: string) {
     if (vowel && !inVowel) count++;
     inVowel = vowel;
   }
-  return count;
+  const n = letters.length;
+  const silentE =
+    n > 2 &&
+    letters[n - 1] === "e" &&
+    !"aeiouy".includes(letters[n - 2]!) &&
+    !(letters[n - 2] === "l" && !"aeiouy".includes(letters[n - 3]!));
+  return silentE && count > 1 ? count - 1 : count;
 }
 
 export const soundKeyMeasure: Measure<SoundKey> = defineMeasure<SoundKey>({
@@ -40,11 +52,17 @@ export const soundKeyMeasure: Measure<SoundKey> = defineMeasure<SoundKey>({
   encode(text) {
     const letters = text.toLowerCase().replace(/[^a-z]/g, "");
     if (!letters) return null;
-    return { code: doubleMetaphone(letters)[0], vowels: vowelSounds(letters) };
+    const [main, other] = doubleMetaphone(letters);
+    return { codes: main === other ? [main] : [main, other], vowels: vowelSounds(letters) };
   },
   compare(a, b) {
-    const longer = Math.max(a.code.length, b.code.length, 1);
-    const sounds = editDistance([...a.code], [...b.code]) / longer;
+    let sounds = 1;
+    for (const x of a.codes) {
+      for (const y of b.codes) {
+        const longer = Math.max(x.length, y.length, 1);
+        sounds = Math.min(sounds, editDistance([...x], [...y]) / longer);
+      }
+    }
     return Math.min(1, sounds + (a.vowels === b.vowels ? 0 : VOWEL_GAP));
   },
 });
