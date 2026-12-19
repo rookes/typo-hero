@@ -3,7 +3,7 @@
  * Each word is rewritten to one chosen form of its variant group, when the standard treats
  * the group's forms as the same, and the results are compared. See DESIGN.md, Standards.
  */
-import type { Segmenter } from "./api/language";
+import type { Script, Segmenter } from "./api/language";
 import type { Standard, StandardRules, StandardView } from "./api/standard";
 import type { Lexicon, VariantGroup } from "./lexicon";
 import { matchCase } from "./rulekit";
@@ -13,22 +13,38 @@ import { chars } from "./text";
 export async function standardRules(standard: Standard | null): Promise<StandardRules> {
   if (!standard) return {};
   const extra = standard.load ? await standard.load() : {};
+  const scripts = extra.scripts ?? standard.scripts;
   return {
     prefer: [...(standard.prefer ?? []), ...(extra.prefer ?? [])],
     accept: [...(standard.accept ?? []), ...(extra.accept ?? [])],
+    distinguish: [...(standard.distinguish ?? []), ...(extra.distinguish ?? [])],
+    ...(scripts && { scripts }),
     normalize: extra.normalize ?? standard.normalize,
   };
 }
 
+/** The script a text is surely written in, among these, or null. */
+export const scriptOf = (text: string, scripts: readonly Script[]): Script | null => {
+  let best: Script | null = null;
+  let most = 0.5;
+  for (const script of scripts) {
+    const share = script.share(text);
+    if (share >= most) [best, most] = [script, share];
+  }
+  return best;
+};
+
 /**
  * The standard as rules and the judge use it. With no standard, forms that sound the same
- * count as the same, and forms that sound different do not.
+ * count as the same, and forms that sound different do not, and a line reads the same in
+ * any of the language's scripts.
  */
 export function standardView(
   id: string | null,
   rules: StandardRules,
   lexicon: Lexicon,
   segment: Segmenter,
+  scripts: readonly Script[] = [],
 ): StandardView {
   // Character variants (such as straight and curly apostrophes) count as one character.
   const fold = lexicon.fold;
@@ -36,6 +52,36 @@ export function standardView(
   const accepted = new Map<string, string>();
   for (const group of rules.accept ?? [])
     for (const form of group) accepted.set(fold(form), fold(group[0]!));
+
+  // Scripts: a text in a script the standard accepts is read in the dictionary's script.
+  const allowedScripts = rules.scripts ? new Set(rules.scripts) : null;
+  const readable = scripts.filter((s) => !allowedScripts || allowedScripts.has(s.id));
+  const refused = scripts.filter((s) => allowedScripts && !allowedScripts.has(s.id));
+  const inLexiconScript = (text: string) => scriptOf(text, readable)?.toLexicon(text) ?? text;
+
+  // Characters the standard tells apart although the language folds them into one: the
+  // others in a character-variant group whose member it prefers (説 rejects 說), and single
+  // characters it distinguishes (啦, 喇). Folding would lose them, so the characters a text
+  // holds of these are kept beside its folded form, in order.
+  const preferred = new Set((rules.prefer ?? []).filter((f) => chars(f).length === 1));
+  const rejectedChars = new Set<string>();
+  for (const form of preferred)
+    for (const ch of chars(lexicon.characterVariantsOf(form)))
+      if (!preferred.has(ch)) rejectedChars.add(ch);
+  const keptChars = new Set(rejectedChars);
+  const distinct = new Set<string>();
+  for (const group of rules.distinguish ?? [])
+    for (const form of group) {
+      if (chars(form).length === 1) keptChars.add(form);
+      else distinct.add(fold(form));
+    }
+  const hasRejected = (text: string) => chars(text).some((ch) => rejectedChars.has(ch));
+  const signature = (text: string) =>
+    keptChars.size
+      ? chars(text)
+          .filter((ch) => keptChars.has(ch))
+          .join("")
+      : "";
 
   /** The forms of a group this standard allows: its preferred ones, if it names any. */
   const allowed = (group: VariantGroup) => {
@@ -45,6 +91,7 @@ export function standardView(
 
   /** The form a word is compared as, before matching its case. */
   const oneForm = (form: string): string => {
+    if (distinct.has(form)) return form;
     const accept = accepted.get(form);
     if (accept) return accept;
     for (const group of lexicon.variantsOf(form)) {
@@ -62,9 +109,10 @@ export function standardView(
   };
 
   const canonical = (text: string): string => {
-    const t = fold(rules.normalize ? rules.normalize(text) : text)
-      .replace(/\s+/g, " ")
-      .trim();
+    const read = inLexiconScript(text);
+    const raw = (rules.normalize ? rules.normalize(read) : read).replace(/\s+/g, " ").trim();
+    const kept = signature(raw);
+    const t = fold(raw);
     const c = chars(t);
     let out = "";
     let at = 0;
@@ -72,20 +120,28 @@ export function standardView(
       out += c.slice(at, piece.start).join("") + wordForm(piece.text);
       at = piece.end;
     }
-    return out + c.slice(at).join("");
+    out += c.slice(at).join("");
+    return kept ? `${out}\u0000${kept}` : out;
   };
 
   return {
     id,
+    scripts: rules.scripts ?? null,
     canonical,
     same: (a, b) => a === b || canonical(a) === canonical(b),
     rejects(raw) {
+      if (hasRejected(raw) || scriptOf(raw, refused)) return true;
       const form = fold(raw);
       for (const f of [form, form.toLowerCase()])
         for (const group of lexicon.variantsOf(f)) if (!allowed(group).includes(f)) return true;
       return false;
     },
     corrects(rawWas, rawNow) {
+      // A character the standard rejects, put right (說 to 説), or a word from a script it
+      // refuses, written in the dictionary's script.
+      if (hasRejected(rawWas) && !hasRejected(rawNow) && fold(rawWas) === fold(rawNow)) return true;
+      const foreign = scriptOf(rawWas, refused);
+      if (foreign && foreign.toLexicon(rawWas) === rawNow) return true;
       const [was, now] = [fold(rawWas), fold(rawNow)];
       for (const [w, n] of [
         [was, now],

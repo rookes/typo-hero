@@ -3,12 +3,14 @@
  * and picks one at random, leaning toward the kinds and difficulty the player asked for.
  */
 import type { Edit, LineView, RawEdit, Rule, RuleContext } from "./api/game-pack";
-import { applyEdit, type Change, isValid, tighten } from "./edits";
+import type { Script } from "./api/language";
+import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
-import { buildCorpus, readLine, segmentWords } from "./parse";
+import { buildCorpus, readLine } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
 import { originalWord, shownWord } from "./rulekit";
 import { rateEdit, runRule } from "./rules";
+import { scriptOf } from "./standards";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
 
@@ -19,22 +21,45 @@ export function readingSpeed(cue: Cue): number {
 }
 
 /** What rules see besides the line, minus the random source, worked out once per track. */
-export type TrackContext = Omit<RuleContext, "rng">;
+export interface TrackContext extends Omit<RuleContext, "rng"> {
+  /**
+   * The script the track is written in, when it is not the dictionary's. Rules then see
+   * each line in the dictionary's script, and every typo is written back in this one.
+   */
+  script: Script | null;
+}
 
-/** Work shared by every rule, done once per track: its corpus and usual reading speed. */
+const allText = (cues: readonly Pick<Cue, "text">[]) => cues.map((c) => c.text).join("\n");
+
+/**
+ * A track's lines as they will play. When the standard does not accept the script they are
+ * written in, but does accept the dictionary's, they are rewritten in the dictionary's.
+ */
+export function fitScript<C extends Cue>(setup: PackSetup, cues: readonly C[]): readonly C[] {
+  const accepted = setup.standard.scripts;
+  if (!accepted || !accepted.includes(setup.language.script ?? "")) return cues;
+  const script = scriptOf(allText(cues), setup.scripts);
+  if (!script || accepted.includes(script.id)) return cues;
+  return cues.map((cue) => ({ ...cue, text: script.toLexicon(cue.text) }));
+}
+
+/**
+ * Work shared by every rule, done once per track: its script, corpus and usual reading
+ * speed. Pass the lines `fitScript` returns.
+ */
 export function prepareTrack(setup: PackSetup, cues: readonly Cue[]): TrackContext {
   const speeds = cues.map(readingSpeed).sort((a, b) => a - b);
-  const { pack, language, lexicon, measures, standard } = setup;
+  const { pack, language, lexicon, measures, standard, segment } = setup;
+  const script = scriptOf(allText(cues), setup.scripts);
+  const read = script ? cues.map((c) => ({ text: script.toLexicon(c.text) })) : cues;
   return {
     pack,
     language,
     lexicon,
     measures,
     standard,
-    corpus: buildCorpus(
-      cues,
-      (text) => language.segment?.(text) ?? segmentWords(text, language.code),
-    ),
+    script,
+    corpus: buildCorpus(read, segment),
     medianSpeed: speeds[Math.floor(speeds.length / 2)] || 1,
   };
 }
@@ -51,39 +76,71 @@ export function candidates(
   rng: Rng,
   options: { rules?: readonly Rule[] } = {},
 ): Edit[] {
-  const { line, edits } = suggestions(cue, ctx, rng, options);
-  return edits.filter((edit) => isTypo(edit, line, ctx));
+  const { line, edits, read } = suggestions(cue, ctx, rng, options);
+  return edits.filter((edit) => isTypo(read.get(edit)!, line, ctx));
 }
 
 /**
  * Every change the rules suggest, rated and without duplicates, before the standard is
  * asked whether each one is really a typo. That question costs the most, so planting a typo
- * asks it only of the change it picks.
+ * asks it only of the change it picks. `line` is the line as rules read it, in the
+ * dictionary's script; `read` gives each edit as it was made to that line.
  */
 function suggestions(
   cue: Cue,
   ctx: TrackContext,
   rng: Rng,
   { rules }: { rules?: readonly Rule[] },
-): { line: LineView; edits: Edit[] } {
-  const { pack } = ctx;
-  const line = readLine(cue, ctx.language, ctx.lexicon);
+): { line: LineView; edits: Edit[]; read: Map<Edit, Edit> } {
+  const { pack, script } = ctx;
+  const text = script ? script.toLexicon(cue.text) : cue.text;
+  const line = readLine(script ? { ...cue, text } : cue, ctx.language, ctx.lexicon);
+  // The line written back in its own script, for comparing each typo against.
+  const base = script ? script.fromLexicon(text) : cue.text;
   const runCtx: RuleContext = { ...ctx, rng };
   const seen = new Set<string>();
   const edits: Edit[] = [];
+  const read = new Map<Edit, Edit>();
   for (const rule of rules ?? pack.rules) {
     for (const suggested of runRule(rule, line, runCtx)) {
       const raw = { ...suggested, replacement: restyle(suggested.replacement, line) };
-      if (!isValid(cue.text, raw)) continue;
-      const edit = tighten(cue.text, raw);
-      const key = applyEdit(cue.text, edit);
+      if (!isValid(text, raw)) continue;
+      const edit = tighten(text, raw);
+      const shown = script ? inScript(cue.text, base, text, edit, script) : edit;
+      if (!shown) continue; // the typo is not there in the line's own script
+      const key = applyEdit(cue.text, shown);
       if (seen.has(key)) continue; // two routes to the same shown line
       seen.add(key);
       // Difficulty is the game pack's alone: its kind's or rule's parts, plus its `adjust`.
-      edits.push({ ...edit, ...rating(rule, edit, line, runCtx) });
+      const rated = { ...edit, ...rating(rule, edit, line, runCtx) };
+      const placed = script ? { ...rated, ...shown } : rated;
+      edits.push(placed);
+      read.set(placed, rated);
     }
   }
-  return { line, edits };
+  return { line, edits, read };
+}
+
+/**
+ * An edit made to a line in the dictionary's script, written back in the line's own: the
+ * whole edited line is converted, then compared with the converted original (`base`), so
+ * the conversion can use the words around the typo. Null when the typo disappears in the
+ * line's script (two characters that are one in Simplified), or cannot be placed.
+ */
+function inScript(
+  original: string,
+  base: string,
+  text: string,
+  edit: Change,
+  script: Script,
+): Change | null {
+  const shown = chars(script.fromLexicon(applyEdit(text, edit)));
+  const range = changedRange(base, shown.join(""));
+  const length = chars(base).length;
+  if (!range || length !== chars(original).length) return null;
+  const replacement = shown.slice(range.from, shown.length - (length - range.to)).join("");
+  const change = { start: range.from, end: range.to, replacement };
+  return applyEdit(original, change) === original ? null : change;
 }
 
 /** An edit's rating, from 1 to 5 in tenths, with the parts that add up to it. */
@@ -196,11 +253,11 @@ export function pick(
  * chance as picking among real typos only.
  */
 export function plantTypo(cue: Cue, ctx: TrackContext, options: PickOptions): Edit | null {
-  const { line, edits } = suggestions(cue, ctx, options.rng, {});
+  const { line, edits, read } = suggestions(cue, ctx, options.rng, {});
   let left = edits;
   for (;;) {
     const edit = pick(left, options);
-    if (!edit || isTypo(edit, line, ctx)) return edit;
+    if (!edit || isTypo(read.get(edit)!, line, ctx)) return edit;
     left = left.filter((e) => e !== edit);
   }
 }

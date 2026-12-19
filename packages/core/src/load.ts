@@ -3,12 +3,15 @@
  * the chosen standard. Each is loaded once and shared.
  */
 import type { GamePack } from "./api/game-pack";
-import type { Language, Segmenter } from "./api/language";
+import type { Language, Script, Segmenter } from "./api/language";
 import type { Measure, Measures } from "./api/measure";
 import type { Standard, StandardRules, StandardView } from "./api/standard";
+import type { Range } from "./edits";
 import { createLexicon, type Lexicon } from "./lexicon";
+import { wordsOf } from "./marks";
 import { consoleWarn, createMeasures, rarityMeasure, spellingMeasure, type Warn } from "./measures";
 import { segmentWords } from "./parse";
+import { chars, isLetter } from "./text";
 import { standardRules, standardView } from "./standards";
 
 /** A language with its dictionary and measures loaded. */
@@ -17,6 +20,10 @@ export interface LoadedLanguage {
   lexicon: Lexicon;
   measures: Measures;
   segment: Segmenter;
+  /** The other scripts the language may be written in (see `Script`). */
+  scripts: readonly Script[];
+  /** The words of a text, as the player taps them: see `Language.wordBreaks`. */
+  words: (text: string) => Range[];
 }
 
 /** Everything rules need from the pack's layers, ready to use. */
@@ -32,9 +39,29 @@ export interface LoadOptions {
   warn?: Warn;
 }
 
-/** The language's word splitter, or the built-in one for its code. */
-export const segmenterFor = (language: Pick<Language, "segment" | "code">): Segmenter =>
-  language.segment ?? ((text) => segmentWords(text, language.code));
+/** The language's word splitter with its dictionary, or the built-in one for its code. */
+export const segmenterFor = (
+  language: Pick<Language, "segment" | "code">,
+  lexicon: Lexicon = createLexicon(),
+): Segmenter => {
+  const own = language.segment;
+  return own ? (text) => own(text, lexicon) : (text) => segmentWords(text, language.code);
+};
+
+/**
+ * How a language finds the words a player taps: the runs between spaces, or the pieces its
+ * segmenter finds that hold a letter or digit.
+ */
+export function wordFinder(
+  language: Pick<Language, "wordBreaks">,
+  segment: Segmenter,
+): (text: string) => Range[] {
+  if (language.wordBreaks !== "segmenter") return wordsOf;
+  return (text) =>
+    segment(text)
+      .filter((p) => chars(p.text).some((ch) => isLetter(ch)))
+      .map((p) => ({ from: p.start, to: p.end }));
+}
 
 /** Every word in a dictionary. */
 function* dictionaryWords(lexicon: Lexicon): Iterable<string> {
@@ -54,15 +81,25 @@ export function loadLanguage(
   let found = languages.get(language);
   if (!found) {
     found = (async () => {
-      const lexicon = language.loadLexicon ? await language.loadLexicon() : createLexicon();
-      const segment = segmenterFor(language);
+      const [lexicon, scripts] = await Promise.all([
+        language.loadLexicon ? language.loadLexicon() : createLexicon(),
+        language.loadScripts ? language.loadScripts() : [],
+      ]);
+      const segment = segmenterFor(language, lexicon);
       const own = language.loadMeasures ? await language.loadMeasures(lexicon) : [];
       const measures = createMeasures(own, [rarityMeasure(lexicon, segment), spellingMeasure], {
         warn,
         language: language.name,
         words: () => dictionaryWords(lexicon),
       });
-      return { language, lexicon, measures, segment };
+      return {
+        language,
+        lexicon,
+        measures,
+        segment,
+        scripts,
+        words: wordFinder(language, segment),
+      };
     })();
     languages.set(language, found);
   }
@@ -85,7 +122,7 @@ export function loadStandard(
   let found = byStandard.get(standard);
   if (!found) {
     found = standardRules(standard).then((rules) =>
-      standardView(standard?.id ?? null, rules, loaded.lexicon, loaded.segment),
+      standardView(standard?.id ?? null, rules, loaded.lexicon, loaded.segment, loaded.scripts),
     );
     byStandard.set(standard, found);
   }
@@ -120,10 +157,12 @@ export function setupPack(
     measures?: readonly Measure[];
     standard?: Standard | null;
     rules?: StandardRules;
+    scripts?: readonly Script[];
     warn?: Warn;
   } = {},
 ): PackSetup {
-  const segment = segmenterFor(pack.language);
+  const segment = segmenterFor(pack.language, lexicon);
+  const scripts = options.scripts ?? [];
   const standard = options.standard ?? null;
   const measures = createMeasures(
     options.measures ?? [],
@@ -141,6 +180,8 @@ export function setupPack(
     lexicon,
     measures,
     segment,
-    standard: standardView(standard?.id ?? null, rules, lexicon, segment),
+    scripts,
+    words: wordFinder(pack.language, segment),
+    standard: standardView(standard?.id ?? null, rules, lexicon, segment, scripts),
   };
 }

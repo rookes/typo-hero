@@ -115,7 +115,7 @@
     await tick();
     if (!area) return;
     area.focus();
-    const reach = tapAt(text, index);
+    const reach = tapAt(text, index, prepared.words);
     const units = (n: number) => chars(text).slice(0, n).join("").length;
     if (reach && !reach.gap) area.setSelectionRange(units(reach.from), units(reach.to));
     else area.setSelectionRange(units(index), units(index));
@@ -283,7 +283,7 @@
             </span>
           {:else if row.result}
             <p class="line" data-part="subtitle" data-line={row.number} {lang}>
-              <LineText text={row.text} marks={row.marks} />
+              <LineText text={row.text} marks={row.marks} words={prepared.words} />
             </p>
           {:else}
             <!-- Enter opens the line from the keyboard; a click opens it at the word clicked. -->
@@ -302,7 +302,7 @@
                 }
               }}
             >
-              <LineText text={row.text} marks={row.marks} />
+              <LineText text={row.text} marks={row.marks} words={prepared.words} />
             </div>
           {/if}
         </li>

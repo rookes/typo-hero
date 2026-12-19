@@ -91,7 +91,7 @@
   }
 
   onMount(() => {
-    const line = new SubtitleLine(lineElement);
+    const line = new SubtitleLine(lineElement, prepared.words);
     const controller = createPlay({
       prepared,
       players,

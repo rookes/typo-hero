@@ -20,7 +20,10 @@ export interface PlacedTypo {
 /** True when two ranges share a character. */
 export const overlap = (a: Range, b: Range): boolean => a.from < b.to && b.from < a.to;
 
-/** The words of a text: runs of characters between spaces. */
+/** Finds the words of a text. A language's own comes from `LoadedLanguage.words`. */
+export type WordFinder = (text: string) => Range[];
+
+/** The words of a text: runs of characters between spaces. The default `WordFinder`. */
 export function wordsOf(text: string): Range[] {
   const c = chars(text);
   const words: Range[] = [];
@@ -99,11 +102,15 @@ export function compose(
 
 /**
  * True when every two typos in a line are at least one whole word apart, so each can be
- * told from the others.
+ * told from the others. `words` finds the words; by default, the runs between spaces.
  */
-export function apart(original: string, typos: readonly PlacedTypo[]): boolean {
+export function apart(
+  original: string,
+  typos: readonly PlacedTypo[],
+  wordsIn: WordFinder = wordsOf,
+): boolean {
   const { text, zones } = compose(original, typos);
-  const words = wordsOf(text);
+  const words = wordsIn(text);
   const touched = zones.map((z) => words.flatMap((w, i) => (overlap(w, z) ? [i] : [])));
   for (let i = 0; i < touched.length; i++)
     for (let j = i + 1; j < touched.length; j++)
@@ -112,11 +119,16 @@ export function apart(original: string, typos: readonly PlacedTypo[]): boolean {
 }
 
 /**
- * What a tap on a character reaches: the word it is in, or for a space between words, both
- * words beside it. Null for a text with no words.
+ * What a tap on a character reaches: the word it is in, or for a space (or a mark between
+ * words) both words beside it. Null for a text with no words. `words` finds the words; by
+ * default, the runs between spaces.
  */
-export function tapAt(text: string, index: number): (Range & { gap: boolean }) | null {
-  const words = wordsOf(text);
+export function tapAt(
+  text: string,
+  index: number,
+  wordsIn: WordFinder = wordsOf,
+): (Range & { gap: boolean }) | null {
+  const words = wordsIn(text);
   const inWord = words.find((w) => index >= w.from && index < w.to);
   if (inWord) return { ...inWord, gap: false };
   const before = words.filter((w) => w.to <= index).at(-1);

@@ -7,7 +7,7 @@
  * It is plain TypeScript, not Svelte, because it needs exact control of the text and the
  * cursor. Anything else inside the element, such as a theme's drawings, is left alone.
  */
-import { chars, type Range } from "@typo-hero/core";
+import { chars, type Range, type WordFinder, wordsOf } from "@typo-hero/core";
 import { runsOf } from "./words";
 
 /** The UTF-16 offset of character `index` (a code point) in a text. */
@@ -21,7 +21,11 @@ export class SubtitleLine {
   private text = "";
   private holdUntil = 0;
 
-  constructor(readonly element: HTMLElement) {
+  /** `words` finds each word, as the language does; by default, the runs between spaces. */
+  constructor(
+    readonly element: HTMLElement,
+    private readonly words: WordFinder = wordsOf,
+  ) {
     element.dataset.part = "subtitle";
     element.setAttribute("spellcheck", "false"); // the browser must not point out typos
     element.setAttribute("autocorrect", "off");
@@ -56,7 +60,7 @@ export class SubtitleLine {
     const doc = this.element.ownerDocument;
     const letters = doc.createDocumentFragment();
     const all = chars(text);
-    for (const run of runsOf(text)) {
+    for (const run of runsOf(text, [], this.words)) {
       let parent: ParentNode = letters;
       if (run.word) {
         const word = doc.createElement("span");

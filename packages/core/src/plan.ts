@@ -7,7 +7,7 @@
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Level } from "./api/session";
 import type { Standard } from "./api/standard";
-import { candidates, pick, plantTypo, prepareTrack, type TrackContext } from "./engine";
+import { candidates, fitScript, pick, plantTypo, prepareTrack, type TrackContext } from "./engine";
 import { loadPack } from "./load";
 import { apart } from "./marks";
 import type { Warn } from "./measures";
@@ -31,7 +31,10 @@ export interface PlannedLine {
 
 /** How typos are planted in a run of lines. */
 export interface PlantOptions {
-  /** About one typo per this many letters, so a long line is likelier to get one. Default 100. */
+  /**
+   * About one typo per this many letters, so a long line is likelier to get one. Default:
+   * the game pack's `density`, or 100.
+   */
   lettersPerTypo?: number;
   /**
    * For each level, easiest first, the chance that a line with a typo gets another, and then
@@ -62,8 +65,13 @@ export interface RunOptions {
 
 /** The chance of a second or third typo in a line, by level. */
 export const EXTRA_TYPOS = [0, 0, 0, 0.25, 0.4] as const;
-/** A line needs this many letters per typo it holds, so a short line keeps one. */
-const LETTERS_PER_EXTRA = 12;
+/** The game pack's `density`, with its defaults. */
+export const DENSITY = {
+  lettersPerTypo: 100,
+  lettersPerExtraTypo: 12,
+  fewestLetters: 6,
+  fewestToTopUp: 10,
+} as const;
 /** The highest chance of a typo in any one line. */
 const MOST_LIKELY = 0.85;
 
@@ -82,11 +90,16 @@ export async function createPlanter(
 ) {
   const seed = options.seed ?? newSeed();
   const rng = createRandom(seed);
-  const usable = tracks.filter((t) => t.cues.length > 0);
   const standard = options.standard ?? null;
   const setup = await loadPack(pack, { standard, ...(options.warn && { warn: options.warn }) });
+  // Lines in a script the standard refuses play in the dictionary's script.
+  const usable = tracks
+    .filter((t) => t.cues.length > 0)
+    .map((t) => ({ ...t, cues: fitScript(setup, t.cues) }));
   const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
-  const { lettersPerTypo = 100, extraTypos = EXTRA_TYPOS, kinds = null } = options;
+  const density = { ...DENSITY, ...pack.density };
+  const { extraTypos = EXTRA_TYPOS, kinds = null } = options;
+  const lettersPerTypo = options.lettersPerTypo ?? density.lettersPerTypo;
 
   /** A line of a track, with no typos yet. */
   const bare = (track: TrackCues, k: number, level: Level): PlannedLine => {
@@ -116,7 +129,8 @@ export async function createPlanter(
     const line = bare(track, k, level);
     const n = letters(cue.text);
     const roll = rng();
-    if (n < 6 || (!force && roll >= Math.min(MOST_LIKELY, n / lettersPerTypo))) return line;
+    if (n < density.fewestLetters || (!force && roll >= Math.min(MOST_LIKELY, n / lettersPerTypo)))
+      return line;
     const ctx = contexts.get(track)!;
     const first = plantTypo(cue, ctx, { kinds, target: level, rng });
     if (!first) return line;
@@ -130,7 +144,7 @@ export async function createPlanter(
     while (
       line.typos.length < 3 &&
       chance > 0 &&
-      n >= LETTERS_PER_EXTRA * (line.typos.length + 1) &&
+      n >= density.lettersPerExtraTypo * (line.typos.length + 1) &&
       rng() < chance
     ) {
       const clear = (e: Edit) =>
@@ -145,6 +159,7 @@ export async function createPlanter(
           apart(
             line.original,
             typos.map((e) => ({ edit: e, on: true })),
+            setup.words,
           )
         ) {
           line.typos = typos;
@@ -168,6 +183,8 @@ export async function createPlanter(
   return {
     seed,
     plantLine,
+    /** The words of a line as the player taps them, in the pack's language. */
+    words: setup.words,
 
     /**
      * A run of lines from one track that climbs from `level` to `top`, `linesPerLevel` lines
@@ -188,7 +205,9 @@ export async function createPlanter(
       for (let lv = level; lv <= top; lv++) {
         const at = lines.flatMap((l, i) => (l.level === lv && i > 0 ? [i] : []));
         let have = at.filter((i) => lines[i]!.typos.length).length;
-        const open = at.filter((i) => !lines[i]!.typos.length && letters(lines[i]!.original) >= 10);
+        const open = at.filter(
+          (i) => !lines[i]!.typos.length && letters(lines[i]!.original) >= density.fewestToTopUp,
+        );
         for (const i of shuffle(open, rng)) {
           if (have >= minTypos) break;
           const again = plantLine(track, from + i, lv as Level, { force: true });
@@ -220,7 +239,7 @@ export async function createPlanter(
         rng,
       )) {
         if (have >= want) break;
-        if (letters(lines[i]!.original) < 10) continue;
+        if (letters(lines[i]!.original) < density.fewestToTopUp) continue;
         const planted = plantLine(track, ks[i]!, level, { force: true, single: true });
         if (planted.typos.length) {
           lines[i] = planted;
