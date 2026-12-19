@@ -200,7 +200,7 @@ describe("Hunt", () => {
     expect(hunt.pages).toBe(1);
     expect(hunt.time).toBe(37);
     expect(hunt.nextPage().level).toBe(3);
-    expect(types()).toEqual(["wrong-tap", "hit"]);
+    expect(types()).toEqual(["wrong-tap", "hit", "page-clear"]);
   });
 
   it("counts typos left on the page as missed, and runs out of time", () => {

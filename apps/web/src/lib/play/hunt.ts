@@ -6,9 +6,24 @@
  *
  * Plain TypeScript, outside Svelte, because it needs exact control of timing.
  */
-import type { HuntResult, HuntVerdict, Level, PlayerPlugin } from "@typo-hero/core";
+import {
+  compose,
+  type HuntLine,
+  type HuntResult,
+  type HuntVerdict,
+  type Level,
+  type PlayerPlugin,
+} from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import type { Prepared } from "../prepare";
+import type { Marks } from "./words";
+
+/** A fixed line's marks: the words each of its typos' fixes restored. */
+const restoredMarks = (line: HuntLine): Marks =>
+  compose(
+    line.original,
+    line.typos.map((edit) => ({ edit, on: false })),
+  ).zones.map((zone) => ({ ...zone, kind: "found" as const }));
 
 /** How long a cleared page stays before the next. */
 const CLEARED_MS = 750;
@@ -18,6 +33,8 @@ export interface HuntRow {
   text: string;
   start: number;
   result: "fixed" | "found" | null;
+  /** The words a fix restored, to mark as found. */
+  marks: Marks;
 }
 
 export interface HuntState {
@@ -96,6 +113,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
         text: l.shown,
         start: l.start,
         result: l.result,
+        marks: l.result === "fixed" ? restoredMarks(l) : [],
       })),
       slots: page.lines.filter((l) => l.typos.length).map((l) => l.result ?? "hidden"),
       reading,

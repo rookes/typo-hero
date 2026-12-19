@@ -6,12 +6,12 @@
  *
  * Plain TypeScript, outside Svelte, because it needs exact control of timing.
  */
-import { chars, compose, type Level, type PlayerPlugin, type RushResult } from "@typo-hero/core";
+import { compose, type Level, type PlayerPlugin, type RushResult } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import type { Prepared } from "../prepare";
 
-/** How long a theme's feedback keeps the letters it drew on before a line is redrawn. */
-const FEEDBACK_MS = 450;
+/** How long a catch shows the typo, under the theme's splash, before the fixed text. */
+const FEEDBACK_MS = 260;
 /** After the last life goes, a moment to see why before the results. */
 const OUT_MS = 900;
 /** Playback starts this long before the first line, so it does not appear with a jump. */
@@ -20,7 +20,9 @@ const LEAD_IN = 0.6;
 /** A line in one of the two slots, ready to draw. */
 export interface Slot {
   number: number;
-  chars: string[];
+  text: string;
+  /** The line's own level, which may be below the run's after a level-up. */
+  level: Level;
   /** Ranges to mark: typos found (restored text), and typos missed when the line left. */
   marks: { from: number; to: number; kind: "found" | "missed" }[];
   /** The line on screen longest, which leaves next. */
@@ -102,7 +104,8 @@ export function createRushPlay(options: RushPlayOptions) {
     );
     return {
       number,
-      chars: chars(missed ? line.original : line.shown),
+      text: missed ? line.original : line.shown,
+      level: line.level,
       marks: missed ? missedMarks(number) : found,
       leaving: number < rush.current,
       done: line.state !== "showing",

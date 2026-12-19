@@ -15,6 +15,7 @@
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import HowToPlay from "../lib/ui/HowToPlay.svelte";
+  import SoundToggle from "../lib/ui/SoundToggle.svelte";
   import Wordmark from "../lib/ui/Wordmark.svelte";
 
   interface Props {
@@ -42,6 +43,7 @@
 </script>
 
 <main class="title-screen" data-part="screen">
+  <div class="corner"><SoundToggle /></div>
   <div class="center">
     <h1 data-part="title" aria-label={m.app_name()}><Wordmark /></h1>
     <p class="tagline">{m.title_tagline()}</p>
@@ -88,11 +90,18 @@
 
 <style>
   .title-screen {
+    position: relative;
     display: grid;
     grid-template-rows: 1fr auto;
     min-height: 100dvh;
     padding: 1.5rem 1rem 1rem;
     overflow: hidden;
+  }
+  .corner {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1;
   }
   .center {
     display: grid;

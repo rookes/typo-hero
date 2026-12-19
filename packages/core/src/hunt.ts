@@ -179,6 +179,7 @@ export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions)
       if (cleared) {
         pages++;
         time = Math.min(most, time + perPage);
+        events.emit("page-clear", { page: pages });
       }
       return verdict(line.result, cleared);
     },
