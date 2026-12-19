@@ -7,6 +7,7 @@ import type { GamePack, Rule } from "./api/game-pack";
 import type { Language } from "./api/language";
 import type { Measure } from "./api/measure";
 import type { Standard } from "./api/standard";
+import { defineFactor } from "./factors";
 import { DefinitionError, defineRule, partsProblem } from "./rules";
 import { API_VERSION } from "./version";
 
@@ -90,6 +91,14 @@ export function defineGamePack(pack: GamePack): GamePack {
       );
     const problem = partsProblem(kind.difficulty);
     if (problem) fail(`kind "${kind.id}": ${problem}`);
+  }
+  if (pack.adjust != null) {
+    const problem = Array.isArray(pack.adjust) ? partsProblem(pack.adjust) : "must be a list.";
+    if (problem) fail(`"adjust" ${problem}`);
+  }
+  if (pack.factors != null) {
+    if (!Array.isArray(pack.factors)) fail(`"factors" must be a list of factors.`);
+    for (const factor of pack.factors) defineFactor(factor);
   }
   const kinds = new Set(pack.kinds.map((k) => k.id));
   const ids = new Set<string>();

@@ -8,7 +8,7 @@
  * Each layer can be used, or replaced, on its own. Like every pack, this entry exports the
  * game pack as its default and its standards as `standards`.
  */
-export { english, SPELLING_DIFFICULTY, spellingDifficulty, type SpellingWeights } from "./game";
+export { english, englishFactors, soundsAlike, soundsTheSame } from "./game";
 export { englishLanguage } from "./language";
 export {
   americanSpelling,

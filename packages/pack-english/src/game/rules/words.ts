@@ -2,7 +2,7 @@
  * Whole words dropped or typed twice. Readers' eyes fill in small words, so these are among
  * the hardest typos to see.
  */
-import { type DifficultyPart, defineRule, R, type Rule } from "@typo-hero/core";
+import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { DOUBLED, DROPPABLE } from "../data";
 
 export const droppedWord: Rule = defineRule({
@@ -39,13 +39,18 @@ export const repeatedWord: Rule = defineRule({
 
 export const wordRules = [droppedWord, repeatedWord];
 
-/** How hard a dropped word is to spot: readers' eyes fill the gap. */
-export const droppedDifficulty: DifficultyPart = 3.5;
+/**
+ * How hard a dropped word is to spot: readers' eyes fill the gap, most of all for short words
+ * and the commonest ones, such as "a" and "the".
+ */
+export const droppedDifficulty: DifficultyPart[] = [
+  3,
+  R.use(factors.wordLength, { amountPerLetter: -0.25, usualLength: 3, maxAmount: 0.75 }),
+  R.use(factors.commonWord, { maxAmount: 0.5, topRanks: 20 }),
+];
 
-/** How hard a repeated word is to spot. */
+/** How hard a repeated word is to spot: harder still across a line break. */
 export const repeatedDifficulty: DifficultyPart[] = [
-  R.base(3),
-  // A repeat across a line break ("the" at the end of one line and the start of the next)
-  // is even harder to see.
-  R.part("across a line break", (edit, line) => (line.chars[edit.start] === "\n" ? 1 : 0)),
+  3,
+  R.use(factors.acrossLineBreak, { amount: 1 }),
 ];

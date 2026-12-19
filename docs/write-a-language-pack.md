@@ -93,8 +93,8 @@ export const english = defineGamePack({
   name: "English",
   language: englishLanguage,
   kinds: [
-    { id: "spelling", label: "Spelling slips", difficulty: spellingDifficulty() },
-    { id: "dropped", label: "Dropped words", difficulty: 3.5 },
+    { id: "spelling", label: "Spelling slips", difficulty: spellingDifficulty },
+    { id: "added", label: "Repeated words", difficulty: [3, R.use(factors.acrossLineBreak)] },
   ],
   rules: [droppedWord /* , … */],
   needs: ["sound"], // optional: measures the rules rely on
@@ -137,39 +137,62 @@ The rule says nothing about how hard its typos are to spot: its kind rates them 
 
 ### Rate the difficulty
 
-Each kind rates its own typos, from 1 (obvious) to 5 (subtle), so every typo of a kind is judged the same way, whichever rule made it. A kind's `difficulty` is one part or a list of parts that add up. A part is a number, or a function of the edit that returns a number, one reason with its amount, or several reasons. The reasons appear in the results and the preview tool.
+Each kind rates its own typos, from 1 (obvious) to 5 (subtle), so every typo of a kind is judged the same way, whichever rule made it. A kind's `difficulty` is a list of parts that add up: usually a number to start from, then **factors**. The reasons appear in the results and the preview tool.
 
-The simplest rating is a number: dropped words are always 3.5. Spelling slips use one function, from `src/game/rules/spelling.ts`, that asks three questions about the word a slip leaves (`spellingDifficulty` wraps it, keeping each rating for words that come up again):
+A factor is one reason a typo is easier or harder to spot, with settings that say how much it counts. This is the English spelling slips' list, from `src/game/rules/spelling.ts`:
 
-````ts
-function rateSlip(was: string, now: string, w: SpellingWeights, ctx: RuleContext) {
-  const parts: DifficultyAmount[] = [{ why: "base", amount: w.base }];
-  if (ctx.lexicon.has(now) || ctx.lexicon.has(now.toLowerCase())) {
-    parts.push({ why: "still a real word", amount: w.realWord });
-    const rarity = (text: string) => (ctx.measures.encode("rarity", text) as number | null) ?? 1;
-    if (rarity(now) - rarity(was) > 0.4)
-      parts.push({ why: "much rarer word", amount: w.muchRarer });
-  } else parts.push({ why: "not a word", amount: w.notAWord });
-  const looks = round(w.sight * likeness(ctx.measures.distance("sight", was, now), w.sightPivot));
-  parts.push({ why: looks >= 0 ? "looks alike" : "looks different", amount: looks });
-  const sounds = round(
-    w.sound * likeness(ctx.measures.distance("sound-key", was, now), w.soundPivot),
-  );
-  parts.push({ why: sounds >= 0 ? "sounds alike" : "sounds different", amount: sounds });
-  return parts;
-}```
+```ts
+export const spellingDifficulty: DifficultyPart[] = [
+  2.5,
+  R.use(factors.stillAWord, { ifWord: 0.6, ifNotAWord: -0.5 }),
+  R.use(factors.muchRarer, { amount: -0.5, rarityGap: 0.4 }),
+  R.use(factors.looksAlike, { maxAmount: 1.5, neutralDistance: 0.2 }),
+  R.use(soundsAlike, { maxAmount: 0.5, neutralDistance: 0.25 }),
+  R.use(factors.wordEdge, { atFirstLetter: -0.5, atLastLetter: -0.25 }),
+  R.use(factors.wordLength, { amountPerLetter: 0 }),
+];
+```
 
-- **Is it plausible?** A real word ("bust" for "but") is hard to notice, unless it is much rarer than the original; a non-word ("bdt") is easier.
-- **Does it look like the original?** The sight measure gives a distance from 0 to 1. `likeness` turns it into a number from +1 (looks the same) to -1 (looks very different), passing 0 at the pivot.
-- **Would it sound like it?** The same, using the sound key.
+`R.use(factor, settings)` puts a factor in the list; any setting you leave out keeps the factor's default. Here "bust" for "but" gains for still being a word but loses for looking different; "buut" looks and sounds alike but is no word; "bdt" loses on every count.
 
-The weights live in `SPELLING_DIFFICULTY`. Pass other weights to `spellingDifficulty` to try new ratings without editing the pack; the play lab does this. `rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes, which helps when comparing ratings.
+The core's `factors` work in any language:
 
-The rule kit has helpers for parts: `R.base(n)`, `R.part(reason, fn)`, `R.ifShownIsWord(yes, no)`, and `R.byMeasure(name, fn)` for how far the edited word moved under a measure. Sound-alikes use `R.byMeasure("sound", (d) => (d === 0 ? 0.5 : 0), "sounds the same")` to rate words that sound exactly the same as harder.
+- **stillAWord** and **muchRarer:** does the typo leave a word, and a much rarer one?
+- **looksAlike** and **soundsAlike:** how close the typo stays under the sight or sound measure.
+- **wordLength** and **wordEdge:** how long the word is, and whether the typo changes its first or last letter.
+- **commonWord:** how often the word appears in the subtitles being played.
+- **acrossLineBreak**, **longLine** and **fastLine:** where the typo sits and how fast its line goes by.
 
-A rule may carry its own `difficulty`, which replaces its kind's, for typos that need rating differently. `adjust` on the game pack adds parts to every typo. The English pack makes typos in long lines a little harder, and uses `R.fastLine()` to add up to one point for lines that flash by faster than usual.
+**Write your own factor** with `defineFactor`. It **reads** one number from the typo, then **rates** that number with its settings. Reading must not depend on the settings, so tools can re-rate typos quickly; set `byWord` when reading depends only on the word before and after, so each result is kept. English adds this one, from `src/game/factors.ts`:
 
-Difficulty belongs to the game pack alone. The language and standards never rate typos; they supply facts and measures, such as rarity, that the game pack's parts may use.
+```ts
+export const soundsTheSame = defineFactor({
+  id: "soundsTheSame",
+  about:
+    "Whether the typo sounds exactly like the word, by the dictionary's pronunciations, such as 'there' for 'their'.",
+  byWord: true,
+  settings: {
+    amount: {
+      value: 0.5,
+      min: -2,
+      max: 2,
+      step: 0.05,
+      about: "Added when the two words sound exactly the same.",
+    },
+  },
+  read: (_edit, _line, ctx, { was, now }) =>
+    was && now ? (ctx.measures.distance("sound", was, now) === 0 ? 1 : 0) : null,
+  rate: (same, s) => (same && s.amount ? { why: "sounds the same", amount: s.amount } : null),
+});
+```
+
+Write ids and setting names like variables, and give each a one-sentence `about`: tools show them as they are. List your own factors in the pack's `factors`, so tools can offer them; one with a core factor's id takes its place. English replaces `soundsAlike` with one that reads its sound key, which knows made-up words.
+
+A part can also be a plain number or a function of the edit, for a one-off rule. A rule may carry its own `difficulty`, which replaces its kind's. `adjust` on the game pack adds parts to every typo: English uses `longLine` and `fastLine`.
+
+`rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes. Every rated typo also carries `factorValues`, what each factor read, so a tool can re-rate it with other settings at once; the play lab does this.
+
+Difficulty belongs to the game pack alone. The language and standards never rate typos; they supply the facts and measures that factors read.
 
 Ratings matter: the engine picks typos near the player's level, and a catch rated a level above it counts as a rare find. Aim for the full range from 1 to 5.
 
@@ -182,6 +205,9 @@ Three checks keep a pack honest.
 
    ```sh
    npm run typos -- my-subtitles.srt --pack english --level 3 --explain
-````
+   ```
+
+```
 
 3. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each level. With two or more packs, the setup screen asks which language a player's own subtitle file is in.
+```

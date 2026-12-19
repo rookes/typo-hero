@@ -4,6 +4,7 @@
  */
 import { type DifficultyPart, defineRule, R, type Rule } from "@typo-hero/core";
 import { CONFUSED } from "../data";
+import { soundsTheSame } from "../factors";
 
 /**
  * Words that sound the same come from the language's sound measure, so this pack needs no
@@ -37,7 +38,4 @@ export const confusedWords: Rule = defineRule({
 export const soundAlikeRules = [sameSound, confusedWords];
 
 /** How hard a sound-alike is to spot: harder still when it sounds exactly the same. */
-export const soundAlikeDifficulty: DifficultyPart[] = [
-  R.base(3),
-  R.byMeasure("sound", (distance) => (distance === 0 ? 0.5 : 0), "sounds the same"),
-];
+export const soundAlikeDifficulty: DifficultyPart[] = [3, R.use(soundsTheSame, { amount: 0.5 })];

@@ -5,7 +5,7 @@
 import type { Edit, LineView, RawEdit, Rule, RuleContext } from "./api/game-pack";
 import { applyEdit, type Change, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
-import { buildCorpus, readLine } from "./parse";
+import { buildCorpus, readLine, segmentWords } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
 import { originalWord, shownWord } from "./rulekit";
 import { rateEdit, runRule } from "./rules";
@@ -31,7 +31,10 @@ export function prepareTrack(setup: PackSetup, cues: readonly Cue[]): TrackConte
     lexicon,
     measures,
     standard,
-    corpus: buildCorpus(cues),
+    corpus: buildCorpus(
+      cues,
+      (text) => language.segment?.(text) ?? segmentWords(text, language.code),
+    ),
     medianSpeed: speeds[Math.floor(speeds.length / 2)] || 1,
   };
 }
@@ -85,9 +88,13 @@ function suggestions(
 
 /** An edit's rating, from 1 to 5 in tenths, with the parts that add up to it. */
 function rating(rule: Rule | null, edit: RawEdit, line: LineView, ctx: RuleContext) {
-  const parts = rateEdit(rule, ctx.pack, edit, line, ctx);
+  const { parts, factorValues } = rateEdit(rule, ctx.pack, edit, line, ctx);
   const total = parts.reduce((sum, p) => sum + p.amount, 0);
-  return { difficulty: Math.round(clamp(total, 1, 5) * 10) / 10, difficultyParts: parts };
+  return {
+    difficulty: Math.round(clamp(total, 1, 5) * 10) / 10,
+    difficultyParts: parts,
+    factorValues,
+  };
 }
 
 /**
@@ -99,7 +106,7 @@ export function rateChange(
   cue: Cue,
   change: Change & { kind: string; rule?: string },
   ctx: TrackContext,
-): Pick<Edit, "difficulty" | "difficultyParts"> {
+): Pick<Edit, "difficulty" | "difficultyParts" | "factorValues"> {
   const line = readLine(cue, ctx.language, ctx.lexicon);
   const rule = (change.rule && ctx.pack.rules.find((r) => r.id === change.rule)) || null;
   const edit: RawEdit = {

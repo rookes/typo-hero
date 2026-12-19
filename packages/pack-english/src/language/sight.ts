@@ -2,8 +2,9 @@
  * The English sight measure: how alike two spellings look. It is an edit distance where the
  * changes a reader's eye passes over cost less: a letter that looks like the one it replaces
  * ("e" for "c"), a letter of the same height ("n" for "m"), a doubled letter ("buut"), and two
- * letters swapped ("teh"). Like the spelling measure, it is a share of the longer text, so the
- * same change counts for more in a short word.
+ * letters swapped ("teh"). The cost is a share of the longer text, so the same change counts
+ * for more in a short word, but never of more than four letters: one wrong letter stands out
+ * as much in "beautiful" as in "four".
  *
  * The letter shapes are facts about the Latin alphabet, kept here as data.
  */
@@ -32,6 +33,8 @@ export const SIGHT_COSTS = {
   doubled: 0.4,
   /** Two neighbouring letters swapped. */
   swap: 0.5,
+  /** The most letters a change is shared across: longer words count as this long. */
+  span: 4,
 };
 
 const pairs = new Set(LOOKALIKE.flatMap(([a, b]) => [a! + b!, b! + a!]));
@@ -81,6 +84,9 @@ export const sightMeasure: Measure<string[]> = defineMeasure<string[]>({
   encode: (text) => [...text],
   compare: (a, b) =>
     a.length || b.length
-      ? Math.min(1, editDistance(a, b, costs) / Math.max(a.length, b.length))
+      ? Math.min(
+          1,
+          editDistance(a, b, costs) / Math.min(SIGHT_COSTS.span, Math.max(a.length, b.length)),
+        )
       : 0,
 });

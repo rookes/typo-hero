@@ -20,6 +20,7 @@ const typo = (start: number, end: number, replacement: string, difficulty = 2): 
   features: {},
   difficulty,
   difficultyParts: [{ why: "base", amount: difficulty }],
+  factorValues: {},
 });
 
 const line = (

@@ -72,7 +72,7 @@ For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
 2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is not a typo (colour to color).
-3. **Rates** each edit by adding up its difficulty parts: its kind's, or its rule's own if the rule has any, plus the pack's shared `adjust`. Difficulty belongs to the game pack alone: the language and standards only supply facts and measures, such as rarity, that its parts may use.
+3. **Rates** each edit by adding up its difficulty parts (see Difficulty).
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. An edit the standard counts as the same line is set aside, and the pick is made again.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
@@ -87,10 +87,8 @@ A rule describes one mistake in plain terms, so anyone can add one. Each rule is
 - **when:** optional extra conditions, such as "never split a dictionary word".
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
 - **weight:** how often it is chosen.
-- **difficulty** (optional): parts that add up to a rating, replacing its kind's.
+- **difficulty** (optional): a rating of its own, replacing its kind's (see Difficulty).
 - **examples** and **never:** lines it must and must not change, checked by the tests.
-
-**Difficulty** usually belongs to the rule's **kind**, so every typo of a kind is rated the same way. A part is a number, or a function of the edit returning a number, one reason with an amount, or several: "base 2", "+1 if the result is still a word".
 
 A helper kit covers common cases; any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**: the dictionary of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
@@ -99,6 +97,24 @@ The default parser is the browser's word segmenter (`Intl.Segmenter`); a languag
 **Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one, and a typo keeps its line's style.
 
 The lexicon's syllable sound search is hand-written: no library compares syllables with pack-defined costs. **Later:** it becomes a sound measure.
+
+## Difficulty
+
+Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**. Each kind has its own list, so every typo of a kind is rated the same way; a rule may have its own instead, and the pack's `adjust` list is added to every typo. Difficulty belongs to the game pack alone: the language and standards supply the facts and measures its parts read.
+
+A part is a number (where the rating starts), a function, or a **factor**. A factor is one named reason a typo is easier or harder to spot, such as `looksAlike` or `wordLength`, with **settings** that say how much it counts. It works in two steps: it **reads** a number from the typo (a distance, a length), then **rates** that number with its settings. Reading never depends on the settings, so each typo carries what its factors read, and tools can re-rate thousands of typos instantly.
+
+The core ships factors that work in any language:
+
+- **stillAWord**, **muchRarer**: is the result a word, and a much rarer one?
+- **looksAlike**, **soundsAlike**: how close the result is under the sight or sound measure.
+- **wordLength**, **wordEdge**: how long the word is, and whether the typo touches its first or last letter.
+- **commonWord**: how often the word appears in the subtitles being played.
+- **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits and how fast its line goes by.
+
+A pack may define its own with `defineFactor`, and list them in `factors` so tools can offer them. Ids are written like variables, and every factor and setting has a one-sentence description that tools show as is.
+
+**Later:** the play lab's ratings tool, where a modder builds each kind's list from factors and watches the spread of ratings change, becomes part of the app.
 
 ## Language packs
 
@@ -118,7 +134,7 @@ One package may ship all three. Dependencies run one way: game pack, standards, 
 - **Added:** a short word typed twice.
 - **Capitals:** a word's own capital dropped (i, monday).
 
-Each kind rates its own typos. Spelling slips weigh how plausible the result is (a real word, unless much rarer), how alike it looks (sight) and how alike it sounds (sound key), from a table of weights that tools can change: "bust" for "but" is hard, "bdt" easy. Sound-alikes are harder when they sound the same.
+Each kind rates its own typos from factors. Spelling slips weigh whether the result is a word, how alike it looks and sounds, and whether it touches the word's first or last letter: "bust" for "but" is hard, "bdt" easy. Dropped words are harder when short and common, sound-alikes when they sound the same.
 
 Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for how common a word is, with capitals kept ("english" is not a word). Its sound measure comes from the CMU Pronouncing Dictionary; variant groups from SCOWL's newer database (see Standards). `npm run build:data` builds the data, which loads with the first session. It ships American and British standards.
 
@@ -133,9 +149,9 @@ Every measure is optional for a language. The core always supplies two:
 - **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters, and `damerau-levenshtein` gives up past four differences.
 - **Rarity:** how rare a text is, from 0 (the commonest word) to 1 (unknown), by its rank in the dictionary's frequencies. A longer text averages its words. Comparing two texts gives the gap in rarity.
 
-A language may replace either one, and add its own: sound, sight, typing, or anything else. `editDistance` takes optional costs, so a measure can make some changes cheaper than others.
+A language may replace either one, and add its own: sound, sight, typing, or anything else. `editDistance` takes optional costs for each change.
 
-English adds a **sight** measure, an edit distance where lookalike letters, letters of the same shape, doubled letters and swaps cost less, and a **sound key**, from Double Metaphone (the `double-metaphone` library) plus a count of vowel sounds, since Double Metaphone ignores vowels. The sound key works for made-up words, which the dictionary-based sound measure cannot read.
+English adds a **sight** measure, an edit distance where lookalike letters, letters of the same shape, doubled letters and swaps cost less, counted against at most four letters, so long words get no extra likeness, and a **sound key**, from Double Metaphone (the `double-metaphone` library) plus a count of vowel sounds, since Double Metaphone ignores vowels. The sound key works for made-up words, which the dictionary-based sound measure cannot read.
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When the language has none, spelling stands in and a warning is logged once.
 

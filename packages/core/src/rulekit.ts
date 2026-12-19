@@ -17,6 +17,7 @@
 import type {
   DifficultyAmount,
   DifficultyPart,
+  FactorUse,
   LineView,
   RawEdit,
   RuleContext,
@@ -26,6 +27,8 @@ import type {
 import { applyEdit } from "./edits";
 import type { Lexicon } from "./lexicon";
 import { chars, isHan, isLetter } from "./text";
+
+export { use } from "./factors";
 
 // ---- Specs ----------------------------------------------------------------------------------
 
@@ -469,7 +472,7 @@ export function randomFromCorpus({ tries = 5 }: { tries?: number } = {}): Change
 
 // ---- Difficulty: parts that add up to a rating from 1 (obvious) to 5 (subtle) --------------
 
-type Part = Exclude<DifficultyPart, number>;
+type Part = Exclude<DifficultyPart, number | FactorUse>;
 
 /** Give a difficulty part a reason, shown when a rating is explained. */
 export const part = (

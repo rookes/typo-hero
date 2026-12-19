@@ -1,0 +1,323 @@
+/**
+ * Difficulty factors: named reasons a typo is easier or harder to spot, each with settings
+ * that say how much it counts. A factor reads one number from a typo, such as a distance or
+ * a length, then rates that number with its settings. Reading never depends on the
+ * settings, so tools can re-rate many typos at once while the settings change.
+ *
+ * The factors here work in any language. A pack can make its own with `defineFactor`.
+ */
+import type { DifficultyAmount, Factor, FactorSetting, FactorUse, LineView } from "./api/game-pack";
+import { DefinitionError } from "./errors";
+import { chars, clamp, isLetter } from "./text";
+
+/** Factor and setting ids are written like variables: "looksAlike", "maxAmount". */
+const VARIABLE = /^[a-z][A-Za-z0-9]*$/;
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** One reason with its amount, or null when the amount is zero. */
+const reason = (why: string, amount: number): DifficultyAmount | null =>
+  amount ? { why, amount: round(amount) } : null;
+
+/** Check a factor and return it unchanged. Problems are reported in plain words. */
+export function defineFactor(factor: Factor): Factor {
+  const name = typeof factor?.id === "string" && factor.id ? `Factor "${factor.id}"` : "A factor";
+  const fail = (message: string): never => {
+    throw new DefinitionError(`${name}: ${message}`);
+  };
+  if (!factor || typeof factor !== "object") fail("must be an object.");
+  if (typeof factor.id !== "string" || !VARIABLE.test(factor.id))
+    fail(`needs an "id" written like a variable, such as "looksAlike".`);
+  if (typeof factor.about !== "string" || !factor.about)
+    fail(`needs an "about" sentence that says what it rewards or punishes.`);
+  if (typeof factor.read !== "function") fail(`"read" must be a function.`);
+  if (typeof factor.rate !== "function") fail(`"rate" must be a function.`);
+  for (const [key, s] of Object.entries(factor.settings ?? {})) {
+    if (!VARIABLE.test(key))
+      fail(`setting "${key}" needs a name written like a variable, such as "maxAmount".`);
+    if (typeof s?.about !== "string" || !s.about)
+      fail(`setting "${key}" needs an "about" sentence.`);
+    const nums = [s.value, s.min, s.max, s.step];
+    if (!nums.every((n) => typeof n === "number" && Number.isFinite(n)) || !(s.step > 0))
+      fail(`setting "${key}" needs a number "value", "min", "max" and a "step" above 0.`);
+    if (s.min > s.max || s.value < s.min || s.value > s.max)
+      fail(`setting "${key}" must have min ≤ value ≤ max.`);
+  }
+  return factor;
+}
+
+/**
+ * Use a factor in a `difficulty` list, with any settings changed from its defaults:
+ * `R.use(factors.looksAlike, { maxAmount: 1.5 })`.
+ */
+export function use(factor: Factor, settings: Record<string, number> = {}): FactorUse {
+  const all: Record<string, number> = {};
+  for (const [key, s] of Object.entries(factor.settings)) all[key] = s.value;
+  for (const [key, value] of Object.entries(settings)) {
+    if (!(key in all))
+      throw new DefinitionError(
+        `Factor "${factor.id}" has no setting "${key}". Its settings are: ${Object.keys(all).join(", ") || "none"}.`,
+      );
+    if (typeof value !== "number" || !Number.isFinite(value))
+      throw new DefinitionError(`Factor "${factor.id}": setting "${key}" must be a number.`);
+    all[key] = value;
+  }
+  return { factor, settings: all };
+}
+
+/** A setting, written briefly. */
+const setting = (value: number, min: number, max: number, step: number, about: string) =>
+  ({ value, min, max, step, about }) satisfies FactorSetting;
+
+const isWord = (word: string, line: LineView) =>
+  line.lexicon.has(word) || line.lexicon.has(word.toLowerCase());
+
+/**
+ * A factor from how close the typo's word stays to the original under a measure: up to
+ * `maxAmount` for no change at all, nothing at `neutralDistance`, and `maxAmount` off at
+ * twice that or more. Name the measure by id or role, such as "sight".
+ */
+export function likeness(options: {
+  id: string;
+  measure: string;
+  about: string;
+  alike: string;
+  different: string;
+  maxAmount?: number;
+  neutralDistance?: number;
+}): Factor {
+  return defineFactor({
+    id: options.id,
+    about: options.about,
+    byWord: true,
+    settings: {
+      maxAmount: setting(
+        options.maxAmount ?? 1,
+        0,
+        3,
+        0.05,
+        `Added when the typo is the same as the word under the ${options.measure} measure, and taken off when it is twice neutralDistance or more away.`,
+      ),
+      neutralDistance: setting(
+        options.neutralDistance ?? 0.2,
+        0.02,
+        0.8,
+        0.01,
+        `The ${options.measure} distance (0 the same, 1 nothing alike) that adds nothing either way.`,
+      ),
+    },
+    read: (_edit, _line, ctx, { was, now }) =>
+      was == null || now == null || !now ? null : ctx.measures.distance(options.measure, was, now),
+    rate: (distance, s) => {
+      const near = clamp((s.neutralDistance! - distance) / s.neutralDistance!, -1, 1);
+      const amount = s.maxAmount! * near;
+      return reason(amount >= 0 ? options.alike : options.different, amount);
+    },
+  });
+}
+
+/** Is the typo's result still a word? Eyes and spell checkers both miss real words. */
+const stillAWord = defineFactor({
+  id: "stillAWord",
+  about:
+    "Whether the typo leaves a real word, such as 'bust' for 'but', or no word, such as 'bdt'.",
+  byWord: true,
+  settings: {
+    ifWord: setting(0.5, -2, 3, 0.05, "Added when the typo leaves a real word."),
+    ifNotAWord: setting(-0.5, -2, 2, 0.05, "Added when the typo leaves no word."),
+  },
+  read: (_edit, line, _ctx, { now }) =>
+    now == null || !now || /\s/.test(now) ? null : isWord(now, line) ? 1 : 0,
+  rate: (value, s) =>
+    value ? reason("still a real word", s.ifWord!) : reason("not a word", s.ifNotAWord!),
+});
+
+/** A real word that is much rarer than the original stands out. */
+const muchRarer = defineFactor({
+  id: "muchRarer",
+  about:
+    "Whether a typo that leaves a real word leaves a much rarer one, such as 'wold' for 'world'.",
+  byWord: true,
+  settings: {
+    amount: setting(-0.5, -2, 2, 0.05, "Added when the word left is much rarer than the original."),
+    rarityGap: setting(
+      0.4,
+      0.05,
+      1,
+      0.05,
+      "How much rarer it must be, on the rarity measure from 0 (commonest) to 1 (unknown).",
+    ),
+  },
+  read: (_edit, line, ctx, { was, now }) => {
+    if (was == null || now == null || !now || !isWord(now, line)) return null;
+    const rarity = (text: string) => (ctx.measures.encode("rarity", text) as number | null) ?? 1;
+    return round(rarity(now) - rarity(was));
+  },
+  rate: (gap, s) => (gap > s.rarityGap! ? reason("much rarer word", s.amount!) : null),
+});
+
+/** How alike the typo looks, by the language's sight measure. */
+const looksAlike = likeness({
+  id: "looksAlike",
+  measure: "sight",
+  about: "How alike the typo looks to the word, by the language's sight measure.",
+  alike: "looks alike",
+  different: "looks different",
+});
+
+/** How alike the typo sounds, by the language's sound measure. */
+const soundsAlike = likeness({
+  id: "soundsAlike",
+  measure: "sound",
+  about: "How alike the typo sounds to the word, by the language's sound measure.",
+  alike: "sounds alike",
+  different: "sounds different",
+});
+
+/** Letters and digits in a word. */
+const letters = (word: string) => chars(word).filter((ch) => isLetter(ch)).length;
+
+/** Long or short words: a typo in a short, common word may slip by, or the other way round. */
+const wordLength = defineFactor({
+  id: "wordLength",
+  about: "How long the word is, in letters: longer or shorter than usualLength.",
+  byWord: true,
+  settings: {
+    amountPerLetter: setting(
+      0,
+      -0.5,
+      0.5,
+      0.05,
+      "Added for each letter the word is longer than usualLength, and taken off for each letter shorter.",
+    ),
+    usualLength: setting(5, 1, 12, 1, "The length, in letters, that adds nothing."),
+    maxAmount: setting(1, 0, 3, 0.05, "The most this factor can add or take off."),
+  },
+  read: (_edit, _line, _ctx, { was }) => (was ? letters(was) : null),
+  rate: (length, s) => {
+    const amount = clamp(
+      s.amountPerLetter! * (length - s.usualLength!),
+      -s.maxAmount!,
+      s.maxAmount!,
+    );
+    return reason(length > s.usualLength! ? "longer word" : "shorter word", amount);
+  },
+});
+
+/** Readers look hardest at a word's first and last letters. */
+const wordEdge = defineFactor({
+  id: "wordEdge",
+  about: "Whether the typo changes the word's first or last letter, which readers notice most.",
+  byWord: true,
+  settings: {
+    atFirstLetter: setting(-0.5, -2, 2, 0.05, "Added when the typo changes the first letter."),
+    atLastLetter: setting(-0.25, -2, 2, 0.05, "Added when the typo changes the last letter."),
+  },
+  // 1 for the first letter, 2 for the last, 3 for both, 0 for neither.
+  read: (_edit, _line, _ctx, { was, now }) => {
+    if (!was || !now || was === now) return null;
+    const a = chars(was);
+    const b = chars(now);
+    let start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) start++;
+    let end = 0;
+    const room = Math.min(a.length, b.length) - start;
+    while (end < room && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+    return (start === 0 ? 1 : 0) + (end === 0 ? 2 : 0);
+  },
+  rate: (value, s) =>
+    [
+      value & 1 ? reason("first letter", s.atFirstLetter!) : null,
+      value & 2 ? reason("last letter", s.atLastLetter!) : null,
+    ].filter((r): r is DifficultyAmount => r != null),
+});
+
+/** Readers skim the commonest words, so a typo in one is easy to miss. */
+const commonWord = defineFactor({
+  id: "commonWord",
+  about: "How common the word is in the subtitles being played: readers skim the commonest.",
+  settings: {
+    maxAmount: setting(
+      0.5,
+      -2,
+      2,
+      0.05,
+      "Added for the commonest word, and less for each rank down.",
+    ),
+    topRanks: setting(
+      20,
+      1,
+      200,
+      1,
+      "How many of the commonest words count: the word at this rank and below adds nothing.",
+    ),
+  },
+  read: (_edit, _line, ctx, { was }) => (was?.trim() ? ctx.corpus.wordRank(was.trim()) : null),
+  rate: (rank, s) =>
+    reason("common word", s.maxAmount! * Math.max(0, 1 - (rank - 1) / s.topRanks!)),
+});
+
+/** A typo that sits at a line break, such as a word repeated at the end of one line and the start of the next. */
+const acrossLineBreak = defineFactor({
+  id: "acrossLineBreak",
+  about: "Whether the typo sits at a line break, such as a word repeated across two lines.",
+  settings: {
+    amount: setting(1, -2, 3, 0.05, "Added when the typo sits at a line break."),
+  },
+  read: (edit, line) => (line.chars[edit.start] === "\n" ? 1 : 0),
+  rate: (value, s) => (value ? reason("across a line break", s.amount!) : null),
+});
+
+/** A typo is harder to find in a long line. */
+const longLine = defineFactor({
+  id: "longLine",
+  about: "Whether the line is long, so there is more to read before the typo goes by.",
+  settings: {
+    amount: setting(0.5, -2, 2, 0.05, "Added when the line has at least fromLetters letters."),
+    fromLetters: setting(45, 10, 120, 1, "The fewest letters and digits a long line has."),
+  },
+  read: (_edit, line) => line.spoken,
+  rate: (spoken, s) => (spoken >= s.fromLetters! ? reason("long line", s.amount!) : null),
+});
+
+/** A line that flashes by faster than usual for its track. */
+const fastLine = defineFactor({
+  id: "fastLine",
+  about: "How much faster the line goes by than the usual line of its subtitles.",
+  settings: {
+    maxAmount: setting(
+      1,
+      0,
+      3,
+      0.05,
+      "Added for a line read at fullAtSpeed times the usual speed or faster.",
+    ),
+    fullAtSpeed: setting(
+      1.5,
+      1.1,
+      3,
+      0.05,
+      "How many times the usual speed earns all of maxAmount; at the usual speed it adds nothing.",
+    ),
+  },
+  read: (_edit, line, ctx) => {
+    const speed = line.spoken / Math.max(0.5, line.cue.end - line.cue.start);
+    return round(speed / ctx.medianSpeed);
+  },
+  rate: (ratio, s) =>
+    reason("fast line", s.maxAmount! * clamp((ratio - 1) / (s.fullAtSpeed! - 1), 0, 1)),
+});
+
+/** The core's factors, which work in any language. */
+export const factors = {
+  stillAWord,
+  muchRarer,
+  looksAlike,
+  soundsAlike,
+  wordLength,
+  wordEdge,
+  commonWord,
+  acrossLineBreak,
+  longLine,
+  fastLine,
+};

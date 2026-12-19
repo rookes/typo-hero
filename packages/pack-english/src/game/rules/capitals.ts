@@ -3,7 +3,7 @@
  * "i think" or "on monday". The dictionary says which words those are, so the pack needs no
  * list of them.
  */
-import { type DifficultyPart, defineRule, R, type Rule } from "@typo-hero/core";
+import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 
 export const droppedCapital: Rule = defineRule({
   id: "dropped-capital",
@@ -25,7 +25,7 @@ export const capitalRules = [droppedCapital];
 
 /** How hard a dropped capital is to spot. */
 export const capitalDifficulty: DifficultyPart[] = [
-  R.base(2.5),
+  2.5,
   // "john" is still a word, so it is harder to notice than "monday".
-  R.ifShownIsWord(0.5),
+  R.use(factors.stillAWord, { ifWord: 0.5, ifNotAWord: 0 }),
 ];

@@ -17,8 +17,8 @@ export interface Kind {
   label: string;
   /**
    * Parts that add up to a rating from 1 (obvious) to 5 (subtle) for every typo of this
-   * kind, so the whole kind is rated one way. A rule's own `difficulty` replaces it. Default
-   * 2.5.
+   * kind, so the whole kind is rated one way: usually a starting number and some factors. A
+   * rule's own `difficulty` replaces it. Default 2.5.
    */
   difficulty?: DifficultyPart | DifficultyPart[];
 }
@@ -39,6 +39,11 @@ export interface Corpus {
   letters: string[];
   /** How often each letter is used. */
   charCount: ReadonlyMap<string, number>;
+  /**
+   * A word's rank among the words of these subtitles by how often each appears, 1 for the
+   * commonest, ignoring case; null when the word does not appear.
+   */
+  wordRank(word: string): number | null;
 }
 
 /** A subtitle line as rules see it: its characters, its tokens and some shared helpers. */
@@ -117,12 +122,66 @@ export interface DifficultyAmount {
   amount: number;
 }
 
+/** The word a typo touches, before and after it, or null when it touches no word. */
+export interface WordChange {
+  was: string | null;
+  now: string | null;
+}
+
+/** A number that tunes a factor, such as how much a real word adds, with its default and range. */
+export interface FactorSetting {
+  /** The default. */
+  value: number;
+  /** What the setting does, in one sentence. */
+  about: string;
+  /** The range and step that tools offer. */
+  min: number;
+  max: number;
+  step: number;
+}
+
 /**
- * A difficulty part as written in a kind or rule: a number, or a function of the edit that
- * returns a number, one reason with its amount, several reasons, or null for nothing.
+ * One reason a typo may be easier or harder to spot, such as "looks alike", with settings
+ * that say how much it counts. Make one with `defineFactor` and use it in a `difficulty` list
+ * with `R.use(factor, { setting: value })`.
+ */
+export interface Factor {
+  /** A short name written like a variable, such as "looksAlike". */
+  id: string;
+  /** One sentence on what it rewards or punishes. */
+  about: string;
+  settings: Readonly<Record<string, FactorSetting>>;
+  /**
+   * The number it reads from a typo, such as a distance, or null when it does not apply.
+   * It must not depend on the settings, so tools can re-rate typos without reading again.
+   */
+  read(edit: RawEdit, line: LineView, ctx: RuleContext, word: WordChange): number | null;
+  /**
+   * True when `read` depends only on the word before and after the typo and the language, so
+   * each result can be kept and reused for the same pair of words.
+   */
+  byWord?: boolean;
+  /** The reasons and amounts for a number read, with these settings; null for nothing. */
+  rate(
+    value: number,
+    settings: Readonly<Record<string, number>>,
+  ): DifficultyAmount | readonly DifficultyAmount[] | null;
+}
+
+/** A factor in a `difficulty` list, with its settings. Made by `R.use`. */
+export interface FactorUse {
+  factor: Factor;
+  settings: Readonly<Record<string, number>>;
+}
+
+/**
+ * A difficulty part as written in a kind or rule: a number, a factor with its settings, or a
+ * function of the edit that returns a number, one reason with its amount, several reasons,
+ * or null for nothing.
  */
 export type DifficultyPart =
   | number
+  | FactorUse
   | (((
       edit: RawEdit,
       line: LineView,
@@ -135,6 +194,8 @@ export type DifficultyPart =
 export interface Edit extends RawEdit {
   difficulty: number;
   difficultyParts: DifficultyAmount[];
+  /** What each factor read from the typo, by factor id, so tools can re-rate it quickly. */
+  factorValues: Record<string, number>;
 }
 
 /**
@@ -184,6 +245,11 @@ export interface GamePack {
   rules: Rule[];
   /** Difficulty parts added to every typo's own, whatever its kind. */
   adjust?: DifficultyPart[];
+  /**
+   * The pack's own factors, so tools can offer them. One with the same id as a core factor
+   * takes its place.
+   */
+  factors?: Factor[];
   /**
    * Measures the rules rely on, by id or role, such as ["sound"]. A missing one is reported
    * when a session is built, and the spelling measure stands in.

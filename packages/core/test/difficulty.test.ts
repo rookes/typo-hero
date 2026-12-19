@@ -4,14 +4,18 @@ import {
   API_VERSION,
   candidates,
   createLexicon,
+  buildCorpus,
   createRandom,
+  defineFactor,
   defineGamePack,
   editDistance,
+  factors,
   prepareTrack,
   R,
   rateChange,
   setupPack,
   type DifficultyPart,
+  type Factor,
   type GamePack,
   type Rule,
 } from "../src/index";
@@ -75,7 +79,7 @@ describe("difficulty by kind", () => {
     expect(rated(pack).every((e) => e.difficulty === 2.5)).toBe(true);
   });
 
-  it("rejects a kind whose difficulty is not made of numbers and functions", () => {
+  it("rejects a kind whose difficulty is not made of numbers, factors and functions", () => {
     expect(() => packWith([drop], ["hard"] as unknown as DifficultyPart[])).toThrow(
       /kind "omit": each "difficulty" part/,
     );
@@ -87,6 +91,101 @@ describe("difficulty by kind", () => {
     const change = { start: 1, end: 2, replacement: "xyz", kind: "omit" };
     expect(rateChange(cue("abcd"), change, ctx).difficulty).toBe(4);
     expect(rateChange(cue("abcd"), { ...change, replacement: "x" }, ctx).difficulty).toBe(2);
+  });
+});
+
+describe("difficulty factors", () => {
+  /** A factor that reads where the edit starts, and counts how often it reads. */
+  const counting = () => {
+    const seen = { reads: 0 };
+    const factor: Factor = defineFactor({
+      id: "place",
+      about: "Where the typo starts.",
+      settings: {
+        perPlace: { value: 1, min: -2, max: 2, step: 0.1, about: "Added for each place in." },
+      },
+      read: (edit) => (seen.reads++, edit.start),
+      rate: (start, s) => ({ why: "place", amount: start * s.perPlace! }),
+    });
+    return { factor, seen };
+  };
+
+  it("rates a kind from a factor with its settings, and keeps what the factor read", () => {
+    const { factor } = counting();
+    const edits = rated(packWith([drop], [1, R.use(factor, { perPlace: 0.5 })]));
+    const third = edits.find((e) => e.start === 2)!;
+    expect(third.difficultyParts).toEqual([
+      { why: "base", amount: 1 },
+      { why: "place", amount: 1 },
+    ]);
+    expect(third.difficulty).toBe(2);
+    expect(third.factorValues).toEqual({ place: 2 });
+  });
+
+  it("fills in default settings and rejects unknown ones", () => {
+    const { factor } = counting();
+    expect(R.use(factor).settings).toEqual({ perPlace: 1 });
+    expect(() => R.use(factor, { perPlaec: 1 })).toThrow(/no setting "perPlaec".*perPlace/);
+  });
+
+  it("checks how a factor is written", () => {
+    const { factor } = counting();
+    expect(() => defineFactor({ ...factor, id: "Place here" })).toThrow(/written like a variable/);
+    const wide = { value: 5, min: 0, max: 2, step: 1, about: "Too big." };
+    expect(() => defineFactor({ ...factor, settings: { wide } })).toThrow(/min ≤ value ≤ max/);
+  });
+
+  it("rejects a kind that uses the same factor twice", () => {
+    const { factor } = counting();
+    expect(() => packWith([drop], [R.use(factor), R.use(factor)])).toThrow(/"place" twice/);
+  });
+
+  it("reads a word-only factor once for each pair of words", () => {
+    const seen = { reads: 0 };
+    const byWord = defineFactor({
+      id: "byWordProbe",
+      about: "Reads the word.",
+      byWord: true,
+      settings: {},
+      read: (_edit, _line, _ctx, { was }) => (seen.reads++, was ? 1 : 0),
+      rate: () => null,
+    });
+    const pack = packWith([drop], [2, R.use(byWord)]);
+    const ctx = prepareTrack(setupPack(pack, createLexicon()), []);
+    const change = { start: 1, end: 2, replacement: "", kind: "omit" };
+    rateChange(cue("abcd"), change, ctx);
+    rateChange(cue("abcd"), change, ctx);
+    expect(seen.reads).toBe(1);
+  });
+
+  it("reads word length, word edges and lines", () => {
+    const pack = packWith(
+      [drop],
+      [
+        2.5,
+        R.use(factors.wordLength, { amountPerLetter: -0.5, usualLength: 3 }),
+        R.use(factors.wordEdge, { atFirstLetter: -1, atLastLetter: -0.5 }),
+      ],
+    );
+    const ctx = prepareTrack(setupPack(pack, createLexicon()), []);
+    const rate = (start: number) =>
+      rateChange(cue("abcd"), { start, end: start + 1, replacement: "", kind: "omit" }, ctx);
+    expect(rate(0).factorValues).toEqual({ wordLength: 4, wordEdge: 1 });
+    expect(rate(0).difficultyParts).toEqual([
+      { why: "base", amount: 2.5 },
+      { why: "longer word", amount: -0.5 },
+      { why: "first letter", amount: -1 },
+    ]);
+    expect(rate(1).factorValues.wordEdge).toBe(0);
+    expect(rate(3).factorValues.wordEdge).toBe(2);
+  });
+
+  it("ranks the words of the subtitles being played", () => {
+    const corpus = buildCorpus([{ text: "The cat and the dog." }, { text: "THE END" }]);
+    expect(corpus.wordRank("the")).toBe(1);
+    expect(corpus.wordRank("The")).toBe(1);
+    expect(corpus.wordRank("cat")).toBeGreaterThan(1);
+    expect(corpus.wordRank("bird")).toBeNull();
   });
 });
 
