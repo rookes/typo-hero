@@ -70,11 +70,11 @@ A session is a run of clips picked at random from a track. Each clip is whole li
 
 ## Modes
 
-There are four ways to play, each a state machine in the core with its own screen, sharing the engine, the theme's events and the results screen.
+Four modes, each a state machine in the core with its own screen, share the engine, the theme's events and the results screen.
 
 - **Clips:** the stop-and-edit game described under Editing.
 - **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back and speeding up slow speech (see Pace). Each level plants at least two typos.
-- **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops on its own; clicking a line's words edits it in place, clicking elsewhere plays from that line, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder.
+- **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops; a click over a line's text, or just above or below it, edits it in place at the nearest word; clicking its time or beside it plays from there, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder.
 - **Daily climb:** Rush from Mango to Plum on a sample story, the same for everyone that day: its seed is a hash of the date (FNV-1a, six hand-written lines), so no server is needed. The first play counts; later ones are practice.
 
 **Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas, far smaller than a particle library) that drift while the level stays that hard.

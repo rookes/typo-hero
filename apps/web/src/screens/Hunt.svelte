@@ -1,7 +1,8 @@
 <!--
   The Hunt screen: the clock, the page's typos as fruits to fill, and a page of lines. The
   narration reads the page on its own. Clicking a line's words edits it in place, with the
-  clicked word selected; Enter saves and Esc cancels. Clicking elsewhere on a line plays the
+  clicked word selected; a click in the space just above or below the words picks the nearest
+  one. Enter saves and Esc cancels. Clicking a line's time, or beside its text, plays the
   narration from it, and Space pauses or plays the narration.
 -->
 <script lang="ts">
@@ -13,6 +14,7 @@
   import { m } from "../paraglide/messages.js";
   import { levelName } from "../lib/levels";
   import { createHuntPlay, type HuntPlay, type HuntState } from "../lib/play/hunt";
+  import { nearestLetter } from "../lib/play/nearest";
   import type { Prepared } from "../lib/prepare";
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
@@ -140,15 +142,41 @@
     area.style.height = `${area.scrollHeight}px`;
   }
 
-  /** A click on a line's words edits it; anywhere else on the row plays it. */
+  /**
+   * The letter a click on a line means: the one under the pointer, or the nearest one when the
+   * click lands in the space around the words. Null when the click missed the line.
+   */
+  function letterAt(event: MouseEvent): number | null {
+    const target = event.target as HTMLElement;
+    const letter = target.closest<HTMLElement>("[data-i]");
+    if (letter) return Number(letter.dataset.i);
+    const line = target.closest<HTMLElement>(".line");
+    if (!line) return null;
+    const boxes = [...line.querySelectorAll<HTMLElement>("[data-i]")].map((span) => {
+      const { left, right, top, bottom } = span.getBoundingClientRect();
+      return { index: Number(span.dataset.i), left, right, top, bottom };
+    });
+    return nearestLetter(boxes, event.clientX, event.clientY);
+  }
+
+  /** A click on a line, or the space around its words, edits it; beside it plays it. */
   function clickRow(event: MouseEvent, number: number) {
     if (!play) return;
-    const letter = (event.target as HTMLElement).closest<HTMLElement>("[data-i]");
+    // The open line handles its own clicks: they move the caret or the selection.
+    if (editing?.number === number) return;
     const row = view.rows[number];
-    if (letter && row && !row.result) void open(number, Number(letter.dataset.i));
+    const index = row && !row.result ? letterAt(event) : null;
+    if (index !== null) void open(number, index);
     else {
       if (editing) void save();
       void play.hear(number);
+    }
+  }
+
+  /** Keep the open line open when its own row is pressed outside the text box. */
+  function pressRow(event: MouseEvent, number: number) {
+    if (editing?.number === number && !(event.target as HTMLElement).closest("textarea")) {
+      event.preventDefault();
     }
   }
 
@@ -225,6 +253,7 @@
           class={["row", row.result]}
           class:reading={view.reading === row.number}
           onclick={(e) => clickRow(e, row.number)}
+          onmousedown={(e) => pressRow(e, row.number)}
         >
           <button
             type="button"
@@ -402,9 +431,9 @@
     margin: 0 0 0.5rem 0.25rem;
     color: var(--th-muted);
   }
+  /* The rows meet with no gap, so every click on the page lands on a line. */
   .page {
     display: grid;
-    gap: 0.35rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -418,7 +447,7 @@
     grid-template-columns: 4.25rem minmax(0, 1fr);
     align-items: center;
     gap: 0.5rem;
-    padding: 0.2rem;
+    padding: 0 0.2rem;
     border-radius: calc(var(--th-radius) * 0.6);
     cursor: pointer;
     transition: background var(--th-motion);
@@ -447,11 +476,12 @@
     outline: 3px solid var(--th-focus);
     outline-offset: 2px;
   }
-  /* The lines are printed on the page, so they drop the theme's dark plate. */
+  /* The lines are printed on the page, so they drop the theme's dark plate. Their padding
+     fills the row from top to bottom, so a click just above or below the words opens the line. */
   .line {
     justify-self: start;
     margin: 0;
-    padding: 0.15em 0.3em;
+    padding: calc(0.375rem + 0.15em) 0.3em;
     background: none;
     color: var(--th-text);
     font-size: clamp(1.0625rem, 3vw, 1.3125rem);
@@ -483,6 +513,7 @@
   .editor {
     display: grid;
     gap: 0.2rem;
+    padding-block: 0.375rem;
   }
   textarea {
     width: 100%;

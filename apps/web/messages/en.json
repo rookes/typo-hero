@@ -164,7 +164,7 @@
   "rush_spike_faster": "Two typos can share a line, and speech speeds up",
   "rush_spike_tag": "Difficulty spike",
   "rush_life_back": "{news} · a life back",
-  "hunt_hint": "Click a line's words to fix it, then press Enter. Click elsewhere on a line to hear it. Space pauses the narration. A fix earns time; a wrong edit costs time.",
+  "hunt_hint": "Click a line to fix it, then press Enter. Click its time to hear it. Space pauses the narration. A fix earns time; a wrong edit costs time.",
   "hunt_listen_pause": "Pause the narration",
   "hunt_listen_play": "Play the narration",
   "hunt_end": "End the hunt",
