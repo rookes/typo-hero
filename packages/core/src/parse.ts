@@ -141,12 +141,35 @@ export function readLine(
   };
 }
 
-/** Statistics about a set of subtitles. */
-export function buildCorpus(cues: readonly Pick<Cue, "text">[]): Corpus {
+/**
+ * Statistics about a set of subtitles. Words are split with `segment` (default: the built-in
+ * word segmenter) and counted only when a word's rank is first asked for.
+ */
+export function buildCorpus(
+  cues: readonly Pick<Cue, "text">[],
+  segment: (text: string) => readonly Piece[] = (text) => segmentWords(text),
+): Corpus {
   const charCount = new Map<string, number>();
   for (const cue of cues) {
     for (const ch of chars(cue.text))
       if (isLetter(ch)) charCount.set(ch, (charCount.get(ch) ?? 0) + 1);
   }
-  return { letters: [...charCount.keys()], charCount };
+  let ranks: Map<string, number> | null = null;
+  const rankWords = () => {
+    const count = new Map<string, number>();
+    for (const cue of cues) {
+      for (const piece of segment(cue.text)) {
+        if (!chars(piece.text).some((ch) => isLetter(ch))) continue;
+        const word = piece.text.toLowerCase();
+        count.set(word, (count.get(word) ?? 0) + 1);
+      }
+    }
+    const order = [...count.entries()].sort((a, b) => b[1] - a[1]);
+    return new Map(order.map(([word], i) => [word, i + 1]));
+  };
+  return {
+    letters: [...charCount.keys()],
+    charCount,
+    wordRank: (word) => (ranks ??= rankWords()).get(word.toLowerCase()) ?? null,
+  };
 }

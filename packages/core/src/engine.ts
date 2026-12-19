@@ -3,9 +3,9 @@
  * and picks one at random, leaning toward the kinds and difficulty the player asked for.
  */
 import type { Edit, LineView, RawEdit, Rule, RuleContext } from "./api/game-pack";
-import { applyEdit, isValid, tighten } from "./edits";
+import { applyEdit, type Change, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
-import { buildCorpus, readLine } from "./parse";
+import { buildCorpus, readLine, segmentWords } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
 import { originalWord, shownWord } from "./rulekit";
 import { rateEdit, runRule } from "./rules";
@@ -31,7 +31,10 @@ export function prepareTrack(setup: PackSetup, cues: readonly Cue[]): TrackConte
     lexicon,
     measures,
     standard,
-    corpus: buildCorpus(cues),
+    corpus: buildCorpus(
+      cues,
+      (text) => language.segment?.(text) ?? segmentWords(text, language.code),
+    ),
     medianSpeed: speeds[Math.floor(speeds.length / 2)] || 1,
   };
 }
@@ -76,17 +79,47 @@ function suggestions(
       const key = applyEdit(cue.text, edit);
       if (seen.has(key)) continue; // two routes to the same shown line
       seen.add(key);
-      // Difficulty is the game pack's alone: its rules' parts plus its shared `adjust`.
-      const parts = rateEdit(rule, pack, edit, line, runCtx);
-      const total = parts.reduce((sum, p) => sum + p.amount, 0);
-      edits.push({
-        ...edit,
-        difficulty: Math.round(clamp(total, 1, 5) * 10) / 10,
-        difficultyParts: parts,
-      });
+      // Difficulty is the game pack's alone: its kind's or rule's parts, plus its `adjust`.
+      edits.push({ ...edit, ...rating(rule, edit, line, runCtx) });
     }
   }
   return { line, edits };
+}
+
+/** An edit's rating, from 1 to 5 in tenths, with the parts that add up to it. */
+function rating(rule: Rule | null, edit: RawEdit, line: LineView, ctx: RuleContext) {
+  const { parts, factorValues } = rateEdit(rule, ctx.pack, edit, line, ctx);
+  const total = parts.reduce((sum, p) => sum + p.amount, 0);
+  return {
+    difficulty: Math.round(clamp(total, 1, 5) * 10) / 10,
+    difficultyParts: parts,
+    factorValues,
+  };
+}
+
+/**
+ * Rate any change to a line as the pack would rate a typo of that kind, whether or not a
+ * rule would make it: for tools that compare ratings, such as "bust" and "bdt" for "but".
+ * Name a rule to use its own parts, if it has any.
+ */
+export function rateChange(
+  cue: Cue,
+  change: Change & { kind: string; rule?: string },
+  ctx: TrackContext,
+): Pick<Edit, "difficulty" | "difficultyParts" | "factorValues"> {
+  const line = readLine(cue, ctx.language, ctx.lexicon);
+  const rule = (change.rule && ctx.pack.rules.find((r) => r.id === change.rule)) || null;
+  const edit: RawEdit = {
+    start: change.start,
+    end: change.end,
+    replacement: change.replacement,
+    kind: change.kind,
+    rule: change.rule ?? "",
+    note: "",
+    weight: 1,
+    features: {},
+  };
+  return rating(rule, edit, line, { ...ctx, rng: createRandom(1) });
 }
 
 /**

@@ -4,19 +4,24 @@ import {
   candidates,
   checkRule,
   createRandom,
+  factors,
   judgeEdit,
   loadPack,
   missingNeeds,
   prepareTrack,
+  R,
+  rateChange,
   type Cue,
   type Standard,
 } from "@typo-hero/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import english, { americanSpelling, britishSpelling, englishLanguage } from "../src/index";
 
+let setup: Awaited<ReturnType<typeof loadPack>>;
 let ctx: ReturnType<typeof prepareTrack>;
 beforeAll(async () => {
-  ctx = prepareTrack(await loadPack(english), []);
+  setup = await loadPack(english);
+  ctx = prepareTrack(setup, []);
 });
 
 /** Every line the pack could show for `text`, playing by a standard. */
@@ -66,6 +71,122 @@ describe("the English pack", () => {
     expect(sameAsWeek).toContain("weak");
     const nearThen = measures.similar("then", { sound: 0.34 }).map((s) => s.word);
     expect(nearThen).toEqual(expect.arrayContaining(["than", "den", "ten"]));
+  });
+
+  it("measures how alike spellings look", () => {
+    const sight = (a: string, b: string) => ctx.measures.distance("sight", a, b);
+    expect(ctx.measures.get("sight").id).toBe("english-sight");
+    // A doubled letter or a swap is cheaper than a new letter, and a lookalike than a stranger.
+    expect(sight("but", "buut")).toBeLessThan(sight("but", "bust"));
+    expect(sight("the", "teh")).toBeLessThan(sight("the", "tge"));
+    expect(sight("once", "onee")).toBeLessThan(sight("once", "onze"));
+    // The same change counts for more in a short word, but no more past four letters.
+    expect(sight("but", "bdt")).toBeGreaterThan(sight("butterfly", "bdtterfly"));
+    expect(sight("four", "fnur")).toBe(sight("beautiful", "beautmful"));
+    expect(sight("same", "same")).toBe(0);
+  });
+
+  it("measures how alike any spellings would sound, made-up words included", () => {
+    const key = (a: string, b: string) => ctx.measures.distance("sound-key", a, b);
+    expect(key("but", "buut")).toBe(0);
+    // A silent final "e" is no vowel sound, so homophones match.
+    expect(key("there", "their")).toBe(0);
+    expect(key("made", "maid")).toBe(0);
+    expect(key("table", "tabel")).toBe(0);
+    // Another reading counts too: "thier" can be read like "there".
+    expect(key("there", "thier")).toBe(0);
+    expect(key("but", "bust")).toBeGreaterThan(0);
+    // "bdt" has the same consonants, but no vowel to read it with.
+    expect(key("but", "bdt")).toBeGreaterThan(key("but", "bust"));
+  });
+
+  it("rates a spelling slip by how plausible it is and how alike it looks and sounds", () => {
+    const rate = (now: string) =>
+      rateChange(
+        cue("But I said no."),
+        { start: 0, end: 3, replacement: now, kind: "spelling" },
+        ctx,
+      );
+    const reasons = (now: string) =>
+      rate(now).difficultyParts.map((p) => [p.why, Math.sign(p.amount)]);
+    // A real word that looks different; a non-word that looks and sounds alike; neither.
+    expect(reasons("Bust")).toEqual(
+      expect.arrayContaining([
+        ["still a real word", 1],
+        ["looks different", -1],
+      ]),
+    );
+    expect(reasons("Buut")).toEqual(
+      expect.arrayContaining([
+        ["not a word", -1],
+        ["looks alike", 1],
+        ["sounds alike", 1],
+      ]),
+    );
+    expect(reasons("Bdt")).toEqual(
+      expect.arrayContaining([
+        ["not a word", -1],
+        ["looks different", -1],
+        ["sounds different", -1],
+      ]),
+    );
+    expect(rate("Buut").difficulty).toBeGreaterThan(rate("Bdt").difficulty);
+  });
+
+  it("rates spelling slips with factor settings that tools can change", async () => {
+    const pack = {
+      ...english,
+      kinds: english.kinds.map((k) =>
+        k.id === "spelling"
+          ? { ...k, difficulty: [2.5, R.use(factors.stillAWord, { ifWord: 3 })] }
+          : k,
+      ),
+    };
+    const tuned = prepareTrack(await loadPack(pack), []);
+    const change = { start: 0, end: 3, replacement: "Bust", kind: "spelling" };
+    const before = rateChange(cue("But I said no."), change, ctx);
+    const after = rateChange(cue("But I said no."), change, tuned);
+    expect(before.difficultyParts).toContainEqual({ why: "still a real word", amount: 0.6 });
+    expect(after.difficultyParts).toContainEqual({ why: "still a real word", amount: 3 });
+    // Each typo carries what its factors read, so tools can re-rate it without reading again.
+    expect(before.factorValues).toMatchObject({ stillAWord: 1, wordLength: 3 });
+    expect(before.factorValues.looksAlike).toBeGreaterThan(0);
+  });
+
+  it("gives long words no extra likeness, and notices a word's first and last letters", () => {
+    const rate = (text: string, was: string, now: string) =>
+      rateChange(cue(text), { start: 0, end: was.length, replacement: now, kind: "spelling" }, ctx);
+    expect(rate("beautiful day", "beautiful", "beautmful").difficulty).toBeLessThan(
+      rate("But I said no.", "But", "Buut").difficulty,
+    );
+    const whys = (text: string, was: string, now: string) =>
+      rate(text, was, now).difficultyParts.map((p) => p.why);
+    expect(whys("hello there", "hello", "jello")).toContain("first letter");
+    expect(whys("the end", "the", "teh")).toContain("last letter");
+    expect(whys("hello there", "hello", "helo")).not.toContain("first letter");
+  });
+
+  it("rates short, common dropped words as harder", () => {
+    const text = "I want a drink and that is all.";
+    // "a" is the commonest word in these subtitles, and the shortest.
+    const track = prepareTrack(setup, [cue(text), cue("A cat, a dog and a bird.")]);
+    const drop = (word: string) => {
+      const start = text.indexOf(` ${word} `) + 1;
+      const change = { start, end: start + word.length + 1, replacement: "", kind: "dropped" };
+      return rateChange(cue(text), change, track);
+    };
+    expect(drop("a").difficultyParts.map((p) => p.why)).toEqual(
+      expect.arrayContaining(["shorter word", "common word"]),
+    );
+    expect(drop("a").difficulty).toBeGreaterThan(drop("that").difficulty);
+  });
+
+  it("rates sound-alikes that sound exactly the same as harder", () => {
+    const rate = (text: string, start: number, end: number, now: string) =>
+      rateChange(cue(text), { start, end, replacement: now, kind: "sound-alike" }, ctx).difficulty;
+    expect(rate("Put it there.", 7, 12, "their")).toBeGreaterThan(
+      rate("Bigger than me.", 7, 11, "then"),
+    );
   });
 
   it("offers only common words that sound the same", () => {

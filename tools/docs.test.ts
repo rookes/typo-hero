@@ -17,9 +17,14 @@ describe("docs/write-a-language-pack.md", () => {
     expect(read("packages/pack-english/src/game/rules/words.ts")).toContain(quote);
   });
 
-  it("quotes the swapped-letters difficulty exactly", () => {
-    const quote = guide.find((b) => b.startsWith("difficulty: ["))!;
+  it("quotes the spelling-slip difficulty exactly", () => {
+    const quote = guide.find((b) => b.startsWith("export const spellingDifficulty"))!;
     expect(read("packages/pack-english/src/game/rules/spelling.ts")).toContain(quote);
+  });
+
+  it("quotes the English factor exactly", () => {
+    const quote = guide.find((b) => b.startsWith("export const soundsTheSame"))!;
+    expect(read("packages/pack-english/src/game/factors.ts")).toContain(quote);
   });
 
   it("quotes the English language exactly", () => {

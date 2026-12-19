@@ -26,6 +26,7 @@ export {
 export { defineGamePack, defineLanguage, defineMeasure, defineStandard, ruleById } from "./pack";
 export { defineLibrary, definePlayer, defineTheme } from "./plugins";
 export { defineRule, DefinitionError, RULE_FIELDS } from "./rules";
+export { defineFactor, factors, likeness } from "./factors";
 export * as R from "./rulekit";
 export {
   createLexicon,
@@ -58,6 +59,7 @@ export {
   rarityMeasure,
   speechOf,
   spellingMeasure,
+  type EditCosts,
   type Warn,
 } from "./measures";
 export { standardRules, standardView } from "./standards";
@@ -76,6 +78,7 @@ export {
   pick,
   plantTypo,
   prepareTrack,
+  rateChange,
   readingSpeed,
   type PickOptions,
   type TrackContext,

@@ -6,13 +6,18 @@
 import type {
   DifficultyAmount,
   DifficultyPart,
+  Factor,
+  FactorUse,
   GamePack,
+  Kind,
   LineView,
   RawEdit,
   Rule,
   RuleContext,
+  WordChange,
 } from "./api/game-pack";
-import { base } from "./rulekit";
+import { DefinitionError } from "./errors";
+import { base, originalWord, shownWord } from "./rulekit";
 
 /** The fields a rule may have. */
 export const RULE_FIELDS = [
@@ -29,10 +34,7 @@ export const RULE_FIELDS = [
   "never",
 ] as const;
 
-/** A mistake in how a rule or pack is written. The message says how to fix it. */
-export class DefinitionError extends Error {
-  override name = "DefinitionError";
-}
+export { DefinitionError };
 
 /**
  * Check a rule and return it unchanged. Problems are reported straight away, in plain words,
@@ -60,19 +62,107 @@ export function defineRule(rule: Rule): Rule {
     fail(`"when" must be a function, such as R.inWord().`);
   if (rule.weight != null && typeof rule.weight !== "number" && typeof rule.weight !== "function")
     fail(`"weight" must be a number or a function.`);
-  for (const p of difficultyParts(rule)) {
-    if (typeof p !== "number" && typeof p !== "function")
-      fail(`each "difficulty" part must be a number or a function, such as R.base(3).`);
-  }
+  const problem = partsProblem(rule.difficulty);
+  if (problem) fail(problem);
   return rule;
 }
 
-const difficultyParts = (rule: Rule): DifficultyPart[] =>
-  rule.difficulty == null
-    ? [2.5]
-    : Array.isArray(rule.difficulty)
-      ? rule.difficulty
-      : [rule.difficulty as DifficultyPart];
+/** A difficulty written as one part or a list, as a list; empty when there is none. */
+const asParts = (d: DifficultyPart | DifficultyPart[] | undefined): DifficultyPart[] =>
+  d == null ? [] : Array.isArray(d) ? d : [d];
+
+/** True when a part is a factor with its settings, made by `R.use`. */
+export const isFactorUse = (p: unknown): p is FactorUse =>
+  typeof p === "object" && p != null && "factor" in p && "settings" in p;
+
+/** What is wrong with a kind's or rule's `difficulty`, in plain words, or null. */
+export function partsProblem(d: DifficultyPart | DifficultyPart[] | undefined): string | null {
+  const parts = asParts(d);
+  if (!parts.every((p) => typeof p === "number" || typeof p === "function" || isFactorUse(p)))
+    return `each "difficulty" part must be a number, a function or a factor, such as R.use(factors.wordLength).`;
+  const ids = parts.filter(isFactorUse).map((p) => p.factor.id);
+  const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+  return twice
+    ? `uses the factor "${twice}" twice; use it once, with the settings you want.`
+    : null;
+}
+
+/**
+ * What each factor read, kept for each language's measures and each pair of words, for
+ * factors whose reading depends only on those (`byWord`).
+ */
+const kept = new WeakMap<object, Map<Factor, Map<string, number | null>>>();
+
+function readFactor(
+  factor: Factor,
+  edit: RawEdit,
+  line: LineView,
+  ctx: RuleContext,
+  word: () => WordChange,
+): number | null {
+  if (!factor.byWord) return factor.read(edit, line, ctx, word());
+  let byFactor = kept.get(ctx.measures);
+  if (!byFactor) kept.set(ctx.measures, (byFactor = new Map()));
+  let byWord = byFactor.get(factor);
+  if (!byWord) byFactor.set(factor, (byWord = new Map()));
+  const w = word();
+  const key = `${w.was}\u0000${w.now}`;
+  let value = byWord.get(key);
+  if (value === undefined) {
+    if (byWord.size > 20000) byWord.clear();
+    byWord.set(key, (value = factor.read(edit, line, ctx, w)));
+  }
+  return value;
+}
+
+/** An edit's difficulty parts, and what each factor read from it. */
+export interface Rating {
+  parts: DifficultyAmount[];
+  factorValues: Record<string, number>;
+}
+
+/**
+ * The difficulty parts for an edit: its rule's own if the rule has any, otherwise its kind's
+ * (2.5 when neither has any), then the pack's shared adjustments. Each part has an amount
+ * and a reason, so every rating can be explained. Pass no rule to rate a change by its kind
+ * alone.
+ */
+export function rateEdit(
+  rule: Rule | null,
+  pack: Pick<GamePack, "adjust" | "kinds">,
+  edit: RawEdit,
+  line: LineView,
+  ctx: RuleContext,
+): Rating {
+  const kind: Kind | undefined = pack.kinds.find((k) => k.id === edit.kind);
+  const own = asParts(rule?.difficulty);
+  const parts = own.length ? own : asParts(kind?.difficulty);
+  const out: DifficultyAmount[] = [];
+  const factorValues: Record<string, number> = {};
+  let words: WordChange | undefined;
+  const word = () => (words ??= { was: originalWord(edit, line), now: shownWord(edit, line) });
+  for (const p of [...(parts.length ? parts : [2.5]), ...(pack.adjust ?? [])]) {
+    let value: ReturnType<Exclude<DifficultyPart, number | FactorUse>>;
+    let why = "rule";
+    if (isFactorUse(p)) {
+      const read = readFactor(p.factor, edit, line, ctx, word);
+      if (read == null) continue;
+      factorValues[p.factor.id] = read;
+      value = p.factor.rate(read, p.settings);
+      why = p.factor.id;
+    } else {
+      const fn = typeof p === "number" ? base(p) : p;
+      value = fn(edit, line, ctx);
+      why = fn.why || why;
+    }
+    if (value == null) continue;
+    for (const v of typeof value === "number" ? [value] : "amount" in value ? [value] : value) {
+      const amount = typeof v === "number" ? v : v.amount;
+      if (amount) out.push({ why: (typeof v === "object" && v.why) || why, amount });
+    }
+  }
+  return { parts: out, factorValues };
+}
 
 /** Every raw edit one rule suggests for a line. */
 export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[] {
@@ -98,27 +188,4 @@ export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[]
     }
   }
   return out;
-}
-
-/**
- * The difficulty parts for an edit: the rule's own, then the pack's shared adjustments.
- * Each part has an amount and a reason, so every rating can be explained.
- */
-export function rateEdit(
-  rule: Rule,
-  pack: Pick<GamePack, "adjust">,
-  edit: RawEdit,
-  line: LineView,
-  ctx: RuleContext,
-): DifficultyAmount[] {
-  const parts: DifficultyAmount[] = [];
-  for (const p of [...difficultyParts(rule), ...(pack.adjust ?? [])]) {
-    const fn = typeof p === "number" ? base(p) : p;
-    const value = fn(edit, line, ctx);
-    if (value == null) continue;
-    const amount = typeof value === "number" ? value : value.amount;
-    const why = (typeof value === "object" && value.why) || fn.why || "rule";
-    if (amount) parts.push({ why, amount });
-  }
-  return parts;
 }

@@ -8,24 +8,58 @@ import type { Lexicon } from "./lexicon";
 import { chars, isLetter } from "./text";
 
 /**
- * Edit distance between two lists of characters, where swapping two neighbours counts as
- * one change (optimal string alignment). Hand-written: see DESIGN.md, Measures.
+ * Costs for `editDistance`, for measures where some changes matter less than others. Each
+ * is given the character and its place, with the whole text around it. Each defaults to 1.
  */
-export function editDistance(a: readonly string[], b: readonly string[]): number {
-  const m = a.length;
-  const n = b.length;
-  if (!m || !n) return m + n;
+export interface EditCosts {
+  /** Writing `to` in place of `from`, which is `a[i]`. */
+  change?(from: string, to: string, i: number, a: readonly string[]): number;
+  /** Adding `b[j]`, which the other text has and this one lacks. */
+  add?(ch: string, j: number, b: readonly string[]): number;
+  /** Leaving out `a[i]`. */
+  remove?(ch: string, i: number, a: readonly string[]): number;
+  /** Swapping the neighbours `a[i - 1]` and `a[i]`. */
+  swap?(x: string, y: string, i: number, a: readonly string[]): number;
+}
+
+/**
+ * Edit distance between two lists of characters, where swapping two neighbours counts as
+ * one change (optimal string alignment). `costs` can make some changes cheaper. Characters
+ * the two share at the start and end are skipped first, since a typo usually changes one or
+ * two; costs still see each character's real neighbours. Hand-written: see DESIGN.md,
+ * Measures.
+ */
+export function editDistance(
+  a: readonly string[],
+  b: readonly string[],
+  costs: EditCosts = {},
+): number {
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let q = 0;
+  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+  // Only the middle stretches differ: a[p, p + m) and b[p, p + n).
+  const m = a.length - p - q;
+  const n = b.length - p - q;
+  const add = (j: number) => (costs.add ? costs.add(b[p + j]!, p + j, b) : 1);
+  const remove = (i: number) => (costs.remove ? costs.remove(a[p + i]!, p + i, a) : 1);
   // Three rows of the usual table: two rows back (for swaps), the last row and this one.
   let older = new Array<number>(n + 1).fill(0);
-  let last = Array.from({ length: n + 1 }, (_, j) => j);
+  let last = new Array<number>(n + 1).fill(0);
+  for (let j = 1; j <= n; j++) last[j] = last[j - 1]! + add(j - 1);
   let row = new Array<number>(n + 1).fill(0);
   for (let i = 1; i <= m; i++) {
-    row[0] = i;
+    row[0] = last[0]! + remove(i - 1);
     for (let j = 1; j <= n; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let best = Math.min(last[j]! + 1, row[j - 1]! + 1, last[j - 1]! + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
-        best = Math.min(best, older[j - 2]! + 1);
+      const x = a[p + i - 1]!;
+      const y = b[p + j - 1]!;
+      const cost = x === y ? 0 : costs.change ? costs.change(x, y, p + i - 1, a) : 1;
+      let best = Math.min(last[j]! + remove(i - 1), row[j - 1]! + add(j - 1), last[j - 1]! + cost);
+      if (i > 1 && j > 1 && x === b[p + j - 2] && a[p + i - 2] === y)
+        best = Math.min(
+          best,
+          older[j - 2]! + (costs.swap ? costs.swap(a[p + i - 2]!, x, p + i - 1, a) : 1),
+        );
       row[j] = best;
     }
     [older, last, row] = [last, row, older];
