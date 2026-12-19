@@ -118,10 +118,10 @@ test("a wrong spot keeps the line open, and a false alarm plays on", async ({ pa
   await expect(subtitle(page)).toHaveAttribute("contenteditable", "plaintext-only");
   await expect.poll(() => lineText(page)).toBe(typo.shown);
 
-  // Now find it properly; the catch is still counted.
+  // Now find it properly; the catch is still counted (a "rare find" if rated above the level).
   await retype(page, typo.text);
   await page.keyboard.press("Enter");
-  await expect(said(page)).toHaveText("Caught it! And fixed.");
+  await expect(said(page)).toHaveText(/^(Caught it|Rare find)! And fixed\.$/);
 
   // A change to a line with no typo is a false alarm, and play goes on.
   await page.keyboard.press("Space");

@@ -58,6 +58,7 @@ export {
   rarityMeasure,
   speechOf,
   spellingMeasure,
+  type EditCosts,
   type Warn,
 } from "./measures";
 export { standardRules, standardView } from "./standards";
@@ -76,6 +77,7 @@ export {
   pick,
   plantTypo,
   prepareTrack,
+  rateChange,
   readingSpeed,
   type PickOptions,
   type TrackContext,

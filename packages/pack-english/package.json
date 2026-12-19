@@ -16,7 +16,8 @@
     "build:data": "tsx scripts/build-data.ts"
   },
   "dependencies": {
-    "@typo-hero/core": "*"
+    "@typo-hero/core": "*",
+    "double-metaphone": "^2.0.1"
   },
   "devDependencies": {
     "cmu-pronouncing-dictionary": "^3.0.0",

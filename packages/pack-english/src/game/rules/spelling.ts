@@ -2,39 +2,96 @@
  * Spelling slips: one letter wrong, doubled, dropped or swapped with its neighbour.
  *
  * Each rule is a plain object. `where` finds the places it could act, `when` adds
- * conditions, `change` says what it does there, and `difficulty` adds up how hard the
- * result is to spot, from 1 (obvious) to 5 (subtle).
+ * conditions, and `change` says what it does there. The rules carry no difficulty: every
+ * spelling slip is rated the same way, by `spellingDifficulty` below, which the kind uses.
  */
-import { defineRule, R, type Rule } from "@typo-hero/core";
+import {
+  clamp,
+  defineRule,
+  type DifficultyAmount,
+  type DifficultyPart,
+  R,
+  type Rule,
+  type RuleContext,
+} from "@typo-hero/core";
 import { NEIGHBOURS } from "../../language";
 
 /** Letters of the English alphabet, in either case. */
 const LETTER = (ch: string) => /^[a-z]$/i.test(ch);
 
-/** Slips that leave a real word ("form" for "from") are much harder to notice. */
-const stillAWord = R.ifShownIsWord(2, 0);
+/**
+ * The weights that rate a spelling slip, from 1 (obvious) to 5 (subtle). Tools such as the
+ * play lab pass changed weights to `spellingDifficulty` to try new ratings.
+ */
+export const SPELLING_DIFFICULTY = {
+  /** Where every slip starts. */
+  base: 2.5,
+  /** Added when the slip leaves a real word ("bust" for "but"): eyes and spell checkers miss these. */
+  realWord: 1.5,
+  /** Added when it leaves no word ("bdt" for "but"). */
+  notAWord: -0.5,
+  /** Added when the word left is much rarer than the original ("wold" for "world"). */
+  muchRarer: -0.5,
+  /**
+   * Up to this much for a slip that looks almost the same as the word, by the sight measure,
+   * and up to as much off for one that looks very different.
+   */
+  sight: 1,
+  /** The sight distance (0 the same, 1 nothing alike) that adds nothing either way. */
+  sightPivot: 0.2,
+  /** Like `sight`, for how alike the slip would sound, by the sound key. */
+  sound: 0.6,
+  /** The sound distance that adds nothing either way. */
+  soundPivot: 0.25,
+};
+export type SpellingWeights = typeof SPELLING_DIFFICULTY;
+
+/** From +1 (distance 0) through 0 (the pivot) to -1 (twice the pivot or more). */
+const likeness = (distance: number, pivot: number) => clamp((pivot - distance) / pivot, -1, 1);
+const round = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * Unless that word is much rarer than the one it replaced: "wold" for "world" stands out.
- * Rarity comes from the core's rarity measure, from 0 (the commonest word) to 1 (unknown).
+ * Rate a spelling slip by the word it leaves: is it plausible (a real word), does it look
+ * like the original, and would it sound like it? "bust" for "but" is a real word but looks
+ * different; "buut" looks and sounds alike but is no word; "bdt" is neither.
  */
-const muchRarer = R.part("much rarer word", (edit, line, ctx) => {
-  const was = R.originalWord(edit, line);
-  const now = R.shownWord(edit, line);
-  if (!was || !now || !(line.lexicon.has(now) || line.lexicon.has(now.toLowerCase()))) return 0;
-  const rarity = (text: string) => (ctx.measures.encode("rarity", text) as number | null) ?? 1;
-  return rarity(now) - rarity(was) > 0.4 ? -0.5 : 0;
-});
+function rateSlip(was: string, now: string, w: SpellingWeights, ctx: RuleContext) {
+  const parts: DifficultyAmount[] = [{ why: "base", amount: w.base }];
+  if (ctx.lexicon.has(now) || ctx.lexicon.has(now.toLowerCase())) {
+    parts.push({ why: "still a real word", amount: w.realWord });
+    const rarity = (text: string) => (ctx.measures.encode("rarity", text) as number | null) ?? 1;
+    if (rarity(now) - rarity(was) > 0.4)
+      parts.push({ why: "much rarer word", amount: w.muchRarer });
+  } else parts.push({ why: "not a word", amount: w.notAWord });
+  const looks = round(w.sight * likeness(ctx.measures.distance("sight", was, now), w.sightPivot));
+  parts.push({ why: looks >= 0 ? "looks alike" : "looks different", amount: looks });
+  const sounds = round(
+    w.sound * likeness(ctx.measures.distance("sound-key", was, now), w.soundPivot),
+  );
+  parts.push({ why: sounds >= 0 ? "sounds alike" : "sounds different", amount: sounds });
+  return parts;
+}
 
 /**
- * Swapping two letters in the middle of a long word is hard to spot, because readers take in
- * the first and last letters and guess the rest.
+ * The spelling kind's difficulty, with the given weights. A slip's rating depends only on
+ * the word before and after, and common words come up again and again, so each rating is
+ * kept for next time.
  */
-const insideLongWord = R.part("inside a long word", (edit, line) => {
-  const word = line.tokenAt(edit.start);
-  if (!word || word.end - word.start < 6) return 0;
-  return edit.start > word.start && edit.end < word.end ? 0.5 : 0;
-});
+export function spellingDifficulty(w: SpellingWeights = SPELLING_DIFFICULTY): DifficultyPart {
+  const kept = new Map<string, DifficultyAmount[]>();
+  return (edit, line, ctx) => {
+    const was = R.originalWord(edit, line);
+    const now = R.shownWord(edit, line);
+    if (!was || !now) return { why: "base", amount: w.base };
+    const key = `${was}\u0000${now}`;
+    let parts = kept.get(key);
+    if (!parts) {
+      if (kept.size > 20000) kept.clear();
+      kept.set(key, (parts = rateSlip(was, now, w, ctx)));
+    }
+    return parts;
+  };
+}
 
 export const keyboardSlip: Rule = defineRule({
   id: "keyboard-slip",
@@ -50,7 +107,6 @@ export const keyboardSlip: Rule = defineRule({
     })),
   // Each letter has several neighbours, so each suggestion is made less likely.
   weight: 0.3,
-  difficulty: [R.base(1.5), stillAWord, muchRarer],
   examples: { "the cat": ["tge cat", "thw cat"], Hello: ["Jello"] },
   never: ["I am", "No 42!"],
 });
@@ -69,7 +125,6 @@ export const swappedLetters: Rule = defineRule({
         .map((ch, k) => R.matchCase([t.text, t.after ?? ""][k]!, ch))
         .join(""),
     })),
-  difficulty: [R.base(2), stillAWord, muchRarer, insideLongWord],
   examples: { "from here": ["form here", "frmo here"], "The end": ["Teh end"] },
   never: ["I am an ox"],
 });
@@ -81,17 +136,6 @@ export const doubledLetter: Rule = defineRule({
   where: R.eachChar({ is: LETTER }),
   when: R.inWord({ minLength: 3 }),
   change: R.double(),
-  difficulty: [
-    R.base(1.5),
-    R.ifShownIsWord(1.5, 0),
-    muchRarer,
-    // Tripling a letter that is already double ("alll") stands out.
-    R.part("already double", (edit, line) =>
-      line.chars[edit.start] === edit.replacement || line.chars[edit.start - 1] === edit.replacement
-        ? -0.5
-        : 0,
-    ),
-  ],
   examples: { "the end": ["thee end", "the endd"] },
   never: ["I am"],
 });
@@ -103,19 +147,6 @@ export const droppedLetter: Rule = defineRule({
   where: R.eachChar({ is: LETTER }),
   when: R.inWord({ minLength: 4 }),
   change: R.drop(),
-  difficulty: [
-    R.base(2),
-    R.ifShownIsWord(1.5, 0),
-    muchRarer,
-    insideLongWord,
-    // Dropping one of a double letter ("ocured") is a classic misspelling, and easy to miss.
-    R.part("one of a pair", (edit, line) =>
-      line.chars[edit.start] === line.chars[edit.start + 1] ||
-      line.chars[edit.start] === line.chars[edit.start - 1]
-        ? 0.5
-        : 0,
-    ),
-  ],
   examples: { "Hello there": ["Helo there", "Hello thre"] },
   never: ["Go to it"],
 });

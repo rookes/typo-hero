@@ -72,7 +72,7 @@ For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
 2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is not a typo (colour to color).
-3. **Rates** each edit by adding up its difficulty parts. Difficulty belongs to the game pack alone: the language and standards only supply facts and measures, such as rarity, that its parts may use.
+3. **Rates** each edit by adding up its difficulty parts: its kind's, or its rule's own if the rule has any, plus the pack's shared `adjust`. Difficulty belongs to the game pack alone: the language and standards only supply facts and measures, such as rarity, that its parts may use.
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. An edit the standard counts as the same line is set aside, and the pick is made again.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
@@ -81,32 +81,34 @@ The **hit zone** is what counts as a correct tap: the new text, or for dropped t
 
 ## Rules
 
-A rule describes one kind of mistake in plain terms, so anyone can add one. Each rule is a small object:
+A rule describes one mistake in plain terms, so anyone can add one. Each rule is a small object:
 
 - **where:** the places it applies, such as "each short word".
 - **when:** optional extra conditions, such as "never split a dictionary word".
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
-- **weight:** how often it is chosen compared with other rules.
-- **difficulty:** parts that add up to a rating, such as "base 2" and "+1 if the result is still a word".
-- **examples** and **never:** lines it must and must not change. The tests check these for every rule in every pack.
+- **weight:** how often it is chosen.
+- **difficulty** (optional): parts that add up to a rating, replacing its kind's.
+- **examples** and **never:** lines it must and must not change, checked by the tests.
 
-A helper kit covers common cases, and any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**, the language's dictionary of words, readings, tags, frequencies and variant spellings. They compare words through **measures** (see Measures), check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
+**Difficulty** usually belongs to the rule's **kind**, so every typo of a kind is rated the same way. A part is a number, or a function of the edit returning a number, one reason with an amount, or several: "base 2", "+1 if the result is still a word".
 
-The default parser is the browser's own word segmenter (`Intl.Segmenter`). A language without spaces can supply its own. Clauses end at punctuation and line breaks, and sentences at `. ! ?` and line breaks; a language can change either, such as adding the spaces Chinese subtitles use as commas.
+A helper kit covers common cases; any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**: the dictionary of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
-**Character variants** are characters that only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one in every lookup, and a typo keeps the style its line uses.
+The default parser is the browser's word segmenter (`Intl.Segmenter`); a language can supply its own. Clauses end at punctuation and line breaks, sentences at `. ! ?` and line breaks; a language can change either, such as adding the spaces Chinese subtitles use as commas.
 
-The lexicon's syllable sound search, for languages written in characters, is hand-written, because no library compares syllables with costs that a pack defines. **Later:** it becomes a sound measure, as English's is.
+**Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one, and a typo keeps its line's style.
+
+The lexicon's syllable sound search is hand-written: no library compares syllables with pack-defined costs. **Later:** it becomes a sound measure.
 
 ## Language packs
 
-A language pack teaches the engine which mistakes are realistic in one language. It has three layers, each its own interface, so each can be replaced alone:
+A language pack teaches the engine which mistakes are realistic in one language, in three layers, each its own interface:
 
 1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
-3. **Game pack:** the choices. Kinds of typo, rules and ratings. It lists the measures it relies on (`needs`), so a missing one is reported when it loads.
+3. **Game pack:** the choices: kinds of typo, rules and ratings, and the measures it needs.
 
-One package may ship all three. Dependencies run one way: game pack, then standards, then language, then the core.
+One package may ship all three. Dependencies run one way: game pack, standards, language, core.
 
 **English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Its kinds and rules:
 
@@ -116,26 +118,28 @@ One package may ship all three. Dependencies run one way: game pack, then standa
 - **Added:** a short word typed twice.
 - **Capitals:** a word's own capital dropped (i, monday).
 
-Ratings run from about 1.5 to 5; a slip that leaves a real word ("form" for "from") is harder, unless that word is much rarer.
+Each kind rates its own typos. Spelling slips weigh how plausible the result is (a real word, unless much rarer), how alike it looks (sight) and how alike it sounds (sound key), from a table of weights that tools can change: "bust" for "but" is hard, "bdt" easy. Sound-alikes are harder when they sound the same.
 
-Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for how common a word is. It keeps capitals (I, English), so "english" is not a word. A sound measure comes from the CMU Pronouncing Dictionary. Variant groups come from SCOWL's newer database, classed by the sound measure (see Standards). `npm run build:data` builds the data, which loads when a session is first built. It ships American and British spelling standards.
+Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for how common a word is, with capitals kept ("english" is not a word). Its sound measure comes from the CMU Pronouncing Dictionary; variant groups from SCOWL's newer database (see Standards). `npm run build:data` builds the data, which loads with the first session. It ships American and British standards.
 
 **Next:** a Cantonese pack, built from the prototype's: the real test of these interfaces.
 
 ## Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It works in two steps: it turns a text into its own form (phonemes, a sound code, a number), then compares two forms. Forms are worked out once and reused.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code, a number), worked out once and reused, then compares two forms.
 
 Every measure is optional for a language. The core always supplies two:
 
-- **Spelling:** edit distance, where swapping two neighbouring characters counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and counts UTF-16 units, which miscounts rarer Chinese characters, and `damerau-levenshtein` gives up early on texts with more than four differences.
+- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters, and `damerau-levenshtein` gives up past four differences.
 - **Rarity:** how rare a text is, from 0 (the commonest word) to 1 (unknown), by its rank in the dictionary's frequencies. A longer text averages its words. Comparing two texts gives the gap in rarity.
 
-A language may replace either one, and add its own: sound, sight, typing, or anything else.
+A language may replace either one, and add its own: sound, sight, typing, or anything else. `editDistance` takes optional costs, so a measure can make some changes cheaper than others.
 
-A game pack asks for a measure by its id (`cmu-phonemes`) or by its role (`sound`). When the language has no such measure, spelling stands in and a warning is logged once, so the game still runs.
+English adds a **sight** measure, an edit distance where lookalike letters, letters of the same shape, doubled letters and swaps cost less, and a **sound key**, from Double Metaphone (the `double-metaphone` library) plus a count of vowel sounds, since Double Metaphone ignores vowels. The sound key works for made-up words, which the dictionary-based sound measure cannot read.
 
-**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within a distance under each measure named. A measure may offer `near`, which lists candidates quickly; the search takes them from the first measure that has it and checks them with the rest. The core builds two common indexes: equal forms, and forms one change away. English's sound data is already grouped by pronunciation, so a homophone search is one lookup.
+A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When the language has none, spelling stands in and a warning is logged once.
+
+**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within a distance under each measure named. A measure may offer `near`, which lists candidates quickly; the search takes them from the first measure that has it and checks them with the rest. The core builds two common indexes: equal forms, and forms one change away.
 
 ## Standards
 

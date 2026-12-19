@@ -17,8 +17,8 @@ describe("docs/write-a-language-pack.md", () => {
     expect(read("packages/pack-english/src/game/rules/words.ts")).toContain(quote);
   });
 
-  it("quotes the swapped-letters difficulty exactly", () => {
-    const quote = guide.find((b) => b.startsWith("difficulty: ["))!;
+  it("quotes the spelling-slip difficulty exactly", () => {
+    const quote = guide.find((b) => b.startsWith("function rateSlip"))!;
     expect(read("packages/pack-english/src/game/rules/spelling.ts")).toContain(quote);
   });
 

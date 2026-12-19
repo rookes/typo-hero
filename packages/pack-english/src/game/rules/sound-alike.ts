@@ -2,7 +2,7 @@
  * Sound-alikes: a word swapped for one that sounds the same or close, such as "their" for
  * "there". Spell checkers miss these, so proofreaders must catch them.
  */
-import { defineRule, R, type Rule } from "@typo-hero/core";
+import { type DifficultyPart, defineRule, R, type Rule } from "@typo-hero/core";
 import { CONFUSED } from "../data";
 
 /**
@@ -16,7 +16,6 @@ export const sameSound: Rule = defineRule({
   about: "Swaps a word for a common one that sounds the same, such as 'their' for 'there'.",
   where: R.tokens({ words: true }),
   change: R.similarWords({ by: { sound: 0 }, maxRarity: 0.1 }),
-  difficulty: 3.5,
   examples: {
     "Put it there.": ["Put it their.", "Put it they're."],
     "It’s fine.": ["Its fine."],
@@ -32,8 +31,13 @@ export const confusedWords: Rule = defineRule({
   about: "Swaps a word for one that is often confused with it, such as 'then' for 'than'.",
   where: R.tokens({ is: CONFUSED.flat(), ignoreCase: true }),
   change: R.swapWithin(CONFUSED, { ignoreCase: true }),
-  difficulty: 3,
   examples: { "Bigger than me.": ["Bigger then me."], "Don't lose it": ["Don't loose it"] },
 });
 
 export const soundAlikeRules = [sameSound, confusedWords];
+
+/** How hard a sound-alike is to spot: harder still when it sounds exactly the same. */
+export const soundAlikeDifficulty: DifficultyPart[] = [
+  R.base(3),
+  R.byMeasure("sound", (distance) => (distance === 0 ? 0.5 : 0), "sounds the same"),
+];

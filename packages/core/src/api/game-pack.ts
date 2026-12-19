@@ -15,6 +15,12 @@ import type { StandardView } from "./standard";
 export interface Kind {
   id: string;
   label: string;
+  /**
+   * Parts that add up to a rating from 1 (obvious) to 5 (subtle) for every typo of this
+   * kind, so the whole kind is rated one way. A rule's own `difficulty` replaces it. Default
+   * 2.5.
+   */
+  difficulty?: DifficultyPart | DifficultyPart[];
 }
 
 /** A piece of a line found by the parser: a word, a punctuation mark or another run. */
@@ -111,10 +117,17 @@ export interface DifficultyAmount {
   amount: number;
 }
 
-/** A difficulty part as written in a rule: a number, or a function of the edit. */
+/**
+ * A difficulty part as written in a kind or rule: a number, or a function of the edit that
+ * returns a number, one reason with its amount, several reasons, or null for nothing.
+ */
 export type DifficultyPart =
   | number
-  | (((edit: RawEdit, line: LineView, ctx: RuleContext) => number | DifficultyAmount | null) & {
+  | (((
+      edit: RawEdit,
+      line: LineView,
+      ctx: RuleContext,
+    ) => number | DifficultyAmount | readonly DifficultyAmount[] | null) & {
       why?: string;
     });
 
@@ -144,7 +157,10 @@ export interface Rule {
   /** How often it is chosen compared with other rules. Default 1. */
   weight?:
     number | ((target: Target, suggestion: Suggestion, line: LineView, ctx: RuleContext) => number);
-  /** Parts that add up to a rating from 1 (obvious) to 5 (subtle). Default 2.5. */
+  /**
+   * Parts that add up to a rating from 1 (obvious) to 5 (subtle). Leave it out to use the
+   * kind's, which is usual; when given, it replaces the kind's.
+   */
   difficulty?: DifficultyPart | DifficultyPart[];
   /** A custom note for the results. */
   note?: (target: Target, suggestion: Suggestion, line: LineView) => string;
@@ -166,7 +182,7 @@ export interface GamePack {
   kinds: Kind[];
   /** The rules, in order. When two rules make the same change, the earlier one wins. */
   rules: Rule[];
-  /** Difficulty parts added to every rule's own. */
+  /** Difficulty parts added to every typo's own, whatever its kind. */
   adjust?: DifficultyPart[];
   /**
    * Measures the rules rely on, by id or role, such as ["sound"]. A missing one is reported

@@ -7,6 +7,7 @@ import type {
   DifficultyAmount,
   DifficultyPart,
   GamePack,
+  Kind,
   LineView,
   RawEdit,
   Rule,
@@ -60,19 +61,21 @@ export function defineRule(rule: Rule): Rule {
     fail(`"when" must be a function, such as R.inWord().`);
   if (rule.weight != null && typeof rule.weight !== "number" && typeof rule.weight !== "function")
     fail(`"weight" must be a number or a function.`);
-  for (const p of difficultyParts(rule)) {
-    if (typeof p !== "number" && typeof p !== "function")
-      fail(`each "difficulty" part must be a number or a function, such as R.base(3).`);
-  }
+  const problem = partsProblem(rule.difficulty);
+  if (problem) fail(problem);
   return rule;
 }
 
-const difficultyParts = (rule: Rule): DifficultyPart[] =>
-  rule.difficulty == null
-    ? [2.5]
-    : Array.isArray(rule.difficulty)
-      ? rule.difficulty
-      : [rule.difficulty as DifficultyPart];
+/** A difficulty written as one part or a list, as a list; empty when there is none. */
+const asParts = (d: DifficultyPart | DifficultyPart[] | undefined): DifficultyPart[] =>
+  d == null ? [] : Array.isArray(d) ? d : [d];
+
+/** What is wrong with a kind's or rule's `difficulty`, in plain words, or null. */
+export function partsProblem(d: DifficultyPart | DifficultyPart[] | undefined): string | null {
+  return asParts(d).every((p) => typeof p === "number" || typeof p === "function")
+    ? null
+    : `each "difficulty" part must be a number or a function, such as R.base(3).`;
+}
 
 /** Every raw edit one rule suggests for a line. */
 export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[] {
@@ -101,24 +104,31 @@ export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[]
 }
 
 /**
- * The difficulty parts for an edit: the rule's own, then the pack's shared adjustments.
- * Each part has an amount and a reason, so every rating can be explained.
+ * The difficulty parts for an edit: its rule's own if the rule has any, otherwise its kind's
+ * (2.5 when neither has any), then the pack's shared adjustments. Each part has an amount
+ * and a reason, so every rating can be explained. Pass no rule to rate a change by its kind
+ * alone.
  */
 export function rateEdit(
-  rule: Rule,
-  pack: Pick<GamePack, "adjust">,
+  rule: Rule | null,
+  pack: Pick<GamePack, "adjust" | "kinds">,
   edit: RawEdit,
   line: LineView,
   ctx: RuleContext,
 ): DifficultyAmount[] {
-  const parts: DifficultyAmount[] = [];
-  for (const p of [...difficultyParts(rule), ...(pack.adjust ?? [])]) {
+  const kind: Kind | undefined = pack.kinds.find((k) => k.id === edit.kind);
+  const own = asParts(rule?.difficulty);
+  const parts = own.length ? own : asParts(kind?.difficulty);
+  const out: DifficultyAmount[] = [];
+  for (const p of [...(parts.length ? parts : [2.5]), ...(pack.adjust ?? [])]) {
     const fn = typeof p === "number" ? base(p) : p;
     const value = fn(edit, line, ctx);
     if (value == null) continue;
-    const amount = typeof value === "number" ? value : value.amount;
-    const why = (typeof value === "object" && value.why) || fn.why || "rule";
-    if (amount) parts.push({ why, amount });
+    for (const v of typeof value === "number" ? [value] : "amount" in value ? [value] : value) {
+      const amount = typeof v === "number" ? v : v.amount;
+      const why = (typeof v === "object" && v.why) || fn.why || "rule";
+      if (amount) out.push({ why, amount });
+    }
   }
-  return parts;
+  return out;
 }

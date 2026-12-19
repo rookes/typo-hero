@@ -7,7 +7,7 @@ import type { GamePack, Rule } from "./api/game-pack";
 import type { Language } from "./api/language";
 import type { Measure } from "./api/measure";
 import type { Standard } from "./api/standard";
-import { DefinitionError, defineRule } from "./rules";
+import { DefinitionError, defineRule, partsProblem } from "./rules";
 import { API_VERSION } from "./version";
 
 const failer =
@@ -83,6 +83,14 @@ export function defineGamePack(pack: GamePack): GamePack {
     fail(`"needs" must be a list of measure ids or roles, such as ["sound"].`);
   if (pack.levelNotes != null && !(pack.levelNotes.length === 5 && pack.levelNotes.every(isText)))
     fail(`"levelNotes" must be five sentences, one per level, easiest first.`);
+  for (const kind of pack.kinds) {
+    if (!isText(kind?.id) || !isText(kind.label))
+      fail(
+        `each kind needs an "id" and a "label", such as { id: "spelling", label: "Spelling slips" }.`,
+      );
+    const problem = partsProblem(kind.difficulty);
+    if (problem) fail(`kind "${kind.id}": ${problem}`);
+  }
   const kinds = new Set(pack.kinds.map((k) => k.id));
   const ids = new Set<string>();
   for (const rule of pack.rules) {
