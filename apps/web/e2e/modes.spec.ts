@@ -113,10 +113,16 @@ test("Hunt: fix a line in place; a wrong edit is struck out", async ({ page }) =
   }
   expect(typo && clean).toBeTruthy();
 
-  // A click on a word opens the line for editing there.
-  await typo!.line.locator(`[data-i="${typo!.at}"]`).click();
+  // A click just above a line's words opens it, like a click on a word.
   const editor = page.getByRole("textbox", { name: "Edit this line" });
+  await typo!.line.click({ position: { x: 12, y: 2 } });
   await expect(editor).toBeFocused();
+
+  // A click inside the open line moves the caret and keeps the line open.
+  await editor.click({ position: { x: 30, y: 10 } });
+  await expect(editor).toBeFocused();
+  const caret = await editor.evaluate((area: HTMLTextAreaElement) => area.selectionStart);
+  expect(caret).toBeGreaterThan(0);
   await editor.fill(typo!.original);
   await page.keyboard.press("Enter");
   await expect(said(page).last()).toHaveText(/^(Fixed|Rare find)!$/);
