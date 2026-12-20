@@ -17,7 +17,7 @@
   import { m } from "../paraglide/messages.js";
   import { levelName } from "../lib/levels";
   import type { Prepared } from "../lib/prepare";
-  import { exportLog, type Mark, type Report } from "../lib/results";
+  import { exportLog, type Mark, type MarkedLine, type Report } from "../lib/results";
   import { canShareImage, drawShare, pngOf, sendImage, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
@@ -79,6 +79,19 @@
     box
       ?.querySelector(`[data-card="${i}"]`)
       ?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }
+
+  /** The splotch opens or closes its card; closing drops any text selected in it. */
+  function toggle(event: MouseEvent, i: number) {
+    const selection = getSelection();
+    const card = (event.currentTarget as HTMLElement).closest("li");
+    if (selection?.anchorNode && card?.contains(selection.anchorNode)) selection.removeAllRanges();
+    void choose(i, false);
+  }
+
+  /** A click on a closed card's text opens it, unless it ended a drag that selected some. */
+  function open(i: number) {
+    if (chosen !== i && !getSelection()?.toString()) void choose(i, false);
   }
 
   /** Shade the box's edges where more cards are hidden. */
@@ -145,6 +158,14 @@
   }
 </script>
 
+{#snippet sentence(marked: MarkedLine, slip: boolean)}
+  <span class="sentence" {lang}>
+    {marked.before}<mark class:gap={marked.gap} class:slip>
+      {marked.gap ? "‸" : marked.typo}
+    </mark>{marked.after}
+  </span>
+{/snippet}
+
 <main class="results" data-part="screen">
   <h1 class="sr-only">{m.results_title()}</h1>
 
@@ -208,27 +229,45 @@
               class:lit={lit === card.i}
               class:chosen={chosen === card.i}
               style:--sq={`var(--th-level-${card.level})`}
+              onpointerenter={() => (lit = card.i)}
+              onpointerleave={() => (lit = null)}
             >
-              <button
-                type="button"
-                class="card-button"
-                aria-expanded={details || chosen === card.i}
-                onpointerenter={() => (lit = card.i)}
-                onpointerleave={() => (lit = null)}
-                onfocus={() => (lit = card.i)}
-                onblur={() => (lit = null)}
-                onclick={() => choose(card.i, false)}
-              >
-                <span class="spot small" aria-hidden="true">
-                  <Splotch seed={card.i} level={card.level} mark={card.mark} />
+              <div class="head">
+                <button
+                  type="button"
+                  class="toggle"
+                  aria-expanded={details || chosen === card.i}
+                  aria-label={`${STATUS[card.mark]()}: ${card.change}`}
+                  onfocus={() => (lit = card.i)}
+                  onblur={() => (lit = null)}
+                  onclick={(event) => toggle(event, card.i)}
+                >
+                  <span class="spot small" aria-hidden="true">
+                    <Splotch seed={card.i} level={card.level} mark={card.mark} />
+                  </span>
+                </button>
+                <!-- A click opens the card; keys do it on the button. Once open, the text is
+                     the player's to select, so only the button closes it. -->
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                <span
+                  class="versions"
+                  class:open={details || chosen === card.i}
+                  onclick={() => open(card.i)}
+                >
+                  {#if details || chosen === card.i}
+                    <span class="version">
+                      <span class="tag">{m.results_as_shown()}</span>
+                      {@render sentence(card.shown, true)}
+                    </span>
+                    <span class="version">
+                      <span class="tag">{m.results_should_read()}</span>
+                      {@render sentence(card.line, false)}
+                    </span>
+                  {:else}
+                    {@render sentence(card.line, false)}
+                  {/if}
                 </span>
-                <span class="sentence" {lang}>
-                  {card.line.before}<mark class:gap={card.line.gap}>
-                    {card.line.gap ? "‸" : card.line.typo}
-                  </mark>{card.line.after}
-                </span>
-                <span class="sr-only">{STATUS[card.mark]()}</span>
-              </button>
+              </div>
               {#if details || chosen === card.i}
                 <p class="about">
                   <b>{STATUS[card.mark]()}</b> · {card.kind}:
@@ -524,23 +563,54 @@
   .card.chosen {
     border-color: var(--th-focus);
   }
-  .card-button {
+  .head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.2rem;
+    padding: 0 0.8rem 0 0.2rem;
+  }
+  /* The splotch opens and closes the card. It is a roomy target for a thumb. */
+  .toggle {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0.55rem 0.4rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+  .toggle:focus-visible {
+    outline: 3px solid var(--th-focus);
+    outline-offset: -3px;
+  }
+  .versions {
+    display: grid;
+    flex: 1;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.55rem 0;
+    cursor: pointer;
+  }
+  /* An open card's text can be selected and copied. */
+  .versions.open {
+    cursor: text;
+    user-select: text;
+  }
+  /* A card opened up: the line as it was shown above the line as it should read. */
+  .version {
     display: flex;
     align-items: baseline;
     gap: 0.6rem;
-    width: 100%;
-    padding: 0.55rem 0.8rem;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
   }
-  .card-button:focus-visible {
-    outline: 3px solid var(--th-focus);
-    outline-offset: -3px;
-    border-radius: inherit;
+  .tag {
+    flex: none;
+    width: 5.5rem;
+    color: var(--th-muted);
+    font: 700 0.75rem var(--th-font-heading);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .sentence {
     font-family: var(--th-font-subtitle);
@@ -551,13 +621,14 @@
     background: color-mix(in oklab, var(--sq) 55%, transparent);
     color: inherit;
   }
-  .missed mark {
+  mark.gap {
+    font-weight: 700;
+  }
+  /* The slip as the player saw it, in cold slate whatever the outcome. */
+  mark.slip {
     background: color-mix(in oklab, var(--th-bad) 25%, transparent);
     text-decoration: underline wavy var(--th-bad);
     text-underline-offset: 0.2em;
-  }
-  mark.gap {
-    font-weight: 700;
   }
   .about {
     display: flex;
@@ -565,7 +636,7 @@
     align-items: center;
     gap: 0.35rem;
     margin: 0;
-    padding: 0 0.8rem 0.6rem 2.4rem;
+    padding: 0 0.8rem 0.6rem 2.6rem;
     color: var(--th-muted);
     font-size: 0.9375rem;
   }
@@ -634,6 +705,16 @@
   }
   .seed {
     color: var(--th-muted);
+  }
+
+  @media (max-width: 35rem) {
+    .version {
+      flex-direction: column;
+      gap: 0;
+    }
+    .tag {
+      width: auto;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -25,6 +25,7 @@
   import Field from "../lib/ui/Field.svelte";
   import FruitPicker from "../lib/ui/FruitPicker.svelte";
   import LineText from "../lib/ui/LineText.svelte";
+  import Lives from "../lib/ui/Lives.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
 
@@ -33,6 +34,7 @@
   let scheme = $state<"auto" | "light" | "dark">("auto");
   let level = $state<Level>(3);
   let clips = $state(10);
+  let lives = $state(3);
   let seed = $state("");
   let clip = $state(1);
   let stage: HTMLElement;
@@ -147,6 +149,19 @@
         options={[5, 10, 15].map((n) => ({ value: n, label: String(n) }))}
       />
       <Field label={m.seed_label()} hint={m.seed_hint()} bind:value={seed} inputmode="numeric" />
+    </div>
+  </section>
+
+  <section>
+    <h2>{m.gallery_lives()}</h2>
+    <div class="row">
+      <Lives count={lives} total={3} />
+      <Button variant="secondary" disabled={lives <= 0} onclick={() => lives--}>
+        {m.gallery_lose_life()}
+      </Button>
+      <Button variant="secondary" disabled={lives >= 3} onclick={() => lives++}>
+        {m.gallery_gain_life()}
+      </Button>
     </div>
   </section>
 

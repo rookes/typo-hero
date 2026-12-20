@@ -19,6 +19,11 @@ export interface SessionLine {
   /** The line as shown, with the typo planted. */
   shown: string;
   edit: Edit | null;
+  /**
+   * Seconds to pause after the line, the line kept on screen: 0 for none, otherwise 2 to 3
+   * by default (see the game pack's `reading`).
+   */
+  pause: number;
 }
 
 /** A run of whole lines from one track. */
@@ -30,8 +35,6 @@ export interface SessionClip {
   lines: SessionLine[];
   /** How fast to play the clip: 1 for normal speed (see the game pack's `reading`). */
   rate: number;
-  /** Seconds to pause after each line, the line kept on screen: 0 for none. */
-  pause: number;
 }
 
 /** A built session: everything needed to play it, and to replay it from its seed. */

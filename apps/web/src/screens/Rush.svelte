@@ -17,8 +17,8 @@
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
-  import Fruit from "../lib/ui/Fruit.svelte";
   import LineText from "../lib/ui/LineText.svelte";
+  import Lives from "../lib/ui/Lives.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   interface Props {
@@ -164,15 +164,7 @@
 <main class="rush" data-part="screen">
   <h1 class="sr-only">{label}</h1>
   <header class="hud">
-    <span
-      class="lives"
-      role="img"
-      aria-label={m.rush_lives({ count: view.lives, total: view.maxLives })}
-    >
-      {#each { length: view.maxLives } as _, i (i)}
-        <span class="life" class:gone={i >= view.lives}><Fruit level={1} size={28} /></span>
-      {/each}
-    </span>
+    <Lives count={view.lives} total={view.maxLives} />
     <span class="tier">{levelName(view.level)}</span>
     {#if view.rate > 1}
       <span class="speed" title={m.rush_speed_label()}>
@@ -302,22 +294,6 @@
     align-items: center;
     gap: 0.6rem;
     flex-wrap: wrap;
-  }
-  .lives {
-    display: inline-flex;
-    gap: 0.25rem;
-  }
-  .life {
-    display: inline-flex;
-    transition:
-      transform 300ms var(--th-ease),
-      filter 300ms,
-      opacity 300ms;
-  }
-  .life.gone {
-    opacity: 0.35;
-    filter: grayscale(1);
-    transform: scale(0.75) rotate(-20deg);
   }
   .tier {
     padding: 0.45rem 0.9rem;
@@ -671,7 +647,6 @@
 
   @media (max-width: 35rem) {
     .hud {
-      flex-wrap: nowrap;
       gap: 0.4rem;
     }
     .tier {

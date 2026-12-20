@@ -272,7 +272,7 @@ export interface GamePack {
   /**
    * How hard the reading itself is: a typo is harder to find when there is more to read,
    * faster. Each typo's rating gains a reading load from how fast its lines must be read,
-   * and clips are paced (paused after each line, or played faster) to suit the level.
+   * and clips are paced (paused after the lines read too fast, or played faster) to suit the level.
    * Default: no reading load, and every clip plays at normal speed.
    */
   reading?: Reading;
@@ -322,6 +322,11 @@ export interface Reading {
   typos?: readonly [number, number];
   /** The fastest the media may play, as a multiple of normal speed. Default 1.25. */
   maxRate?: number;
-  /** The longest pause after each line, in seconds. Default 2. */
+  /**
+   * The shortest pause after a line, in seconds. A line that needs less than half of it is
+   * left alone, so no pause is a short stop. Default 1.
+   */
+  minPause?: number;
+  /** The longest pause after a line, in seconds. Default 3. */
   maxPause?: number;
 }

@@ -76,6 +76,8 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
       ) {
         await line.locator('[data-i="0"]').dispatchEvent("pointerdown");
         await expect(page.getByRole("img", { name: "2 of 3 lives left" })).toBeVisible();
+        // The lost life says so: a "−1" floats up from the plate.
+        await expect(page.locator(".lives .delta")).toHaveText("−1");
         wrong = true;
       }
     }
@@ -96,6 +98,22 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(960);
   // A splotch and its card are chosen together.
   await page.locator("button.spot.caught").click();
+  await expect(page.locator(".card.chosen")).toHaveCount(1);
+  // The chosen card shows the line as it was shown, above the line as it should read.
+  const versions = page.locator(".card.chosen .version");
+  await expect(versions).toHaveCount(2);
+  await expect(versions.nth(0)).toContainText("As shown");
+  await expect(versions.nth(1)).toContainText("Should read");
+  await expect(versions.nth(0).locator("mark.slip")).toBeVisible();
+  // The open card's text can be selected without closing it; the splotch closes it.
+  const sentence = versions.nth(1).locator(".sentence");
+  await sentence.click({ clickCount: 3 });
+  expect(await page.evaluate(() => getSelection()?.toString().trim())).toBeTruthy();
+  await expect(page.locator(".card.chosen")).toHaveCount(1);
+  await page.locator(".card.chosen .toggle").click();
+  await expect(page.locator(".card.chosen")).toHaveCount(0);
+  // Clicking a closed card's text opens it again.
+  await page.locator(".card.caught .sentence").click();
   await expect(page.locator(".card.chosen")).toHaveCount(1);
   await expectAccessible(page);
   expect(errors).toEqual([]);

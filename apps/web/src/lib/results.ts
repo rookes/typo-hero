@@ -39,6 +39,22 @@ export function markTypo(line: Pick<PlayLine, "original" | "edit">): MarkedLine 
   };
 }
 
+/**
+ * The line as the player saw it, with the typo's new characters picked out. `gap` marks a
+ * typo that dropped text: nothing is there to pick out, only the place it was.
+ */
+export function markShown(line: Pick<PlayLine, "original" | "edit">): MarkedLine {
+  const c = chars(line.original);
+  if (!line.edit) return { before: line.original, typo: "", after: "", gap: false };
+  const { start, end, replacement } = line.edit;
+  return {
+    before: c.slice(0, start).join(""),
+    typo: replacement,
+    after: c.slice(end).join(""),
+    gap: replacement === "",
+  };
+}
+
 /** A typo's change in words, such as "their → there" or "+the before c". */
 export function changeText(original: string, edit: Change): string {
   const { was, now, next } = changeOf(original, edit);
@@ -62,6 +78,8 @@ export interface TypoCard {
   mark: Mark;
   /** The line as it should read, with the typo's characters picked out. */
   line: MarkedLine;
+  /** The line as the player saw it, with the typo planted. */
+  shown: MarkedLine;
   kind: string;
   change: string;
   /** The typo's own rating, and the level nearest it. */
@@ -132,6 +150,7 @@ function cardOf(
     level: typo.level,
     mark: typo.mark,
     line: markTypo({ original: typo.original, edit: typo.edit }),
+    shown: markShown({ original: typo.original, edit: typo.edit }),
     kind: pack.kinds.find((k) => k.id === typo.edit.kind)?.label ?? typo.edit.kind,
     change: changeText(typo.original, typo.edit),
     rating: typo.edit.difficulty,

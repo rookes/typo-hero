@@ -36,7 +36,7 @@ describe("English typos for fixed seeds", () => {
         out[`clips L${level} ${standard?.id ?? "none"}`] = session.clips.map((c) => ({
           track: c.track,
           rate: c.rate,
-          pause: c.pause,
+          pauses: c.lines.flatMap((l, k) => (l.pause ? [`${k}: ${l.pause}s`] : [])),
           lines: c.lines.filter((l) => l.edit).map((l) => `${l.index}: ${brief(l.edit)}`),
         }));
       }

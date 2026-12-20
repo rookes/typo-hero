@@ -9,6 +9,7 @@ import {
   createPlanter,
   createReader,
   createRush,
+  NORMAL,
   breakTimes,
   tapAt,
   wordsOf,
@@ -80,8 +81,10 @@ describe("reading load and pacing", () => {
     expect(reader.speed(lines)).toBe(4); // 8 letters in 2 seconds; the gap is left out
     const words = createReader({ unit: "words", easy: 2, hard: 4 }, wordsOf);
     expect(words.speed(lines)).toBe(1.5); // 3 words, the "!" not one
-    expect(reader.speed(lines, { rate: 2, pause: 0 })).toBe(8);
-    expect(reader.speed(lines, { rate: 1, pause: 2 })).toBe(4 / 3);
+    expect(reader.speed(lines, { rate: 2, aim: 0 })).toBe(8);
+    // Aimed at 2 letters a second, the first line (5 letters in 1 second) needs 1.5 more and
+    // the second (3 in 1) needs 0.5, which a pause of 1 covers: 8 letters in 4.5 seconds.
+    expect(reader.speed(lines, { rate: 1, aim: 2 })).toBe(8 / 4.5);
   });
 
   it("weighs letters by their script, when the pack says so", () => {
@@ -99,25 +102,49 @@ describe("reading load and pacing", () => {
     expect(createReader(undefined, wordsOf).load(40)).toBe(0); // a pack with no reading
   });
 
-  it("pauses after each line when the reading leaves no room for easy typos", () => {
-    // 15 letters a second: a load of 1.8. Mango wants none, so the lines slow to 10 a second.
-    expect(reader.pace(stretch(2), 1)).toEqual({ rate: 1, pause: 1 });
+  it("aims its pauses at the speed that leaves room for easy typos", () => {
+    // 15 letters a second: a load of 1.8. Mango wants none, so lines slow to 10 a second.
+    expect(reader.pace(stretch(2), 1)).toEqual({ rate: 1, aim: 10 });
     // Persimmon allows 0.5 of load: 11.4 letters a second.
-    expect(reader.pace(stretch(2), 2)).toEqual({ rate: 1, pause: 0.7 });
-    // Lychee allows 1.5, a short pause away; Cherry has room for all of it.
-    expect(reader.pace(stretch(2), 3)).toEqual({ rate: 1, pause: 0.1 });
-    expect(reader.pace(stretch(2), 4)).toEqual({ rate: 1, pause: 0 });
-    // A pause is capped at the pack's longest.
-    expect(reader.pace(stretch(0.5), 1).pause).toBe(2);
+    expect(reader.pace(stretch(2), 2).aim).toBeCloseTo(11.43, 2);
+    // Lychee allows 1.5, Cherry 2.5: higher levels allow faster lines before a pause.
+    expect(reader.pace(stretch(2), 3).aim).toBeCloseTo(14.29, 2);
+    expect(reader.pace(stretch(2), 4).aim).toBeCloseTo(17.14, 2);
+    // A stretch that is easy to read still has its fast lines paused at a low level.
+    expect(reader.pace(stretch(3), 1)).toEqual({ rate: 1, aim: 10 });
+  });
+
+  it("pauses only after lines read too fast, for one to three seconds", () => {
+    const aimed = { rate: 1, aim: 10 };
+    const line = (text: string, seconds: number) => ({ text, start: 0, end: seconds });
+    const thirty = "abcdefghij abcdefghij abcdefghij"; // 30 letters need 3 seconds at 10 a second
+    // A line that needs a second more waits a second; one that needs 2.5 waits 2.5.
+    expect(reader.pauseAfter(line(thirty, 2), aimed)).toBe(1);
+    expect(reader.pauseAfter(line(thirty, 0.5), aimed)).toBe(2.5);
+    // Pauses grow in half seconds, and no line waits more than the longest pause.
+    expect(reader.pauseAfter(line(thirty, 1.7), aimed)).toBe(1.5);
+    expect(reader.pauseAfter(line(thirty, 0.01), aimed)).toBe(3);
+    // A short or slow line is left alone, and so is one only a moment too fast (under half
+    // the shortest pause); one a little more too fast gets the shortest.
+    expect(reader.pauseAfter(line("abc", 3), aimed)).toBe(0);
+    expect(reader.pauseAfter(line(thirty, 3), aimed)).toBe(0);
+    expect(reader.pauseAfter(line(thirty, 2.6), aimed)).toBe(0);
+    expect(reader.pauseAfter(line(thirty, 2.4), aimed)).toBe(1);
+    // With no aim, nothing pauses; a pack may change the range.
+    expect(reader.pauseAfter(line(thirty, 0.5), NORMAL)).toBe(0);
+    const long = createReader({ easy: 10, hard: 20, minPause: 2, maxPause: 2.5 }, wordsOf);
+    expect(long.pauseAfter(line(thirty, 0.5), aimed)).toBe(2.5);
+    expect(long.pauseAfter(line(thirty, 2), aimed)).toBe(2); // needs 1: half the shortest
+    expect(long.pauseAfter(line(thirty, 2.4), aimed)).toBe(0);
   });
 
   it("plays faster when the typos alone would have to be too hard", () => {
     // 10 letters a second: no load, so Plum's typos would need 5. It wants 1.5 of load.
-    expect(reader.pace(stretch(3), 5)).toEqual({ rate: 1.25, pause: 0 });
-    expect(reader.pace(stretch(2.5), 5)).toEqual({ rate: 1.2, pause: 0 }); // 14.3 / 12
+    expect(reader.pace(stretch(3), 5)).toEqual({ rate: 1.25, aim: 0 });
+    expect(reader.pace(stretch(2.5), 5)).toEqual({ rate: 1.2, aim: 0 }); // 14.3 / 12
     // Cherry wants 0.5: 11.4 letters a second.
-    expect(reader.pace(stretch(3), 4)).toEqual({ rate: 1.15, pause: 0 });
-    expect(reader.pace(stretch(2), 4)).toEqual({ rate: 1, pause: 0 });
+    expect(reader.pace(stretch(3), 4)).toEqual({ rate: 1.15, aim: 0 });
+    expect(reader.pace(stretch(2), 4).rate).toBe(1);
   });
 
   it("pauses while each line is still on screen", () => {
@@ -311,6 +338,16 @@ describe("planting runs and pages", () => {
     expect(run.filter((l) => l.level < 4).every((l) => l.typos.length <= 1)).toBe(true);
   });
 
+  it("holds at least three typos a level once it has seven lines to put them in", async () => {
+    const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 5 });
+    // The warm-up leaves the first level seven lines, which is enough.
+    const run = planter.run({ level: 1, top: 3, linesPerLevel: 8 });
+    for (const lv of [1, 2, 3])
+      expect(
+        run.filter((l) => l.level === lv).reduce((sum, l) => sum + l.typos.length, 0),
+      ).toBeGreaterThanOrEqual(3);
+  });
+
   it("puts several typos in some lines at high levels, never overlapping", async () => {
     const planter = await createPlanter([{ id: "t", cues }], generic, {
       seed: 8,
@@ -325,13 +362,13 @@ describe("planting runs and pages", () => {
     }
   });
 
-  it("makes pages with two to four typos, one a line, and repeats with a seed", async () => {
+  it("makes pages with three to four typos, one a line, and repeats with a seed", async () => {
     const a = await createPlanter([{ id: "t", cues }], generic, { seed: 3 });
     const b = await createPlanter([{ id: "t", cues }], generic, { seed: 3 });
     const page = a.page(2);
     expect(page).toHaveLength(7);
     const count = page.filter((l) => l.typos.length).length;
-    expect(count >= 2 && count <= 4).toBe(true);
+    expect(count >= 3 && count <= 4).toBe(true);
     expect(page.every((l) => l.typos.length <= 1)).toBe(true);
     expect(b.page(2)).toEqual(page);
   });

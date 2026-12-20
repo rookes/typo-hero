@@ -164,9 +164,9 @@ test("tapping a letter stops play with that letter chosen", async ({ page }) => 
   await expectAccessible(page);
 });
 
-test("at Mango, a clip pauses after each line, keeping the line on screen", async ({ page }) => {
+test("at Mango, a clip pauses after a fast line, keeping the line on screen", async ({ page }) => {
   // Each story line is 9 words in 2.6 seconds, which Mango slows to 2.5 words a second: a
-  // pause of a second after each line.
+  // pause of a second after the line.
   await startOwnGame(page);
   const shownFor = await subtitle(page).evaluate(
     (element) =>

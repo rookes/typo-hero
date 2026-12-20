@@ -84,7 +84,7 @@ describe("sessions", () => {
     const few = await buildSession(tracks, generic, { ...options, typoRate: 0, minTypos: 2 });
     for (const clip of few.clips) expect(clip.lines.filter((l) => l.edit)).toHaveLength(2);
     // With no reading load, clips play at normal speed, with no pauses.
-    expect(s.clips.every((c) => c.rate === 1 && c.pause === 0)).toBe(true);
+    expect(s.clips.every((c) => c.rate === 1 && c.lines.every((l) => l.pause === 0))).toBe(true);
     const every = await buildSession(tracks, generic, { ...options, typoRate: 1 });
     expect(every.clips.every((c) => c.lines.every((l) => l.edit !== null))).toBe(true);
   });
@@ -93,16 +93,21 @@ describe("sessions", () => {
     // "line number 7" is 11 letters in 2.5 seconds: 4.4 a second, a load of 2.1.
     const paced = { ...generic, reading: { easy: 2, hard: 6, maxPause: 4 } };
     const easy = await buildSession(tracks, paced, { ...options, level: 1 });
-    // Mango wants no load: each line pauses until it reads at 2 letters a second.
+    // Mango wants no load: each line pauses until it reads at 2 letters a second, except
+    // the last, where the clip ends.
     for (const clip of easy.clips) {
       expect(clip.rate).toBe(1);
-      expect(clip.pause).toBeGreaterThanOrEqual(3);
-      expect(clip.pause).toBeLessThanOrEqual(4);
+      expect(clip.lines.at(-1)!.pause).toBe(0);
+      for (const line of clip.lines.slice(0, -1)) {
+        expect(line.pause).toBeGreaterThanOrEqual(3);
+        expect(line.pause).toBeLessThanOrEqual(4);
+      }
     }
     // Cherry has room for the load as it is, and adds it to every typo.
     const hard = await buildSession(tracks, paced, { ...options, level: 4, typoRate: 1 });
     for (const clip of hard.clips) {
-      expect(clip).toMatchObject({ rate: 1, pause: 0 });
+      expect(clip.rate).toBe(1);
+      expect(clip.lines.every((l) => l.pause === 0)).toBe(true);
       for (const { edit } of clip.lines) {
         const load = edit!.difficultyParts.find((p) => p.why === "reading load")!.amount;
         expect(load).toBeGreaterThanOrEqual(2);

@@ -92,6 +92,7 @@ export {
   breakTimes,
   createReader,
   MAX_PAUSE,
+  MIN_PAUSE,
   MAX_RATE,
   MOST_LOAD,
   NORMAL,
