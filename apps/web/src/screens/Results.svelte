@@ -17,7 +17,7 @@
   import { m } from "../paraglide/messages.js";
   import { levelName } from "../lib/levels";
   import type { Prepared } from "../lib/prepare";
-  import { exportLog, type Mark, type Report } from "../lib/results";
+  import { exportLog, type Mark, type MarkedLine, type Report } from "../lib/results";
   import { canShareImage, drawShare, pngOf, sendImage, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
@@ -145,6 +145,14 @@
   }
 </script>
 
+{#snippet sentence(marked: MarkedLine, slip: boolean)}
+  <span class="sentence" {lang}>
+    {marked.before}<mark class:gap={marked.gap} class:slip>
+      {marked.gap ? "‸" : marked.typo}
+    </mark>{marked.after}
+  </span>
+{/snippet}
+
 <main class="results" data-part="screen">
   <h1 class="sr-only">{m.results_title()}</h1>
 
@@ -222,10 +230,19 @@
                 <span class="spot small" aria-hidden="true">
                   <Splotch seed={card.i} level={card.level} mark={card.mark} />
                 </span>
-                <span class="sentence" {lang}>
-                  {card.line.before}<mark class:gap={card.line.gap}>
-                    {card.line.gap ? "‸" : card.line.typo}
-                  </mark>{card.line.after}
+                <span class="versions">
+                  {#if details || chosen === card.i}
+                    <span class="version">
+                      <span class="tag">{m.results_as_shown()}</span>
+                      {@render sentence(card.shown, true)}
+                    </span>
+                    <span class="version">
+                      <span class="tag">{m.results_should_read()}</span>
+                      {@render sentence(card.line, false)}
+                    </span>
+                  {:else}
+                    {@render sentence(card.line, false)}
+                  {/if}
                 </span>
                 <span class="sr-only">{STATUS[card.mark]()}</span>
               </button>
@@ -542,6 +559,26 @@
     outline-offset: -3px;
     border-radius: inherit;
   }
+  .versions {
+    display: grid;
+    flex: 1;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+  /* A card opened up: the line as it was shown above the line as it should read. */
+  .version {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+  .tag {
+    flex: none;
+    width: 5.5rem;
+    color: var(--th-muted);
+    font: 700 0.75rem var(--th-font-heading);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
   .sentence {
     font-family: var(--th-font-subtitle);
   }
@@ -558,6 +595,12 @@
   }
   mark.gap {
     font-weight: 700;
+  }
+  /* The slip as the player saw it, in cold slate whatever the outcome. */
+  mark.slip {
+    background: color-mix(in oklab, var(--th-bad) 25%, transparent);
+    text-decoration: underline wavy var(--th-bad);
+    text-underline-offset: 0.2em;
   }
   .about {
     display: flex;
@@ -634,6 +677,16 @@
   }
   .seed {
     color: var(--th-muted);
+  }
+
+  @media (max-width: 35rem) {
+    .version {
+      flex-direction: column;
+      gap: 0;
+    }
+    .tag {
+      width: auto;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

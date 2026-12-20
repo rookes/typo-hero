@@ -13,6 +13,7 @@ import {
   exportLog,
   huntReport,
   levelOf,
+  markShown,
   markTypo,
   rushReport,
 } from "./results";
@@ -44,6 +45,7 @@ const line = (
   original,
   shown: edit ? applyEdit(original, edit) : original,
   edit,
+  pause: 0,
 });
 
 const pack = { kinds: [{ id: "spelling", label: "Spelling" }] } as unknown as GamePack;
@@ -61,7 +63,6 @@ function played() {
         start: 0,
         end: 6,
         rate: 1,
-        pause: 0,
         lines: [line(0, 0, 2, "Hello there."), line(1, 3, 5, "I went home.", typo(3, 4, "a"))],
       },
       {
@@ -69,7 +70,6 @@ function played() {
         start: 10,
         end: 13,
         rate: 1,
-        pause: 0,
         lines: [line(5, 10, 12, "Good night.", typo(5, 5, "x"))],
       },
       {
@@ -77,7 +77,6 @@ function played() {
         start: 20,
         end: 23,
         rate: 1,
-        pause: 0,
         lines: [line(9, 20, 22, "Never shown.")],
       },
     ],
@@ -126,6 +125,35 @@ describe("markTypo", () => {
   });
 });
 
+describe("markShown", () => {
+  it("picks out the characters the typo put in", () => {
+    expect(markShown(line(0, 0, 1, "I went home.", typo(3, 4, "a")))).toEqual({
+      before: "I w",
+      typo: "a",
+      after: "nt home.",
+      gap: false,
+    });
+  });
+
+  it("marks a gap where the typo dropped text", () => {
+    expect(markShown(line(0, 0, 1, "I went home.", typo(2, 7, "")))).toEqual({
+      before: "I ",
+      typo: "",
+      after: "home.",
+      gap: true,
+    });
+  });
+
+  it("shows added text as the typo", () => {
+    expect(markShown(line(0, 0, 1, "Good night.", typo(5, 5, "x")))).toMatchObject({
+      before: "Good ",
+      typo: "x",
+      after: "night.",
+      gap: false,
+    });
+  });
+});
+
 describe("levelOf", () => {
   it("rounds a difficulty to the nearest level, from 1 to 5", () => {
     expect([0.2, 1.4, 2.5, 4.6, 7].map(levelOf)).toEqual([1, 1, 3, 5, 5]);
@@ -149,6 +177,9 @@ describe("clipsReport", () => {
       ["Clip 2", ["missed"]],
     ]);
     expect(report.rows[0]!.cards[0]).toMatchObject({ kind: "Spelling", change: "e → a" });
+    // A card holds the line both ways: as it should read, and as it was shown.
+    expect(report.rows[0]!.cards[0]!.shown).toMatchObject({ before: "I w", typo: "a" });
+    expect(report.rows[0]!.cards[0]!.line).toMatchObject({ before: "I w", typo: "e" });
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Persimmon",
       "1 of 2 caught",

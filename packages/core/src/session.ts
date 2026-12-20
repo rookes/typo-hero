@@ -27,7 +27,10 @@ export interface SessionOptions {
   maxSeconds?: number;
   /** The share of lines that get a typo. Default 0.25. */
   typoRate?: number;
-  /** The fewest typos a clip may hold, where its lines allow. Default 1. */
+  /**
+   * The fewest typos a clip may hold, where its lines allow. Default: 3 for a clip of at
+   * least 7 lines (see `fewestTypos`), and 1 for a shorter one.
+   */
   minTypos?: number;
   /** Only these kinds of typo; all of the pack's kinds when left out. */
   kinds?: readonly string[] | null;
@@ -38,6 +41,17 @@ export interface SessionOptions {
   /** Where to report problems that do not stop play. Default: the console. */
   warn?: Warn;
 }
+
+/** A stretch of at least this many lines holds at least `MIN_TYPOS` typos. */
+export const FULL_STRETCH = 7;
+export const MIN_TYPOS = 3;
+
+/**
+ * The fewest typos a stretch of `lines` lines holds: `MIN_TYPOS` once it has `FULL_STRETCH`
+ * lines to put them in, otherwise `fewer`.
+ */
+export const fewestTypos = (lines: number, fewer: number) =>
+  lines >= FULL_STRETCH ? MIN_TYPOS : fewer;
 
 /** A run of whole lines lasting about `seconds`, starting at a random line. */
 export function pickClip(
@@ -81,7 +95,7 @@ export async function buildSession(
   pack: GamePack,
   options: SessionOptions,
 ): Promise<Session> {
-  const { level, clips = 5, typoRate = 0.25, minTypos = 1, kinds = null } = options;
+  const { level, clips = 5, typoRate = 0.25, kinds = null } = options;
   const minSeconds = options.minSeconds ?? 20;
   const maxSeconds = Math.max(minSeconds, options.maxSeconds ?? 60);
   const seed = options.seed ?? newSeed();
@@ -135,6 +149,7 @@ export async function buildSession(
       cues.flatMap((_, k) => (edits[k] ? [] : [k])),
       rng,
     );
+    const minTypos = options.minTypos ?? fewestTypos(cues.length, 1);
     let count = edits.filter(Boolean).length;
     for (const k of empty) {
       if (count >= minTypos) break;
@@ -150,6 +165,8 @@ export async function buildSession(
         original: cue.text,
         shown: edit ? applyEdit(cue.text, edit) : cue.text,
         edit,
+        // The last line has none: the clip ends there.
+        pause: k < cues.length - 1 ? reader.pauseAfter(cue, pacing) : 0,
       };
     });
     return {
@@ -158,7 +175,6 @@ export async function buildSession(
       end: lines[lines.length - 1]!.end,
       lines,
       rate: pacing.rate,
-      pause: pacing.pause,
     };
   });
   return session;

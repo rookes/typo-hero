@@ -11,21 +11,27 @@ import { chars, clamp, isLetter } from "./text";
 
 /** The fastest a pack may play media, unless it says otherwise. */
 export const MAX_RATE = 1.25;
+/** The shortest pause after a line, in seconds, unless the pack says otherwise. */
+export const MIN_PAUSE = 2;
 /** The longest pause after a line, in seconds, unless the pack says otherwise. */
-export const MAX_PAUSE = 2;
+export const MAX_PAUSE = 3;
 /** The most the reading load adds to a typo's difficulty, unless the pack says otherwise. */
 export const MOST_LOAD = 3.5;
 /** The ratings typos themselves span, before the load, unless the pack says otherwise. */
 export const TYPO_RANGE = [1.5, 3.5] as const;
 
-/** How a stretch of lines plays: its speed, and the seconds of pause after each line. */
+/**
+ * How a stretch of lines plays: its speed, and the reading speed its pauses aim for. A line
+ * read faster than `aim` (units a second) is followed by a pause that brings it down to
+ * `aim`; a slower line is not. 0 means no pauses.
+ */
 export interface Pacing {
   rate: number;
-  pause: number;
+  aim: number;
 }
 
 /** Normal speed, with no pauses. */
-export const NORMAL: Pacing = { rate: 1, pause: 0 };
+export const NORMAL: Pacing = { rate: 1, aim: 0 };
 
 /** A line with its text and the seconds it is on screen. */
 export interface TimedText {
@@ -42,6 +48,7 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
   const [easiest, hardest] = reading?.typos ?? TYPO_RANGE;
   const maxRate = reading?.maxRate ?? MAX_RATE;
   const maxPause = reading?.maxPause ?? MAX_PAUSE;
+  const minPause = Math.min(reading?.minPause ?? MIN_PAUSE, maxPause);
 
   const weigh = weigher(reading?.weights);
 
@@ -53,13 +60,26 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
     return words(text).filter((w) => c.slice(w.from, w.to).some((ch) => isLetter(ch))).length;
   };
 
+  /**
+   * The seconds to pause after a line, or 0. A line that needs only a moment more is left
+   * alone, so no pause is short: the rest last from the pack's shortest to its longest, in
+   * half seconds.
+   */
+  const pauseAfter = (line: TimedText, pacing: Pacing): number => {
+    if (!(pacing.aim > 0)) return 0;
+    const shown = Math.max(0, line.end - line.start) / pacing.rate;
+    const need = count(line.text) / pacing.aim - shown;
+    if (need < minPause / 2 - 1e-9) return 0;
+    return clamp(Math.ceil(need * 2 - 1e-9) / 2, minPause, maxPause);
+  };
+
   /** Units and seconds to read them, with each line on screen as it plays and its pause. */
   const measure = (lines: readonly TimedText[], pacing: Pacing) => {
     let units = 0;
     let seconds = 0;
     for (const line of lines) {
       units += count(line.text);
-      seconds += Math.max(0, line.end - line.start) / pacing.rate + pacing.pause;
+      seconds += Math.max(0, line.end - line.start) / pacing.rate + pauseAfter(line, pacing);
     }
     return { units, seconds };
   };
@@ -85,12 +105,14 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
     count,
     speed,
     load,
+    pauseAfter,
 
     /**
      * How to play a stretch of lines at a level, the same for every line in it. The level is
      * the load plus the typo's own rating. When the load alone leaves no room for the
-     * pack's easiest typos, the stretch pauses after each line, just long enough; when the
-     * typos would have to be harder than its hardest, it plays faster.
+     * pack's easiest typos, the lines read too fast for it are followed by a pause (see
+     * `pauseAfter`), and the rest are left alone; when the typos would have to be harder
+     * than its hardest, the stretch plays faster.
      */
     pace(lines: readonly TimedText[], level: Level): Pacing {
       if (!reading || !lines.length) return NORMAL;
@@ -99,14 +121,10 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
       const now = load(natural);
       const ceiling = Math.max(0, level - easiest);
       const floor = Math.min(most, level - hardest);
-      if (now > ceiling) {
-        const { units, seconds } = measure(lines, NORMAL);
-        const pause = (units / speedFor(ceiling) - seconds) / lines.length;
-        return { rate: 1, pause: clamp(Math.ceil(pause * 10 - 1e-9) / 10, 0, maxPause) };
-      }
+      if (now > ceiling) return { rate: 1, aim: speedFor(ceiling) };
       if (now < floor) {
         const rate = clamp(speedFor(floor) / natural, 1, maxRate);
-        return { rate: Math.round(rate * 20) / 20, pause: 0 };
+        return { rate: Math.round(rate * 20) / 20, aim: 0 };
       }
       return NORMAL;
     },

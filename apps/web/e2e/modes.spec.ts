@@ -76,6 +76,8 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
       ) {
         await line.locator('[data-i="0"]').dispatchEvent("pointerdown");
         await expect(page.getByRole("img", { name: "2 of 3 lives left" })).toBeVisible();
+        // The lost life says so: a "−1" floats up from the plate.
+        await expect(page.locator(".lives .delta")).toHaveText("−1");
         wrong = true;
       }
     }
@@ -97,6 +99,12 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
   // A splotch and its card are chosen together.
   await page.locator("button.spot.caught").click();
   await expect(page.locator(".card.chosen")).toHaveCount(1);
+  // The chosen card shows the line as it was shown, above the line as it should read.
+  const versions = page.locator(".card.chosen .version");
+  await expect(versions).toHaveCount(2);
+  await expect(versions.nth(0)).toContainText("As shown");
+  await expect(versions.nth(1)).toContainText("Should read");
+  await expect(versions.nth(0).locator("mark.slip")).toBeVisible();
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });

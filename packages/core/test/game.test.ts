@@ -36,6 +36,7 @@ const line = (
   original,
   shown: edit ? applyEdit(original, edit) : original,
   edit,
+  pause: 0,
 });
 
 /**
@@ -54,7 +55,6 @@ function setup(level: Session["level"] = 3) {
         start: 0,
         end: 9,
         rate: 1,
-        pause: 0,
         lines: [
           line(0, 0, 2, "Hello there."),
           line(1, 3, 5, "I went home.", typo(3, 4, "a")),
@@ -66,7 +66,6 @@ function setup(level: Session["level"] = 3) {
         start: 20,
         end: 22,
         rate: 1,
-        pause: 0,
         lines: [line(9, 20, 22, "Their dog.", typo(0, 5, "There", 4.5))],
       },
     ],

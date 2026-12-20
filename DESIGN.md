@@ -60,26 +60,26 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 ## Session builder
 
-A session is a run of clips picked at random from a track. Each clip is whole lines, within set lengths. The builder asks the typo engine for a typo in each line at the typo rate, so a clip may hold one or several. A clip that drew fewer than its minimum (one) gets more, on lines that can take one. Lines left alone are shown exactly as written.
+A session is a run of clips picked at random from a track, each of whole lines within set lengths. The builder asks the typo engine for a typo in each line at the typo rate. A clip that drew fewer than its minimum (three with seven lines or more, else one) gets more.
 
-**Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too little room for typos at the level (below the pack's typo range, 1.5 to 3.5 by default), the clip pauses after every line, the same time after each, up to 2 seconds. When it leaves too much, the clip plays faster, up to 1.25 times, pitch kept. Players that cannot change speed play as usual.
+**Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too little room for typos at the level (below the pack's typo range, 1.5 to 3.5 by default), each line read too fast is followed by a pause and the rest play on. A pause lasts as long as the line needs, from 2 to 3 seconds; a line needing under 1 second is left alone, so no pause is a short stop. With too much room, the clip plays faster, up to 1.25 times, pitch kept, where the player can.
 
-**Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker gives each a short phrase for its feel ("Taking it easy"), not its typo kinds, since reading speed shapes a level too. The level's color tints the game.
+**Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. The picker gives each a short phrase for its feel ("Taking it easy"), since reading speed shapes a level too. The level's color tints the game.
 
-**Settings.** The setup screen offers the mode (Rush to start), what to play (a sample or own files), the level, the number of clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files), the level, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
-**Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads while the player is on the setup screen, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
+**Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
 ## Modes
 
 Four modes, each a core state machine with its own screen, share the engine, the theme's events and the results.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back and pacing anew (see Pacing). Each level has two typos or more.
-- **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops; a click over a line's text, or just above or below, edits it at the nearest word; clicking its time or beside it plays from there, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder. A video shows above the page.
-- **Daily climb:** Rush from Mango to Plum on the chosen language's samples, the same for everyone that day: its seed hashes the date (FNV-1a, hand-written), so no server is needed. The first play counts; later ones are practice. Each language keeps its own results.
+- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives sit on their own plate: a miss or a wrong tap costs one, its fruit dropping away with a shake and a "−1". The level rises every eight lines, each level-up giving a life back (a "+1") and pacing anew. Each level has three typos or more.
+- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click over a line's text edits it at the nearest word; clicking its time plays from there; Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder. A video shows above the page.
+- **Daily climb:** Rush from Mango to Plum on the chosen language's samples, the same for everyone that day: its seed hashes the date (FNV-1a, hand-written), so no server is needed. The first play counts; later ones are practice, kept per language.
 
-**Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The game pack's `density` sets the letters each typo needs. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas) that drift while the level stays that hard.
+**Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The pack's `density` sets the letters each typo needs. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas) that drift while the level stays that hard.
 
 **Later:** rank titles for streaks of daily climbs, and history across days.
 
@@ -156,7 +156,7 @@ One package may ship all three. Dependencies run one way: game pack, standards, 
 
 Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for frequency. Sounds come from the CMU Pronouncing Dictionary, variant groups from SCOWL's newer database. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; Simplified lines go through OpenCC. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words (咗, 都, particles), house style and English slips. Ratings were first set on the Doraemon subtitles. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家) and a character for each particle tone (啦, 喇).
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; Simplified lines go through OpenCC. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words (咗, 都, particles), house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家) and a character per particle tone (啦, 喇).
 
 ## Measures
 
@@ -217,7 +217,7 @@ The player shows each clip with its own subtitle layer instead of the browser's 
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
-**Speed.** A player may offer `setRate`, to play faster for Pacing; all three do, keeping the pitch. A paced clip pauses after each line while the line stays on screen.
+**Speed.** A player may offer `setRate`, to play faster for Pacing; all three do, keeping the pitch. A paced clip pauses after its fast lines while the line stays on screen.
 
 **Later:** audio-track choice for videos with several tracks, automatic advance, and fullscreen and landscape layouts.
 
@@ -257,7 +257,7 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 Every mode ends on the same results screen. It leads with the headline in the level's color: the percent caught, the level reached, or the pages cleared. A few counts follow (caught, false alarms, time, time per character).
 
-**The typos.** A row of juice splotches per clip (Clips) or per level (Rush, Hunt), one per typo in the order played: full of the level's color when caught, half full when found but not fixed, a dry dashed outline when missed. Each splotch's shape comes from its place in the order, so it looks the same everywhere. Under them, one card per typo, in the same order, shows the line as it should read with the typo's words marked. A splotch and its card light each other up under the pointer, and choosing one selects both and scrolls the card into view. The cards scroll inside their own box. Details, on request, add each typo's kind, change, rating and what the player typed.
+**The typos.** A row of juice splotches per clip (Clips) or per level (Rush, Hunt), one per typo in the order played: full of the level's color when caught, half full when found but not fixed, a dry dashed outline when missed. Each splotch's shape comes from its place in the order, so it looks the same everywhere. Under them, one card per typo, in the same order, shows the line as it should read with the typo's words marked; opened up, it shows the line as the player saw it above that. A splotch and its card light each other up under the pointer, and choosing one selects both and scrolls the card into view. The cards scroll inside their own box. Details, on request, add each typo's kind, change, rating and what the player typed.
 
 **Share.** A small image: the mode, the headline on a big splotch, the title and counts, the rows of splotches, the mistakes and the app's address. Phones share it through the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn on a canvas in the theme's light colors and fonts, by hand: the browser's canvas does it all, and emoji squares look different in every app. **Copy as text** gives the same rows as plain marks (● caught, ◐ found, ○ missed); the text is also the image's description.
 

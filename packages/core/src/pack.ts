@@ -107,7 +107,14 @@ export function defineGamePack(pack: GamePack): GamePack {
   }
   if (pack.reading != null) {
     const r = pack.reading;
-    const { unit = "letters", most = 3.5, maxRate = 1.25, maxPause = 2, typos = [1.5, 3.5] } = r;
+    const {
+      unit = "letters",
+      most = 3.5,
+      maxRate = 1.25,
+      minPause = 2,
+      maxPause = 3,
+      typos = [1.5, 3.5],
+    } = r;
     const positive = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x > 0;
     if (unit !== "letters" && unit !== "words")
       fail(`"reading.unit" must be "letters" or "words".`);
@@ -126,6 +133,8 @@ export function defineGamePack(pack: GamePack): GamePack {
       fail(`"reading.maxRate" must be a number from 1 to 4.`);
     if (!Number.isFinite(maxPause) || maxPause < 0 || maxPause > 10)
       fail(`"reading.maxPause" must be from 0 to 10 seconds.`);
+    if (!Number.isFinite(minPause) || minPause < 0 || minPause > 10)
+      fail(`"reading.minPause" must be from 0 to 10 seconds.`);
     if (r.weights != null) {
       if (typeof r.weights !== "object") fail(`"reading.weights" must map scripts to numbers.`);
       for (const [script, weight] of Object.entries(r.weights)) {

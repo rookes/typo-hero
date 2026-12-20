@@ -21,7 +21,7 @@ import { apart } from "./marks";
 import type { Warn } from "./measures";
 import { createRandom, newSeed } from "./random";
 import { createReader, NORMAL, type Pacing } from "./reading";
-import { shuffle, type TrackCues } from "./session";
+import { fewestTypos, shuffle, type TrackCues } from "./session";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
 
@@ -71,7 +71,10 @@ export interface RunOptions {
   top?: Level;
   /** Default 8. */
   linesPerLevel?: number;
-  /** The fewest typos each level holds, where its lines allow. Default 2. */
+  /**
+   * The fewest typos each level holds, where its lines allow. Default: 3 for a level of at
+   * least 7 lines (see `fewestTypos`), and 2 for a shorter one.
+   */
   minTypos?: number;
 }
 
@@ -124,7 +127,8 @@ export async function createPlanter(
       end: cue.end,
       original: cue.text,
       level,
-      ...pacing,
+      rate: pacing.rate,
+      pause: reader.pauseAfter(cue, pacing),
       typos: [],
     };
   };
@@ -214,7 +218,7 @@ export async function createPlanter(
      * A run of lines from one track that climbs from `level` to `top`, `linesPerLevel` lines
      * at each. The first line is a warm-up with no typo. A short track gives a shorter run.
      */
-    run({ level, top = 5, linesPerLevel = 8, minTypos = 2 }: RunOptions): PlannedLine[] {
+    run({ level, top = 5, linesPerLevel = 8, minTypos }: RunOptions): PlannedLine[] {
       const levels: Level[] = [];
       for (let lv = level; lv <= top; lv++)
         for (let i = 0; i < linesPerLevel; i++) levels.push(lv as Level);
@@ -238,19 +242,20 @@ export async function createPlanter(
       // A level that drew too few typos gets more, on lines long enough to take one.
       for (let lv = level; lv <= top; lv++) {
         const at = lines.flatMap((l, i) => (l.level === lv && i > 0 ? [i] : []));
-        let have = at.filter((i) => lines[i]!.typos.length).length;
+        const wanted = minTypos ?? fewestTypos(at.length, 2);
+        let have = at.reduce((sum, i) => sum + lines[i]!.typos.length, 0);
         const open = at.filter(
           (i) => !lines[i]!.typos.length && letters(lines[i]!.original) >= density.fewestToTopUp,
         );
         for (const i of shuffle(open, rng)) {
-          if (have >= minTypos) break;
+          if (have >= wanted) break;
           const again = plantLine(track, from + i, lv as Level, {
             force: true,
             pacing: pacing.get(lv as Level)!,
           });
           if (again.typos.length) {
             lines[i] = again;
-            have++;
+            have += again.typos.length;
           }
         }
       }
@@ -258,8 +263,8 @@ export async function createPlanter(
     },
 
     /**
-     * A page of `size` lines in a row from a random track, at one level, with two to four
-     * typos (about one per `lettersPerTypo` letters), one per line.
+     * A page of `size` lines in a row from a random track, at one level, with typos (about
+     * one per `lettersPerTypo` letters, from the fewest a page holds to four), one per line.
      */
     page(level: Level, size = 7): PlannedLine[] {
       const track = trackFor(size);
@@ -268,7 +273,7 @@ export async function createPlanter(
       const from = Math.floor(rng() * (track.cues.length - count + 1));
       const ks = Array.from({ length: count }, (_, i) => from + i);
       const total = ks.reduce((sum, k) => sum + letters(track.cues[k]!.text), 0);
-      const want = clamp(Math.round(total / lettersPerTypo), 2, 4);
+      const want = clamp(Math.round(total / lettersPerTypo), fewestTypos(count, 2), 4);
       const lines = ks.map((k) => bare(track, k, level));
       let have = 0;
       for (const i of shuffle(

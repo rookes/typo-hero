@@ -106,11 +106,8 @@ for (const i of [...chosen].sort((a, b) => a - b)) {
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});
   const picked = pick(all, { target: level, load, rng });
   const shown = rules ? all : picked ? [withLoad(picked, load)] : [];
-  const paced = pacing.pause
-    ? `, pause ${pacing.pause}s`
-    : pacing.rate > 1
-      ? `, ${pacing.rate}×`
-      : "";
+  const pause = reader.pauseAfter(cue, pacing);
+  const paced = pause ? `, pause ${pause}s` : pacing.rate > 1 ? `, ${pacing.rate}×` : "";
   console.log(`#${i + 1}  ${one(cue.text)}   (reading load ${load}${paced})`);
   if (!shown.length) console.log("      (no typo fits this line)");
   for (const e of shown) {
