@@ -16,6 +16,29 @@ export interface Piece {
 /** Splits text into pieces. Positions count code points; spaces may be left out. */
 export type Segmenter = (text: string) => Piece[];
 
+/**
+ * A way of writing the language other than the one its dictionary uses, such as Simplified
+ * Chinese for a dictionary in Traditional characters. Lines in another script are read
+ * through it, so rules and the dictionary only ever see the dictionary's script, and every
+ * typo is written back in the line's own script.
+ */
+export interface Script {
+  /** A short id, such as "hans". Standards name the scripts they accept by these ids. */
+  id: string;
+  /** The name shown to players, such as "Simplified". */
+  name: string;
+  /**
+   * How surely a text is written in this script, from 0 to 1: such as the share of its
+   * telling characters that belong to this script. A track takes the script with the
+   * highest share, if it is at least a half.
+   */
+  share(text: string): number;
+  /** The text written the dictionary's way. */
+  toLexicon(text: string): string;
+  /** A text written the dictionary's way, written this script's way. */
+  fromLexicon(text: string): string;
+}
+
 /** A language. Create one with `defineLanguage`. */
 export interface Language {
   apiVersion: 1;
@@ -25,8 +48,17 @@ export interface Language {
   name: string;
   /** The language as a BCP 47 code, such as "en" or "yue". */
   code: string;
-  /** How to split a line into words. Default: the built-in word segmenter for the code. */
-  segment?: Segmenter;
+  /**
+   * How to split a line into words, given the loaded dictionary. Default: the built-in word
+   * segmenter for the code. For text without spaces, `(text, lexicon) =>
+   * longestMatch(lexicon)(text)` takes the longest dictionary word at each character.
+   */
+  segment?: (text: string, lexicon: Lexicon) => Piece[];
+  /**
+   * Where the words a player taps and sees move as one begin and end: between spaces (the
+   * default), or as `segment` finds them, for languages written without spaces.
+   */
+  wordBreaks?: "spaces" | "segmenter";
   /**
    * Characters that end a clause. Default: punctuation, symbols and line breaks. Chinese
    * subtitles often use spaces as commas, so a Chinese language would add \s.
@@ -42,6 +74,13 @@ export interface Language {
    * apostrophes and hyphens, as in "it's" and "well-known".
    */
   joiners?: RegExp;
+  /** The id of the script the dictionary is written in, such as "hant". Default "". */
+  script?: string;
+  /**
+   * Load the other scripts the language may be written in (see `Script`). Called once, after
+   * the dictionary has loaded, so a script can use it to choose between conversions.
+   */
+  loadScripts?: (lexicon: Lexicon) => Promise<Script[]> | Script[];
   /** Load the dictionary. Called once, when a session is first built. */
   loadLexicon?: () => Promise<Lexicon>;
   /**

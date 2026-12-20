@@ -51,12 +51,15 @@ English takes its groups from SCOWL, and the build asks its sound measure whethe
 
 A few optional fields, and some parts of the rule kit, are there for languages such as Cantonese.
 
-- `segment` splits a line into words. The default is the built-in word splitter for the language code. For text without spaces, `longestMatch(lexicon)` takes the longest dictionary word at each character.
+- `segment` splits a line into words, and is given the loaded dictionary. The default is the built-in word splitter for the language code. For text without spaces, `segment: (text, lexicon) => longestMatch(lexicon)(text)` takes the longest dictionary word at each character.
+- `wordBreaks: "segmenter"` makes the words a player taps in Rush and Hunt, and the words a theme moves as one, come from `segment`. The default, `"spaces"`, takes the runs between spaces, which suits languages written with them.
 - `clauseBreaks` lists the characters that end a clause; Chinese subtitles often use spaces as commas, so add `\s`. `sentenceBreaks` already includes the full-width `。！？`.
 - **Readings.** Give `createLexicon` each character's readings, commonest first, as syllables such as Jyutping `lou6`. The rule kit's `R.sameSound()` then offers common characters with the same sound, and `R.soundAlike()` words whose syllables sound close, with costs your pack sets.
-- **Variants.** List characters that only write the same thing another way, such as 着 and 著, in `characterVariants`, and written-only and spoken groups (喇 and 啦, 嚟 and 來) as variant spellings.
+- **Variants.** List characters that only write the same thing another way in `characterVariants`, the form your dictionary uses first, and written-only and spoken groups (喇 and 啦, 嚟 and 來) as variant spellings. A standard can still prefer one character of a group (see Standards).
 
 Positions always count characters, never UTF-16 units, so rare characters such as 𠻹 are safe everywhere.
+
+**Scripts.** A language may be written in more than one script, such as Traditional and Simplified Chinese. Name your dictionary's script with `script` (such as `"hant"`), and return the others from `loadScripts`, which is given the loaded dictionary. Each `Script` says how surely a text is written in it (`share`) and converts a text to the dictionary's script and back. A track takes the script most of its text is in. Rules then see every line in the dictionary's script, so they need nothing of their own for it; each typo is written back in the line's script, and a typo that disappears there, such as 髮 for 發 (both are 发 in Simplified), is never planted. With no standard, a fix typed in either script counts.
 
 ### Measures
 
@@ -74,15 +77,17 @@ English adds three measures:
 
 A standard is one object made with `defineStandard`. It can:
 
-- **prefer** forms: within a variant group, the forms it does not list become mistakes;
+- **prefer** forms: within a variant group, the forms it does not list become mistakes. A single character from one of the language's `characterVariants` groups works inside every word: preferring 説 makes 說 a mistake in 小說 too;
 - **accept** groups of spoken variants as the same, such as toward and towards;
+- **distinguish** groups of forms the language counts as one, such as 啦, 喇 and 嘞 for a style that gives each tone of a particle its own character;
+- accept only some **scripts**, by id: `scripts: ["hant"]` makes Simplified characters mistakes, and lines written in Simplified play converted to Traditional;
 - **normalize** characters it treats as one, such as curly and straight apostrophes.
 
 Long lists can load on demand through `load`. English has American and British spelling, in `src/standards/index.ts`. Players choose a standard on the setup screen, or play with none. A track may suggest one.
 
 ## 3. The game pack
 
-The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules. `levelNotes` (optional) gives one sentence per level for the setup screen, such as "Clear slips, like swapped or doubled letters."; without it the app shows general notes. `pace` (optional) gives each level a slowest reading speed, in letters a second, and a limit on how much faster slow speech may play; English uses `{ minSpeed: [0, 12.5, 13.5, 15, 16], maxRate: 1.25 }`. Set the speeds for your script: a language written with fewer, denser characters reads at fewer a second.
+The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules. `levelNotes` (optional) gives one sentence per level for the setup screen, such as "Clear slips, like swapped or doubled letters."; without it the app shows general notes. `pace` (optional) gives each level a slowest reading speed, in letters a second, and a limit on how much faster slow speech may play; English uses `{ minSpeed: [0, 12.5, 13.5, 15, 16], maxRate: 1.25 }`. Set the speeds for your script: a language written with fewer, denser characters reads at fewer a second. `density` (optional) does the same for how many typos fit in a line in Rush, Hunt and the daily climb: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
 
 The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 
@@ -207,7 +212,4 @@ Three checks keep a pack honest.
    npm run typos -- my-subtitles.srt --pack english --level 3 --explain
    ```
 
-```
-
 3. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each level. With two or more packs, the setup screen asks which language a player's own subtitle file is in.
-```

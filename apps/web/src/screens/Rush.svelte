@@ -225,7 +225,7 @@
                   {lang}
                   onpointerdown={(e) => tapLine(e, slot.number)}
                 >
-                  <LineText text={slot.text} marks={slot.marks} />
+                  <LineText text={slot.text} marks={slot.marks} words={prepared.words} />
                 </p>
               {/key}
             {/if}

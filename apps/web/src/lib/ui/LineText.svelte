@@ -3,13 +3,17 @@
   word's characters inside a `data-word` span, marked when a typo there was found or missed.
 -->
 <script lang="ts">
-  import { chars } from "@typo-hero/core";
+  import { chars, type WordFinder, wordsOf } from "@typo-hero/core";
   import { runsOf, type Marks } from "../play/words";
 
-  let { text, marks = [] }: { text: string; marks?: Marks } = $props();
+  let {
+    text,
+    marks = [],
+    words = wordsOf,
+  }: { text: string; marks?: Marks; words?: WordFinder } = $props();
   const letters = $derived(chars(text));
   const runs = $derived(
-    runsOf(text, marks).map((run) => ({
+    runsOf(text, marks, words).map((run) => ({
       ...run,
       at: Array.from({ length: run.to - run.from }, (_, k) => run.from + k),
     })),

@@ -33,4 +33,17 @@ describe("runsOf", () => {
       [2, 4],
     ]);
   });
+
+  it("uses the language's words, for a line with no spaces", () => {
+    // Words as a Chinese segmenter finds them: 食飯 and 啦, with the comma between.
+    const words = () => [
+      { from: 0, to: 2 },
+      { from: 2, to: 3 },
+    ];
+    expect(runsOf("食飯啦，", [], words).map((r) => [r.from, r.to, r.word])).toEqual([
+      [0, 2, true],
+      [2, 3, true],
+      [3, 4, false],
+    ]);
+  });
 });

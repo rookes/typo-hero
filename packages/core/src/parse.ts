@@ -92,13 +92,15 @@ export function readLine(
 ): LineView {
   const text = cue.text;
   const c = chars(text);
-  const segment = language.segment ?? ((t: string) => segmentWords(t, language.code));
-  const tokens: Token[] = segment(text).map((t) => ({
-    text: t.text,
-    start: t.start,
-    end: t.end,
-    tags: new Set(lexicon.tagsOf(t.text)),
-  }));
+  const own = language.segment;
+  const tokens: Token[] = (own ? own(text, lexicon) : segmentWords(text, language.code)).map(
+    (t) => ({
+      text: t.text,
+      start: t.start,
+      end: t.end,
+      tags: new Set(lexicon.tagsOf(t.text)),
+    }),
+  );
   const tokenAt: (Token | null)[] = new Array(c.length).fill(null);
   for (const t of tokens) for (let i = t.start; i < t.end; i++) tokenAt[i] = t;
 

@@ -13,7 +13,7 @@ import type { Edit, Pace } from "./api/game-pack";
 import type { Level } from "./api/session";
 import type { Range } from "./edits";
 import { GRACE } from "./game";
-import { compose, overlap, tapAt, type PlacedTypo } from "./marks";
+import { compose, overlap, tapAt, type PlacedTypo, type WordFinder, wordsOf } from "./marks";
 import { rateFor, stretchSpeed } from "./pace";
 import { EXTRA_TYPOS, type PlannedLine } from "./plan";
 import { isRareFind } from "./stats";
@@ -76,6 +76,8 @@ export interface RushOptions {
   pace?: Pace;
   /** The chance of several typos a line, by level, to know where the spike is. */
   extraTypos?: readonly number[];
+  /** How to find the words a tap reaches: the planter's `words`. Default: between spaces. */
+  words?: WordFinder;
   events?: GameEvents;
 }
 
@@ -88,7 +90,7 @@ export type Rush = ReturnType<typeof createRush>;
 export function createRush(planned: readonly PlannedLine[], options: RushOptions = {}) {
   const events = options.events ?? createGameEvents();
   const most = options.lives ?? 3;
-  const { lifeBack = true, pace, extraTypos = EXTRA_TYPOS } = options;
+  const { lifeBack = true, pace, extraTypos = EXTRA_TYPOS, words = wordsOf } = options;
   const lines: RushLine[] = planned.map((p, number) => {
     const marks = p.typos.map((edit) => ({ edit, on: true, hit: false }));
     return { ...p, number, marks, ...shownOf(p.original, marks), state: "waiting" };
@@ -237,7 +239,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
       const line = lines[number];
       if (over || lives <= 0 || !line || line.state !== "showing") return "ignored";
       if (!showing().includes(line)) return "ignored";
-      const reach = tapAt(line.shown, index);
+      const reach = tapAt(line.shown, index, words);
       if (!reach) return "ignored";
       const k = line.marks.findIndex((m, i) => m.on && overlap(line.zones[i]!, reach));
       if (k < 0) {

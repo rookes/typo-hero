@@ -45,6 +45,7 @@ export {
   missingNeeds,
   segmenterFor,
   setupPack,
+  wordFinder,
   type LoadedLanguage,
   type LoadOptions,
   type PackSetup,
@@ -62,7 +63,7 @@ export {
   type EditCosts,
   type Warn,
 } from "./measures";
-export { standardRules, standardView } from "./standards";
+export { scriptOf, standardRules, standardView } from "./standards";
 
 // Text, subtitles and edits.
 export * from "./text";
@@ -75,6 +76,7 @@ export {
   candidates,
   checkRule,
   fit,
+  fitScript,
   pick,
   plantTypo,
   prepareTrack,
@@ -88,6 +90,7 @@ export { buildSession, pickClip, shuffle, type SessionOptions, type TrackCues } 
 export { MAX_RATE, rateFor, stretchSpeed } from "./pace";
 export {
   createPlanter,
+  DENSITY,
   EXTRA_TYPOS,
   type PlannedLine,
   type PlanterOptions,
@@ -104,6 +107,7 @@ export {
   tapZone,
   wordsOf,
   type PlacedTypo,
+  type WordFinder,
 } from "./marks";
 
 // Playing and results.

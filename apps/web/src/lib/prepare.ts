@@ -21,6 +21,7 @@ import {
   type Standard,
   type SubtitleFormat,
   type Track,
+  type WordFinder,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import { packs, standards } from "../plugins";
@@ -110,6 +111,8 @@ interface Common {
   source: Source;
   pack: GamePack;
   choices: Choices;
+  /** The words of a line as the player taps and sees them, in the pack's language. */
+  words: WordFinder;
 }
 
 /** A game ready to play, in one of the modes. */
@@ -139,9 +142,10 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   const tracks = [{ id: source.id, cues }];
   const seed = choices.seed !== undefined ? { seed: choices.seed } : {};
   // Already loaded by the builder, so this is quick. A fix in any accepted form counts.
+  const setup = () => loadPack(pack, { standard });
   const same = async () => {
-    const setup = await loadPack(pack, { standard });
-    return (a: string, b: string) => setup.standard.same(a, b);
+    const { standard: view } = await setup();
+    return (a: string, b: string) => view.same(a, b);
   };
 
   if (choices.mode === "clips") {
@@ -152,19 +156,21 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
       ...seed,
     });
     const game = createGame(session, { same: await same() });
-    return { mode: "clips", game, source, pack, choices };
+    const { words } = await setup();
+    return { mode: "clips", game, source, pack, choices, words };
   }
 
   const planter = await createPlanter(tracks, pack, { standard, ...seed });
   const played = { ...choices, seed: planter.seed };
+  const { words } = planter;
   if (choices.mode === "rush") {
     const lines = planter.run({ level: choices.level });
     if (lines.length < 2) throw new Error(m.error_no_lines());
-    const rush = createRush(lines, { ...(pack.pace && { pace: pack.pace }) });
-    return { mode: "rush", rush, daily: null, source, pack, choices: played };
+    const rush = createRush(lines, { words, ...(pack.pace && { pace: pack.pace }) });
+    return { mode: "rush", rush, daily: null, source, pack, choices: played, words };
   }
   const hunt = createHunt(planter, { level: choices.level, same: await same() });
-  return { mode: "hunt", hunt, source, pack, choices: played };
+  return { mode: "hunt", hunt, source, pack, choices: played, words };
 }
 
 /**
@@ -185,7 +191,8 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
   const lines = planter.run({ level: 1 });
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
-  const rush = createRush(lines, { ...(pack.pace && { pace: pack.pace }) });
+  const { words } = planter;
+  const rush = createRush(lines, { words, ...(pack.pace && { pace: pack.pace }) });
   const choices: Choices = { mode: "rush", level: 1, clips: 0, standard: null, seed: day.seed };
-  return { mode: "rush", rush, daily: day, source, pack, choices };
+  return { mode: "rush", rush, daily: day, source, pack, choices, words };
 }

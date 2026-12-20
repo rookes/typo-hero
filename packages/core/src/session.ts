@@ -5,7 +5,7 @@ import type { GamePack } from "./api/game-pack";
 import type { Level, Session, SessionClip } from "./api/session";
 import type { Standard } from "./api/standard";
 import { applyEdit } from "./edits";
-import { plantTypo, prepareTrack } from "./engine";
+import { fitScript, plantTypo, prepareTrack } from "./engine";
 import { loadPack } from "./load";
 import type { Warn } from "./measures";
 import { rateFor, stretchSpeed } from "./pace";
@@ -86,7 +86,6 @@ export async function buildSession(
   const maxSeconds = Math.max(minSeconds, options.maxSeconds ?? 60);
   const seed = options.seed ?? newSeed();
   const rng = createRandom(seed);
-  const usable = tracks.filter((t) => t.cues.length > 0);
   const standard = options.standard ?? null;
   const session: Session = {
     seed,
@@ -95,9 +94,13 @@ export async function buildSession(
     standard: standard?.id ?? null,
     clips: [],
   };
-  if (!usable.length) return session;
+  if (!tracks.some((t) => t.cues.length > 0)) return session;
 
   const setup = await loadPack(pack, { standard, ...(options.warn && { warn: options.warn }) });
+  // Lines in a script the standard refuses play in the dictionary's script.
+  const usable = tracks
+    .filter((t) => t.cues.length > 0)
+    .map((t) => ({ ...t, cues: fitScript(setup, t.cues) }));
   const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
 
   const chosen: Chosen[] = [];

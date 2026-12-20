@@ -266,6 +266,24 @@ export interface GamePack {
    * faster, up to `maxRate`. Default: every level plays at normal speed.
    */
   pace?: Pace;
+  /**
+   * How many typos fit in a line, for the modes that play a stretch of lines (Rush, Hunt,
+   * the daily climb). Counts are letters and digits, so set them for your script: a line of
+   * Chinese holds far fewer characters than a line of English. Each field has a default.
+   */
+  density?: Density;
+}
+
+/** How many typos fit in lines of a given size. See `GamePack.density`. */
+export interface Density {
+  /** About one typo per this many letters, so a long line is likelier to get one. Default 100. */
+  lettersPerTypo?: number;
+  /** A line needs this many letters for each typo it holds, so a short line keeps one. Default 12. */
+  lettersPerExtraTypo?: number;
+  /** Lines with fewer letters than this never get a typo. Default 6. */
+  fewestLetters?: number;
+  /** Lines with fewer letters than this are passed over when a level needs more typos. Default 10. */
+  fewestToTopUp?: number;
 }
 
 /** How fast each level's speech should be read. See `GamePack.pace`. */

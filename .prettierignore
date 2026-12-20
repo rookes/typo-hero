@@ -12,3 +12,5 @@ packages/library-*/media/
 *.vtt
 # Data files written by build scripts.
 packages/*/data/*.json
+# Snapshots written by tests.
+tools/fixtures/*.json

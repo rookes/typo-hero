@@ -31,12 +31,16 @@ export function defineLanguage(language: Language): Language {
   if (!isText(language.id)) fail(`needs an "id", such as "english".`);
   if (!isText(language.name)) fail(`needs a "name", such as "English".`);
   if (!isText(language.code)) fail(`needs a language "code", such as "en".`);
-  for (const key of ["segment", "loadLexicon", "loadMeasures"] as const)
+  for (const key of ["segment", "loadLexicon", "loadMeasures", "loadScripts"] as const)
     if (language[key] != null && typeof language[key] !== "function")
       fail(`"${key}" must be a function.`);
   for (const key of ["clauseBreaks", "sentenceBreaks", "joiners"] as const)
     if (language[key] != null && !(language[key] instanceof RegExp))
       fail(`"${key}" must be a regular expression, such as /[\\p{P}\\n]/u.`);
+  if (language.wordBreaks != null && !["spaces", "segmenter"].includes(language.wordBreaks))
+    fail(`"wordBreaks" must be "spaces" or "segmenter".`);
+  if (language.script != null && typeof language.script !== "string")
+    fail(`"script" must be the id of the dictionary's script, such as "hant".`);
   return language;
 }
 
@@ -61,8 +65,14 @@ export function defineStandard(standard: Standard): Standard {
   if (!isText(standard.about)) fail(`needs an "about" sentence for players choosing it.`);
   if (standard.prefer != null && !Array.isArray(standard.prefer))
     fail(`"prefer" must be a list of forms.`);
-  if (standard.accept != null && !standard.accept.every((g) => Array.isArray(g) && g.length > 1))
-    fail(`"accept" must be a list of groups, each with two or more forms.`);
+  for (const key of ["accept", "distinguish"] as const)
+    if (standard[key] != null && !standard[key].every((g) => Array.isArray(g) && g.length > 1))
+      fail(`"${key}" must be a list of groups, each with two or more forms.`);
+  if (
+    standard.scripts != null &&
+    !(Array.isArray(standard.scripts) && standard.scripts.every(isText))
+  )
+    fail(`"scripts" must be a list of script ids, such as ["hant"].`);
   for (const key of ["normalize", "load"] as const)
     if (standard[key] != null && typeof standard[key] !== "function")
       fail(`"${key}" must be a function.`);
@@ -99,6 +109,11 @@ export function defineGamePack(pack: GamePack): GamePack {
       fail(`"pace.minSpeed" must be five speeds of 0 or more, one per level, easiest first.`);
     if (!Number.isFinite(maxRate) || maxRate < 1 || maxRate > 4)
       fail(`"pace.maxRate" must be a number from 1 to 4.`);
+  }
+  if (pack.density != null) {
+    for (const [key, value] of Object.entries(pack.density))
+      if (!(Number.isFinite(value) && value > 0))
+        fail(`"density.${key}" must be a number above 0.`);
   }
   if (pack.adjust != null) {
     const problem = Array.isArray(pack.adjust) ? partsProblem(pack.adjust) : "must be a list.";

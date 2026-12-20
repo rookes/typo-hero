@@ -9,7 +9,9 @@
 export interface StandardRules {
   /**
    * Forms this standard uses. Within a group of variant spellings, the forms not listed
-   * become mistakes once any form of the group is listed.
+   * become mistakes once any form of the group is listed. A single character from one of the
+   * language's `characterVariants` groups works the same way inside every word: preferring
+   * 説 makes 說 a mistake wherever it appears.
    */
   prefer?: readonly string[];
   /**
@@ -17,6 +19,18 @@ export interface StandardRules {
    * ["toward", "towards"].
    */
   accept?: readonly (readonly string[])[];
+  /**
+   * Groups of forms that count as different words under this standard, although the
+   * language counts them as one way of writing the same thing, such as ["啦", "喇", "嘞"]
+   * for a style that gives each tone of a particle its own character.
+   */
+  distinguish?: readonly (readonly string[])[];
+  /**
+   * The scripts this standard accepts, by the language's script ids, such as ["hant"].
+   * Lines in any other script are rewritten in the dictionary's script before play.
+   * Default: every script.
+   */
+  scripts?: readonly string[];
   /** Rewrite characters the standard treats as one, such as curly and straight apostrophes. */
   normalize?: (text: string) => string;
 }
@@ -40,6 +54,8 @@ export interface Standard extends StandardRules {
 export interface StandardView {
   /** The standard's id, or null when none was chosen. */
   id: string | null;
+  /** The scripts the standard accepts, or null for every script. */
+  scripts: readonly string[] | null;
   /** True when two texts count as the same under the standard. */
   same(a: string, b: string): boolean;
   /** A text with every accepted variant written one way, for comparing. */

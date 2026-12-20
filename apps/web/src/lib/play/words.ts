@@ -3,7 +3,7 @@
  * a word as one, and the spaces between them on their own. A word overlapping a typo that
  * was found or missed carries that mark.
  */
-import { chars, overlap, wordsOf, type Range } from "@typo-hero/core";
+import { chars, overlap, type Range, type WordFinder, wordsOf } from "@typo-hero/core";
 
 export type WordMark = "found" | "missed";
 
@@ -18,11 +18,15 @@ export interface Run {
 /** Ranges of the text to mark. A word touched by a missed typo shows as missed. */
 export type Marks = readonly (Range & { kind: WordMark })[];
 
-export function runsOf(text: string, marks: Marks = []): Run[] {
+/**
+ * A line split into runs. `words` finds the words, as the language does (see
+ * `LoadedLanguage.words`); by default, the runs between spaces.
+ */
+export function runsOf(text: string, marks: Marks = [], words: WordFinder = wordsOf): Run[] {
   const length = chars(text).length;
   const runs: Run[] = [];
   let at = 0;
-  for (const word of wordsOf(text)) {
+  for (const word of words(text)) {
     if (word.from > at) runs.push({ from: at, to: word.from, word: false, mark: null });
     const touched = marks.filter((m) => overlap(word, m));
     const mark = touched.some((m) => m.kind === "missed")

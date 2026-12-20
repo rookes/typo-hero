@@ -70,14 +70,14 @@ A session is a run of clips picked at random from a track. Each clip is whole li
 
 ## Modes
 
-Four modes, each a state machine in the core with its own screen, share the engine, the theme's events and the results screen.
+Four modes, each a core state machine with its own screen, share the engine, the theme's events and the results.
 
 - **Clips:** the stop-and-edit game described under Editing.
 - **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back and speeding up slow speech (see Pace). Each level plants at least two typos.
 - **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops; a click over a line's text, or just above or below it, edits it in place at the nearest word; clicking its time or beside it plays from there, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder.
-- **Daily climb:** Rush from Mango to Plum on a sample story, the same for everyone that day: its seed is a hash of the date (FNV-1a, six hand-written lines), so no server is needed. The first play counts; later ones are practice.
+- **Daily climb:** Rush from Mango to Plum on a sample story, the same for everyone that day: its seed is a hash of the date (FNV-1a, hand-written), so no server is needed. The first play counts; later ones are practice.
 
-**Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas, far smaller than a particle library) that drift while the level stays that hard.
+**Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The game pack's `density` sets the letters each typo needs. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas) that drift while the level stays that hard.
 
 **Later:** Hunt with video, rank titles for streaks of daily climbs, and history across days.
 
@@ -107,13 +107,15 @@ A rule describes one mistake in plain terms, so anyone can add one. Each rule is
 - **difficulty** (optional): a rating of its own, replacing its kind's (see Difficulty).
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
-A helper kit covers common cases; any field can be a plain function instead. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon**: the dictionary of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
+A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
-The default parser is the browser's word segmenter (`Intl.Segmenter`); a language can supply its own. Clauses end at punctuation and line breaks, sentences at `. ! ?` and line breaks; a language can change either, such as adding the spaces Chinese subtitles use as commas.
+**Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either, such as adding spaces for Chinese. A language written without spaces sets `wordBreaks`, so the words a player taps, and that hop, come from its segmenter.
 
 **Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one, and a typo keeps its line's style.
 
-The lexicon's syllable sound search is hand-written: no library compares syllables with pack-defined costs. **Later:** it becomes a sound measure.
+**Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped. The glue is hand-written: about 40 lines.
+
+The syllable sound search is hand-written: no library takes pack-defined costs.
 
 ## Difficulty
 
@@ -176,24 +178,26 @@ A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When th
 
 ## Standards
 
-A standard is a subtitle house style, not a rule of the language. It decides which forms count as correct, so a change that only swaps one accepted form for another is never planted as a typo, and a fix in any accepted form counts. Nor is a change that corrects a rejected form ("colour" to "color" under American spelling).
+A standard is a subtitle house style. It decides which forms count as correct, so a change that only swaps one accepted form for another is never planted as a typo, and a fix in any accepted form counts. Nor is a change that corrects a rejected form ("colour" to "color" under American spelling).
 
 The language marks each group of variant spellings by speech:
 
 - **Written-only:** sounds the same, spelled differently. Color and colour, 帶 and 带, and 喇 and 啦 in general Cantonese.
 - **Spoken:** an accepted rewrite that sounds different. Toward and towards, learned and learnt, 嚟 and 來.
 
-Data states the class where it is known; a pack's build step works out the rest with a sound measure. Where that measure does not know a word, the core's `classifySpeech` learns which spelling differences are silent from the pairs it does know (the "u" in colour and color is silent in most of them), and anything still unknown is kept apart.
+Data states the class where it is known; a pack's build works out the rest with a sound measure. Where that measure does not know a word, the core's `classifySpeech` learns which spelling differences are silent from the pairs it knows, and anything still unknown is kept apart.
 
-With no standard chosen, written-only forms count as the same, and spoken ones as different words. A standard can:
+With no standard, written-only forms count as the same, spoken ones as different words, and every script as the same. A standard can:
 
-- **prefer** forms, so others in their group become mistakes ("colour" under American spelling);
+- **prefer** forms, so others in their group become mistakes ("colour" under American spelling); a preferred character works inside every word (説 makes 說 a mistake);
 - **accept** spoken variants as the same (toward and towards);
-- **normalize** text it treats as the same, beyond the language's character variants.
+- **distinguish** forms the language counts as one (CantoCaptions gives 啦 and 喇 a tone each);
+- accept only some **scripts**: lines in another play converted to the dictionary's;
+- **normalize** text it treats as the same.
 
-**Choosing.** A track may suggest a standard. The setup screen lists the installed standards for the language, plus none, so the player's own subtitles work too. The choice is remembered.
+**Choosing.** A track may suggest a standard; the setup screen lists the language's standards, plus none.
 
-**Later:** checks that depend on context (CantoCaptions picks 喇 or 啦 by tone), a "style" kind of typo that plants non-standard forms, and not counting a fix of a line that already broke the standard as a false alarm.
+**Later:** checks that depend on context (架 is the particle 㗎 only at a sentence's end), and not counting a fix of a line that already broke the standard as a false alarm.
 
 ## Player
 
