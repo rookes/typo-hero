@@ -43,10 +43,13 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
   const maxRate = reading?.maxRate ?? MAX_RATE;
   const maxPause = reading?.maxPause ?? MAX_PAUSE;
 
-  /** The units a reader takes in from a text: letters and digits, or words. */
+  const weigh = weigher(reading?.weights);
+
+  /** The units a reader takes in from a text: letters and digits, weighed, or words. */
   const count = (text: string): number => {
     const c = chars(text);
-    if (reading?.unit !== "words") return c.filter((ch) => isLetter(ch)).length;
+    if (reading?.unit !== "words")
+      return c.reduce((sum, ch) => (isLetter(ch) ? sum + weigh(ch) : sum), 0);
     return words(text).filter((w) => c.slice(w.from, w.to).some((ch) => isLetter(ch))).length;
   };
 
@@ -113,6 +116,27 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
       return load(speed(lines.slice(Math.max(0, k - 1), k + 2), pacing));
     },
   };
+}
+
+/** A pattern for one Unicode script, such as "Han", or null if there is no such script. */
+export function scriptPattern(script: string): RegExp | null {
+  if (!/^[A-Za-z_]+$/.test(script)) return null;
+  try {
+    return new RegExp(`\\p{Script=${script}}`, "u");
+  } catch {
+    return null;
+  }
+}
+
+/** How much one letter counts, by `Reading.weights`. */
+function weigher(weights: Readonly<Record<string, number>> | undefined): (ch: string) => number {
+  if (!weights) return () => 1;
+  const other = weights.other ?? 1;
+  const scripts = Object.entries(weights).flatMap(([script, weight]) => {
+    const pattern = script === "other" ? null : scriptPattern(script);
+    return pattern ? [{ pattern, weight }] : [];
+  });
+  return (ch) => scripts.find((s) => s.pattern.test(ch))?.weight ?? other;
 }
 
 /** How far before a line's end a pause starts, so the line is still on screen. */

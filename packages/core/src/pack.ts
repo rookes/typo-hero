@@ -8,6 +8,7 @@ import type { Language } from "./api/language";
 import type { Measure } from "./api/measure";
 import type { Standard } from "./api/standard";
 import { defineFactor } from "./factors";
+import { scriptPattern } from "./reading";
 import { DefinitionError, defineRule, partsProblem } from "./rules";
 import { API_VERSION } from "./version";
 
@@ -123,6 +124,17 @@ export function defineGamePack(pack: GamePack): GamePack {
       fail(`"reading.maxRate" must be a number from 1 to 4.`);
     if (!Number.isFinite(maxPause) || maxPause < 0 || maxPause > 10)
       fail(`"reading.maxPause" must be from 0 to 10 seconds.`);
+    if (r.weights != null) {
+      if (typeof r.weights !== "object") fail(`"reading.weights" must map scripts to numbers.`);
+      for (const [script, weight] of Object.entries(r.weights)) {
+        if (script !== "other" && !scriptPattern(script))
+          fail(
+            `"reading.weights" names "${script}", which is not a Unicode script, such as "Han".`,
+          );
+        if (!(Number.isFinite(weight) && weight >= 0 && weight <= 10))
+          fail(`"reading.weights.${script}" must be a number from 0 to 10.`);
+      }
+    }
   }
   if (pack.density != null) {
     for (const [key, value] of Object.entries(pack.density))

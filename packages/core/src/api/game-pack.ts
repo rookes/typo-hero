@@ -303,6 +303,12 @@ export interface Reading {
    * default, which suits Chinese characters) or "words" (the language's words).
    */
   unit?: "letters" | "words";
+  /**
+   * When counting letters, how much one counts, by its Unicode script, such as
+   * `{ Han: 1, other: 0.5 }`: in Chinese, a Latin letter is a small part of a word, so it
+   * counts as half a character. `other` covers every script not named. Default: 1 each.
+   */
+  weights?: Readonly<Record<string, number>>;
   /** The reading speed, in units a second, that adds nothing to a typo's difficulty. */
   easy: number;
   /** The reading speed that adds all of `most`. Faster adds no more. */

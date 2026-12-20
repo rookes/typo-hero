@@ -44,5 +44,5 @@ export const cantonese = defineGamePack({
   density: { lettersPerTypo: 25, lettersPerExtraTypo: 3, fewestLetters: 2, fewestToTopUp: 3 },
   // Reading adds to every typo's difficulty, in characters a second: nothing at 3.5, all 3.5
   // at 6.5. The Doraemon subtitles run at about 4.2 (a load of 0.8), and few faster than 5.8.
-  reading: { easy: 3.5, hard: 6.5 },
+  reading: { easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } },
 });
