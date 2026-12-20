@@ -1,21 +1,25 @@
 <!--
-  The setup screen: the mode, what to play (a sample story or the player's own files), the
-  level, the number of clips and the house style. One big Start button builds the game.
+  The setup screen: the mode, what to play (a sample story in the language chosen on the
+  title screen, or the player's own files, read in that language), the level, the number of
+  clips and the house style. One big Start button builds the game.
 -->
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import FileUp from "@lucide/svelte/icons/file-up";
+  import Wifi from "@lucide/svelte/icons/wifi";
   import Play from "@lucide/svelte/icons/play";
   import type { ContentLibrary, Track } from "@typo-hero/core";
   import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { libraries, packs } from "../plugins";
   import {
-    ownPackFor,
+    chosenPack,
+    librariesFor,
+    needsConnection,
     ownSource,
     packFor,
     standardsFor,
     trackSource,
+    warmUp,
     type Choices,
     type Source,
   } from "../lib/prepare";
@@ -36,16 +40,31 @@
   const OWN = "own";
   let tracks = $state<{ key: string; library: ContentLibrary; track: Track }[]>([]);
   let chosen = $state("");
+  /** A long list of samples shows its first few until the player asks for the rest. */
+  const FIRST_FEW = 6;
+  let showAll = $state(false);
+  const shown = $derived(
+    showAll || tracks.length <= FIRST_FEW + 1
+      ? tracks
+      : tracks.filter((t, i) => i < FIRST_FEW || t.key === chosen),
+  );
+  // When every sample needs a connection, that is said once, above them.
+  const allOnline = $derived(
+    tracks.length > 0 && tracks.every((t) => needsConnection(t.track.media)),
+  );
   let subtitleFile = $state<File | null>(null);
   let mediaFile = $state<File | null>(null);
   let seed = $state("");
   let busy = $state(false);
   let problem = $state<string | null>(null);
 
+  // The language chosen on the title screen: its samples, and the language of own files.
+  const ownPack = chosenPack(settings.language);
+
   onMount(async () => {
     try {
       const lists = await Promise.all(
-        libraries.map(async (library) =>
+        (ownPack ? librariesFor(ownPack) : []).map(async (library) =>
           (await library.tracks()).map((track) => ({
             key: `${library.id}/${track.id}`,
             library,
@@ -61,9 +80,7 @@
     }
   });
 
-  // A library's tracks are played with the pack for its language. Own files are played with
-  // the pack the player chose for them, or the first one installed.
-  const ownPack = $derived(ownPackFor(settings.ownLanguage));
+  // A library's tracks are played with the pack for its language.
   const pack = $derived(
     chosen === OWN
       ? ownPack
@@ -77,6 +94,11 @@
     if (!pack) return;
     const saved = settings.standards[pack.language.id] ?? null;
     style = styles.some((s) => s.id === saved) ? saved! : NONE;
+  });
+
+  // Load the pack while the player chooses, so the game is ready soon after Start.
+  $effect(() => {
+    if (pack) warmUp(pack, style || null);
   });
 
   const remember = (key: keyof Settings, value: unknown) =>
@@ -159,12 +181,21 @@
 
     <fieldset class="what">
       <legend>{m.setup_what()}</legend>
+      {#if allOnline}
+        <p class="online"><Wifi size={16} aria-hidden="true" /> {m.setup_all_need_connection()}</p>
+      {/if}
       <div class="cards">
-        {#each tracks as { key, track } (key)}
+        {#each shown as { key, track } (key)}
           <label class="card">
             <input type="radio" name="what" value={key} bind:group={chosen} />
             <span class="card-title">{track.title}</span>
             {#if track.byline}<span class="card-byline">{track.byline}</span>{/if}
+            {#if !allOnline && needsConnection(track.media)}
+              <span class="card-note">
+                <Wifi size={16} aria-hidden="true" />
+                {m.setup_needs_connection()}
+              </span>
+            {/if}
           </label>
         {/each}
         <label class="card own">
@@ -173,6 +204,13 @@
           <span class="card-byline">{m.setup_own_note()}</span>
         </label>
       </div>
+      {#if shown.length < tracks.length}
+        <div class="all">
+          <Button variant="quiet" onclick={() => (showAll = true)}>
+            {m.setup_show_all({ count: tracks.length })}
+          </Button>
+        </div>
+      {/if}
       {#if chosen === OWN}
         <div class="files">
           <label class="file">
@@ -189,13 +227,8 @@
             <input type="file" accept="audio/*,video/*" onchange={(e) => (mediaFile = fileOf(e))} />
             <span class="hint">{m.setup_media_hint()}</span>
           </label>
-          {#if packs.length > 1 && ownPack}
-            <Segmented
-              label={m.setup_language()}
-              name="language"
-              bind:value={() => ownPack.language.id, (id) => remember("ownLanguage", id)}
-              options={packs.map((p) => ({ value: p.language.id, label: p.language.name }))}
-            />
+          {#if ownPack}
+            <p class="hint">{m.setup_own_language({ language: ownPack.language.name })}</p>
           {/if}
         </div>
       {/if}
@@ -342,7 +375,29 @@
     color: var(--on-level);
     box-shadow: 0 var(--th-depth) 0 var(--edge);
   }
-  .card:has(input:checked) .card-byline {
+  .online {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.6rem;
+    color: var(--th-muted);
+    font-size: 0.9375rem;
+  }
+  .all {
+    display: flex;
+    justify-content: center;
+    margin-top: 0.5rem;
+  }
+  .card-note {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.2rem;
+    color: var(--th-muted);
+    font-size: 0.8125rem;
+  }
+  .card:has(input:checked) .card-byline,
+  .card:has(input:checked) .card-note {
     color: inherit;
     opacity: 0.85;
   }

@@ -33,13 +33,13 @@ describe("settings", () => {
   });
 
   it("keep what still makes sense from older or damaged settings", () => {
-    expect(upgrade({ level: 2, clips: 3, standards: {}, ownLanguage: "cantonese" })).toEqual({
+    expect(upgrade({ level: 2, clips: 3, standards: {}, language: "cantonese" })).toEqual({
       version: 1,
       mode: "clips",
       level: 2,
       clips: 3,
       standards: {},
-      ownLanguage: "cantonese",
+      language: "cantonese",
     });
     expect(
       upgrade({ mode: "drill", level: 3, clips: 7, standards: { english: 5, french: null } }),

@@ -12,7 +12,7 @@
   import { m } from "../paraglide/messages.js";
   import { levelName } from "../lib/levels";
   import { createRushPlay, type RushPlay, type RushState } from "../lib/play/rush";
-  import type { Prepared } from "../lib/prepare";
+  import { showsPicture, type Prepared } from "../lib/prepare";
   import { changeText } from "../lib/results";
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
@@ -52,7 +52,7 @@
   let said = $state("");
 
   const source = $derived(prepared.source);
-  const video = $derived(source.media.kind === "url" && source.media.type === "video");
+  const video = $derived(showsPicture(source.media));
   const label = $derived(
     prepared.daily
       ? prepared.daily.practice

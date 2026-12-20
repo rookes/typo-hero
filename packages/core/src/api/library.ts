@@ -5,10 +5,15 @@
 import type { SubtitleFormat } from "../subtitles";
 
 /**
- * Where a track's sound or pictures come from. The app turns a player's own file into a
- * `url` (an object URL) before handing it to a player.
+ * Where a track's sound or pictures come from: a file at a `url` (the app turns a player's own
+ * file into an object URL), a video on a site such as YouTube, played by that site's player
+ * (`{ kind: "hosted", site: "youtube", id: "4iIPjBgHQG4" }`), or nothing, for subtitles that
+ * play on a timer. Hosted videos need a connection.
  */
-export type MediaRef = { kind: "url"; url: string; type: "audio" | "video" } | { kind: "none" };
+export type MediaRef =
+  | { kind: "url"; url: string; type: "audio" | "video" }
+  | { kind: "hosted"; site: string; id: string }
+  | { kind: "none" };
 
 /** Someone or something to credit, such as a reader, an author or a source. */
 export interface Credit {

@@ -22,8 +22,19 @@ const INITIALS = ["gw", "kw", "ng", "b", "p", "m", "f", "d", "t", "n", "l", "g",
   .concat(["w", "z", "c", "s", "j"])
   .sort((a, b) => b.length - a.length);
 
+// Sound searches compare the same few thousand syllables again and again, so each
+// syllable's parts and each pair of finals' cost are worked out once.
+const parts = new Map<string, Syllable | null>();
+const finals = new Map<string, number>();
+
 /** A syllable's parts, or null when it is not Jyutping. */
 export function splitSyllable(syllable: string): Syllable | null {
+  let found = parts.get(syllable);
+  if (found === undefined) parts.set(syllable, (found = split(syllable)));
+  return found;
+}
+
+function split(syllable: string): Syllable | null {
   const m = /^([a-z]+)([1-6])$/.exec(syllable);
   if (!m) return null;
   const [, body, tone] = m as unknown as [string, string, string];
@@ -89,10 +100,16 @@ const finalCosts = pairCosts(CONFUSIONS.final);
 const toneCosts = pairCosts(CONFUSIONS.tone);
 
 const VOWEL = /^(aa|a|eo|oe|e|i|o|u|yu)/;
-function finalCost(a: string, b: string) {
+function finalCost(a: string, b: string): number {
   if (a === b) return 0;
-  const listed = finalCosts.get(a + "|" + b);
-  if (listed !== undefined) return listed;
+  const key = a + "|" + b;
+  let cost = finalCosts.get(key) ?? finals.get(key);
+  if (cost === undefined) finals.set(key, (cost = unlistedFinalCost(a, b)));
+  return cost;
+}
+
+/** The cost of two finals no set lists. */
+function unlistedFinalCost(a: string, b: string): number {
   const va = VOWEL.exec(a)?.[0] ?? a;
   const vb = VOWEL.exec(b)?.[0] ?? b;
   const ea = a.slice(va.length);

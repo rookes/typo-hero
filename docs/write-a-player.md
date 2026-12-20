@@ -1,6 +1,6 @@
 # Write a player
 
-A player plays one kind of media for the game, such as audio files or a video site. This guide uses the two built-in players as examples: `packages/player-media` for audio and video files, and `packages/player-timer` for subtitles with no media. Read [architecture.md](architecture.md) first for how the parts fit together.
+A player plays one kind of media for the game, such as audio files or a video site. This guide uses the built-in players as examples: `packages/player-media` for audio and video files, `packages/player-youtube` for YouTube videos, and `packages/player-timer` for subtitles with no media. Read [architecture.md](architecture.md) first for how the parts fit together.
 
 ## What a player is
 
@@ -22,7 +22,7 @@ Report problems by rejecting with an `Error` whose message the player could read
 
 ## Controls and input
 
-The app draws every control and handles every tap and key, so a player must not show controls of its own or take the keyboard. The media player turns its element's controls off. A player built on an embedded page, such as a video site, must also keep that page from catching taps and keys.
+The app draws every control and handles every tap and key, so a player must not show controls of its own or take the keyboard. The media player turns its element's controls off. A player built on an embedded page, such as a video site, must also keep that page from catching taps and keys, and turn off any subtitles the site would show. The YouTube player sets `pointer-events: none` on its iframe and keeps it out of the tab order, so taps and keys reach the app, and unloads YouTube's captions.
 
 ## Testing
 

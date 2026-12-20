@@ -1,0 +1,126 @@
+// These tests run in Chromium (Vitest browser mode), against a stand-in for YouTube's API
+// (fake-youtube.js), so they need no connection.
+import "./fake-youtube.js";
+import type { MediaRef, Player } from "@typo-hero/core";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import youtubePlayer from "../src/index";
+
+interface FakePlayer {
+  video: string | null;
+  rate: number;
+  unloaded: string[];
+  frame: HTMLIFrameElement;
+}
+const fake = (window as unknown as { fakeYouTube: { players: FakePlayer[]; refusePlay: boolean } })
+  .fakeYouTube;
+
+const video = (id: string): MediaRef => ({ kind: "hosted", site: "youtube", id });
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+let host: HTMLElement;
+let player: Player;
+
+beforeEach(() => {
+  fake.refusePlay = false;
+  host = document.createElement("div");
+  Object.assign(host.style, { position: "relative", width: "320px", height: "180px" });
+  document.body.append(host);
+  player = youtubePlayer.create(host);
+});
+
+afterEach(() => {
+  player.destroy();
+  host.remove();
+});
+
+describe("the YouTube player", () => {
+  it("plays YouTube videos only", () => {
+    expect(youtubePlayer.canPlay(video("abc"))).toBe(true);
+    expect(youtubePlayer.canPlay({ kind: "hosted", site: "vimeo", id: "1" })).toBe(false);
+    expect(youtubePlayer.canPlay({ kind: "url", url: "a.mp3", type: "audio" })).toBe(false);
+    expect(youtubePlayer.canPlay({ kind: "none" })).toBe(false);
+  });
+
+  it("cues a video at the start time, ready but not playing", async () => {
+    await player.load(video("abc"), 12);
+    expect(player.time()).toBe(12);
+    expect(player.playing()).toBe(false);
+    expect(fake.players.at(-1)!.video).toBe("abc");
+  });
+
+  it("keeps YouTube's iframe from taking taps, keys and captions", async () => {
+    await player.load(video("abc"), 0);
+    await player.play();
+    const yt = fake.players.at(-1)!;
+    expect(yt.unloaded).toContain("captions");
+    expect(yt.frame.tabIndex).toBe(-1);
+    expect(getComputedStyle(yt.frame).pointerEvents).toBe("none");
+    expect((host.firstElementChild as HTMLElement).inert).toBe(true);
+  });
+
+  it("counts on smoothly between YouTube's time reports, and holds while paused", async () => {
+    await player.load(video("abc"), 5);
+    await player.play();
+    expect(player.playing()).toBe(true);
+    const seen: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      seen.push(player.time());
+      await pause(30);
+    }
+    // YouTube reports every quarter second here; the player's time moves in between.
+    expect(new Set(seen).size).toBeGreaterThan(4);
+    expect(seen.every((t, i) => i === 0 || t >= seen[i - 1]!)).toBe(true);
+    expect(seen.at(-1)!).toBeGreaterThan(5.1);
+    expect(seen.at(-1)!).toBeLessThan(5.8);
+
+    player.pause();
+    expect(player.playing()).toBe(false);
+    const held = player.time();
+    await pause(150);
+    expect(player.time()).toBe(held);
+  });
+
+  it("seeks while paused without starting to play", async () => {
+    await player.load(video("abc"), 0);
+    await player.play();
+    player.pause();
+    await player.seek(30);
+    expect(player.time()).toBe(30);
+    expect(player.playing()).toBe(false);
+    // Loading the same video again only seeks.
+    await player.load(video("abc"), 40);
+    expect(player.time()).toBe(40);
+    expect(fake.players).toHaveLength(1);
+  });
+
+  it("seeks a cued video by cueing it again, so it does not start", async () => {
+    await player.load(video("abc"), 0);
+    await player.seek(8);
+    expect(player.time()).toBe(8);
+    expect(player.playing()).toBe(false);
+  });
+
+  it("plays at the rate asked for, across loads", async () => {
+    player.setRate!(1.25);
+    await player.load(video("abc"), 0);
+    expect(fake.players.at(-1)!.rate).toBe(1.25);
+    await player.load(video("def"), 0);
+    expect(fake.players.at(-1)!.rate).toBe(1.25);
+  });
+
+  it("says plainly when a video cannot be played", async () => {
+    await expect(player.load(video("missing"), 0)).rejects.toThrow(/removed or made private/);
+  });
+
+  it("fails to play when YouTube will not start, so the app can ask for a tap", async () => {
+    await player.load(video("abc"), 0);
+    fake.refusePlay = true;
+    await expect(player.play()).rejects.toThrow(/Tap to play/);
+  }, 12_000);
+
+  it("leaves the host empty when destroyed", async () => {
+    await player.load(video("abc"), 0);
+    player.destroy();
+    expect(host.childElementCount).toBe(0);
+  });
+});

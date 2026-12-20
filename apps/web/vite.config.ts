@@ -52,10 +52,18 @@ export default defineConfig({
       workbox: {
         // The app, its pack data, fonts and sample subtitles. Media is saved separately.
         globPatterns: ["**/*.{html,js,css,woff2,srt,vtt,ass,ssa,ico,png,svg}"],
+        // The Chinese font is large, and only pages with Chinese load it: it is saved then.
+        globIgnores: ["**/chiron-hei-hk-*.woff2"],
         cleanupOutdatedCaches: true,
         // The first visit is served offline at once, without a reload.
         clientsClaim: true,
         runtimeCaching: [
+          {
+            // Fonts left out of the first save, saved once a page has used them.
+            urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === "font",
+            handler: "CacheFirst",
+            options: { cacheName: "typo-hero-fonts", cacheableResponse: { statuses: [200] } },
+          },
           {
             // Media saved by the app (src/lib/offline.svelte.ts), served in the pieces a
             // media element asks for. Pieces fetched from the network are not saved.

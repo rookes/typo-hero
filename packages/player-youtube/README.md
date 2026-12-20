@@ -1,0 +1,15 @@
+# YouTube player
+
+This player plays YouTube videos through YouTube's own iframe player. It plays any track whose media is `{ kind: "hosted", site: "youtube", id }`, where `id` is the video's id from its address.
+
+The app draws every control and handles every tap and key, so the iframe shows no controls, sits in an inert layer that takes no taps, keys or focus, and has YouTube's own captions turned off: the game shows the subtitles. It uses YouTube's privacy-enhanced address (`youtube-nocookie.com`). Loading the same video again only seeks, and `setRate` plays faster for higher levels.
+
+YouTube reports the time a few times a second. Between reports, the player counts on from the last one, up to a second, so subtitles change on time; while playing, the time never runs backwards.
+
+Videos from YouTube need a connection, and YouTube's terms apply. Its player must stay visible, at least 200 by 200 pixels, so the app shows the video wherever one plays.
+
+The app lists it in `apps/web/src/plugins.ts`; see [docs/write-a-player.md](../../docs/write-a-player.md).
+
+## Tests
+
+The tests run in Chromium (Vitest browser mode) against `test/fake-youtube.js`, a stand-in for YouTube's API with a clock in place of a video, so they need no connection. The app's browser tests serve the same stand-in in place of YouTube's script.

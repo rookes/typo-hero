@@ -179,7 +179,8 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     for (const term of typeof terms === "string" ? chars(terms) : terms) addTag(term, tag);
   }
 
-  // Built on first use: characters grouped by their main reading, and words by sound group.
+  // Built on first use: characters grouped by their main reading. Words grouped by sound are
+  // built with the dictionary (below), so the first game after loading builds quickly.
   let byMainReading: Map<string, string[]> | null = null;
   let soundGroups: Map<string, SoundGroup> | null = null;
 
@@ -287,6 +288,8 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     found.sort((a, b) => a.distance - b.distance || a.searched - b.searched || a.order - b.order);
     return found.map(({ term, syllables, distance }) => ({ term, syllables, distance }));
   }
+
+  if (options.soundCost && options.soundIndex) soundGroups = indexSounds(options.soundIndex);
 
   return {
     has: (term) => words.has(fold(term)),

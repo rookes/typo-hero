@@ -1,7 +1,8 @@
 <!--
   The title screen: the first thing the player sees. The title, one line on what the game
-  is, and three choices: Play, today's daily climb, or How to play. When a new version has downloaded, it offers
-  to switch to it here, where no game can be cut short.
+  is, the language to play in (when there is more than one), and three choices: Play, today's
+  daily climb, or How to play. When a new version has downloaded, it offers to switch to it
+  here, where no game can be cut short.
 -->
 <script lang="ts">
   import CircleHelp from "@lucide/svelte/icons/circle-question-mark";
@@ -11,26 +12,31 @@
   import { m } from "../paraglide/messages.js";
   import { dayOf, loadDays } from "../lib/daily";
   import { LEVELS, levelName } from "../lib/levels";
+  import { languagePacks } from "../lib/prepare";
   import { offline, takeUpdate } from "../lib/offline.svelte";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import HowToPlay from "../lib/ui/HowToPlay.svelte";
+  import Segmented from "../lib/ui/Segmented.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
   import Wordmark from "../lib/ui/Wordmark.svelte";
 
   interface Props {
+    /** The chosen language's id. */
+    language: string;
     onplay: () => void;
     /** Start today's daily climb. */
     ondaily: () => Promise<void>;
     /** Why the daily climb could not start, if it could not. */
     problem?: string | null;
   }
-  let { onplay, ondaily, problem = null }: Props = $props();
+  let { language = $bindable(), onplay, ondaily, problem = null }: Props = $props();
   let how: HowToPlay;
   let busy = $state(false);
 
-  const day = dayOf();
-  const today = loadDays()[day.key];
+  const languages = languagePacks();
+  const day = $derived(dayOf(language));
+  const today = $derived(loadDays(language)[day.key]);
 
   async function daily() {
     busy = true;
@@ -47,6 +53,15 @@
   <div class="center">
     <h1 data-part="title" aria-label={m.app_name()}><Wordmark /></h1>
     <p class="tagline">{m.title_tagline()}</p>
+    {#if languages.length > 1}
+      <Segmented
+        label={m.title_language()}
+        name="language"
+        quiet
+        bind:value={language}
+        options={languages.map((p) => ({ value: p.language.id, label: p.language.name }))}
+      />
+    {/if}
     <div class="fruits" aria-hidden="true">
       {#each LEVELS as level, i (level)}
         <span class="fruit" style:--i={i}><Fruit {level} size={40} /></span>

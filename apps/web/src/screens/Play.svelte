@@ -16,7 +16,7 @@
   import { m } from "../paraglide/messages.js";
   import { createPlay, type PlayController, type PlayState } from "../lib/play/controller";
   import { SubtitleLine } from "../lib/play/line";
-  import type { Prepared } from "../lib/prepare";
+  import { showsPicture, type Prepared } from "../lib/prepare";
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
@@ -50,7 +50,7 @@
   let said = $state("");
 
   const source = $derived(prepared.source);
-  const video = $derived(source.media.kind === "url" && source.media.type === "video");
+  const video = $derived(showsPicture(source.media));
   const last = $derived(view.clip + 1 >= view.clips);
   const moving = $derived(view.mode === "playing" || view.mode === "stopped");
 

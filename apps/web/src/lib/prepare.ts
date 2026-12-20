@@ -24,7 +24,7 @@ import {
   type WordFinder,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
-import { packs, standards } from "../plugins";
+import { libraries, packs, standards } from "../plugins";
 import type { Day } from "./daily";
 import type { Mode } from "./settings";
 
@@ -78,20 +78,75 @@ export function ownSource(
 }
 
 /** The language pack for a language code: an exact match, or the same main language. */
-export function packFor(language: string): GamePack | null {
+export function packFor(language: string, list: readonly GamePack[] = packs): GamePack | null {
   const main = (code: string) => code.toLowerCase().split("-")[0];
   return (
-    packs.find((p) => p.language.code.toLowerCase() === language.toLowerCase()) ??
-    packs.find((p) => main(p.language.code) === main(language)) ??
+    list.find((p) => p.language.code.toLowerCase() === language.toLowerCase()) ??
+    list.find((p) => main(p.language.code) === main(language)) ??
     null
   );
 }
 
-/** The pack for the player's own files: the one they chose (by language id), or the first. */
-export const ownPackFor = (
-  languageId: string | undefined,
+/**
+ * The languages the title screen offers: the packs with a sample library, in the order
+ * plugins.ts lists them. With no samples at all, every pack, for the player's own files.
+ */
+export function languagePacks(
   list: readonly GamePack[] = packs,
+  libs: readonly ContentLibrary[] = libraries,
+): GamePack[] {
+  const sampled = list.filter((p) => libs.some((l) => packFor(l.language, list) === p));
+  return sampled.length ? sampled : [...list];
+}
+
+/** The pack for the language the player chose (by id), or the first one offered. */
+export const chosenPack = (
+  languageId: string | undefined,
+  list: readonly GamePack[] = languagePacks(),
 ): GamePack | null => list.find((p) => p.language.id === languageId) ?? list[0] ?? null;
+
+/** The sample libraries in a pack's language. */
+export const librariesFor = (
+  pack: GamePack,
+  list: readonly GamePack[] = packs,
+  libs: readonly ContentLibrary[] = libraries,
+): ContentLibrary[] => libs.filter((l) => packFor(l.language, list) === pack);
+
+/**
+ * Start loading a pack and its standard, so a game builds quickly once the player presses
+ * Start: the setup screen calls it as the player chooses. Problems show when the game builds.
+ */
+export function warmUp(pack: GamePack, standardId: string | null): void {
+  const standard = standardsFor(pack).find((s) => s.id === standardId) ?? null;
+  void loadPack(pack, { standard }).catch(() => undefined);
+}
+
+/** True when the media has pictures to show: a video, or a video site's player. */
+export const showsPicture = (media: MediaRef): boolean =>
+  media.kind === "hosted" || (media.kind === "url" && media.type === "video");
+
+/** True when the media can only play with a connection. */
+export const needsConnection = (media: MediaRef): boolean => media.kind === "hosted";
+
+/** How long to wait for fonts before playing anyway, in milliseconds. */
+const FONT_WAIT = 10_000;
+
+/**
+ * Load the fonts the subtitles need before play starts, so no character first shows in a
+ * stand-in font while its own loads: a planted typo must not stand out by its shape.
+ */
+export async function loadFonts(text: string): Promise<void> {
+  const fonts = globalThis.document?.fonts;
+  if (!fonts || !text) return;
+  const family = getComputedStyle(document.documentElement).getPropertyValue("--th-font-subtitle");
+  if (!family) return;
+  const loaded = Promise.all([
+    fonts.load(`1em ${family}`, text),
+    fonts.load(`bold 1em ${family}`, text),
+  ]);
+  const wait = new Promise((resolve) => setTimeout(resolve, FONT_WAIT));
+  await Promise.race([loaded, wait]).catch(() => undefined);
+}
 
 /** The standards a pack can play by. */
 export const standardsFor = (pack: GamePack): Standard[] =>
@@ -139,6 +194,7 @@ async function open(source: Source, standardId: string | null) {
 /** Build a game from a source in the chosen mode. */
 export async function prepare(source: Source, choices: Choices): Promise<Prepared> {
   const { pack, standard, cues } = await open(source, choices.standard);
+  const fonts = loadFonts(cues.map((c) => c.text).join("\n"));
   const tracks = [{ id: source.id, cues }];
   const seed = choices.seed !== undefined ? { seed: choices.seed } : {};
   // Already loaded by the builder, so this is quick. A fix in any accepted form counts.
@@ -157,11 +213,13 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
     });
     const game = createGame(session, { same: await same() });
     const { words } = await setup();
+    await fonts;
     return { mode: "clips", game, source, pack, choices, words };
   }
 
   const planter = await createPlanter(tracks, pack, { standard, ...seed });
   const played = { ...choices, seed: planter.seed };
+  await fonts;
   const { words } = planter;
   if (choices.mode === "rush") {
     const lines = planter.run({ level: choices.level });
@@ -193,6 +251,9 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
   const { words } = planter;
   const rush = createRush(lines, { words });
+  await loadFonts(
+    lines.flatMap((l) => [l.original, ...l.typos.map((t) => t.replacement)]).join("\n"),
+  );
   const choices: Choices = { mode: "rush", level: 1, clips: 0, standard: null, seed: day.seed };
   return { mode: "rush", rush, daily: day, source, pack, choices, words };
 }
