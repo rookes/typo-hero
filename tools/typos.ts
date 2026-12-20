@@ -13,6 +13,7 @@ import {
   applyEdit,
   candidates,
   createRandom,
+  createReader,
   fitScript,
   formatOf,
   loadPack,
@@ -21,7 +22,9 @@ import {
   prepareTrack,
   type Edit,
   type GamePack,
+  type Level,
   type Standard,
+  withLoad,
 } from "@typo-hero/core";
 
 /**
@@ -94,11 +97,21 @@ const explain = (e: Edit) =>
 
 const by = standard ? `, ${standard.name}` : "";
 console.log(`${pack.name} pack${by}, level ${level}, ${cues.length} lines, showing ${count}.\n`);
+const reader = createReader(pack.reading, setup.words);
 for (const i of [...chosen].sort((a, b) => a - b)) {
   const cue = cues[i]!;
+  // Paced as a clip of the eight lines around it would be, as the game paces it.
+  const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), level as Level);
+  const load = reader.loadAt(cues, i, pacing);
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});
-  const shown = rules ? all : [pick(all, { target: level, rng })].filter((e): e is Edit => !!e);
-  console.log(`#${i + 1}  ${one(cue.text)}`);
+  const picked = pick(all, { target: level, load, rng });
+  const shown = rules ? all : picked ? [withLoad(picked, load)] : [];
+  const paced = pacing.pause
+    ? `, pause ${pacing.pause}s`
+    : pacing.rate > 1
+      ? `, ${pacing.rate}×`
+      : "";
+  console.log(`#${i + 1}  ${one(cue.text)}   (reading load ${load}${paced})`);
   if (!shown.length) console.log("      (no typo fits this line)");
   for (const e of shown) {
     console.log(`   →  ${one(applyEdit(cue.text, e))}`);

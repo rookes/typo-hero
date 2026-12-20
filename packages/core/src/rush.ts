@@ -9,13 +9,13 @@
  * player taps a character.
  */
 import { createGameEvents, type GameEvents } from "./api/events";
-import type { Edit, Pace } from "./api/game-pack";
+import type { Edit } from "./api/game-pack";
 import type { Level } from "./api/session";
 import type { Range } from "./edits";
 import { GRACE } from "./game";
 import { compose, overlap, tapAt, type PlacedTypo, type WordFinder, wordsOf } from "./marks";
-import { rateFor, stretchSpeed } from "./pace";
 import { EXTRA_TYPOS, type PlannedLine } from "./plan";
+import { breakTimes } from "./reading";
 import { isRareFind } from "./stats";
 import { chars } from "./text";
 
@@ -72,8 +72,6 @@ export interface RushOptions {
   lives?: number;
   /** Give a lost life back at each new level. Default true. */
   lifeBack?: boolean;
-  /** The game pack's pace, to speed up slow speech at higher levels. */
-  pace?: Pace;
   /** The chance of several typos a line, by level, to know where the spike is. */
   extraTypos?: readonly number[];
   /** How to find the words a tap reaches: the planter's `words`. Default: between spaces. */
@@ -90,18 +88,18 @@ export type Rush = ReturnType<typeof createRush>;
 export function createRush(planned: readonly PlannedLine[], options: RushOptions = {}) {
   const events = options.events ?? createGameEvents();
   const most = options.lives ?? 3;
-  const { lifeBack = true, pace, extraTypos = EXTRA_TYPOS, words = wordsOf } = options;
+  const { lifeBack = true, extraTypos = EXTRA_TYPOS, words = wordsOf } = options;
   const lines: RushLine[] = planned.map((p, number) => {
     const marks = p.typos.map((edit) => ({ edit, on: true, hit: false }));
     return { ...p, number, marks, ...shownOf(p.original, marks), state: "waiting" };
   });
   const startLevel = lines[0]?.level ?? 1;
-  const speed = stretchSpeed(lines.map((l) => ({ ...l, text: l.original })));
 
   let current = -1;
   let lives = most;
   let level: Level = startLevel;
-  let rate = rateFor(pace, level, speed);
+  // Each level is paced as a whole (see `Planter.run`): its lines share a speed and a pause.
+  let rate = lines[0]?.rate ?? 1;
   let streak = 0;
   let best = 0;
   let wrongTaps = 0;
@@ -132,9 +130,8 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     loseLife();
   }
 
-  function levelUp(to: Level) {
+  function levelUp(to: Level, next: number) {
     level = to;
-    const next = rateFor(pace, to, speed);
     const faster = next > rate;
     rate = next;
     const back = lifeBack && lives > 0 && lives < most;
@@ -148,7 +145,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     const line = lines[current]!;
     line.state = "showing";
     settle(lines[current - SLOTS]);
-    if (lives > 0 && line.level > level) levelUp(line.level);
+    if (lives > 0 && line.level > level) levelUp(line.level, line.rate);
   }
 
   /** Lines on screen now, oldest first: at most two. */
@@ -168,7 +165,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     }
     const played = lines.slice(0, current + 1);
     let seconds = 0;
-    for (const l of played) seconds += Math.max(0, l.end - l.start);
+    for (const l of played) seconds += Math.max(0, l.end - l.start) / l.rate;
     return {
       startLevel,
       reached: level,
@@ -183,7 +180,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
       ),
       wrongTaps,
       streak: best,
-      seconds: seconds / rate,
+      seconds,
       characters: played.reduce((sum, l) => sum + chars(l.original).length, 0),
     };
   }
@@ -206,6 +203,8 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     get rate() {
       return rate;
     },
+    /** When to pause after each line, in media seconds, and for how long (see `breakTimes`). */
+    breaks: breakTimes(lines).map((at, i) => ({ at, seconds: lines[i]!.pause })),
     get streak() {
       return streak;
     },

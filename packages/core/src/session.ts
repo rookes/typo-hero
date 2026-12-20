@@ -8,8 +8,8 @@ import { applyEdit } from "./edits";
 import { fitScript, plantTypo, prepareTrack } from "./engine";
 import { loadPack } from "./load";
 import type { Warn } from "./measures";
-import { rateFor, stretchSpeed } from "./pace";
 import { createRandom, newSeed, type Rng } from "./random";
+import { createReader } from "./reading";
 import type { Cue } from "./subtitles";
 
 /** A track's id and its subtitle lines, ready for the builder. */
@@ -102,6 +102,7 @@ export async function buildSession(
     .filter((t) => t.cues.length > 0)
     .map((t) => ({ ...t, cues: fitScript(setup, t.cues) }));
   const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
+  const reader = createReader(pack.reading, setup.words);
 
   const chosen: Chosen[] = [];
   for (let i = 0; i < clips; i++) {
@@ -119,8 +120,16 @@ export async function buildSession(
   session.clips = chosen.map(({ track, from, to }): SessionClip => {
     const ctx = contexts.get(track)!;
     const cues = track.cues.slice(from, to + 1);
-    const plant = (cue: Cue) => plantTypo(cue, ctx, { kinds, target: level, rng });
-    const edits = cues.map((cue) => (rng() < typoRate ? plant(cue) : null));
+    // The whole clip plays one way; each line's load comes from it and its neighbours.
+    const pacing = reader.pace(cues, level);
+    const plant = (cue: Cue, k: number) =>
+      plantTypo(cue, ctx, {
+        kinds,
+        target: level,
+        load: reader.loadAt(track.cues, from + k, pacing),
+        rng,
+      });
+    const edits = cues.map((cue, k) => (rng() < typoRate ? plant(cue, k) : null));
     // Top up a clip that drew too few typos, on lines picked at random.
     const empty = shuffle(
       cues.flatMap((_, k) => (edits[k] ? [] : [k])),
@@ -129,7 +138,7 @@ export async function buildSession(
     let count = edits.filter(Boolean).length;
     for (const k of empty) {
       if (count >= minTypos) break;
-      edits[k] = plant(cues[k]!);
+      edits[k] = plant(cues[k]!, k);
       if (edits[k]) count++;
     }
     const lines = cues.map((cue, k) => {
@@ -148,7 +157,8 @@ export async function buildSession(
       start: lines[0]!.start,
       end: lines[lines.length - 1]!.end,
       lines,
-      rate: rateFor(pack.pace, level, stretchSpeed(cues)),
+      rate: pacing.rate,
+      pause: pacing.pause,
     };
   });
   return session;

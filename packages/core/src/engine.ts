@@ -221,6 +221,11 @@ export interface PickOptions {
   kinds?: readonly string[] | null;
   /** The difficulty to aim for. */
   target?: number | null;
+  /**
+   * The line's reading load (see `createReader`), part of the difficulty: the typo itself
+   * is aimed at the target minus the load. Default 0.
+   */
+  load?: number;
   rng: Rng;
 }
 
@@ -230,8 +235,9 @@ export interface PickOptions {
  */
 export function pick(
   cands: readonly Edit[],
-  { kinds = null, target = null, rng }: PickOptions,
+  { kinds = null, target: wanted = null, load = 0, rng }: PickOptions,
 ): Edit | null {
+  const target = wanted == null ? null : wanted - load;
   const allowed = kinds ? cands.filter((c) => kinds.includes(c.kind)) : cands;
   const byKind = new Map<string, Edit[]>();
   for (const c of allowed) {
@@ -258,9 +264,20 @@ export function plantTypo(cue: Cue, ctx: TrackContext, options: PickOptions): Ed
   let left = edits;
   for (;;) {
     const edit = pick(left, options);
-    if (!edit || isTypo(read.get(edit)!, line, ctx)) return edit;
+    if (!edit) return null;
+    if (isTypo(read.get(edit)!, line, ctx)) return withLoad(edit, options.load ?? 0);
     left = left.filter((e) => e !== edit);
   }
+}
+
+/** An edit with the reading load of its line added to its difficulty, as one more part. */
+export function withLoad(edit: Edit, load: number): Edit {
+  if (!load) return edit;
+  return {
+    ...edit,
+    difficulty: Math.round(clamp(edit.difficulty + load, 1, 5) * 10) / 10,
+    difficultyParts: [...edit.difficultyParts, { why: "reading load", amount: load }],
+  };
 }
 
 /**

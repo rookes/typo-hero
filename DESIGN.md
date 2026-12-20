@@ -60,11 +60,11 @@ A library is a set of tracks to play. The app ships with one sample library and 
 
 A session is a run of clips picked at random from a track. Each clip is whole lines, of a length between the shortest and longest allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold one typo or several. A clip that drew fewer than its minimum (one) gets more, on lines that can take one. Lines left alone are shown exactly as written.
 
-**Pace.** At higher levels, slow speech plays faster. A game pack may give each level a slowest reading speed (`pace`, in letters a second, since what counts as fast depends on the script). A slower clip plays faster, up to a limit (1.25 times for English), with the pitch kept. Players that cannot change speed play as usual.
+**Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too little room for typos at the level (below the pack's typo range, 1.5 to 3.5 by default), the clip pauses after every line, the same time after each, up to 2 seconds. When it leaves too much, the clip plays faster, up to 1.25 times, pitch kept. Players that cannot change speed play as usual.
 
-**Level.** Every session has one level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker gives a one-line note on what to expect, from the language pack (`levelNotes`) or a general one. The level's color tints the game.
+**Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker gives a one-line note on what to expect, from the language pack (`levelNotes`) or a general one. The level's color tints the game.
 
-**Settings.** The setup screen offers the mode, what to play (a sample story, or the player's own files), the level, the number of clips (3, 5 or 10) and the house style. Under More options, a seed makes a session repeatable.
+**Settings.** The setup screen offers the mode, what to play (a sample story or the player's own files), the level, the number of clips (3, 5 or 10) and the house style. More options holds a seed.
 
 **Speed:** building a 10-clip session must take under 2 seconds on a CPU slowed four times, which a browser test checks. Asking the standard whether a change is really a typo costs the most, so the engine asks only about the edit it picks. The builder is async, so it can move to a background worker.
 
@@ -73,7 +73,7 @@ A session is a run of clips picked at random from a track. Each clip is whole li
 Four modes, each a core state machine with its own screen, share the engine, the theme's events and the results.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back and speeding up slow speech (see Pace). Each level plants at least two typos.
+- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back; each level is paced as a whole (see Pacing). Each level plants at least two typos.
 - **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops; a click over a line's text, or just above or below it, edits it in place at the nearest word; clicking its time or beside it plays from there, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder.
 - **Daily climb:** Rush from Mango to Plum on a sample story, the same for everyone that day: its seed is a hash of the date (FNV-1a, hand-written), so no server is needed. The first play counts; later ones are practice.
 
@@ -119,21 +119,21 @@ The syllable sound search is hand-written: no library takes pack-defined costs.
 
 ## Difficulty
 
-Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**. Each kind has its own list, so every typo of a kind is rated the same way; a rule may have its own instead, and the pack's `adjust` list is added to every typo. Difficulty belongs to the game pack alone: the language and standards supply the facts and measures its parts read.
+Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: those of its kind (or its rule's own), the pack's `adjust` list, and its reading load. Difficulty belongs to the game pack; the language and standards supply the facts it reads.
 
-A part is a number (where the rating starts), a function, or a **factor**. A factor is one named reason a typo is easier or harder to spot, such as `looksAlike` or `wordLength`, with **settings** that say how much it counts. It works in two steps: it **reads** a number from the typo (a distance, a length), then **rates** that number with its settings. Reading never depends on the settings, so each typo carries what its factors read, and tools can re-rate thousands of typos instantly.
-
-The core ships factors that work in any language:
+A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot, with **settings**. A factor **reads** a number from the typo (a distance, a length), then **rates** it with its settings, so tools re-rate typos instantly. The core's factors work in any language:
 
 - **stillAWord**, **muchRarer**: is the result a word, and a much rarer one?
-- **looksAlike**, **soundsAlike**: how close the result is under the sight or sound measure.
-- **wordLength**, **wordEdge**: how long the word is, and whether the typo touches its first or last letter.
-- **commonWord**: how often the word appears in the subtitles being played.
-- **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits and how fast its line goes by.
+- **looksAlike**, **soundsAlike**: how close it is by sight or sound.
+- **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
+- **commonWord**: how often the word appears in these subtitles.
+- **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits; how long and fast its line is. The reading load replaces the last two.
 
-A pack may define its own with `defineFactor`, and list them in `factors` so tools can offer them. Ids are written like variables, and every factor and setting has a one-sentence description that tools show as is.
+A pack may add its own with `defineFactor`, listed in `factors`, each described in one sentence.
 
-**Later:** the play lab's ratings tool, where a modder builds each kind's list from factors and watches the spread of ratings change, becomes part of the app.
+**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (letters a second, or words for English) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its line and its neighbours, as they play, so a plain slip in fast speech can rate 5. The engine aims each typo at the level minus that load, so any level can use any kind. Hunt has no load: its clock is the pressure.
+
+**Later:** the play lab's ratings tool joins the app.
 
 ## Language packs
 
@@ -214,7 +214,7 @@ The player shows each clip with its own subtitle layer instead of the browser's 
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
-**Speed.** A player may offer `setRate`, to play faster for Pace; both players do, the media player keeping the pitch.
+**Speed.** A player may offer `setRate`, to play faster for Pacing; both players do, the media player keeping the pitch. A paced clip pauses after each line while the line stays on screen.
 
 **Later:** YouTube (with the iframe kept from taking clicks and keys), audio-track choice for videos with several tracks, automatic advance, and fullscreen and landscape layouts.
 

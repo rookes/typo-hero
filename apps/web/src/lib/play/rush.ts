@@ -9,6 +9,7 @@
 import { compose, type Level, type PlayerPlugin, type RushResult } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import type { Prepared } from "../prepare";
+import { createBreaks } from "./breaks";
 
 /** How long a catch shows the typo, under the theme's splash, before the fixed text. */
 const FEEDBACK_MS = 260;
@@ -82,6 +83,8 @@ export function createRushPlay(options: RushPlayOptions) {
   const held = new Map<number, { slot: Slot; until: number }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const top = (rush.lines.at(-1)?.level ?? 5) as Level;
+  /** Pauses after each line, at levels paced to read more slowly. */
+  const breaks = createBreaks();
 
   const later = (fn: () => void, ms: number) => {
     const timer = setTimeout(() => {
@@ -161,7 +164,7 @@ export function createRushPlay(options: RushPlayOptions) {
   }
 
   function tick() {
-    if (loading || paused || ending || closed) return;
+    if (loading || paused || ending || closed || breaks.resting) return;
     let t = player.time();
     if (expectPlaying && !player.playing()) {
       // The media ended, or the device paused it.
@@ -176,6 +179,15 @@ export function createRushPlay(options: RushPlayOptions) {
     if (rush.current !== current) {
       current = rush.current;
       changed();
+    }
+    // A pause after the line, while it is still on screen; then play on.
+    const rest = breaks.due(t);
+    if (rest) {
+      expectPlaying = false;
+      player.pause();
+      breaks.rest(rest, () => {
+        if (!paused && !ending && !closed) void playMedia();
+      });
     }
   }
 
@@ -195,6 +207,7 @@ export function createRushPlay(options: RushPlayOptions) {
   function end(delay: number) {
     if (ending) return;
     ending = true;
+    breaks.cancel();
     expectPlaying = false;
     player.pause();
     changed();
@@ -207,6 +220,8 @@ export function createRushPlay(options: RushPlayOptions) {
   function pause(on: boolean) {
     if (loading || ending || paused === on) return;
     paused = on;
+    // The player's own pause replaces a pause after a line; playing on resumes it.
+    breaks.cancel();
     if (on) {
       expectPlaying = false;
       player.pause();
@@ -232,6 +247,7 @@ export function createRushPlay(options: RushPlayOptions) {
       }
       if (closed) return;
       player.setRate?.(rush.rate);
+      breaks.set(rush.breaks, first?.start ?? 0);
       loading = false;
       changed();
       if (await playMedia()) loop();
@@ -270,6 +286,7 @@ export function createRushPlay(options: RushPlayOptions) {
 
     destroy() {
       closed = true;
+      breaks.cancel();
       cancelAnimationFrame(frame);
       for (const timer of timers) clearTimeout(timer);
       player.destroy();

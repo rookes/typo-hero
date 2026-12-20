@@ -82,12 +82,24 @@ export {
   prepareTrack,
   rateChange,
   readingSpeed,
+  withLoad,
   type PickOptions,
   type TrackContext,
 } from "./engine";
 export { createRandom, newSeed, weightedPick, type Rng } from "./random";
 export { buildSession, pickClip, shuffle, type SessionOptions, type TrackCues } from "./session";
-export { MAX_RATE, rateFor, stretchSpeed } from "./pace";
+export {
+  breakTimes,
+  createReader,
+  MAX_PAUSE,
+  MAX_RATE,
+  MOST_LOAD,
+  NORMAL,
+  TYPO_RANGE,
+  type Pacing,
+  type Reader,
+  type TimedText,
+} from "./reading";
 export {
   createPlanter,
   DENSITY,

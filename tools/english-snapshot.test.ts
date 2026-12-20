@@ -36,13 +36,17 @@ describe("English typos for fixed seeds", () => {
         out[`clips L${level} ${standard?.id ?? "none"}`] = session.clips.map((c) => ({
           track: c.track,
           rate: c.rate,
+          pause: c.pause,
           lines: c.lines.filter((l) => l.edit).map((l) => `${l.index}: ${brief(l.edit)}`),
         }));
       }
       const planter = await createPlanter(tracks, english, { seed: 2000 + level });
       out[`run L${level}`] = planter
         .run({ level })
-        .map((l) => `${l.track}#${l.index} L${l.level}: ${l.typos.map(brief).join(" | ")}`);
+        .map(
+          (l) =>
+            `${l.track}#${l.index} L${l.level} ×${l.rate} +${l.pause}s: ${l.typos.map(brief).join(" | ")}`,
+        );
       out[`page L${level}`] = planter
         .page(level)
         .map((l) => `${l.track}#${l.index}: ${l.typos.map(brief).join(" | ")}`);
