@@ -60,15 +60,15 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 ## Session builder
 
-A session is a run of clips picked at random from a track. Each clip is whole lines, between the shortest and longest lengths allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold one typo or several. A clip that drew fewer than its minimum (one) gets more, on lines that can take one. Lines left alone are shown exactly as written.
+A session is a run of clips picked at random from a track. Each clip is whole lines, within set lengths. The builder asks the typo engine for a typo in each line at the typo rate, so a clip may hold one or several. A clip that drew fewer than its minimum (one) gets more, on lines that can take one. Lines left alone are shown exactly as written.
 
 **Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too little room for typos at the level (below the pack's typo range, 1.5 to 3.5 by default), the clip pauses after every line, the same time after each, up to 2 seconds. When it leaves too much, the clip plays faster, up to 1.25 times, pitch kept. Players that cannot change speed play as usual.
 
-**Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker gives a one-line note on what to expect, from the language pack (`levelNotes`) or a general one. The level's color tints the game.
+**Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker gives each a short phrase for its feel ("Taking it easy"), not its typo kinds, since reading speed shapes a level too. The level's color tints the game.
 
-**Settings.** The setup screen offers the mode, what to play (a sample or own files), the level, the number of clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** The setup screen offers the mode (Rush to start), what to play (a sample or own files), the level, the number of clips (3, 5 or 10) and the house style. More options holds a seed.
 
-**Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads while the player is on the setup screen. The engine asks the standard only about the edit it picks. The builder is async, so it can move to a background worker.
+**Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads while the player is on the setup screen, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
 ## Modes
 
@@ -179,14 +179,14 @@ A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When th
 
 ## Standards
 
-A standard is a subtitle house style. It decides which forms count as correct, so a change that only swaps one accepted form for another, or corrects a rejected one ("colour" to "color" under American spelling), is never planted as a typo, and a fix in any accepted form counts.
+A standard is a subtitle house style. It decides which forms count as correct, so a change that only swaps one accepted form for another, or corrects a rejected one ("colour" to "color" under American spelling), is never planted, and a fix in any accepted form counts.
 
 The language marks each group of variant spellings by speech:
 
 - **Written-only:** sounds the same, spelled differently. Color and colour, 帶 and 带, and 喇 and 啦 in general Cantonese.
 - **Spoken:** an accepted rewrite that sounds different. Toward and towards, learned and learnt, 嚟 and 來.
 
-Data states the class where known; otherwise a pack's build classes it with a sound measure and the core's `classifySpeech`. Anything still unknown is kept apart.
+Data states the class where known; otherwise a pack's build uses a sound measure and the core's `classifySpeech`. Anything unknown is kept apart.
 
 With no standard, written-only forms count as the same, spoken ones as different words, and every script as the same. A standard can:
 
@@ -197,11 +197,11 @@ With no standard, written-only forms count as the same, spoken ones as different
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same.
 
-A game pack can ask for a word's other forms (`formsOf`), to plant those the standard rejects or tells apart.
+A game pack can ask for a word's other forms (`formsOf`), to plant those the standard rejects.
 
-**Choosing.** A track may suggest a standard; setup lists the language's standards, plus none.
+**Choosing.** A track may suggest a standard; setup lists the language's standards, plus none, starting on the one marked `byDefault` (CantoCaptions, for Cantonese) until the player chooses.
 
-**Later:** checks that depend on context (架 is the particle 㗎 only at a sentence's end), and not counting a fix of a line that already broke the standard as a false alarm.
+**Later:** checks that depend on context (架 is the particle 㗎 only at a sentence's end), and no false alarm for fixing a line that already broke the standard.
 
 ## Player
 
@@ -265,17 +265,17 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 ## Look and feel
 
-Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Everything pressable rises under the pointer, sinks like a key, and shows a focus ring.
+Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Everything pressable rises under the pointer and sinks like a key.
 
-**Title screen.** The title plays its own typo: "Tyop" swaps its letters. Below it, a language choice (when several have samples) sets `data-language` on the page. Play goes to setup; Daily climb starts today's climb.
+**Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. The backdrop's dots drift slowly; tapping a fruit plays a soft note and, for a while, tints the page in its color and speeds the dots up. Play goes to setup; Daily climb starts today's climb.
 
-**Themes.** A theme sets design tokens (colors for light and dark, a fill per fruit, fonts, shape, depth, motion), decorates the parts screens mark (`data-part`), and plays feedback for game events.
+**Themes.** A theme sets design tokens (colors, fonts, shape, depth, motion), decorates the parts screens mark (`data-part`), and plays feedback for game events.
 
-**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset holding every character the game can show). Subtitles are bold, on a dark plate over a dark stage lit by the level's fruit. A catch splats juice on the typo's words, which hop, and the stage glows; fixed words keep their splotch while the line shows. Rare finds splat more fruit. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. A test checks color contrast; `#/gallery` shows every control and effect.
+**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by the level's fruit. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch, climbing with a streak, a buzz for a mistake, a falling note for a miss, an arpeggio for a level-up, a rumble for a spike, a chime for a cleared page. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a level-up, a rumble for a spike, a chime for a clear page, a soft note for a title fruit. A speaker button turns sound off (`data-sound="off"`).
 
-**Motion.** Feedback never blocks input. Movement ends within 400 ms; a splash fades within a second; a mark the app asks for stays. Reduced motion keeps the colors and drops the movement.
+**Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
 
 **Later:** an **Ink** theme with brush strokes.
 

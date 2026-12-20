@@ -1,7 +1,21 @@
-import { API_VERSION, defineGamePack, defineLanguage, defineLibrary } from "@typo-hero/core";
+import {
+  API_VERSION,
+  defineGamePack,
+  defineLanguage,
+  defineLibrary,
+  defineStandard,
+} from "@typo-hero/core";
 import english from "@typo-hero/pack-english";
 import { describe, expect, it } from "vitest";
-import { chosenPack, languagePacks, librariesFor, needsConnection, showsPicture } from "./prepare";
+import {
+  chosenPack,
+  defaultStandardFor,
+  languagePacks,
+  librariesFor,
+  needsConnection,
+  showsPicture,
+  startingStandard,
+} from "./prepare";
 
 const cantonese = defineGamePack({
   ...english,
@@ -50,5 +64,32 @@ describe("media", () => {
     expect(showsPicture({ kind: "url", url: "a.mp3", type: "audio" })).toBe(false);
     expect(needsConnection({ kind: "hosted", site: "youtube", id: "x" })).toBe(true);
     expect(needsConnection({ kind: "url", url: "a.mp3", type: "audio" })).toBe(false);
+  });
+});
+
+describe("the standard to start on", () => {
+  const style = (id: string, byDefault = false) =>
+    defineStandard({
+      apiVersion: API_VERSION,
+      id,
+      name: id,
+      language: "cantonese",
+      about: "A style.",
+      ...(byDefault && { byDefault }),
+    });
+  const [main, other] = [style("main", true), style("other")];
+  const list = [other, main, { ...main, id: "english-us", language: "english", byDefault: false }];
+
+  it("is the language's default until the player chooses", () => {
+    expect(defaultStandardFor(cantonese, list)).toBe(main);
+    expect(defaultStandardFor(english, list)).toBeNull();
+    expect(startingStandard(cantonese, undefined, list)).toBe(main);
+  });
+
+  it("is what they chose, including none", () => {
+    expect(startingStandard(cantonese, "other", list)).toBe(other);
+    expect(startingStandard(cantonese, null, list)).toBeNull();
+    // A choice that has gone starts over on the default.
+    expect(startingStandard(cantonese, "gone", list)).toBe(main);
   });
 });

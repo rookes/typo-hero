@@ -34,7 +34,7 @@ test("How to play opens and closes", async ({ page }) => {
   await page.getByRole("button", { name: "How to play" }).click();
   const dialog = page.getByRole("dialog", { name: "How to play" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("listitem")).toHaveCount(3);
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Got it" }).click();
   await expect(dialog).toBeHidden();
@@ -59,4 +59,35 @@ test("buttons rise under the pointer and sink when pressed", async ({ page, isMo
   await page.mouse.down();
   await expect.poll(top).toBeGreaterThan(resting);
   await page.mouse.up();
+});
+
+test("the title's dots drift, and tapping a fruit tints the page and speeds them up", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const screen = page.locator('[data-part="screen"]');
+  const style = (name: string) =>
+    screen.evaluate((e, n) => e.style.getPropertyValue(`--th-plain-${n}`), name);
+  // The dots drift: their place changes, at their resting speed.
+  await expect.poll(() => style("dx")).not.toBe("");
+  const before = await style("dx");
+  await expect.poll(() => style("dx")).not.toBe(before);
+  expect(await style("speed")).toBe("1.00");
+
+  await page.locator('[data-part="title-fruit"][data-level="3"]').click();
+  await expect(screen).toHaveCSS("--th-plain-heat", "1");
+  expect(await style("fruit")).toBe("var(--th-level-3)");
+  await expect.poll(async () => parseFloat(await style("speed"))).toBeGreaterThan(2);
+  // The page's dots are still drawn, now in the fruit's color.
+  await expect(screen).toHaveCSS("background-image", /radial-gradient/);
+});
+
+test("reduced motion keeps the dots still, but a fruit still tints the page", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  const screen = page.locator('[data-part="screen"]');
+  await page.locator('[data-part="title-fruit"][data-level="5"]').click();
+  await expect(screen).toHaveCSS("--th-plain-heat", "1");
+  await page.waitForTimeout(300);
+  expect(await screen.evaluate((e) => e.style.getPropertyValue("--th-plain-dx"))).toBe("");
 });

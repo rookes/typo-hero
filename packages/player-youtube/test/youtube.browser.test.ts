@@ -11,8 +11,11 @@ interface FakePlayer {
   unloaded: string[];
   frame: HTMLIFrameElement;
 }
-const fake = (window as unknown as { fakeYouTube: { players: FakePlayer[]; refusePlay: boolean } })
-  .fakeYouTube;
+const fake = (
+  window as unknown as {
+    fakeYouTube: { players: FakePlayer[]; refusePlay: boolean; failNextPlay: number };
+  }
+).fakeYouTube;
 
 const video = (id: string): MediaRef => ({ kind: "hosted", site: "youtube", id });
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,6 +25,7 @@ let player: Player;
 
 beforeEach(() => {
   fake.refusePlay = false;
+  fake.failNextPlay = 0;
   host = document.createElement("div");
   Object.assign(host.style, { position: "relative", width: "320px", height: "180px" });
   document.body.append(host);
@@ -112,11 +116,32 @@ describe("the YouTube player", () => {
     await expect(player.load(video("missing"), 0)).rejects.toThrow(/removed or made private/);
   });
 
-  it("fails to play when YouTube will not start, so the app can ask for a tap", async () => {
+  it("fails to play within a few seconds when YouTube will not start, so the app asks for a tap", async () => {
     await player.load(video("abc"), 0);
     fake.refusePlay = true;
     await expect(player.play()).rejects.toThrow(/Tap to play/);
-  }, 12_000);
+  }, 6_000);
+
+  it("plays straight after loading, though YouTube says cued before it is", async () => {
+    // YouTube answers "cued" at once and finishes cueing later; a play in between is refused.
+    await player.load(video("abc"), 20);
+    await player.play();
+    expect(player.playing()).toBe(true);
+    expect(player.time()).toBeGreaterThanOrEqual(20);
+    // The same after a seek that has to cue the video again.
+    await player.load(video("def"), 0);
+    await player.seek(9);
+    await player.play();
+    expect(player.playing()).toBe(true);
+  });
+
+  it("tries again after an error, which must not block every later play", async () => {
+    await player.load(video("abc"), 0);
+    fake.failNextPlay = 2;
+    await expect(player.play()).rejects.toThrow(/address is wrong/);
+    await player.play();
+    expect(player.playing()).toBe(true);
+  });
 
   it("leaves the host empty when destroyed", async () => {
     await player.load(video("abc"), 0);

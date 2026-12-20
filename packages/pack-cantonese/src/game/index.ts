@@ -29,13 +29,6 @@ export const cantonese = defineGamePack({
     { id: "house-style", label: "House style", difficulty: styleDifficulty },
     { id: "english", label: "English slips", difficulty: englishDifficulty },
   ],
-  levelNotes: [
-    "Clear slips, like a wrong character or a slip in an English word.",
-    "Same-sound characters and words left out.",
-    "Characters that still make words.",
-    "Mishearings and lookalikes.",
-    "Typos that read almost right.",
-  ],
   needs: ["sound", "sight"],
   // When two rules make the same change, the earlier one wins.
   rules: [...styleRules, ...soundRules, ...sightRules, ...wordRules, ...englishRules],

@@ -14,7 +14,14 @@ import { loadApi, PROBLEMS, State, type YouTubePlayer } from "./youtube";
 export const SITE = "youtube";
 
 /** How long to wait for YouTube before giving up, in milliseconds. */
-const WAIT = { load: 15_000, play: 8_000, seek: 4_000 };
+const WAIT = {
+  load: 15_000,
+  /** How long a play may sit idle before the browser is taken to be refusing it. */
+  play: 3_000,
+  /** How long a play may buffer, which is slow rather than refused. */
+  buffering: 20_000,
+  seek: 4_000,
+};
 
 /** The most the player counts on past YouTube's last report, in seconds. */
 const MOST_AHEAD = 1;
@@ -52,15 +59,25 @@ function create(host: HTMLElement): Player {
   const failed = (code: number) =>
     new Error(`The video could not be played: ${PROBLEMS[code] ?? "YouTube reported a problem"}.`);
 
-  /** Wait until `done` is true, checking often; fail on an error, or on giving up. */
-  function until(done: () => boolean, ms: number, giveUp?: string): Promise<void> {
-    const end = performance.now() + ms;
+  /**
+   * Wait until `done` is true, checking often; fail on an error, or on giving up. While
+   * `patient` is true the wait is longer, for slow progress such as buffering.
+   */
+  function until(
+    done: () => boolean,
+    ms: number,
+    giveUp?: string,
+    patient: () => boolean = () => false,
+  ): Promise<void> {
+    const start = performance.now();
     return new Promise((resolve, reject) => {
       const check = () => {
         if (closed) return reject(new Error("The player was closed."));
         if (failure) return reject(failure);
         if (done()) return resolve();
-        if (performance.now() > end) return giveUp ? reject(new Error(giveUp)) : resolve();
+        const limit = patient() ? WAIT.buffering : ms;
+        if (performance.now() - start > limit)
+          return giveUp ? reject(new Error(giveUp)) : resolve();
         setTimeout(check, 40);
       };
       check();
@@ -126,6 +143,9 @@ function create(host: HTMLElement): Player {
 
   function cue(player: YouTubePlayer, id: string, start: number) {
     failure = null;
+    // YouTube answers the API at once but finishes cueing later, and reports it with an
+    // event. Playing before then is refused, so only the event counts.
+    state = State.unstarted;
     started = false;
     pending = Math.max(0, start);
     given = pending;
@@ -139,6 +159,7 @@ function create(host: HTMLElement): Player {
     if (!started) {
       // Seeking a cued video would start it playing, so cue it again from the new time.
       cue(player, video, to);
+      await until(() => state === State.cued, WAIT.load);
       return;
     }
     const wasPlaying = player.getPlayerState() === State.playing;
@@ -156,10 +177,7 @@ function create(host: HTMLElement): Player {
       if (video !== media.id) {
         video = media.id;
         cue(player, media.id, start);
-        await until(
-          () => state === State.cued || player.getPlayerState() === State.cued,
-          WAIT.load,
-        );
+        await until(() => state === State.cued, WAIT.load);
       } else await seek(start);
       player.setPlaybackRate(rate);
     },
@@ -167,11 +185,14 @@ function create(host: HTMLElement): Player {
       const player = yt;
       if (!player || !video) throw new Error("Load a video before playing or seeking it.");
       if (player.getPlayerState() === State.playing) return;
+      // An error from an earlier attempt must not stop this one.
+      failure = null;
       player.playVideo();
       await until(
         () => player.getPlayerState() === State.playing,
         WAIT.play,
         "YouTube did not start the video. Tap to play.",
+        () => player.getPlayerState() === State.buffering,
       );
       if (!started) {
         started = true;

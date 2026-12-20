@@ -8,6 +8,7 @@ import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./chinese.css";
 import { API_VERSION, defineTheme } from "@typo-hero/core";
 import { attachEffects } from "./effects";
+import { attachTitle } from "./title";
 import { decorations } from "./style";
 import { tokenCss } from "./tokens";
 
@@ -17,5 +18,6 @@ export const plainTheme = defineTheme<HTMLElement>({
   name: "Plain",
   css: `${tokenCss()}\n${decorations}`,
   attach: attachEffects,
+  attachTitle,
 });
 export default plainTheme;

@@ -13,6 +13,8 @@ export const cantoCaptions: Standard = defineStandard({
   id: "cantocaptions",
   name: "CantoCaptions",
   language: "cantonese",
+  // The setup screen starts on it: it is the house style Cantonese subtitles are made in.
+  byDefault: true,
   about:
     "Traditional characters, 而家 not 宜家, and each tone of a particle its own character (啦, 喇).",
   // Lines written in Simplified characters play converted to Traditional.

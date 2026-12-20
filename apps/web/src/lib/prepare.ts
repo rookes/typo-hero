@@ -149,8 +149,27 @@ export async function loadFonts(text: string): Promise<void> {
 }
 
 /** The standards a pack can play by. */
-export const standardsFor = (pack: GamePack): Standard[] =>
-  standards.filter((s) => s.language === pack.language.id);
+export const standardsFor = (pack: GamePack, list: readonly Standard[] = standards): Standard[] =>
+  list.filter((s) => s.language === pack.language.id);
+
+/** The standard a pack's players start on: the one marked `byDefault`, if any. */
+export const defaultStandardFor = (
+  pack: GamePack,
+  list: readonly Standard[] = standards,
+): Standard | null => standardsFor(pack, list).find((s) => s.byDefault) ?? null;
+
+/**
+ * The standard to show for a pack: what the player chose last (an id, or null for none), or
+ * the default until they have chosen. A choice of a standard that is gone starts over.
+ */
+export function startingStandard(
+  pack: GamePack,
+  saved: string | null | undefined,
+  list: readonly Standard[] = standards,
+): Standard | null {
+  if (saved === null) return null;
+  return standardsFor(pack, list).find((s) => s.id === saved) ?? defaultStandardFor(pack, list);
+}
 
 export interface Choices {
   mode: Mode;
@@ -233,8 +252,8 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
 
 /**
  * The daily climb: Rush from Mango to Plum on a stretch of the sample stories, picked by the
- * day's seed, so everyone plays the same lines and typos that day. No house style, so the
- * typos are the same for everyone too.
+ * day's seed, so everyone plays the same lines and typos that day. It uses the language's
+ * default house style, not the player's choice, so the typos are the same for everyone too.
  */
 export async function prepareDaily(sources: readonly Source[], day: Day): Promise<Prepared> {
   const first = sources[0];
@@ -242,10 +261,11 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
   const pack = packFor(first.language);
   if (!pack) throw new Error(m.error_no_pack({ language: first.language }));
   const mine = sources.filter((s) => packFor(s.language) === pack);
+  const standard = defaultStandardFor(pack);
   const tracks = await Promise.all(
-    mine.map(async (s) => ({ id: s.id, cues: (await open(s, null)).cues })),
+    mine.map(async (s) => ({ id: s.id, cues: (await open(s, standard?.id ?? null)).cues })),
   );
-  const planter = await createPlanter(tracks, pack, { seed: day.seed });
+  const planter = await createPlanter(tracks, pack, { seed: day.seed, standard });
   const lines = planter.run({ level: 1 });
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
@@ -254,6 +274,12 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
   await loadFonts(
     lines.flatMap((l) => [l.original, ...l.typos.map((t) => t.replacement)]).join("\n"),
   );
-  const choices: Choices = { mode: "rush", level: 1, clips: 0, standard: null, seed: day.seed };
+  const choices: Choices = {
+    mode: "rush",
+    level: 1,
+    clips: 0,
+    standard: standard?.id ?? null,
+    seed: day.seed,
+  };
   return { mode: "rush", rush, daily: day, source, pack, choices, words };
 }

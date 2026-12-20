@@ -9,6 +9,8 @@
  *
  * - `data-part="screen"`: each whole screen, for a backdrop
  * - `data-part="title"`: the title on the title screen
+ * - `data-part="title-fruit"`: each of the five fruits on the title screen; `data-level`
+ *   (1 to 5) says which
  * - `data-part="stage"`: the play area, the host that `attach` is given
  * - `data-part="media"`: the area showing the video or title card
  * - `data-part="subtitle"`: the subtitle line; each character is a `data-i` span. The
@@ -97,4 +99,11 @@ export interface Theme<Host = unknown> {
    * to a second. Marks the app asks for (`data-mark`) stay with their words.
    */
   attach(events: GameEvents, host: Host): () => void;
+  /**
+   * Optional: decorate the title screen, given its element (`data-part="screen"`), which holds
+   * the title and its five fruits (`data-part="title-fruit"`). It may animate the backdrop and
+   * let the fruits be played with. Returns a function that stops it and removes anything it
+   * added. Movement must stop for players who prefer reduced motion.
+   */
+  attachTitle?(host: Host): () => void;
 }

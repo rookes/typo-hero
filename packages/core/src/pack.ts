@@ -74,6 +74,8 @@ export function defineStandard(standard: Standard): Standard {
     !(Array.isArray(standard.scripts) && standard.scripts.every(isText))
   )
     fail(`"scripts" must be a list of script ids, such as ["hant"].`);
+  if (standard.byDefault != null && typeof standard.byDefault !== "boolean")
+    fail(`"byDefault" must be true or false.`);
   for (const key of ["normalize", "load"] as const)
     if (standard[key] != null && typeof standard[key] !== "function")
       fail(`"${key}" must be a function.`);

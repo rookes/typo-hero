@@ -47,6 +47,8 @@ async function openSetup(page: Page) {
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
+  // These tests play Clips; the game starts on Rush.
+  await page.getByRole("radio", { name: "Clips", exact: true }).check({ force: true });
 }
 
 /** Start a game on the story file, with no media, at a fixed seed. */

@@ -22,13 +22,15 @@ Keep text readable: at least 4.5:1 for text against what is behind it, and 3:1 f
 
 ## Decorating the parts
 
-The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the stage, the media area, the subtitle line, the controls and the progress dots. In a subtitle, each character is a `data-i` span, and each word's characters sit in a `data-word` span, so a word can hop as one. A word marked `data-mark="found"` had a typo the player caught and now reads as it should; `data-mark="missed"` marks one they missed. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`.
+The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the title screen's five fruits (`title-fruit`, with `data-level`), the stage, the media area, the subtitle line, the controls and the progress dots. In a subtitle, each character is a `data-i` span, and each word's characters sit in a `data-word` span, so a word can hop as one. A word marked `data-mark="found"` had a typo the player caught and now reads as it should; `data-mark="missed"` marks one they missed. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`.
 
 The page carries `data-level` while a level is chosen, and a line from another level carries its own. The page carries `data-sound="off"` when the player has turned sound off.
 
 A theme's style sheet may add backdrops, glows and plates to these parts, set the subtitle type, and style marked words. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, a dark stage lit by the level's fruit, bold subtitles on a dark plate, a juice splotch under each found word and a slate wavy line under each missed one.
 
 ## Feedback
+
+`attachTitle(screen)` is optional: it decorates the title screen, which holds the title and its five fruits, and returns a function that removes what it added. Plain moves the backdrop's dots and lets the fruits be played with; it stands still for players who prefer reduced motion.
 
 `attach(events, stage)` starts drawing feedback and playing sounds on the play stage, and returns a function that stops it. Listen to the game events in `events.ts` (`catch`, `miss`, `wrong-spot` and the rest), and draw on the stage's parts.
 

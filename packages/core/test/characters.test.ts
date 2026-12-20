@@ -216,6 +216,7 @@ describe("standards that tell characters apart", () => {
 
   it("validates its variant groups", () => {
     expect(() => standard({ variants: [["而家"]] })).toThrow(/two or more forms/);
+    expect(() => standard({ byDefault: "yes" as unknown as boolean })).toThrow(/byDefault/);
   });
 });
 
