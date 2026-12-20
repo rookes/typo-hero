@@ -4,16 +4,23 @@
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
+    "1: 1s",
     "6: 2s",
+    "7: 1s",
+    "10: 1s",
+    "14: 1s",
+    "17: 1s",
+    "19: 1s",
+    "20: 1s",
     "21: 2s",
-    "22: 2s"
+    "22: 1.5s"
    ],
    "lines": [
-    "25: 7-8 \"\" dropped-letter 2.3",
-    "39: 24-25 \"d\" keyboard-slip 1.6",
-    "40: 35-35 \"g\" doubled-letter 1.8",
-    "42: 15-16 \"\" dropped-letter 1.6",
-    "43: 18-19 \"b\" keyboard-slip 2.4",
+    "25: 3-4 \"\" dropped-letter 1.5",
+    "39: 24-25 \"e\" keyboard-slip 1.6",
+    "40: 23-23 \"d\" doubled-letter 3",
+    "42: 14-15 \"\" dropped-letter 1.1",
+    "43: 19-20 \"k\" keyboard-slip 1.5",
     "47: 29-30 \"j\" keyboard-slip 1.7"
    ]
   },
@@ -21,32 +28,44 @@
    "track": "open-window",
    "rate": 1,
    "pauses": [
-    "5: 2s",
-    "9: 2s",
+    "0: 1s",
+    "2: 1s",
+    "4: 1s",
+    "5: 1.5s",
+    "6: 1s",
+    "9: 1.5s",
+    "11: 1s",
+    "12: 1s",
+    "14: 1s",
     "16: 2.5s",
+    "18: 1s",
     "19: 2s",
+    "21: 1s",
     "22: 2s"
    ],
    "lines": [
-    "156: 11-12 \"\" dropped-letter 1.8",
-    "158: 11-12 \"q\" keyboard-slip 2.2",
+    "156: 10-11 \"\" dropped-letter 1.1",
+    "158: 12-13 \"w\" keyboard-slip 1.7",
     "162: 14-16 \"ps\" swapped-letters 2.1",
-    "172: 8-8 \" to\" repeated-word 3.5",
-    "175: 1-2 \"\" dropped-letter 1.4"
+    "172: 7-7 \"w\" same-sound 3.5",
+    "175: 1-2 \"\" dropped-letter 1.1"
    ]
   },
   {
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
+    "1: 1s",
     "3: 2s",
+    "5: 1s",
     "9: 2s",
-    "11: 2s"
+    "11: 1.5s",
+    "12: 1s"
    ],
    "lines": [
     "101: 23-24 \"z\" keyboard-slip 1.2",
-    "102: 18-19 \"w\" keyboard-slip 1.1",
-    "104: 21-22 \"p\" keyboard-slip 1.9",
+    "102: 18-19 \"w\" keyboard-slip 1",
+    "104: 22-23 \"e\" keyboard-slip 2.1",
     "105: 27-28 \"\" dropped-letter 1.5"
    ]
   },
@@ -54,12 +73,13 @@
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
-    "4: 2s"
+    "4: 2s",
+    "5: 1s"
    ],
    "lines": [
     "309: 18-19 \"c\" keyboard-slip 1.9",
     "310: 7-8 \"\" dropped-letter 1.5",
-    "311: 14-15 \"\" dropped-letter 1.8",
+    "311: 14-15 \"\" dropped-letter 1.6",
     "314: 20-21 \"\" dropped-letter 1.2",
     "317: 9-10 \"y\" keyboard-slip 1"
    ]
@@ -68,14 +88,17 @@
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
-    "4: 2s",
-    "8: 2s",
+    "4: 1.5s",
+    "5: 1s",
+    "8: 1.5s",
     "9: 2s",
-    "10: 2s",
-    "12: 2s"
+    "10: 1.5s",
+    "11: 1s",
+    "12: 1.5s",
+    "14: 1s"
    ],
    "lines": [
-    "240: 7-8 \"h\" keyboard-slip 2",
+    "240: 9-10 \"y\" keyboard-slip 1",
     "241: 1-2 \"j\" keyboard-slip 1.4",
     "256: 26-27 \"\" dropped-letter 1.6"
    ]
@@ -86,16 +109,23 @@
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
+    "1: 1s",
     "6: 2s",
+    "7: 1s",
+    "10: 1s",
+    "14: 1s",
+    "17: 1s",
+    "19: 1s",
+    "20: 1s",
     "21: 2s",
-    "22: 2s"
+    "22: 1.5s"
    ],
    "lines": [
-    "25: 7-8 \"\" dropped-letter 2.3",
-    "39: 24-25 \"d\" keyboard-slip 1.6",
-    "40: 35-35 \"g\" doubled-letter 1.8",
-    "42: 15-16 \"\" dropped-letter 1.6",
-    "43: 18-19 \"b\" keyboard-slip 2.4",
+    "25: 3-4 \"\" dropped-letter 1.5",
+    "39: 24-25 \"e\" keyboard-slip 1.6",
+    "40: 23-23 \"d\" doubled-letter 3",
+    "42: 14-15 \"\" dropped-letter 1.1",
+    "43: 19-20 \"k\" keyboard-slip 1.5",
     "47: 29-30 \"j\" keyboard-slip 1.7"
    ]
   },
@@ -103,32 +133,44 @@
    "track": "open-window",
    "rate": 1,
    "pauses": [
-    "5: 2s",
-    "9: 2s",
+    "0: 1s",
+    "2: 1s",
+    "4: 1s",
+    "5: 1.5s",
+    "6: 1s",
+    "9: 1.5s",
+    "11: 1s",
+    "12: 1s",
+    "14: 1s",
     "16: 2.5s",
+    "18: 1s",
     "19: 2s",
+    "21: 1s",
     "22: 2s"
    ],
    "lines": [
-    "156: 11-12 \"\" dropped-letter 1.8",
-    "158: 11-12 \"q\" keyboard-slip 2.2",
+    "156: 10-11 \"\" dropped-letter 1.1",
+    "158: 12-13 \"w\" keyboard-slip 1.7",
     "162: 14-16 \"ps\" swapped-letters 2.1",
-    "172: 8-8 \" to\" repeated-word 3.5",
-    "175: 1-2 \"\" dropped-letter 1.4"
+    "172: 7-7 \"w\" same-sound 3.5",
+    "175: 1-2 \"\" dropped-letter 1.1"
    ]
   },
   {
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
+    "1: 1s",
     "3: 2s",
+    "5: 1s",
     "9: 2s",
-    "11: 2s"
+    "11: 1.5s",
+    "12: 1s"
    ],
    "lines": [
     "101: 23-24 \"z\" keyboard-slip 1.2",
-    "102: 18-19 \"w\" keyboard-slip 1.1",
-    "104: 21-22 \"p\" keyboard-slip 1.9",
+    "102: 18-19 \"w\" keyboard-slip 1",
+    "104: 22-23 \"e\" keyboard-slip 2.1",
     "105: 27-28 \"\" dropped-letter 1.5"
    ]
   },
@@ -136,12 +178,13 @@
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
-    "4: 2s"
+    "4: 2s",
+    "5: 1s"
    ],
    "lines": [
     "309: 18-19 \"c\" keyboard-slip 1.9",
     "310: 7-8 \"\" dropped-letter 1.5",
-    "311: 14-15 \"\" dropped-letter 1.8",
+    "311: 14-15 \"\" dropped-letter 1.6",
     "314: 20-21 \"\" dropped-letter 1.2",
     "317: 9-10 \"y\" keyboard-slip 1"
    ]
@@ -150,36 +193,39 @@
    "track": "gift-of-the-magi",
    "rate": 1,
    "pauses": [
-    "4: 2s",
-    "8: 2s",
+    "4: 1.5s",
+    "5: 1s",
+    "8: 1.5s",
     "9: 2s",
-    "10: 2s",
-    "12: 2s"
+    "10: 1.5s",
+    "11: 1s",
+    "12: 1.5s",
+    "14: 1s"
    ],
    "lines": [
-    "240: 7-8 \"h\" keyboard-slip 2",
+    "240: 9-10 \"y\" keyboard-slip 1",
     "241: 1-2 \"j\" keyboard-slip 1.4",
     "256: 26-27 \"\" dropped-letter 1.6"
    ]
   }
  ],
  "run L1": [
-  "gift-of-the-magi#237 L1 ×1 +2s: ",
+  "gift-of-the-magi#237 L1 ×1 +1.5s: ",
   "gift-of-the-magi#238 L1 ×1 +0s: 15-16 \"f\" keyboard-slip 1.5",
-  "gift-of-the-magi#239 L1 ×1 +0s: ",
+  "gift-of-the-magi#239 L1 ×1 +1s: ",
   "gift-of-the-magi#240 L1 ×1 +0s: ",
   "gift-of-the-magi#241 L1 ×1 +0s: ",
   "gift-of-the-magi#242 L1 ×1 +0s: ",
   "gift-of-the-magi#243 L1 ×1 +0s: 35-38 \"\" dropped-word 2.3",
-  "gift-of-the-magi#244 L1 ×1 +2s: 26-27 \"d\" keyboard-slip 1.4",
+  "gift-of-the-magi#244 L1 ×1 +1.5s: 26-27 \"d\" keyboard-slip 1.4",
   "gift-of-the-magi#245 L2 ×1 +0s: ",
   "gift-of-the-magi#246 L2 ×1 +0s: ",
   "gift-of-the-magi#247 L2 ×1 +0s: 10-11 \"\" dropped-letter 1.7",
-  "gift-of-the-magi#248 L2 ×1 +2s: ",
-  "gift-of-the-magi#249 L2 ×1 +2s: 2-2 \"f\" confused-words 3.1",
-  "gift-of-the-magi#250 L2 ×1 +0s: ",
-  "gift-of-the-magi#251 L2 ×1 +0s: ",
-  "gift-of-the-magi#252 L2 ×1 +2s: 12-14 \"hw\" swapped-letters 2.3",
+  "gift-of-the-magi#248 L2 ×1 +1.5s: ",
+  "gift-of-the-magi#249 L2 ×1 +1.5s: 2-2 \"f\" confused-words 3.1",
+  "gift-of-the-magi#250 L2 ×1 +1s: ",
+  "gift-of-the-magi#251 L2 ×1 +1s: ",
+  "gift-of-the-magi#252 L2 ×1 +1.5s: 21-23 \"da\" swapped-letters 1.5",
   "gift-of-the-magi#253 L3 ×1 +0s: ",
   "gift-of-the-magi#254 L3 ×1 +0s: ",
   "gift-of-the-magi#255 L3 ×1 +0s: ",
@@ -228,12 +274,15 @@
   {
    "track": "gift-of-the-magi",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "12: 1s",
+    "16: 1s"
+   ],
    "lines": [
     "76: 19-20 \"d\" keyboard-slip 2.4",
     "81: 7-8 \"j\" dropped-capital 3.2",
     "85: 3-3 \" the\" repeated-word 4.1",
-    "87: 1-2 \"j\" keyboard-slip 3.6",
+    "87: 2-3 \"s\" keyboard-slip 2.4",
     "94: 32-35 \"\" dropped-word 3.4",
     "95: 29-30 \"\" dropped-letter 2.1"
    ]
@@ -241,17 +290,22 @@
   {
    "track": "gift-of-the-magi",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "0: 1s",
+    "2: 1s",
+    "12: 1s",
+    "13: 1s"
+   ],
    "lines": [
-    "108: 31-32 \"r\" keyboard-slip 3.8",
-    "109: 29-30 \"e\" keyboard-slip 3.2",
+    "108: 24-25 \"o\" confused-words 3.6",
+    "109: 30-30 \" and\" repeated-word 4.1",
     "111: 21-21 \" the\" repeated-word 3.2",
     "112: 4-4 \"r\" doubled-letter 3.3",
     "114: 2-3 \"\" confused-words 3",
     "116: 17-17 \" the\" repeated-word 3",
-    "118: 14-15 \"x\" keyboard-slip 3.4",
-    "119: 18-19 \"s\" keyboard-slip 3.2",
-    "120: 17-18 \"p\" keyboard-slip 4.2",
+    "118: 20-21 \"z\" keyboard-slip 2.1",
+    "119: 3-5 \"ek\" swapped-letters 3.2",
+    "120: 21-24 \"\" dropped-word 4.2",
     "121: 16-16 \" the\" repeated-word 3",
     "129: 27-28 \"e\" keyboard-slip 3.1"
    ]
@@ -259,21 +313,27 @@
   {
    "track": "open-window",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "2: 1s",
+    "7: 1s",
+    "10: 1s"
+   ],
    "lines": [
-    "140: 11-13 \"misse\" same-sound 3.9",
-    "149: 24-24 \" a\" repeated-word 3.3",
-    "150: 2-2 \"o\" same-sound 4"
+    "140: 11-13 \"misse\" same-sound 3.5",
+    "149: 8-12 \"\" dropped-word 3.5",
+    "150: 2-2 \"o\" same-sound 3.5"
    ]
   },
   {
    "track": "gift-of-the-magi",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "6: 1s"
+   ],
    "lines": [
     "143: 29-29 \"u\" same-sound 3.6",
     "145: 24-25 \"s\" keyboard-slip 3.2",
-    "149: 20-21 \"s\" keyboard-slip 3.7"
+    "149: 13-13 \" of\" repeated-word 4.7"
    ]
   }
  ],
@@ -291,12 +351,15 @@
   {
    "track": "gift-of-the-magi",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "12: 1s",
+    "16: 1s"
+   ],
    "lines": [
     "76: 19-20 \"d\" keyboard-slip 2.4",
     "81: 7-8 \"j\" dropped-capital 3.2",
     "85: 3-3 \" the\" repeated-word 4.1",
-    "87: 1-2 \"j\" keyboard-slip 3.6",
+    "87: 2-3 \"s\" keyboard-slip 2.4",
     "94: 32-35 \"\" dropped-word 3.4",
     "95: 29-30 \"\" dropped-letter 2.1"
    ]
@@ -304,17 +367,22 @@
   {
    "track": "gift-of-the-magi",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "0: 1s",
+    "2: 1s",
+    "12: 1s",
+    "13: 1s"
+   ],
    "lines": [
-    "108: 31-32 \"r\" keyboard-slip 3.8",
-    "109: 29-30 \"e\" keyboard-slip 3.2",
+    "108: 24-25 \"o\" confused-words 3.6",
+    "109: 30-30 \" and\" repeated-word 4.1",
     "111: 21-21 \" the\" repeated-word 3.2",
     "112: 4-4 \"r\" doubled-letter 3.3",
     "114: 2-3 \"\" confused-words 3",
     "116: 17-17 \" the\" repeated-word 3",
-    "118: 14-15 \"x\" keyboard-slip 3.4",
-    "119: 18-19 \"s\" keyboard-slip 3.2",
-    "120: 17-18 \"p\" keyboard-slip 4.2",
+    "118: 20-21 \"z\" keyboard-slip 2.1",
+    "119: 3-5 \"ek\" swapped-letters 3.2",
+    "120: 21-24 \"\" dropped-word 4.2",
     "121: 16-16 \" the\" repeated-word 3",
     "129: 27-28 \"e\" keyboard-slip 3.1"
    ]
@@ -322,33 +390,39 @@
   {
    "track": "open-window",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "2: 1s",
+    "7: 1s",
+    "10: 1s"
+   ],
    "lines": [
-    "140: 11-13 \"misse\" same-sound 3.9",
-    "149: 24-24 \" a\" repeated-word 3.3",
-    "150: 2-2 \"o\" same-sound 4"
+    "140: 11-13 \"misse\" same-sound 3.5",
+    "149: 8-12 \"\" dropped-word 3.5",
+    "150: 2-2 \"o\" same-sound 3.5"
    ]
   },
   {
    "track": "gift-of-the-magi",
    "rate": 1,
-   "pauses": [],
+   "pauses": [
+    "6: 1s"
+   ],
    "lines": [
     "143: 29-29 \"u\" same-sound 3.6",
     "145: 24-25 \"s\" keyboard-slip 3.2",
-    "149: 20-21 \"s\" keyboard-slip 3.7"
+    "149: 13-13 \" of\" repeated-word 4.7"
    ]
   }
  ],
  "run L3": [
   "gift-of-the-magi#287 L3 ×1 +0s: ",
-  "gift-of-the-magi#288 L3 ×1 +0s: 7-10 \"\" dropped-word 5",
-  "gift-of-the-magi#289 L3 ×1 +0s: 0-1 \"U\" keyboard-slip 4.7",
-  "gift-of-the-magi#290 L3 ×1 +0s: ",
+  "gift-of-the-magi#288 L3 ×1 +1s: 7-10 \"\" dropped-word 4.4",
+  "gift-of-the-magi#289 L3 ×1 +0s: 0-1 \"U\" keyboard-slip 3",
+  "gift-of-the-magi#290 L3 ×1 +1s: ",
   "gift-of-the-magi#291 L3 ×1 +0s: ",
   "gift-of-the-magi#292 L3 ×1 +0s: ",
   "gift-of-the-magi#293 L3 ×1 +0s: ",
-  "gift-of-the-magi#294 L3 ×1 +0s: 33-34 \"\" dropped-letter 3.4",
+  "gift-of-the-magi#294 L3 ×1 +0s: 26-27 \"\" dropped-letter 3.5",
   "gift-of-the-magi#295 L4 ×1 +0s: ",
   "gift-of-the-magi#296 L4 ×1 +0s: ",
   "gift-of-the-magi#297 L4 ×1 +0s: ",

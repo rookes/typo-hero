@@ -82,9 +82,9 @@ describe("reading load and pacing", () => {
     const words = createReader({ unit: "words", easy: 2, hard: 4 }, wordsOf);
     expect(words.speed(lines)).toBe(1.5); // 3 words, the "!" not one
     expect(reader.speed(lines, { rate: 2, aim: 0 })).toBe(8);
-    // Aimed at 2 letters a second, the first line (5 letters in 1 second) needs 1.5 more, so
-    // it pauses 2; the second needs only 0.5 and is left alone: 8 letters in 4 seconds.
-    expect(reader.speed(lines, { rate: 1, aim: 2 })).toBe(2);
+    // Aimed at 2 letters a second, the first line (5 letters in 1 second) needs 1.5 more and
+    // the second (3 in 1) needs 0.5, which a pause of 1 covers: 8 letters in 4.5 seconds.
+    expect(reader.speed(lines, { rate: 1, aim: 2 })).toBe(8 / 4.5);
   });
 
   it("weighs letters by their script, when the pack says so", () => {
@@ -107,30 +107,35 @@ describe("reading load and pacing", () => {
     expect(reader.pace(stretch(2), 1)).toEqual({ rate: 1, aim: 10 });
     // Persimmon allows 0.5 of load: 11.4 letters a second.
     expect(reader.pace(stretch(2), 2).aim).toBeCloseTo(11.43, 2);
-    // Lychee allows 1.5 and Cherry has room for all of it.
+    // Lychee allows 1.5, Cherry 2.5: higher levels allow faster lines before a pause.
     expect(reader.pace(stretch(2), 3).aim).toBeCloseTo(14.29, 2);
-    expect(reader.pace(stretch(2), 4)).toEqual({ rate: 1, aim: 0 });
+    expect(reader.pace(stretch(2), 4).aim).toBeCloseTo(17.14, 2);
+    // A stretch that is easy to read still has its fast lines paused at a low level.
+    expect(reader.pace(stretch(3), 1)).toEqual({ rate: 1, aim: 10 });
   });
 
-  it("pauses only after lines read too fast, for two to three seconds", () => {
+  it("pauses only after lines read too fast, for one to three seconds", () => {
     const aimed = { rate: 1, aim: 10 };
     const line = (text: string, seconds: number) => ({ text, start: 0, end: seconds });
-    // 30 letters in 2 seconds need 3 seconds to read at 10 a second: a pause of 1 would be
-    // short, so it is made 2.
-    expect(reader.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 2), aimed)).toBe(2);
-    // 30 letters in 0.5 seconds need 2.5 more.
-    expect(reader.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 0.5), aimed)).toBe(2.5);
-    // A line that is far too fast waits no more than the longest pause.
-    expect(reader.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 0.01), aimed)).toBe(3);
-    // A short or slow line is left alone, and so is one a moment too fast.
+    const thirty = "abcdefghij abcdefghij abcdefghij"; // 30 letters need 3 seconds at 10 a second
+    // A line that needs a second more waits a second; one that needs 2.5 waits 2.5.
+    expect(reader.pauseAfter(line(thirty, 2), aimed)).toBe(1);
+    expect(reader.pauseAfter(line(thirty, 0.5), aimed)).toBe(2.5);
+    // Pauses grow in half seconds, and no line waits more than the longest pause.
+    expect(reader.pauseAfter(line(thirty, 1.7), aimed)).toBe(1.5);
+    expect(reader.pauseAfter(line(thirty, 0.01), aimed)).toBe(3);
+    // A short or slow line is left alone, and so is one only a moment too fast (under half
+    // the shortest pause); one a little more too fast gets the shortest.
     expect(reader.pauseAfter(line("abc", 3), aimed)).toBe(0);
-    expect(reader.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 3), aimed)).toBe(0);
-    expect(reader.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 2.7), aimed)).toBe(0);
+    expect(reader.pauseAfter(line(thirty, 3), aimed)).toBe(0);
+    expect(reader.pauseAfter(line(thirty, 2.6), aimed)).toBe(0);
+    expect(reader.pauseAfter(line(thirty, 2.4), aimed)).toBe(1);
     // With no aim, nothing pauses; a pack may change the range.
-    expect(reader.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 0.5), NORMAL)).toBe(0);
-    const slow = createReader({ easy: 10, hard: 20, minPause: 1, maxPause: 1.5 }, wordsOf);
-    expect(slow.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 0.5), aimed)).toBe(1.5);
-    expect(slow.pauseAfter(line("abcdefghij abcdefghij abcdefghij", 2.4), aimed)).toBe(1);
+    expect(reader.pauseAfter(line(thirty, 0.5), NORMAL)).toBe(0);
+    const long = createReader({ easy: 10, hard: 20, minPause: 2, maxPause: 2.5 }, wordsOf);
+    expect(long.pauseAfter(line(thirty, 0.5), aimed)).toBe(2.5);
+    expect(long.pauseAfter(line(thirty, 2), aimed)).toBe(2); // needs 1: half the shortest
+    expect(long.pauseAfter(line(thirty, 2.4), aimed)).toBe(0);
   });
 
   it("plays faster when the typos alone would have to be too hard", () => {
@@ -139,7 +144,7 @@ describe("reading load and pacing", () => {
     expect(reader.pace(stretch(2.5), 5)).toEqual({ rate: 1.2, aim: 0 }); // 14.3 / 12
     // Cherry wants 0.5: 11.4 letters a second.
     expect(reader.pace(stretch(3), 4)).toEqual({ rate: 1.15, aim: 0 });
-    expect(reader.pace(stretch(2), 4)).toEqual({ rate: 1, aim: 0 });
+    expect(reader.pace(stretch(2), 4).rate).toBe(1);
   });
 
   it("pauses while each line is still on screen", () => {

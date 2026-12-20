@@ -62,7 +62,7 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 A session is a run of clips picked at random from a track, each of whole lines within set lengths. The builder asks the typo engine for a typo in each line at the typo rate. A clip that drew fewer than its minimum (three with seven lines or more, else one) gets more.
 
-**Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too little room for typos at the level (below the pack's typo range, 1.5 to 3.5 by default), each line read too fast is followed by a pause and the rest play on. A pause lasts as long as the line needs, from 2 to 3 seconds; a line needing under 1 second is left alone, so no pause is a short stop. With too much room, the clip plays faster, up to 1.25 times, pitch kept, where the player can.
+**Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too much room for typos at the level (above the pack's typo range, 1.5 to 3.5 by default), the clip plays faster, up to 1.25 times, pitch kept, where the player can. Otherwise each line read faster than the level leaves room for is followed by a pause, and the rest play on, so low levels pause most. A pause lasts as long as the line needs, from 1 to 3 seconds; a line needing under half a second is left alone.
 
 **Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. The picker gives each a short phrase for its feel ("Taking it easy"), since reading speed shapes a level too. The level's color tints the game.
 

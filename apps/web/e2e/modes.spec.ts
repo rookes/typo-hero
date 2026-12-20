@@ -105,6 +105,16 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
   await expect(versions.nth(0)).toContainText("As shown");
   await expect(versions.nth(1)).toContainText("Should read");
   await expect(versions.nth(0).locator("mark.slip")).toBeVisible();
+  // The open card's text can be selected without closing it; the splotch closes it.
+  const sentence = versions.nth(1).locator(".sentence");
+  await sentence.click({ clickCount: 3 });
+  expect(await page.evaluate(() => getSelection()?.toString().trim())).toBeTruthy();
+  await expect(page.locator(".card.chosen")).toHaveCount(1);
+  await page.locator(".card.chosen .toggle").click();
+  await expect(page.locator(".card.chosen")).toHaveCount(0);
+  // Clicking a closed card's text opens it again.
+  await page.locator(".card.caught .sentence").click();
+  await expect(page.locator(".card.chosen")).toHaveCount(1);
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });

@@ -81,6 +81,19 @@
       ?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   }
 
+  /** The splotch opens or closes its card; closing drops any text selected in it. */
+  function toggle(event: MouseEvent, i: number) {
+    const selection = getSelection();
+    const card = (event.currentTarget as HTMLElement).closest("li");
+    if (selection?.anchorNode && card?.contains(selection.anchorNode)) selection.removeAllRanges();
+    void choose(i, false);
+  }
+
+  /** A click on a closed card's text opens it, unless it ended a drag that selected some. */
+  function open(i: number) {
+    if (chosen !== i && !getSelection()?.toString()) void choose(i, false);
+  }
+
   /** Shade the box's edges where more cards are hidden. */
   function edges() {
     if (!box) return;
@@ -216,21 +229,31 @@
               class:lit={lit === card.i}
               class:chosen={chosen === card.i}
               style:--sq={`var(--th-level-${card.level})`}
+              onpointerenter={() => (lit = card.i)}
+              onpointerleave={() => (lit = null)}
             >
-              <button
-                type="button"
-                class="card-button"
-                aria-expanded={details || chosen === card.i}
-                onpointerenter={() => (lit = card.i)}
-                onpointerleave={() => (lit = null)}
-                onfocus={() => (lit = card.i)}
-                onblur={() => (lit = null)}
-                onclick={() => choose(card.i, false)}
-              >
-                <span class="spot small" aria-hidden="true">
-                  <Splotch seed={card.i} level={card.level} mark={card.mark} />
-                </span>
-                <span class="versions">
+              <div class="head">
+                <button
+                  type="button"
+                  class="toggle"
+                  aria-expanded={details || chosen === card.i}
+                  aria-label={`${STATUS[card.mark]()}: ${card.change}`}
+                  onfocus={() => (lit = card.i)}
+                  onblur={() => (lit = null)}
+                  onclick={(event) => toggle(event, card.i)}
+                >
+                  <span class="spot small" aria-hidden="true">
+                    <Splotch seed={card.i} level={card.level} mark={card.mark} />
+                  </span>
+                </button>
+                <!-- A click opens the card; keys do it on the button. Once open, the text is
+                     the player's to select, so only the button closes it. -->
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                <span
+                  class="versions"
+                  class:open={details || chosen === card.i}
+                  onclick={() => open(card.i)}
+                >
                   {#if details || chosen === card.i}
                     <span class="version">
                       <span class="tag">{m.results_as_shown()}</span>
@@ -244,8 +267,7 @@
                     {@render sentence(card.line, false)}
                   {/if}
                 </span>
-                <span class="sr-only">{STATUS[card.mark]()}</span>
-              </button>
+              </div>
               {#if details || chosen === card.i}
                 <p class="about">
                   <b>{STATUS[card.mark]()}</b> · {card.kind}:
@@ -541,29 +563,40 @@
   .card.chosen {
     border-color: var(--th-focus);
   }
-  .card-button {
+  .head {
     display: flex;
     align-items: baseline;
-    gap: 0.6rem;
-    width: 100%;
-    padding: 0.55rem 0.8rem;
+    gap: 0.2rem;
+    padding: 0 0.8rem 0 0.2rem;
+  }
+  /* The splotch opens and closes the card. It is a roomy target for a thumb. */
+  .toggle {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0.55rem 0.4rem;
     border: 0;
+    border-radius: 50%;
     background: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
     cursor: pointer;
   }
-  .card-button:focus-visible {
+  .toggle:focus-visible {
     outline: 3px solid var(--th-focus);
     outline-offset: -3px;
-    border-radius: inherit;
   }
   .versions {
     display: grid;
     flex: 1;
     gap: 0.3rem;
     min-width: 0;
+    padding: 0.55rem 0;
+    cursor: pointer;
+  }
+  /* An open card's text can be selected and copied. */
+  .versions.open {
+    cursor: text;
+    user-select: text;
   }
   /* A card opened up: the line as it was shown above the line as it should read. */
   .version {
@@ -588,11 +621,6 @@
     background: color-mix(in oklab, var(--sq) 55%, transparent);
     color: inherit;
   }
-  .missed mark {
-    background: color-mix(in oklab, var(--th-bad) 25%, transparent);
-    text-decoration: underline wavy var(--th-bad);
-    text-underline-offset: 0.2em;
-  }
   mark.gap {
     font-weight: 700;
   }
@@ -608,7 +636,7 @@
     align-items: center;
     gap: 0.35rem;
     margin: 0;
-    padding: 0 0.8rem 0.6rem 2.4rem;
+    padding: 0 0.8rem 0.6rem 2.6rem;
     color: var(--th-muted);
     font-size: 0.9375rem;
   }

@@ -12,7 +12,7 @@ import { chars, clamp, isLetter } from "./text";
 /** The fastest a pack may play media, unless it says otherwise. */
 export const MAX_RATE = 1.25;
 /** The shortest pause after a line, in seconds, unless the pack says otherwise. */
-export const MIN_PAUSE = 2;
+export const MIN_PAUSE = 1;
 /** The longest pause after a line, in seconds, unless the pack says otherwise. */
 export const MAX_PAUSE = 3;
 /** The most the reading load adds to a typo's difficulty, unless the pack says otherwise. */
@@ -109,10 +109,10 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
 
     /**
      * How to play a stretch of lines at a level, the same for every line in it. The level is
-     * the load plus the typo's own rating. When the load alone leaves no room for the
-     * pack's easiest typos, the lines read too fast for it are followed by a pause (see
-     * `pauseAfter`), and the rest are left alone; when the typos would have to be harder
-     * than its hardest, the stretch plays faster.
+     * the load plus the typo's own rating. When the typos would have to be harder than the
+     * pack's hardest, the stretch plays faster. Otherwise each line read faster than the
+     * level leaves room for is followed by a pause (see `pauseAfter`) and the rest play on.
+     * Low levels leave room for little, so they pause most.
      */
     pace(lines: readonly TimedText[], level: Level): Pacing {
       if (!reading || !lines.length) return NORMAL;
@@ -121,12 +121,11 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
       const now = load(natural);
       const ceiling = Math.max(0, level - easiest);
       const floor = Math.min(most, level - hardest);
-      if (now > ceiling) return { rate: 1, aim: speedFor(ceiling) };
       if (now < floor) {
         const rate = clamp(speedFor(floor) / natural, 1, maxRate);
         return { rate: Math.round(rate * 20) / 20, aim: 0 };
       }
-      return NORMAL;
+      return { rate: 1, aim: speedFor(ceiling) };
     },
 
     /** The load of line `k` of a track: the line and those either side, as they play. */

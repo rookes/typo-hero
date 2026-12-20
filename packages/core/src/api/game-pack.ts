@@ -324,7 +324,7 @@ export interface Reading {
   maxRate?: number;
   /**
    * The shortest pause after a line, in seconds. A line that needs less than half of it is
-   * left alone, so no pause is a short stop. Default 2.
+   * left alone, so no pause is a short stop. Default 1.
    */
   minPause?: number;
   /** The longest pause after a line, in seconds. Default 3. */
