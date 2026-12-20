@@ -6,9 +6,10 @@
  * Plain TypeScript, outside Svelte, because it needs exact control of timing. The play
  * screen draws what `state` reports and calls the actions.
  */
-import { GRACE, type Mode, type PlayLine, type PlayerPlugin } from "@typo-hero/core";
+import { breakTimes, GRACE, type Mode, type PlayLine, type PlayerPlugin } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import type { Prepared } from "../prepare";
+import { createBreaks } from "./breaks";
 import type { SubtitleLine } from "./line";
 
 /** How long a theme's feedback keeps the letters it drew on before the line is redrawn. */
@@ -59,6 +60,8 @@ export function createPlay(options: PlayOptions) {
   let expectPlaying = false;
   let showing: PlayLine | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  /** The clip's pauses after each line, when it is paced to read more slowly. */
+  const breaks = createBreaks();
 
   const state = (): PlayState => ({
     mode: game.mode,
@@ -83,7 +86,7 @@ export function createPlay(options: PlayOptions) {
   }
 
   function tick() {
-    if (game.mode !== "playing" || loading) return;
+    if (game.mode !== "playing" || loading || breaks.resting) return;
     let t = player.time();
     if (expectPlaying && !player.playing()) {
       // The media stopped by itself. At the end of the clip, play it out; otherwise (the
@@ -101,6 +104,14 @@ export function createPlay(options: PlayOptions) {
     if (now.line !== showing || (now.line && game.textOf(now.line) !== line.shown)) {
       showing = now.line;
       line.show(now.line ? game.textOf(now.line) : "");
+    }
+    // A pause after the line, while it is still on screen; then play on.
+    const rest = breaks.due(t);
+    if (rest) {
+      pause();
+      breaks.rest(rest, () => {
+        if (game.mode === "playing" && !closed) void playMedia();
+      });
     }
   }
 
@@ -130,9 +141,12 @@ export function createPlay(options: PlayOptions) {
     line.show("", true);
     changed();
     try {
-      await player.load(media, game.clip().start);
-      // Slow speech plays faster at higher levels (see the game pack's pace).
-      player.setRate?.(game.clip().rate);
+      const clip = game.clip();
+      await player.load(media, clip.start);
+      // The clip is paced for its level: played faster, or paused after each line.
+      player.setRate?.(clip.rate);
+      const at = breakTimes(clip.lines).map((t) => ({ at: t, seconds: clip.pause }));
+      breaks.set(at, clip.start);
     } catch (problem) {
       error = problem instanceof Error ? problem.message : String(problem);
       loading = false;
@@ -153,6 +167,7 @@ export function createPlay(options: PlayOptions) {
 
   function finished() {
     cancelAnimationFrame(frame);
+    breaks.cancel();
     pause();
     changed();
     onDone();
@@ -172,6 +187,7 @@ export function createPlay(options: PlayOptions) {
   /** Stop play. `select` is a tapped letter of the line on screen, to select it. */
   function stop(select: number | null = null) {
     if (game.mode !== "playing") return;
+    breaks.cancel();
     pause();
     game.stopAt(player.time(), select === null ? undefined : showing);
     openStopped(select);
@@ -241,13 +257,18 @@ export function createPlay(options: PlayOptions) {
         : Math.ceil(at);
     if (target < 0 || target >= game.clip().lines.length) return;
     const stopped = game.mode === "stopped";
+    const resting = breaks.resting;
     clearTimeout(retry);
     const edited = stopped && line.editing ? line.finish() : null;
     const to = game.jumpTo(target, edited);
     if (!to) return;
     await player.seek(to.start + 0.01);
+    breaks.from(to.start + 0.01);
     if (stopped) openStopped();
-    else showing = null;
+    else {
+      showing = null;
+      if (resting) await playMedia();
+    }
     changed();
   }
 
@@ -263,6 +284,7 @@ export function createPlay(options: PlayOptions) {
     if (game.mode !== "playing" && game.mode !== "stopped" && game.mode !== "between") return;
     clearTimeout(retry);
     const edited = line.editing ? line.finish() : null;
+    breaks.cancel();
     pause();
     if (game.skipClip(edited)) await loadClip();
     else finished();
@@ -305,6 +327,7 @@ export function createPlay(options: PlayOptions) {
       closed = true;
       cancelAnimationFrame(frame);
       clearTimeout(retry);
+      breaks.cancel();
       player.destroy();
     },
   };

@@ -61,6 +61,7 @@ function played() {
         start: 0,
         end: 6,
         rate: 1,
+        pause: 0,
         lines: [line(0, 0, 2, "Hello there."), line(1, 3, 5, "I went home.", typo(3, 4, "a"))],
       },
       {
@@ -68,9 +69,17 @@ function played() {
         start: 10,
         end: 13,
         rate: 1,
+        pause: 0,
         lines: [line(5, 10, 12, "Good night.", typo(5, 5, "x"))],
       },
-      { track: "a", start: 20, end: 23, rate: 1, lines: [line(9, 20, 22, "Never shown.")] },
+      {
+        track: "a",
+        start: 20,
+        end: 23,
+        rate: 1,
+        pause: 0,
+        lines: [line(9, 20, 22, "Never shown.")],
+      },
     ],
   };
   let now = 0;

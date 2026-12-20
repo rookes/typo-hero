@@ -162,6 +162,31 @@ test("tapping a letter stops play with that letter chosen", async ({ page }) => 
   await expectAccessible(page);
 });
 
+test("at Mango, a clip pauses after each line, keeping the line on screen", async ({ page }) => {
+  // Each story line is 9 words in 2.6 seconds, which Mango slows to 2.5 words a second: a
+  // pause of a second after each line.
+  await startOwnGame(page);
+  const shownFor = await subtitle(page).evaluate(
+    (element) =>
+      new Promise<number>((resolve) => {
+        let last = element.textContent;
+        let since = 0;
+        const watch = () => {
+          const now = element.textContent;
+          if (now !== last) {
+            if (since && last) return resolve(performance.now() - since);
+            since = now ? performance.now() : 0;
+            last = now;
+          }
+          requestAnimationFrame(watch);
+        };
+        watch();
+      }),
+  );
+  expect(shownFor).toBeGreaterThan(3300);
+  expect(shownFor).toBeLessThan(4500);
+});
+
 test("clips can be skipped, and the last one leads to the results", async ({ page }) => {
   await startOwnGame(page);
   const progress = page.getByRole("progressbar", { name: "Progress" });

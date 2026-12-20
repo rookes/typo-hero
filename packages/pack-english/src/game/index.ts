@@ -5,7 +5,7 @@
  * This is the reference pack: docs/write-a-language-pack.md walks through it. A game pack
  * is one object made with `defineGamePack`, which checks it and explains any mistake.
  */
-import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
+import { API_VERSION, defineGamePack } from "@typo-hero/core";
 import { englishLanguage } from "../language";
 import { englishFactors } from "./factors";
 import { capitalDifficulty, capitalRules } from "./rules/capitals";
@@ -41,15 +41,9 @@ export const english = defineGamePack({
   needs: ["sound", "sight", "sound-key"],
   // When two rules make the same change, the earlier one wins.
   rules: [...soundAlikeRules, ...wordRules, ...capitalRules, ...spellingRules],
-  // Difficulty parts shared by every kind: a typo is harder to find in a long line, or in
-  // one that flashes by faster than usual.
-  adjust: [
-    R.use(factors.longLine, { amount: 0.5, fromLetters: 45 }),
-    R.use(factors.fastLine, { maxAmount: 1, fullAtSpeed: 1.5 }),
-  ],
   // The pack's own factors, offered by tools beside the core's.
   factors: englishFactors,
-  // From Persimmon up, slow speech plays faster, so a level is never read more slowly than
-  // this many letters a second. Comfortable English subtitles run at about 15.
-  pace: { minSpeed: [0, 12.5, 13.5, 15, 16], maxRate: 1.25 },
+  // Reading adds to every typo's difficulty, in words a second: nothing at 2.5, all 3.5 at
+  // 4.5. The sample stories run at about 3.1 (a load of 1); 4.5 is hurried speech.
+  reading: { unit: "words", easy: 2.5, hard: 4.5 },
 });

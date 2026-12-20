@@ -166,7 +166,7 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   if (choices.mode === "rush") {
     const lines = planter.run({ level: choices.level });
     if (lines.length < 2) throw new Error(m.error_no_lines());
-    const rush = createRush(lines, { words, ...(pack.pace && { pace: pack.pace }) });
+    const rush = createRush(lines, { words });
     return { mode: "rush", rush, daily: null, source, pack, choices: played, words };
   }
   const hunt = createHunt(planter, { level: choices.level, same: await same() });
@@ -192,7 +192,7 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
   const { words } = planter;
-  const rush = createRush(lines, { words, ...(pack.pace && { pace: pack.pace }) });
+  const rush = createRush(lines, { words });
   const choices: Choices = { mode: "rush", level: 1, clips: 0, standard: null, seed: day.seed };
   return { mode: "rush", rush, daily: day, source, pack, choices, words };
 }

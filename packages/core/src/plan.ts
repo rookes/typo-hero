@@ -7,11 +7,20 @@
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Level } from "./api/session";
 import type { Standard } from "./api/standard";
-import { candidates, fitScript, pick, plantTypo, prepareTrack, type TrackContext } from "./engine";
+import {
+  candidates,
+  fitScript,
+  pick,
+  plantTypo,
+  prepareTrack,
+  type TrackContext,
+  withLoad,
+} from "./engine";
 import { loadPack } from "./load";
 import { apart } from "./marks";
 import type { Warn } from "./measures";
 import { createRandom, newSeed } from "./random";
+import { createReader, NORMAL, type Pacing } from "./reading";
 import { shuffle, type TrackCues } from "./session";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
@@ -25,6 +34,9 @@ export interface PlannedLine {
   end: number;
   original: string;
   level: Level;
+  /** How fast its stretch plays, and the seconds to pause after it (see `GamePack.reading`). */
+  rate: number;
+  pause: number;
   /** Edits to the original line, in order and never overlapping. */
   typos: Edit[];
 }
@@ -100,9 +112,10 @@ export async function createPlanter(
   const density = { ...DENSITY, ...pack.density };
   const { extraTypos = EXTRA_TYPOS, kinds = null } = options;
   const lettersPerTypo = options.lettersPerTypo ?? density.lettersPerTypo;
+  const reader = createReader(pack.reading, setup.words);
 
-  /** A line of a track, with no typos yet. */
-  const bare = (track: TrackCues, k: number, level: Level): PlannedLine => {
+  /** A line of a track, with no typos yet, played as `pacing` says. */
+  const bare = (track: TrackCues, k: number, level: Level, pacing = NORMAL): PlannedLine => {
     const cue = track.cues[k]!;
     return {
       track: track.id,
@@ -111,36 +124,46 @@ export async function createPlanter(
       end: cue.end,
       original: cue.text,
       level,
+      ...pacing,
       typos: [],
     };
   };
 
   /**
    * Plant typos in one line: one at the line's chance, or for sure with `force`, then maybe
-   * more at the level's chance, unless `single`.
+   * more at the level's chance, unless `single`. `pacing` is how its stretch plays, which
+   * sets the line's reading load; Hunt has none, its clock being the pressure.
    */
   function plantLine(
     track: TrackCues,
     k: number,
     level: Level,
-    { force = false, single = false } = {},
+    { force = false, single = false, pacing = null as Pacing | null } = {},
   ): PlannedLine {
     const cue = track.cues[k]!;
-    const line = bare(track, k, level);
+    const line = bare(track, k, level, pacing ?? NORMAL);
     const n = letters(cue.text);
     const roll = rng();
     if (n < density.fewestLetters || (!force && roll >= Math.min(MOST_LIKELY, n / lettersPerTypo)))
       return line;
     const ctx = contexts.get(track)!;
-    const first = plantTypo(cue, ctx, { kinds, target: level, rng });
+    const load = pacing ? reader.loadAt(track.cues, k, pacing) : 0;
+    const first = plantTypo(cue, ctx, { kinds, target: level, load, rng });
     if (!first) return line;
     line.typos.push(first);
-    if (!single) addExtras(line, cue, ctx, extraTypos[level - 1] ?? 0, n);
+    if (!single) addExtras(line, cue, ctx, extraTypos[level - 1] ?? 0, n, load);
     return line;
   }
 
   /** More typos in a line that has one, each at least a whole word from the others. */
-  function addExtras(line: PlannedLine, cue: Cue, ctx: TrackContext, chance: number, n: number) {
+  function addExtras(
+    line: PlannedLine,
+    cue: Cue,
+    ctx: TrackContext,
+    chance: number,
+    n: number,
+    load: number,
+  ) {
     while (
       line.typos.length < 3 &&
       chance > 0 &&
@@ -152,8 +175,9 @@ export async function createPlanter(
       let list = candidates(cue, ctx, rng).filter(clear);
       let added = false;
       for (let tries = 0; tries < 4 && list.length && !added; tries++) {
-        const edit = pick(list, { kinds, target: line.level, rng });
-        if (!edit) break;
+        const found = pick(list, { kinds, target: line.level, load, rng });
+        if (!found) break;
+        const edit = withLoad(found, load);
         const typos = [...line.typos, edit].sort((a, b) => a.start - b.start);
         if (
           apart(
@@ -164,7 +188,7 @@ export async function createPlanter(
         ) {
           line.typos = typos;
           added = true;
-        } else list = list.filter((e) => e !== edit);
+        } else list = list.filter((e) => e !== found);
       }
       if (!added) break;
     }
@@ -198,9 +222,19 @@ export async function createPlanter(
       if (!track) return [];
       const count = Math.min(levels.length, track.cues.length);
       const from = Math.floor(rng() * (track.cues.length - count + 1));
+      // Each level's lines play one way, paced for that level.
+      const pacing = new Map<Level, Pacing>();
+      for (let lv = level; lv <= top; lv++) {
+        const at = levels.flatMap((l, i) => (l === lv && i < count ? [track.cues[from + i]!] : []));
+        pacing.set(lv as Level, reader.pace(at, lv as Level));
+      }
       const lines = levels
         .slice(0, count)
-        .map((lv, i) => (i === 0 ? bare(track, from, lv) : plantLine(track, from + i, lv)));
+        .map((lv, i) =>
+          i === 0
+            ? bare(track, from, lv, pacing.get(lv))
+            : plantLine(track, from + i, lv, { pacing: pacing.get(lv)! }),
+        );
       // A level that drew too few typos gets more, on lines long enough to take one.
       for (let lv = level; lv <= top; lv++) {
         const at = lines.flatMap((l, i) => (l.level === lv && i > 0 ? [i] : []));
@@ -210,7 +244,10 @@ export async function createPlanter(
         );
         for (const i of shuffle(open, rng)) {
           if (have >= minTypos) break;
-          const again = plantLine(track, from + i, lv as Level, { force: true });
+          const again = plantLine(track, from + i, lv as Level, {
+            force: true,
+            pacing: pacing.get(lv as Level)!,
+          });
           if (again.typos.length) {
             lines[i] = again;
             have++;

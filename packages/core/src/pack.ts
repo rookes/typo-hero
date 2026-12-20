@@ -102,13 +102,27 @@ export function defineGamePack(pack: GamePack): GamePack {
     const problem = partsProblem(kind.difficulty);
     if (problem) fail(`kind "${kind.id}": ${problem}`);
   }
-  if (pack.pace != null) {
-    const { minSpeed, maxRate = 1.25 } = pack.pace;
-    const speeds = Array.isArray(minSpeed) && minSpeed.length === 5;
-    if (!speeds || !minSpeed.every((x) => Number.isFinite(x) && x >= 0))
-      fail(`"pace.minSpeed" must be five speeds of 0 or more, one per level, easiest first.`);
+  if (pack.reading != null) {
+    const r = pack.reading;
+    const { unit = "letters", most = 3.5, maxRate = 1.25, maxPause = 2, typos = [1.5, 3.5] } = r;
+    const positive = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x > 0;
+    if (unit !== "letters" && unit !== "words")
+      fail(`"reading.unit" must be "letters" or "words".`);
+    if (!positive(r.easy) || !positive(r.hard) || r.hard <= r.easy)
+      fail(`"reading.easy" and "reading.hard" must be speeds above 0, with "hard" the faster.`);
+    if (!positive(most) || most > 4) fail(`"reading.most" must be a number above 0, at most 4.`);
+    if (!(
+      Array.isArray(typos) &&
+      typos.length === 2 &&
+      typos[0] >= 1 &&
+      typos[1] <= 5 &&
+      typos[0] < typos[1]
+    ))
+      fail(`"reading.typos" must be two ratings from 1 to 5, easiest first, such as [1.5, 3.5].`);
     if (!Number.isFinite(maxRate) || maxRate < 1 || maxRate > 4)
-      fail(`"pace.maxRate" must be a number from 1 to 4.`);
+      fail(`"reading.maxRate" must be a number from 1 to 4.`);
+    if (!Number.isFinite(maxPause) || maxPause < 0 || maxPause > 10)
+      fail(`"reading.maxPause" must be from 0 to 10 seconds.`);
   }
   if (pack.density != null) {
     for (const [key, value] of Object.entries(pack.density))

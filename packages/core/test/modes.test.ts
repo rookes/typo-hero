@@ -1,4 +1,4 @@
-// Rush, Hunt and what they share: pace, lines with several typos, and planting runs.
+// Rush, Hunt and what they share: reading load and pacing, lines with several typos, and planting runs.
 import { describe, expect, it } from "vitest";
 import {
   apart,
@@ -7,10 +7,11 @@ import {
   createGameEvents,
   createHunt,
   createPlanter,
+  createReader,
   createRush,
-  rateFor,
-  stretchSpeed,
+  breakTimes,
   tapAt,
+  wordsOf,
   tapZone,
   type Cue,
   type Edit,
@@ -40,7 +41,17 @@ const planned = (
   text: string,
   typos: Edit[] = [],
   level: Level = 1,
-): PlannedLine => ({ track: "t", index, start, end: start + 2, original: text, level, typos });
+): PlannedLine => ({
+  track: "t",
+  index,
+  start,
+  end: start + 2,
+  original: text,
+  level,
+  rate: 1,
+  pause: 0,
+  typos,
+});
 
 /** Every event a game announces, in order. */
 function recorder() {
@@ -50,23 +61,64 @@ function recorder() {
   return { events, seen, types: () => seen.map((s) => s.type) };
 }
 
-describe("pace", () => {
-  const pace = { minSpeed: [0, 12, 14, 15, 16], maxRate: 1.25 } as const;
+describe("reading load and pacing", () => {
+  // Letters a second: no load at 10, all 3.5 at 20; typos themselves span 1.5 to 3.5.
+  const reader = createReader({ easy: 10, hard: 20 }, wordsOf);
+  /** Lines of 30 letters, each on screen for `seconds`. */
+  const stretch = (seconds: number, n = 4) =>
+    Array.from({ length: n }, (_, i) => ({
+      text: "abcdefghij abcdefghij abcdefghij",
+      start: i * 10,
+      end: i * 10 + seconds,
+    }));
 
-  it("speeds up only slow speech, in steps, up to the limit", () => {
-    expect(rateFor(pace, 1, 8)).toBe(1); // Mango keeps its speed
-    expect(rateFor(pace, 3, 14)).toBe(1); // fast enough
-    expect(rateFor(pace, 3, 12.5)).toBe(1.1); // 14 / 12.5 = 1.12
-    expect(rateFor(pace, 5, 8)).toBe(1.25); // capped
-    expect(rateFor(undefined, 5, 8)).toBe(1); // a pack with no pace
-  });
-
-  it("measures letters a second over time on screen", () => {
+  it("counts letters, or words, over time on screen", () => {
     const lines = [
       { text: "abc de", start: 0, end: 1 },
       { text: "fgh!", start: 5, end: 6 },
     ];
-    expect(stretchSpeed(lines)).toBe(4); // 8 letters in 2 seconds; the gap is left out
+    expect(reader.speed(lines)).toBe(4); // 8 letters in 2 seconds; the gap is left out
+    const words = createReader({ unit: "words", easy: 2, hard: 4 }, wordsOf);
+    expect(words.speed(lines)).toBe(1.5); // 3 words, the "!" not one
+    expect(reader.speed(lines, { rate: 2, pause: 0 })).toBe(8);
+    expect(reader.speed(lines, { rate: 1, pause: 2 })).toBe(4 / 3);
+  });
+
+  it("adds difficulty from the easy speed to the hard one", () => {
+    expect(reader.load(8)).toBe(0);
+    expect(reader.load(15)).toBe(1.8); // half of 3.5, rounded
+    expect(reader.load(40)).toBe(3.5);
+    expect(createReader(undefined, wordsOf).load(40)).toBe(0); // a pack with no reading
+  });
+
+  it("pauses after each line when the reading leaves no room for easy typos", () => {
+    // 15 letters a second: a load of 1.8. Mango wants none, so the lines slow to 10 a second.
+    expect(reader.pace(stretch(2), 1)).toEqual({ rate: 1, pause: 1 });
+    // Persimmon allows 0.5 of load: 11.4 letters a second.
+    expect(reader.pace(stretch(2), 2)).toEqual({ rate: 1, pause: 0.7 });
+    // Lychee allows 1.5, a short pause away; Cherry has room for all of it.
+    expect(reader.pace(stretch(2), 3)).toEqual({ rate: 1, pause: 0.1 });
+    expect(reader.pace(stretch(2), 4)).toEqual({ rate: 1, pause: 0 });
+    // A pause is capped at the pack's longest.
+    expect(reader.pace(stretch(0.5), 1).pause).toBe(2);
+  });
+
+  it("plays faster when the typos alone would have to be too hard", () => {
+    // 10 letters a second: no load, so Plum's typos would need 5. It wants 1.5 of load.
+    expect(reader.pace(stretch(3), 5)).toEqual({ rate: 1.25, pause: 0 });
+    expect(reader.pace(stretch(2.5), 5)).toEqual({ rate: 1.2, pause: 0 }); // 14.3 / 12
+    // Cherry wants 0.5: 11.4 letters a second.
+    expect(reader.pace(stretch(3), 4)).toEqual({ rate: 1.15, pause: 0 });
+    expect(reader.pace(stretch(2), 4)).toEqual({ rate: 1, pause: 0 });
+  });
+
+  it("pauses while each line is still on screen", () => {
+    const lines = [
+      { start: 0, end: 2 },
+      { start: 1.5, end: 3 },
+      { start: 5, end: 6 },
+    ];
+    expect(breakTimes(lines)).toEqual([1.45, 2.95]);
   });
 });
 
@@ -149,6 +201,20 @@ describe("Rush", () => {
     expect(up).toMatchObject({ level: 2, lifeBack: true, spike: false });
     expect(rush.lives).toBe(2); // lost two, got one back
     expect(rush.level).toBe(2);
+  });
+
+  it("plays each level at its own pace, and says when it gets faster", () => {
+    const { events, seen } = recorder();
+    const paced = lines.map((l) => ({ ...l, ...(l.level === 2 && { rate: 1.2, pause: 0.5 }) }));
+    const rush = createRush(paced, { events });
+    expect(rush.rate).toBe(1);
+    rush.tick(9.1);
+    expect(rush.rate).toBe(1.2);
+    const up = seen.find((s) => s.type === "level-up")!.e as GameEventMap["level-up"];
+    expect(up.faster).toBe(true);
+    // A pause after each line but the last, while the line is still on screen.
+    expect(rush.breaks.map((b) => b.seconds)).toEqual([0, 0, 0, 0.5]);
+    expect(rush.breaks[3]!.at).toBe(10.95);
   });
 
   it("ends after the last line, with every typo in the result", () => {

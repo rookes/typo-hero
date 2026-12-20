@@ -6,7 +6,7 @@
  * The ratings were first set by previewing typos on the CantoCaptions Doraemon subtitles
  * (`npm run typos`), and are tuned further in the play lab.
  */
-import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
+import { API_VERSION, defineGamePack } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";
 import { englishDifficulty, englishRules } from "./rules/english";
 import { lookalikeDifficulty, sightRules } from "./rules/sight";
@@ -39,15 +39,10 @@ export const cantonese = defineGamePack({
   needs: ["sound", "sight"],
   // When two rules make the same change, the earlier one wins.
   rules: [...styleRules, ...soundRules, ...sightRules, ...wordRules, ...englishRules],
-  // A typo is harder to find in a long line, or in one that flashes by. Chinese lines are
-  // short: half of the Doraemon lines have 7 characters or fewer, and few have 13.
-  adjust: [
-    R.use(factors.longLine, { amount: 0.5, fromLetters: 12 }),
-    R.use(factors.fastLine, { maxAmount: 1, fullAtSpeed: 1.5 }),
-  ],
   // About four times denser than English: a Chinese line has about a quarter of the letters
   // of an English one that says the same.
   density: { lettersPerTypo: 25, lettersPerExtraTypo: 3, fewestLetters: 2, fewestToTopUp: 3 },
-  // Characters a second. The Doraemon subtitles run at about 4.2.
-  pace: { minSpeed: [0, 4, 4.3, 4.8, 5.1], maxRate: 1.25 },
+  // Reading adds to every typo's difficulty, in characters a second: nothing at 3.5, all 3.5
+  // at 6.5. The Doraemon subtitles run at about 4.2 (a load of 0.8), and few faster than 5.8.
+  reading: { easy: 3.5, hard: 6.5 },
 });

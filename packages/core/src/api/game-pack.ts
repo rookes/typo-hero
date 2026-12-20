@@ -270,10 +270,12 @@ export interface GamePack {
    */
   levelNotes?: readonly [string, string, string, string, string];
   /**
-   * Faster speech at higher levels. A clip read more slowly than its level's speed plays
-   * faster, up to `maxRate`. Default: every level plays at normal speed.
+   * How hard the reading itself is: a typo is harder to find when there is more to read,
+   * faster. Each typo's rating gains a reading load from how fast its lines must be read,
+   * and clips are paced (paused after each line, or played faster) to suit the level.
+   * Default: no reading load, and every clip plays at normal speed.
    */
-  pace?: Pace;
+  reading?: Reading;
   /**
    * How many typos fit in a line, for the modes that play a stretch of lines (Rush, Hunt,
    * the daily climb). Counts are letters and digits, so set them for your script: a line of
@@ -294,13 +296,26 @@ export interface Density {
   fewestToTopUp?: number;
 }
 
-/** How fast each level's speech should be read. See `GamePack.pace`. */
-export interface Pace {
+/** How reading speed adds to a typo's difficulty. See `GamePack.reading`. */
+export interface Reading {
   /**
-   * For each level, easiest first, the slowest reading speed in letters and digits a
-   * second, or 0 to leave the level's speed alone.
+   * What a reader takes in, to count speeds by: "letters" (letters and digits, the
+   * default, which suits Chinese characters) or "words" (the language's words).
    */
-  minSpeed: readonly [number, number, number, number, number];
+  unit?: "letters" | "words";
+  /** The reading speed, in units a second, that adds nothing to a typo's difficulty. */
+  easy: number;
+  /** The reading speed that adds all of `most`. Faster adds no more. */
+  hard: number;
+  /** The most the reading load adds to a typo's difficulty. Default 3.5. */
+  most?: number;
+  /**
+   * The ratings the pack's typos themselves span, easiest and hardest, before the load.
+   * A clip is paced so that each level's typos fall in this range. Default [1.5, 3.5].
+   */
+  typos?: readonly [number, number];
   /** The fastest the media may play, as a multiple of normal speed. Default 1.25. */
   maxRate?: number;
+  /** The longest pause after each line, in seconds. Default 2. */
+  maxPause?: number;
 }
