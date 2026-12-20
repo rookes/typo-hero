@@ -2,7 +2,7 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **In progress** is the Cantonese pack, the real test of the language interfaces: the core reads languages written in characters, and the pack's language layer is built; its standards, game pack and place in the app come next. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **In progress** is the Cantonese pack, the real test of the language interfaces: the core reads languages written in characters, and the pack's language layer, CantoCaptions standard and game pack are built; its place in the app comes next. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 **The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Difficulty).
 
@@ -109,11 +109,11 @@ A rule describes one mistake in plain terms, so anyone can add one. Each rule is
 
 A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
-**Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either, such as adding spaces for Chinese. A language written without spaces sets `wordBreaks`, so the words a player taps, and that hop, come from its segmenter.
+**Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps, and that hop, come from its segmenter.
 
-**Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one, and a typo keeps its line's style.
+**Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one. A typo keeps its line's style, unless its rule plants the other form (`asWritten`), as house-style typos do.
 
-**Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped. The glue is hand-written: about 40 lines.
+**Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped. The glue is hand-written, about 40 lines.
 
 The syllable sound search is hand-written: no library takes pack-defined costs.
 
@@ -154,7 +154,7 @@ One package may ship all three. Dependencies run one way: game pack, standards, 
 
 Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for frequency. Sounds come from the CMU Pronouncing Dictionary, variant groups from SCOWL's newer database. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Its dictionary (about 96,000 words) takes words and Jyutping from words.hk and adds standard Chinese from rime-cantonese; frequencies are counted from the CantoCaptions subtitles. Character variants (説 說) are pairs words.hk gives in several words, which Unihan links or which look alike. Simplified lines go through OpenCC; where it used no phrase, the dictionary picks the form (系 → 係). words.hk is for non-commercial use only (see the pack's notice). Its standards and game pack are **next**.
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; Simplified lines go through OpenCC. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words (咗, 都, particles), house style and English slips. Ratings were first set on the Doraemon subtitles. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家) and a character for each particle tone (啦, 喇).
 
 ## Measures
 
@@ -177,24 +177,27 @@ A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When th
 
 ## Standards
 
-A standard is a subtitle house style. It decides which forms count as correct, so a change that only swaps one accepted form for another is never planted as a typo, and a fix in any accepted form counts. Nor is a change that corrects a rejected form ("colour" to "color" under American spelling).
+A standard is a subtitle house style. It decides which forms count as correct, so a change that only swaps one accepted form for another, or corrects a rejected one ("colour" to "color" under American spelling), is never planted as a typo, and a fix in any accepted form counts.
 
 The language marks each group of variant spellings by speech:
 
 - **Written-only:** sounds the same, spelled differently. Color and colour, 帶 and 带, and 喇 and 啦 in general Cantonese.
 - **Spoken:** an accepted rewrite that sounds different. Toward and towards, learned and learnt, 嚟 and 來.
 
-Data states the class where it is known; a pack's build works out the rest with a sound measure. Where that measure does not know a word, the core's `classifySpeech` learns which spelling differences are silent from the pairs it knows, and anything still unknown is kept apart.
+Data states the class where known; otherwise a pack's build classes it with a sound measure and the core's `classifySpeech`. Anything still unknown is kept apart.
 
 With no standard, written-only forms count as the same, spoken ones as different words, and every script as the same. A standard can:
 
-- **prefer** forms, so others in their group become mistakes ("colour" under American spelling); a preferred character works inside every word (説 makes 說 a mistake);
+- **prefer** forms, so others in their group become mistakes; a preferred character works inside every word (説 makes 說 a mistake);
 - **accept** spoken variants as the same (toward and towards);
 - **distinguish** forms the language counts as one (CantoCaptions gives 啦 and 喇 a tone each);
+- add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same.
 
-**Choosing.** A track may suggest a standard; the setup screen lists the language's standards, plus none.
+A game pack can ask for a word's other forms (`formsOf`), to plant those the standard rejects or tells apart.
+
+**Choosing.** A track may suggest a standard; setup lists the language's standards, plus none.
 
 **Later:** checks that depend on context (架 is the particle 㗎 only at a sentence's end), and not counting a fix of a line that already broke the standard as a false alarm.
 

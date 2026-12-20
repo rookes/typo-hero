@@ -65,7 +65,7 @@ export function defineStandard(standard: Standard): Standard {
   if (!isText(standard.about)) fail(`needs an "about" sentence for players choosing it.`);
   if (standard.prefer != null && !Array.isArray(standard.prefer))
     fail(`"prefer" must be a list of forms.`);
-  for (const key of ["accept", "distinguish"] as const)
+  for (const key of ["accept", "distinguish", "variants"] as const)
     if (standard[key] != null && !standard[key].every((g) => Array.isArray(g) && g.length > 1))
       fail(`"${key}" must be a list of groups, each with two or more forms.`);
   if (

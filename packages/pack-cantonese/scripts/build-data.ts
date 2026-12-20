@@ -12,11 +12,15 @@
  *   Unihan.
  * - data/sight.json: each character's lookalikes, found by drawing every character in the
  *   Chiron Hei HK font and comparing the ink.
+ * - data/standards.json: the CantoCaptions standard, read from the project's conventions
+ *   (see scripts/conventions.ts). Its grid of sentence-final particles also joins the
+ *   dictionary: particles that differ only in tone, such as 啦 and 喇, count as one
+ *   character unless a standard tells them apart.
  *
  * The downloads come from fixed releases, are checked against known checksums, and are
  * kept in .cache/. words.hk and the CantoCaptions subtitles are read from local copies,
- * given with --wordshk, --subtitles and --manifest (defaults: the sibling folders
- * cantocaptions-proofread, CantoCaptions and cantocaptions-dataset next to this repo).
+ * given with --wordshk, --subtitles, --manifest, --readme and --rules (defaults: the sibling
+ * folders cantocaptions-proofread, CantoCaptions and cantocaptions-dataset next to this repo).
  * --skip-sight keeps data/sight.json, which takes a few minutes to build.
  * See data/NOTICE.md for each source's terms.
  */
@@ -30,6 +34,7 @@ import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { chars, createLexicon, isHan, longestMatch, parseSubtitles } from "@typo-hero/core";
 import { parse as parseCsv } from "csv-parse/sync";
 import { unzipSync } from "fflate";
+import { readConventions } from "./conventions";
 import { splitSyllable } from "../src/language/jyutping";
 import { LONGEST_WORD } from "../src/language/lexicon";
 import { SIGHT } from "../src/language/sight";
@@ -49,6 +54,11 @@ const { values: args } = parseArgs({
     manifest: {
       type: "string",
       default: join(repo, "../cantocaptions-dataset/data/manifest.json"),
+    },
+    readme: { type: "string", default: join(repo, "../CantoCaptions/README.md") },
+    rules: {
+      type: "string",
+      default: join(repo, "../cantocaptions-dataset/rules/standardization.toml"),
     },
     // Keep data/sight.json as it is: finding lookalikes takes a few minutes.
     "skip-sight": { type: "boolean", default: false },
@@ -455,6 +465,7 @@ async function main() {
     groupOf.set(b, pair);
   }
   const characterVariants = [...new Set(groupOf.values())];
+  const conventions = readConventions(args.readme, args.rules);
   const fold = (text: string) =>
     chars(text)
       .map((ch) => chars(groupOf.get(ch) ?? ch)[0])
@@ -519,6 +530,26 @@ async function main() {
     }
   }
 
+  // The particles CantoCaptions writes with a character for each tone (啦 laa1, 喇 laa3)
+  // are one character written loosely, wherever it stands (嘅 in 嘅嘢 too): a swap is no
+  // typo unless a standard tells them apart. Characters words.hk gives other uses are left
+  // out (下 "down", 呢 "this"), since a swap there changes the word, and so are the rarest
+  // (咓, 嚹), which nobody writes by mistake.
+  const otherUses = new Set(
+    ["noun", "verb", "measure", "pronoun"].flatMap((tag) =>
+      entries.filter((e) => e.tags.has(tag)).flatMap((e) => [e.term, ...e.alts]),
+    ),
+  );
+  const particles = conventions.particles
+    .map((row) =>
+      row.filter(
+        (ch) =>
+          !otherUses.has(ch) && !groupOf.has(ch) && (charCount.get(ch) ?? 0) >= MIN_PARTICLE_COUNT,
+      ),
+    )
+    .filter((row) => row.length > 1);
+  characterVariants.push(...particles.map((row) => row.join("")));
+  console.log(`Particles that differ in tone: ${particles.map((row) => row.join("")).join(" ")}`);
   // Characters' readings: their own entries in words.hk and rime-cantonese, or Unihan's,
   // with the reading the corpus uses most first.
   const used = new Map<string, number>();
@@ -579,6 +610,26 @@ async function main() {
     characterVariants,
   });
 
+  // The CantoCaptions standard. A selected character whose other form is in its
+  // character-variant group is preferred inside every word (説 in 小説); any other choice
+  // is a variant group of whole words the standard adds (而家 and 宜家, 畀 and 俾).
+  const prefer = new Set<string>();
+  const standardVariants: string[][] = [];
+  for (const [selected, others] of conventions.choices) {
+    const group = groupOf.get(selected);
+    const words = [...others].filter((other) => !group || groupOf.get(other) !== group);
+    if (words.length < others.size) prefer.add(selected);
+    if (words.length) {
+      prefer.add(selected);
+      standardVariants.push([selected, ...words]);
+    }
+  }
+  writeData("standards.json", {
+    prefer: [...prefer],
+    variants: standardVariants,
+    distinguish: particles,
+  });
+
   // Telling characters: those written only in one script.
   const known = new Set(charData.keys());
   const hant = [...known].filter((ch) => unihan.simplified.get(ch)?.every((s) => s !== ch));
@@ -611,6 +662,9 @@ async function main() {
       .join("\n"),
   });
 }
+
+/** The fewest times a particle must appear in the corpus to join its row's group. */
+const MIN_PARTICLE_COUNT = 50;
 
 /** The fewest words.hk words a character pair must differ in to count as variants. */
 const MIN_VARIANT_WORDS = 3;

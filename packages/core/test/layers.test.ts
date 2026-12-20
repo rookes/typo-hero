@@ -28,6 +28,7 @@ import {
   type Measure,
   type RawEdit,
   type RuleContext,
+  type StandardRules,
 } from "../src/index";
 import { anyLanguage, generic } from "./fixtures/generic";
 
@@ -144,6 +145,26 @@ describe("standards", () => {
     expect(us.same("It’s red", "It's red")).toBe(true);
     expect(us.corrects("colour", "color") && us.corrects("Colour", "Color")).toBe(true);
     expect(us.corrects("color", "colour") || none.corrects("colour", "color")).toBe(false);
+  });
+
+  it("a standard can add variant groups the language lacks, and choose among them", () => {
+    const loose = standardView(null, { variants: [["okay", "ok"]] }, lexicon, segment);
+    expect(loose.same("It is okay", "It is ok")).toBe(true);
+    expect(loose.formsOf("ok")).toEqual(["okay"]);
+    const strict = standardView(
+      "s",
+      { variants: [["okay", "ok"]], prefer: ["okay"] },
+      lexicon,
+      segment,
+    );
+    expect(strict.same("It is okay", "It is ok")).toBe(false);
+    expect(strict.rejects("ok") && strict.corrects("ok", "okay")).toBe(true);
+    expect(strict.rejects("okay")).toBe(false);
+  });
+
+  it("lists a word's other forms", () => {
+    expect(none.formsOf("colour")).toContain("color");
+    expect(none.formsOf("red")).toEqual([]);
   });
 
   it("the engine never plants a change that is still correct under the standard", () => {
@@ -313,6 +334,32 @@ describe("character variants", () => {
       candidates({ text, start: 0, end: 3 }, ctx, createRandom(1)).map((e) => applyEdit(text, e));
     expect(shown("Wag its tail, dog’s friend.")).toEqual(["Wag it’s tail, dog’s friend."]);
     expect(shown("Wag its tail.")).toEqual(["Wag it's tail."]);
+  });
+
+  it("a rule can plant a replacement exactly as written", () => {
+    const pack = defineGamePack({
+      ...generic,
+      id: "apostrophes",
+      kinds: [{ id: "k", label: "k" }],
+      rules: [
+        {
+          id: "straight",
+          kind: "k",
+          about: "Writes a curly apostrophe as a straight one.",
+          where: R.text(["’"]),
+          change: () => [{ replacement: "'", asWritten: true }],
+        },
+      ],
+    });
+    const shown = (rules: StandardRules) => {
+      const ctx = prepareTrack(setupPack(pack, apostrophes, { rules }), []);
+      return candidates({ text: "dog’s", start: 0, end: 3 }, ctx, createRandom(1)).map((e) =>
+        applyEdit("dog’s", e),
+      );
+    };
+    // Planted as written, it is a typo only under a standard that prefers the curly one.
+    expect(shown({})).toEqual([]);
+    expect(shown({ prefer: ["’"] })).toEqual(["dog's"]);
   });
 });
 

@@ -102,8 +102,9 @@ function suggestions(
   const edits: Edit[] = [];
   const read = new Map<Edit, Edit>();
   for (const rule of rules ?? pack.rules) {
-    for (const suggested of runRule(rule, line, runCtx)) {
-      const raw = { ...suggested, replacement: restyle(suggested.replacement, line) };
+    for (const { asWritten, ...suggested } of runRule(rule, line, runCtx)) {
+      const replacement = asWritten ? suggested.replacement : restyle(suggested.replacement, line);
+      const raw = { ...suggested, replacement };
       if (!isValid(text, raw)) continue;
       const edit = tighten(text, raw);
       const shown = script ? inScript(cue.text, base, text, edit, script) : edit;

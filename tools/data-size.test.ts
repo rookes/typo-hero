@@ -8,6 +8,7 @@ const BUDGETS: Record<string, number> = {
   "pack-cantonese/data/lexicon.json": 1200,
   "pack-cantonese/data/sight.json": 150,
   "pack-cantonese/data/scripts.json": 30,
+  "pack-cantonese/data/standards.json": 10,
 };
 
 describe("language data", () => {

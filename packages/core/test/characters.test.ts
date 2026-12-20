@@ -208,6 +208,15 @@ describe("standards that tell characters apart", () => {
     expect(view.same("好啦", "好喇")).toBe(false);
     expect(view.same("好啦", "好啦")).toBe(true);
   });
+  it("lists a word's other forms one character at a time", () => {
+    expect(setup().standard.formsOf("小説")).toEqual(["小說"]);
+    const view = setup(standard({ prefer: ["説"] })).standard;
+    expect(view.formsOf("小説").filter(view.rejects)).toEqual(["小說"]);
+  });
+
+  it("validates its variant groups", () => {
+    expect(() => standard({ variants: [["而家"]] })).toThrow(/two or more forms/);
+  });
 });
 
 describe("line sizes set by the game pack", () => {
