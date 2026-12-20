@@ -257,6 +257,33 @@ const commonWord = defineFactor({
     reason("common word", s.maxAmount! * Math.max(0, 1 - (rank - 1) / s.topRanks!)),
 });
 
+/** A form readers see all the time reads as right, even where a style forbids it. */
+const familiarForm = defineFactor({
+  id: "familiarForm",
+  about:
+    "How common the form the typo writes is: readers pass over a form they see all the time, and stop at a rare one.",
+  byWord: true,
+  settings: {
+    maxAmount: setting(
+      1,
+      0,
+      3,
+      0.05,
+      "Added when the form is among the commonest, and less the rarer it is.",
+    ),
+    fadesAt: setting(
+      0.5,
+      0.05,
+      1,
+      0.05,
+      "The rarity, from 0 (commonest) to 1 (unknown), at which it adds nothing.",
+    ),
+  },
+  read: (_edit, _line, ctx, { now }) =>
+    now?.trim() ? ((ctx.measures.encode("rarity", now.trim()) as number | null) ?? 1) : null,
+  rate: (rarity, s) => reason("familiar form", s.maxAmount! * clamp(1 - rarity / s.fadesAt!, 0, 1)),
+});
+
 /** A typo that sits at a line break, such as a word repeated at the end of one line and the start of the next. */
 const acrossLineBreak = defineFactor({
   id: "acrossLineBreak",
@@ -317,6 +344,7 @@ export const factors = {
   wordLength,
   wordEdge,
   commonWord,
+  familiarForm,
   acrossLineBreak,
   longLine,
   fastLine,

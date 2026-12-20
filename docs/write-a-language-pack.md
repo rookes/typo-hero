@@ -167,6 +167,7 @@ The core's `factors` work in any language:
 - **looksAlike** and **soundsAlike:** how close the typo stays under the sight or sound measure.
 - **wordLength** and **wordEdge:** how long the word is, and whether the typo changes its first or last letter.
 - **commonWord:** how often the word appears in the subtitles being played.
+- **familiarForm:** how common the form the typo writes is. A form readers see all the time passes as right, so it is harder to catch.
 - **acrossLineBreak**, **longLine** and **fastLine:** where the typo sits and how fast its line goes by.
 
 **Write your own factor** with `defineFactor`. It **reads** one number from the typo, then **rates** that number with its settings. Reading must not depend on the settings, so tools can re-rate typos quickly; set `byWord` when reading depends only on the word before and after, so each result is kept. English adds this one, from `src/game/factors.ts`:

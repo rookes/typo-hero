@@ -79,4 +79,25 @@ describe("the CantoCaptions standard", () => {
     // With no standard, every form is right.
     expect(shown("我哋而家去", "other-word")).toEqual([]);
   });
+
+  it("counts 咁 for 噉 a mistake only by its style, since readers meet 咁 all the time", () => {
+    expect(view().rejects("咁")).toBe(true);
+    expect(view().corrects("咁", "噉")).toBe(true);
+    // Planted as house style, never as a same-sound slip, and only under the standard.
+    expect(shown("係噉樣", "other-character", cantoCaptions)).toContain("係咁樣");
+    expect(shown("係噉樣", "mixup", cantoCaptions)).not.toContain("係咁樣");
+    expect(shown("係噉樣", "mixup")).not.toContain("係咁樣");
+    expect(shown("係噉樣", "other-character")).toEqual([]);
+    // Where the line has 咁 (so), the style never offers to change it to 噉.
+    expect(shown("咁好", "other-character", cantoCaptions)).toEqual([]);
+  });
+
+  it("rates a slip between forms readers see all the time among the hardest", () => {
+    const rating = (text: string, was: string, now: string) =>
+      candidates({ text, start: 0, end: 3 }, prepareTrack(styled, []), createRandom(1), {
+        rules: cantonese.rules.filter((r) => r.kind === "house-style"),
+      }).find((e) => applyEdit(text, e) === text.replace(was, now))!.difficulty;
+    // 咁 is everywhere; 渠 is rare, so it stands out.
+    expect(rating("係噉樣", "噉", "咁")).toBeGreaterThanOrEqual(3.5);
+  });
 });

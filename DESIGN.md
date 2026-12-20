@@ -128,7 +128,7 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **stillAWord**, **muchRarer**: is the result a word, and a much rarer one?
 - **looksAlike**, **soundsAlike**: how close it is by sight or sound.
 - **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
-- **commonWord**: how often the word appears in these subtitles.
+- **commonWord**, **familiarForm**: how common the word is in these subtitles; how common the form written is.
 - **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits; how long and fast its line is. The reading load replaces the last two.
 
 A pack may add its own with `defineFactor`, each described in one sentence.
@@ -145,18 +145,18 @@ A language pack teaches the engine which mistakes are realistic in one language,
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
 3. **Game pack:** the choices: kinds of typo, rules and ratings, and the measures it needs.
 
-One package may ship all three. Dependencies run one way: game pack, standards, language, core. `npm run build:data` builds a pack's data, which loads with the first session.
+One package may ship all three. Dependencies run one way: game pack, standards, language, core. `npm run build:data` builds a pack's data.
 
-**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Its kinds:
+**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Kinds:
 
-- **Spelling:** a slip onto a neighbouring key, two letters swapped, a doubled letter, a dropped letter.
-- **Sound-alike:** a word that sounds the same (their/there), or one often confused (then/than).
+- **Spelling:** a neighbouring key, swapped, doubled or dropped letters.
+- **Sound-alike:** a word that sounds the same (their/there) or is often confused (then/than).
 - **Dropped:** a short word left out. **Added:** a short word typed twice.
 - **Capitals:** a word's own capital dropped (i, monday).
 
-Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for frequency. Sounds come from the CMU Pronouncing Dictionary, variant groups from SCOWL's newer database. It ships American and British standards.
+Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from the CMU Pronouncing Dictionary. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; Simplified lines go through OpenCC. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words (咗, 都, particles), house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家) and a character per particle tone (啦, 喇).
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; Simplified lines go through OpenCC. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words, house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家), 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, most of all forms readers see constantly (咁).
 
 ## Measures
 
