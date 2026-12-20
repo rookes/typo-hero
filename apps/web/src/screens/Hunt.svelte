@@ -15,7 +15,7 @@
   import { levelName } from "../lib/levels";
   import { createHuntPlay, type HuntPlay, type HuntState } from "../lib/play/hunt";
   import { nearestLetter } from "../lib/play/nearest";
-  import type { Prepared } from "../lib/prepare";
+  import { showsPicture, type Prepared } from "../lib/prepare";
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
@@ -242,7 +242,13 @@
   </header>
 
   <div class="stage" data-part="stage" bind:this={stage}>
-    <div class="host" bind:this={mediaHost} aria-hidden="true"></div>
+    <!-- Audio plays unseen; a video shows above the page, as video sites require. -->
+    <div
+      class="host"
+      class:picture={showsPicture(source.media)}
+      bind:this={mediaHost}
+      aria-hidden="true"
+    ></div>
     <p class="page-title">
       {source.title} · {m.hunt_page({ number: view.page + 1 })}
     </p>
@@ -426,6 +432,16 @@
     width: 0;
     height: 0;
     overflow: hidden;
+  }
+  .host.picture {
+    position: relative;
+    width: min(100%, 26rem);
+    height: auto;
+    min-height: 200px;
+    aspect-ratio: 16 / 9;
+    margin: 0 auto 0.75rem;
+    border-radius: calc(var(--th-radius) * 0.6);
+    background: #000;
   }
   .page-title {
     margin: 0 0 0.5rem 0.25rem;

@@ -9,7 +9,7 @@ A library is one object made with `defineLibrary`. It has an id, a name, the lan
 Each track has:
 
 - an `id`, unique within the library, and a `title`, with an optional `byline` such as the author;
-- `media`: `{ kind: "url", url, type: "audio" }` (or `"video"`), or `{ kind: "none" }` for subtitles that play on a timer;
+- `media`: `{ kind: "url", url, type: "audio" }` (or `"video"`); `{ kind: "hosted", site: "youtube", id }` for a video on a site, played by that site's own player, which needs a connection; or `{ kind: "none" }` for subtitles that play on a timer;
 - `subtitles()`, which loads the subtitle text, and an optional `subtitleFormat` such as `"srt"`;
 - `credits`: who made it, with a link and a licence where there is one.
 
@@ -19,7 +19,7 @@ A library imports only `@typo-hero/core`. A check in CI enforces this.
 
 A library ships its media inside its own package. The English samples keep theirs in `media/` and find them with the standard `new URL("../media/open-window.mp3", import.meta.url)`. The app's build copies files found this way and gives them their final addresses, so the library needs no settings of its own.
 
-Large or private media do not belong in the repository. A library may instead list addresses on the web, as long as the files may be shared and played from another site.
+Large or private media do not belong in the repository. A library may instead list addresses on the web, as long as the files may be shared and played from another site, or videos on a site such as YouTube. The Cantonese samples (`packages/library-cantocaptions-samples`) ship only subtitles, timed to the CantoCaptions project's YouTube uploads.
 
 ## Credits and licences
 

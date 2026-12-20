@@ -1,0 +1,17 @@
+{
+  "name": "@typo-hero/player-youtube",
+  "version": "0.1.0",
+  "description": "A Typo Hero player for YouTube videos, using YouTube's iframe player API.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  }
+}

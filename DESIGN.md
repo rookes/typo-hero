@@ -2,7 +2,7 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **In progress** is the Cantonese pack, the real test of the language interfaces: the core reads languages written in characters, and the pack's language layer, CantoCaptions standard and game pack are built; its place in the app comes next. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **In progress** is the Cantonese pack, the real test of the language interfaces: the core reads languages written in characters, and the pack's language layer, CantoCaptions standard and game pack are built. Now coming: its place in the app (a language choice, YouTube and the Doraemon samples), then the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 **The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Difficulty).
 
@@ -48,38 +48,40 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 ## Content libraries
 
-A library is a set of tracks to play. The app ships with one sample library and also plays the player's own files.
+A library is a set of tracks to play. The app ships with a sample library for each language and also plays the player's own files. The title screen's language choice picks the libraries shown.
 
 **Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the known text against the recording with stable-ts, groups the words into lines of at most 42 characters and 6 seconds, trims the spoken LibriVox introduction, and checks the timing by transcribing a sample of lines. The audio (mono MP3, 48 kbps, 7 MB for both) and subtitles are stored in the library package. While a story plays, the screen shows its title card with the subtitles over it.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer. When more than one language pack is installed, the player says which language the file is in, and the choice is remembered.
+**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/CantoCaptions/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; the subtitles are stored, the video is not.
 
-**Later:** YouTube videos, remembering the player's files between visits, and pairing many files at once by name.
+**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer. They are read in the language chosen on the title screen.
+
+**Later:** remembering the player's files between visits, and pairing many files at once by name.
 
 ## Session builder
 
-A session is a run of clips picked at random from a track. Each clip is whole lines, of a length between the shortest and longest allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold one typo or several. A clip that drew fewer than its minimum (one) gets more, on lines that can take one. Lines left alone are shown exactly as written.
+A session is a run of clips picked at random from a track. Each clip is whole lines, between the shortest and longest lengths allowed. The builder then asks the typo engine for a typo in each line at the typo rate, so a clip may hold one typo or several. A clip that drew fewer than its minimum (one) gets more, on lines that can take one. Lines left alone are shown exactly as written.
 
 **Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too little room for typos at the level (below the pack's typo range, 1.5 to 3.5 by default), the clip pauses after every line, the same time after each, up to 2 seconds. When it leaves too much, the clip plays faster, up to 1.25 times, pitch kept. Players that cannot change speed play as usual.
 
 **Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker gives a one-line note on what to expect, from the language pack (`levelNotes`) or a general one. The level's color tints the game.
 
-**Settings.** The setup screen offers the mode, what to play (a sample story or the player's own files), the level, the number of clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** The setup screen offers the mode, what to play (a sample or own files), the level, the number of clips (3, 5 or 10) and the house style. More options holds a seed.
 
-**Speed:** building a 10-clip session must take under 2 seconds on a CPU slowed four times, which a browser test checks. Asking the standard whether a change is really a typo costs the most, so the engine asks only about the edit it picks. The builder is async, so it can move to a background worker.
+**Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads while the player is on the setup screen. The engine asks the standard only about the edit it picks. The builder is async, so it can move to a background worker.
 
 ## Modes
 
 Four modes, each a core state machine with its own screen, share the engine, the theme's events and the results.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back; each level is paced as a whole (see Pacing). Each level plants at least two typos.
-- **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops; a click over a line's text, or just above or below it, edits it in place at the nearest word; clicking its time or beside it plays from there, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder.
-- **Daily climb:** Rush from Mango to Plum on a sample story, the same for everyone that day: its seed is a hash of the date (FNV-1a, hand-written), so no server is needed. The first play counts; later ones are practice.
+- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives: a miss or a wrong tap costs one. The level rises every eight lines, up to Plum, each level-up giving a life back and pacing anew (see Pacing). Each level has two typos or more.
+- **Hunt:** a page of seven lines with two to four typos, one a line, against a clock. The narration loops; a click over a line's text, or just above or below, edits it at the nearest word; clicking its time or beside it plays from there, and Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder. A video shows above the page.
+- **Daily climb:** Rush from Mango to Plum on the chosen language's samples, the same for everyone that day: its seed hashes the date (FNV-1a, hand-written), so no server is needed. The first play counts; later ones are practice. Each language keeps its own results.
 
 **Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The game pack's `density` sets the letters each typo needs. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas) that drift while the level stays that hard.
 
-**Later:** Hunt with video, rank titles for streaks of daily climbs, and history across days.
+**Later:** rank titles for streaks of daily climbs, and history across days.
 
 ## Typo engine
 
@@ -203,9 +205,10 @@ A game pack can ask for a word's other forms (`formsOf`), to plant those the sta
 
 ## Player
 
-The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. There are two:
+The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. There are three:
 
 - **Media** plays audio and video from a URL, including the player's own files. It uses the browser's own media element without its controls, since the app draws them. A track's clips share one loaded file, so moving to the next clip only seeks.
+- **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It needs a connection.
 - **Timer** plays subtitles with no media. Its time is a clock that starts, stops and seeks like media.
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
@@ -214,9 +217,9 @@ The player shows each clip with its own subtitle layer instead of the browser's 
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
-**Speed.** A player may offer `setRate`, to play faster for Pacing; both players do, the media player keeping the pitch. A paced clip pauses after each line while the line stays on screen.
+**Speed.** A player may offer `setRate`, to play faster for Pacing; all three do, keeping the pitch. A paced clip pauses after each line while the line stays on screen.
 
-**Later:** YouTube (with the iframe kept from taking clicks and keys), audio-track choice for videos with several tracks, automatic advance, and fullscreen and landscape layouts.
+**Later:** audio-track choice for videos with several tracks, automatic advance, and fullscreen and landscape layouts.
 
 ## Editing
 
@@ -262,17 +265,17 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 ## Look and feel
 
-Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Everything the player can press rises under the pointer, sinks like a key when pressed, and shows a clear focus ring.
+Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Everything pressable rises under the pointer, sinks like a key, and shows a focus ring.
 
-**Title screen.** The title plays its own typo: "Tyop" swaps its letters. Play goes to setup; Daily climb starts today's climb.
+**Title screen.** The title plays its own typo: "Tyop" swaps its letters. Below it, a language choice (when several have samples) sets `data-language` on the page. Play goes to setup; Daily climb starts today's climb.
 
-**Themes.** A theme sets design tokens (colors for light and dark, a fill per fruit, fonts, shape, depth, motion), decorates the parts each screen marks (`data-part`), and plays feedback for game events. The screens use only the tokens.
+**Themes.** A theme sets design tokens (colors for light and dark, a fill per fruit, fonts, shape, depth, motion), decorates the parts screens mark (`data-part`), and plays feedback for game events.
 
-**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles and Atkinson Hyperlegible Next for text. Subtitles are bold, on a dark plate over a dark stage lit by the level's fruit. A catch splats juice on the typo's words, which hop, and the stage glows; fixed words keep their splotch while the line shows. Rare finds splat several fruits with glints. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. A test checks every color pair's contrast; `#/gallery` shows every control and effect.
+**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset holding every character the game can show). Subtitles are bold, on a dark plate over a dark stage lit by the level's fruit. A catch splats juice on the typo's words, which hop, and the stage glows; fixed words keep their splotch while the line shows. Rare finds splat more fruit. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. A test checks color contrast; `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch that climbs with a streak, a buzz for a mistake, a falling note for a miss, an arpeggio for a level-up, a rumble for a spike, a chime for a cleared page. A speaker button turns sound off; the app marks this with `data-sound="off"`.
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch, climbing with a streak, a buzz for a mistake, a falling note for a miss, an arpeggio for a level-up, a rumble for a spike, a chime for a cleared page. A speaker button turns sound off (`data-sound="off"`).
 
-**Motion.** Feedback never blocks input. Movement ends within 400 ms; a splash fades within a second, and a mark the app asks for stays with its words. Reduced motion keeps the colors and drops the movement.
+**Motion.** Feedback never blocks input. Movement ends within 400 ms; a splash fades within a second; a mark the app asks for stays. Reduced motion keeps the colors and drops the movement.
 
 **Later:** an **Ink** theme with brush strokes.
 
@@ -284,11 +287,11 @@ The game must be fully playable on a phone, and every browser test also runs on 
 
 **Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys are hidden on devices without a keyboard.
 
-**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, the pack data and the sample subtitles. Sample audio is large, so it is saved once a game with it ends. The player's own files are never saved: they are opened from the device each time.
+**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is large, so it is saved once a game with it ends; YouTube videos cannot be saved, so those samples need a connection. The Chinese font (2 MB) is saved when first used; the app loads fonts before a game starts, so no character shows in a stand-in font. The player's own files are never saved: they are opened from the device each time.
 
-Saving the audio is hand-written, because a media element asks for pieces of a file, and a piece cannot be saved as the whole. The app asks for the whole file once; later plays cut their pieces from the saved copy.
+Saving audio is hand-written, because a media element asks for pieces of a file, and a piece cannot be saved as the whole. The app fetches the whole file once; later plays cut pieces from that copy.
 
-**Updates.** A new version downloads in the background. The title screen then offers an Update button, so a game is never reloaded halfway.
+**Updates.** A new version downloads in the background; the title screen then offers an Update button, so no game is reloaded halfway.
 
 **Accessibility.** Text contrast is at least 4.5:1, every control has a label and a visible focus ring, feedback is announced to screen readers, and keyboard-only play works. An automated check (axe) runs in the browser tests.
 
@@ -302,7 +305,7 @@ App text is kept apart from language packs. Language packs describe the subtitle
 
 **Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 
-**Settings.** Choices such as the mode, the level and the number of clips are remembered on the device in local storage. The stored settings carry a version number, so a later release can update old settings instead of losing them.
+**Settings.** Choices such as the language, the mode, the level and the number of clips are remembered on the device in local storage. The stored settings carry a version number, so a later release can update old settings instead of losing them.
 
 ## Quality
 

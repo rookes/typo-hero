@@ -1,0 +1,117 @@
+{
+  "about": "The Doraemon videos in this library: each video's subtitle file in the CantoCaptions repository, its YouTube upload on the CantoCaptions channel, that video's length in seconds, how far its times are from the subtitles' (offset, in seconds, when not 0), and the title card that starts each story. scripts/build.ts reads this file to cut the subtitles into one file a story; src/index.ts reads it for titles and videos.",
+  "folder": "Subtitles/Series/Dubbed/Doraemon -- 多啦A夢",
+  "show": "多啦A夢",
+  "endingSong": "sha la la la la",
+  "videos": [
+    {
+      "file": "Doraemon.E004.cht.yue.srt",
+      "youtube": "4iIPjBgHQG4",
+      "seconds": 660,
+      "stories": [{ "episode": 4, "title": "慢慢嚟、快快脆" }]
+    },
+    {
+      "file": "Doraemon.E005.cht.yue.srt",
+      "youtube": "5krzl7mlR30",
+      "seconds": 660,
+      "stories": [{ "episode": 5, "title": "大雄嘅新娘" }]
+    },
+    {
+      "file": "Doraemon.E006.cht.yue.srt",
+      "youtube": "8HR6KRuf8eE",
+      "seconds": 1320,
+      "stories": [{ "episode": 6, "title": "獨裁按鈕" }]
+    },
+    {
+      "file": "Doraemon.E519-520.cht.yue.srt",
+      "youtube": "aQwlLrkt6j8",
+      "seconds": 1417,
+      "stories": [
+        { "episode": 519, "title": "詩歌舞鞋" },
+        { "episode": 520, "title": "愛上多啦A夢嘅狸貓" }
+      ]
+    },
+    {
+      "file": "Doraemon.E521-522.cht.yue.srt",
+      "youtube": "xyFY13po5N4",
+      "seconds": 1363,
+      "offset": -83.4,
+      "stories": [
+        { "episode": 521, "title": "恐怖嘅胖虎pizza" },
+        { "episode": 522, "title": "野比披頭四" }
+      ]
+    },
+    {
+      "file": "Doraemon.E525-526.yue.cht.srt",
+      "youtube": "26gpdqJnfAY",
+      "seconds": 1413,
+      "stories": [
+        { "episode": 525, "title": "我想食鱈場蟹" },
+        { "episode": 526, "title": "穿越時空嘅售賣機" }
+      ]
+    },
+    {
+      "file": "Doraemon.E533-E534.yue.cht.srt",
+      "youtube": "Mg2b9rmpIc0",
+      "seconds": 1413,
+      "stories": [
+        { "episode": 533, "title": "爸爸媽媽嘅家庭大戰" },
+        { "episode": 534, "title": "必定實現嘅掌紋" }
+      ]
+    },
+    {
+      "file": "Doraemon.E535-E536.yue.cht.srt",
+      "youtube": "wy-bQKgb9K0",
+      "seconds": 1459,
+      "stories": [
+        { "episode": 535, "title": "爆炸胡椒粉" },
+        { "episode": 536, "title": "隨時隨地賞花" }
+      ]
+    },
+    {
+      "file": "Doraemon.E555-E556.yue.cht.srt",
+      "youtube": "whHR0D2DZtw",
+      "seconds": 1451,
+      "stories": [
+        { "episode": 555, "title": "用搬遷地圖搬屋" },
+        { "episode": 556, "title": "用鏡賣廣告" }
+      ]
+    },
+    {
+      "file": "Doraemon.E561-E562.yue.cht.srt",
+      "youtube": "iu8ldhqoz48",
+      "seconds": 1452,
+      "stories": [
+        { "episode": 561, "title": "培植煙花" },
+        { "episode": 562, "title": "分身鐵鎚" }
+      ]
+    },
+    {
+      "file": "Doraemon.E569-E570.yue.cht.srt",
+      "youtube": "7nlQFLfECzw",
+      "seconds": 1471,
+      "stories": [
+        { "episode": 569, "title": "人力火車頭" },
+        { "episode": 570, "title": "喺人造盆景採摘松茸" }
+      ]
+    },
+    {
+      "file": "Doraemon.E571-E572.yue.cht.srt",
+      "youtube": "NfPMD8t6a0E",
+      "seconds": 1472,
+      "stories": [
+        { "episode": 571, "title": "萬聖節係乜嘢日子？" },
+        { "episode": 572, "title": "試味匙羹" }
+      ]
+    },
+    {
+      "file": "Doraemon.E573-E574.yue.cht.srt",
+      "youtube": "Oz87tYvn6As",
+      "seconds": 1473,
+      "stories": [
+        { "episode": 573, "title": "用魔術手隨心所欲" },
+        { "episode": 574, "title": "蛇頭怪人" }
+      ]
+    }
+  ]
+}

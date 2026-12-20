@@ -8,11 +8,19 @@
     options,
     value = $bindable(),
     name,
-  }: { label: string; options: { value: T; label: string }[]; value: T; name: string } = $props();
+    quiet = false,
+  }: {
+    label: string;
+    options: { value: T; label: string }[];
+    value: T;
+    name: string;
+    /** Say the label to screen readers only, where the choices speak for themselves. */
+    quiet?: boolean;
+  } = $props();
 </script>
 
 <fieldset class="segmented">
-  <legend>{label}</legend>
+  <legend class:sr-only={quiet}>{label}</legend>
   <div class="track">
     {#each options as option (option.value)}
       <label class="option">

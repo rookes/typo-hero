@@ -7,6 +7,8 @@
   import { dayOf, saveDay } from "./lib/daily";
   import { keepMedia } from "./lib/offline.svelte";
   import {
+    chosenPack,
+    librariesFor,
     prepare,
     prepareDaily,
     trackSource,
@@ -17,7 +19,6 @@
   import { clipsReport, huntReport, rushReport, type Report } from "./lib/results";
   import { loadSettings, saveSettings } from "./lib/settings";
   import { m } from "./paraglide/messages.js";
-  import { libraries } from "./plugins";
   import Gallery from "./screens/Gallery.svelte";
   import Hunt from "./screens/Hunt.svelte";
   import Play from "./screens/Play.svelte";
@@ -45,6 +46,15 @@
   });
 
   $effect(() => saveSettings(settings));
+
+  /** The language chosen on the title screen. */
+  const pack = $derived(chosenPack(settings.language));
+  const language = $derived(pack?.language.id ?? "");
+
+  // The page carries the language, so a theme may style each one its own way.
+  $effect(() => {
+    if (language) document.documentElement.dataset.language = language;
+  });
 
   // The page takes the level's color: the one being chosen, or the one played. Rush and Hunt
   // change it as their level rises.
@@ -75,10 +85,11 @@
     show("play");
   }
 
-  /** The sample stories, for the daily climb. */
+  /** The chosen language's samples, for the daily climb. */
   async function samples(): Promise<Source[]> {
+    if (!pack) return [];
     const lists = await Promise.all(
-      libraries.map(async (library) =>
+      librariesFor(pack).map(async (library) =>
         (await library.tracks()).map((track) => trackSource(library, track)),
       ),
     );
@@ -89,7 +100,7 @@
   async function daily() {
     problem = null;
     try {
-      const ready = await prepareDaily(await samples(), dayOf());
+      const ready = await prepareDaily(await samples(), dayOf(language));
       release?.();
       release = undefined;
       prepared = ready;
@@ -164,5 +175,10 @@
 {:else if screen === "results" && prepared && report}
   <Results {report} {prepared} {againLabel} onagain={again} onsettings={toSetup} onhome={toTitle} />
 {:else}
-  <Title onplay={() => show("setup")} ondaily={daily} {problem} />
+  <Title
+    bind:language={() => language, (id) => (settings = { ...settings, language: id })}
+    onplay={() => show("setup")}
+    ondaily={daily}
+    {problem}
+  />
 {/if}

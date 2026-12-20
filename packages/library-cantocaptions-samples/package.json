@@ -1,0 +1,18 @@
+{
+  "name": "@typo-hero/library-cantocaptions-samples",
+  "version": "0.1.0",
+  "description": "Sample tracks for Typo Hero in Cantonese: Doraemon stories with the CantoCaptions project's human-made subtitles, played from YouTube.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build": "tsx scripts/build.ts"
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  }
+}

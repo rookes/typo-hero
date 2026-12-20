@@ -1,12 +1,15 @@
 /**
  * The daily climb: one Rush from Mango to Plum a day, the same for everyone. Each day has a
  * number and a seed worked out from its date, so no server is needed. The first play of a
- * day counts, and its result is kept on the device; later plays that day are practice.
+ * day counts, and its result is kept on the device; later plays that day are practice. Each
+ * language has its own climb, from its own samples, and keeps its own results.
  */
 import type { Level } from "@typo-hero/core";
 
 /** A day of the daily climb. */
 export interface Day {
+  /** The language's id, such as "english". */
+  language: string;
   /** The date on the player's calendar, as YYYY-MM-DD. */
   key: string;
   /** Counting from the first daily climb, which was number 1. */
@@ -26,7 +29,8 @@ export interface DayResult {
 
 /** The first daily climb's date. */
 const FIRST = Date.UTC(2026, 11, 19);
-const KEY = "typo-hero:daily";
+/** Where a language's results are kept. */
+const keyFor = (language: string) => `typo-hero:daily:${language}`;
 /** Days of results to keep. */
 const KEEP = 60;
 
@@ -50,37 +54,48 @@ function hash(text: string): number {
   return h >>> 1;
 }
 
-/** The results kept on this device, by day. */
-export function loadDays(store: Store | null = deviceStore()): Record<string, DayResult> {
+/** A language's results kept on this device, by day. */
+export function loadDays(
+  language: string,
+  store: Store | null = deviceStore(),
+): Record<string, DayResult> {
   try {
-    const saved = JSON.parse(store?.getItem(KEY) ?? "{}");
+    const saved = JSON.parse(store?.getItem(keyFor(language)) ?? "{}");
     return saved && typeof saved === "object" ? saved : {};
   } catch {
     return {};
   }
 }
 
-/** The day on the player's calendar at `now`. */
-export function dayOf(now = new Date(), store: Store | null = deviceStore()): Day {
+/** A language's climb on the player's calendar day at `now`. */
+export function dayOf(
+  language: string,
+  now = new Date(),
+  store: Store | null = deviceStore(),
+): Day {
   const y = now.getFullYear();
   const m = now.getMonth();
   const d = now.getDate();
   const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   return {
+    language,
     key,
     number: Math.round((Date.UTC(y, m, d) - FIRST) / 864e5) + 1,
     seed: hash(`daily:${key}`),
-    practice: key in loadDays(store),
+    practice: key in loadDays(language, store),
   };
 }
 
 /** Keep a day's result, unless it was practice. */
 export function saveDay(day: Day, result: DayResult, store: Store | null = deviceStore()) {
   if (day.practice) return;
-  const days = { ...loadDays(store), [day.key]: result };
+  const days = { ...loadDays(day.language, store), [day.key]: result };
   const recent = Object.keys(days).sort().slice(-KEEP);
   try {
-    store?.setItem(KEY, JSON.stringify(Object.fromEntries(recent.map((k) => [k, days[k]]))));
+    store?.setItem(
+      keyFor(day.language),
+      JSON.stringify(Object.fromEntries(recent.map((k) => [k, days[k]]))),
+    );
   } catch {
     // Storage is full or refused: the result is simply not kept.
   }
