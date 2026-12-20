@@ -184,6 +184,7 @@ export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[]
           : (s.note ?? `${target.text || "(gap)"} → ${s.replacement || "(nothing)"}`),
         weight: (s.weight ?? 1) * ruleWeight,
         features: s.features ?? {},
+        ...(s.asWritten && { asWritten: true }),
       });
     }
   }

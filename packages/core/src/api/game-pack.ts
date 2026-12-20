@@ -105,6 +105,12 @@ export interface Suggestion {
   /** Override the target's range, for changes that reach past it. */
   start?: number;
   end?: number;
+  /**
+   * Plant the replacement exactly as written. Otherwise a character with variants is written
+   * as the variant the line already uses, such as a curly apostrophe in a line that has one.
+   * A rule whose typo is the other variant itself, such as 說 for 説, sets this.
+   */
+  asWritten?: boolean;
 }
 
 /** A suggested typo before it is rated. */
@@ -114,6 +120,8 @@ export interface RawEdit extends Change {
   note: string;
   weight: number;
   features: Record<string, number>;
+  /** From the suggestion: plant the replacement exactly as written. */
+  asWritten?: boolean;
 }
 
 /** One reason a typo is easier or harder to spot, with how much it adds. */

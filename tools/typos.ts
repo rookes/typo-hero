@@ -13,6 +13,7 @@ import {
   applyEdit,
   candidates,
   createRandom,
+  fitScript,
   formatOf,
   loadPack,
   parseSubtitles,
@@ -70,8 +71,13 @@ if (values["list-rules"]) {
 
 const file = positionals[0];
 if (!file) throw new Error("Give a subtitle file: npm run typos -- <file.srt>");
-const cues = await parseSubtitles(readFileSync(file, "utf8"), formatOf(file) ?? undefined);
-const ctx = prepareTrack(await loadPack(pack, { standard }), cues);
+const setup = await loadPack(pack, { standard });
+// Lines play in a script the standard accepts, as in the app.
+const cues = fitScript(
+  setup,
+  await parseSubtitles(readFileSync(file, "utf8"), formatOf(file) ?? undefined),
+);
+const ctx = prepareTrack(setup, cues);
 const rng = createRandom(Number(values.seed));
 const level = Number(values.level);
 const rules = values.rule ? pack.rules.filter((r) => r.id === values.rule) : undefined;

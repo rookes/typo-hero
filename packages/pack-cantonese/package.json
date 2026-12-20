@@ -7,7 +7,9 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./language": "./src/language/index.ts"
+    "./language": "./src/language/index.ts",
+    "./standards": "./src/standards/index.ts",
+    "./game": "./src/game/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
-    "csv-parse": "^7.0.3"
+    "csv-parse": "^7.0.3",
+    "smol-toml": "^1.9.1"
   }
 }

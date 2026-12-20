@@ -1,0 +1,54 @@
+/**
+ * House style: a word written in a form the chosen standard does not use, such as 宜家 for
+ * 而家, 說 for 説, or 啦 for the particle 喇 under a standard that gives each tone its own
+ * character. The standard lists a word's other forms; the engine keeps only those that are
+ * mistakes under it. With no standard, every form counts, so this kind plants nothing.
+ */
+import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
+
+/** How common a form is, from 0 to 1, by its rarest character. */
+const commonness = (form: string, freq: (ch: string) => number) =>
+  Math.min(...chars(form).map((c) => Math.log1p(freq(c)) / Math.log1p(500)), 1);
+
+export const otherCharacter: Rule = defineRule({
+  id: "other-character",
+  kind: "house-style",
+  about: "Writes a character in a form the standard does not use, such as 說 for 説.",
+  where: R.eachChar({ is: { han: true } }),
+  change: (t, line, ctx) =>
+    ctx.standard.formsOf(t.text).map((form) => ({
+      replacement: form,
+      note: `${t.text} written as ${form}`,
+      weight: 0.2 + commonness(form, line.lexicon.freq),
+      asWritten: true,
+    })),
+  // With no standard, both are right.
+  never: ["小説", "好啦"],
+});
+
+export const otherWord: Rule = defineRule({
+  id: "other-word",
+  kind: "house-style",
+  about: "Writes a word in a form the standard does not use, such as 宜家 for 而家.",
+  where: R.spans({ min: 2, max: 4, every: { han: true } }),
+  // Forms that differ only in a character's variant come from the rule above.
+  change: (t, line, ctx) =>
+    ctx.standard
+      .formsOf(t.text)
+      .filter((form) => line.lexicon.fold(form) !== line.lexicon.fold(t.text))
+      .map((form) => ({
+        replacement: form,
+        note: `${t.text} written as ${form}`,
+        weight: 0.2 + commonness(form, line.lexicon.freq),
+        asWritten: true,
+      })),
+  never: ["我哋而家去"],
+});
+
+export const styleRules = [otherWord, otherCharacter];
+
+/** How hard a house-style slip is to spot: a lookalike form (說 for 説) is the hardest. */
+export const styleDifficulty: DifficultyPart[] = [
+  3.5,
+  R.use(factors.looksAlike, { maxAmount: 1.5, neutralDistance: 0.6 }),
+];

@@ -80,10 +80,11 @@ A standard is one object made with `defineStandard`. It can:
 - **prefer** forms: within a variant group, the forms it does not list become mistakes. A single character from one of the language's `characterVariants` groups works inside every word: preferring 説 makes 說 a mistake in 小說 too;
 - **accept** groups of spoken variants as the same, such as toward and towards;
 - **distinguish** groups of forms the language counts as one, such as 啦, 喇 and 嘞 for a style that gives each tone of a particle its own character;
+- add **variants**, groups the language does not have, for `prefer` to choose among: with `variants: [["而家", "宜家"]]` and 而家 preferred, 宜家 becomes a mistake;
 - accept only some **scripts**, by id: `scripts: ["hant"]` makes Simplified characters mistakes, and lines written in Simplified play converted to Traditional;
 - **normalize** characters it treats as one, such as curly and straight apostrophes.
 
-Long lists can load on demand through `load`. English has American and British spelling, in `src/standards/index.ts`. Players choose a standard on the setup screen, or play with none. A track may suggest one.
+A rule can ask the standard for a word's other forms with `ctx.standard.formsOf(word)`, then keep those it `rejects`, to plant a house-style mistake. Long lists can load on demand through `load`. English has American and British spelling, in `src/standards/index.ts`. Players choose a standard on the setup screen, or play with none. A track may suggest one.
 
 ## 3. The game pack
 

@@ -26,6 +26,12 @@ export interface StandardRules {
    */
   distinguish?: readonly (readonly string[])[];
   /**
+   * Groups of forms this standard counts as one word written different ways, besides the
+   * language's own variant groups, such as ["而家", "宜家"]. Its `prefer` chooses among them as
+   * among the language's: with 而家 preferred, 宜家 becomes a mistake.
+   */
+  variants?: readonly (readonly string[])[];
+  /**
    * The scripts this standard accepts, by the language's script ids, such as ["hant"].
    * Lines in any other script are rewritten in the dictionary's script before play.
    * Default: every script.
@@ -68,4 +74,10 @@ export interface StandardView {
    * American spelling).
    */
   corrects(was: string, now: string): boolean;
+  /**
+   * The other ways to write a word that the language or the standard knows: its variant
+   * groups, and the word with one character written as another of its character variants.
+   * A game pack can plant those the standard rejects (`rejects`) or tells apart (`same`).
+   */
+  formsOf(word: string): string[];
 }

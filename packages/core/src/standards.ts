@@ -18,6 +18,7 @@ export async function standardRules(standard: Standard | null): Promise<Standard
     prefer: [...(standard.prefer ?? []), ...(extra.prefer ?? [])],
     accept: [...(standard.accept ?? []), ...(extra.accept ?? [])],
     distinguish: [...(standard.distinguish ?? []), ...(extra.distinguish ?? [])],
+    variants: [...(standard.variants ?? []), ...(extra.variants ?? [])],
     ...(scripts && { scripts }),
     normalize: extra.normalize ?? standard.normalize,
   };
@@ -83,6 +84,19 @@ export function standardView(
           .join("")
       : "";
 
+  // The standard's own variant groups, beside the language's.
+  const ownGroups = new Map<string, VariantGroup[]>();
+  for (const raw of rules.variants ?? []) {
+    const group: VariantGroup = { forms: raw.map(fold), speech: "same" };
+    for (const form of group.forms) ownGroups.set(form, [...(ownGroups.get(form) ?? []), group]);
+  }
+  /** Every variant group a folded form belongs to: the language's, then the standard's. */
+  const groupsOf = (form: string): readonly VariantGroup[] => {
+    const own = ownGroups.get(form);
+    const language = lexicon.variantsOf(form);
+    return own ? [...language, ...own] : language;
+  };
+
   /** The forms of a group this standard allows: its preferred ones, if it names any. */
   const allowed = (group: VariantGroup) => {
     const chosen = group.forms.filter((f) => prefer.has(f));
@@ -94,7 +108,7 @@ export function standardView(
     if (distinct.has(form)) return form;
     const accept = accepted.get(form);
     if (accept) return accept;
-    for (const group of lexicon.variantsOf(form)) {
+    for (const group of groupsOf(form)) {
       const ok = allowed(group);
       if (!ok.includes(form)) return form; // a mistake under this standard: keep it apart
       if (group.speech === "same") return ok[0]!;
@@ -103,7 +117,7 @@ export function standardView(
   };
   const wordForm = (word: string): string => {
     const exact = oneForm(word);
-    if (exact !== word || lexicon.variantsOf(word).length || accepted.has(word)) return exact;
+    if (exact !== word || groupsOf(word).length || accepted.has(word)) return exact;
     const lower = word.toLowerCase();
     return lower === word ? word : matchCase(word, oneForm(lower));
   };
@@ -133,7 +147,7 @@ export function standardView(
       if (hasRejected(raw) || scriptOf(raw, refused)) return true;
       const form = fold(raw);
       for (const f of [form, form.toLowerCase()])
-        for (const group of lexicon.variantsOf(f)) if (!allowed(group).includes(f)) return true;
+        for (const group of groupsOf(f)) if (!allowed(group).includes(f)) return true;
       return false;
     },
     corrects(rawWas, rawNow) {
@@ -147,11 +161,24 @@ export function standardView(
         [was, now],
         [was.toLowerCase(), now.toLowerCase()],
       ] as const)
-        for (const group of lexicon.variantsOf(w)) {
+        for (const group of groupsOf(w)) {
           const ok = allowed(group);
           if (!ok.includes(w) && ok.includes(n)) return true;
         }
       return false;
+    },
+    formsOf(word) {
+      const out = new Set<string>();
+      for (const group of groupsOf(fold(word))) for (const form of group.forms) out.add(form);
+      // One character at a time written as each other member of its group (小説, 小說).
+      const c = chars(word);
+      c.forEach((ch, i) => {
+        for (const other of chars(lexicon.characterVariantsOf(ch)))
+          if (other !== ch) out.add([...c.slice(0, i), other, ...c.slice(i + 1)].join(""));
+      });
+      out.delete(word);
+      out.delete(fold(word));
+      return [...out];
     },
   };
 }

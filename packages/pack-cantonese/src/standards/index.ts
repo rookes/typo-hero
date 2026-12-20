@@ -1,0 +1,23 @@
+/**
+ * Cantonese subtitle standards. With no standard, every accepted way to write a word counts:
+ * Traditional or Simplified characters, 説 or 說, 啦 or 喇 for the particle laa.
+ *
+ * CantoCaptions is the house style of the CantoCaptions project's Cantonese subtitles. Its
+ * lists are built from the project's conventions (see scripts/conventions.ts) and load only
+ * when the standard is first used.
+ */
+import { API_VERSION, defineStandard, type Standard } from "@typo-hero/core";
+
+export const cantoCaptions: Standard = defineStandard({
+  apiVersion: API_VERSION,
+  id: "cantocaptions",
+  name: "CantoCaptions",
+  language: "cantonese",
+  about:
+    "Traditional characters, 而家 not 宜家, and each tone of a particle its own character (啦, 喇).",
+  // Lines written in Simplified characters play converted to Traditional.
+  scripts: ["hant"],
+  load: async () => (await import("../../data/standards.json")).default,
+});
+
+export const cantoneseStandards = [cantoCaptions];

@@ -1,0 +1,95 @@
+/**
+ * The CantoCaptions conventions, read from the project's README (its tables of particles,
+ * character variants, pronouns and other required forms) and from the dataset's rules
+ * (rules/standardization.toml in cantocaptions-dataset). build-data.ts turns them into the
+ * CantoCaptions standard, and adds the particle grid to the dictionary.
+ */
+import { readFileSync } from "node:fs";
+import { chars, isHan } from "@typo-hero/core";
+import { parse as parseToml } from "smol-toml";
+
+export interface Conventions {
+  /** The rows of the particle grid: one syllable's characters, one for each tone used. */
+  particles: string[][];
+  /** Each form the conventions select, with the forms they write it instead of. */
+  choices: Map<string, Set<string>>;
+}
+
+/** The rows of the markdown table under a heading, as trimmed cells, without the header. */
+function table(markdown: string, heading: string): string[][] {
+  const lines = markdown.split(/\r?\n/);
+  const at = lines.findIndex((line) => line.startsWith("#") && line.includes(heading));
+  if (at < 0) throw new Error(`The CantoCaptions README has no "${heading}" table.`);
+  const rows: string[][] = [];
+  for (const line of lines.slice(at + 1)) {
+    if (line.startsWith("#")) break;
+    if (!line.trim().startsWith("|")) continue;
+    rows.push(
+      line
+        .trim()
+        .replace(/^\||\|$/g, "")
+        .split("|")
+        .map((cell) => cell.trim()),
+    );
+  }
+  return rows.slice(2); // the header and the line under it
+}
+
+const hanOf = (text: string) => chars(text).filter(isHan);
+const formsIn = (cell: string) =>
+  cell
+    .split("、")
+    .map((f) => f.trim())
+    .filter(Boolean);
+
+export function readConventions(readmeFile: string, rulesFile: string): Conventions {
+  const readme = readFileSync(readmeFile, "utf8");
+  const choices = new Map<string, Set<string>>();
+  const choose = (selected: string, others: Iterable<string>) => {
+    const set = choices.get(selected) ?? new Set();
+    for (const other of others) if (other !== selected) set.add(other);
+    if (set.size) choices.set(selected, set);
+  };
+
+  // The grid of simple sentence-final particles: a row for each syllable, a column a tone.
+  const particles = table(readme, "Simple Sentence-final Particles")
+    .map(([, ...tones]) => tones.flatMap(hanOf))
+    .filter((row) => row.length > 1);
+
+  for (const [selected, others] of table(readme, "Character Variants"))
+    if (selected && others) choose(selected, formsIn(others));
+
+  // Pronouns: the notes name the forms not used ("variants like 渠 are not used").
+  for (const [, selected, notes] of table(readme, "Pronouns｜代名詞"))
+    if (selected && notes) choose(selected, hanOf(notes));
+
+  // Other required forms. A row with an explanation chooses by meaning (督 for 監督, 篤 for
+  // 篤定), and a form another row selects is chosen by reading (着 zoek6, 著 zyu3): both need
+  // grammar a list cannot give, so they are left out.
+  const required = table(readme, "Other Required CantoCaptions Conventions");
+  const selectedHere = new Set(required.map(([selected]) => selected));
+  for (const [selected, others, , explanation] of required) {
+    if (!selected || !others || explanation) continue;
+    choose(
+      selected,
+      formsIn(others).filter((f) => !selectedHere.has(f)),
+    );
+  }
+
+  // The dataset's rules: compound particles written loosely (呀嘛 for 吖嘛), and one-to-one
+  // forms. Rules marked "heuristic" need grammar, and so are left out.
+  const rules = parseToml(readFileSync(rulesFile, "utf8")) as {
+    compounds?: { standard: string; loose: string[] }[];
+    variants?: { standard: string; nonstandard: string; confidence?: string }[];
+  };
+  for (const { standard, loose } of rules.compounds ?? []) choose(standard, loose);
+  for (const { standard, nonstandard, confidence } of rules.variants ?? [])
+    if (confidence !== "heuristic") choose(standard, [nonstandard]);
+
+  // A form one convention selects is never another's mistake.
+  for (const [selected, others] of choices) {
+    for (const other of others) if (choices.has(other)) others.delete(other);
+    if (!others.size) choices.delete(selected);
+  }
+  return { particles, choices };
+}
