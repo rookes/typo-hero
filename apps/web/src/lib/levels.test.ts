@@ -3,12 +3,14 @@ import english from "@typo-hero/pack-english";
 import { levelNote } from "./levels";
 
 describe("levelNote", () => {
-  it("uses the pack's note for a level", () => {
-    expect(levelNote(1, english)).toBe("Clear slips, like swapped or doubled letters.");
+  it("gives each level a short feel, not a list of typo kinds", () => {
+    expect(levelNote(1)).toBe("Taking it easy");
+    expect(levelNote(5)).toBe("Blink and it's gone");
+    // The packs leave it to the app, since reading speed matters as much as the typos.
+    expect(levelNote(3, english)).toBe("Keeping up");
   });
 
-  it("falls back to the app's general note", () => {
-    expect(levelNote(1, { ...english, levelNotes: undefined })).toBe("The clearest typos.");
-    expect(levelNote(3)).toBe("Typos that pass a quick glance.");
+  it("uses a pack's own note when it has one", () => {
+    expect(levelNote(2, { ...english, levelNotes: ["a", "b", "Mine", "d", "e"] })).toBe("b");
   });
 });

@@ -74,14 +74,37 @@ ${[1, 2, 3, 4, 5]
   )
   .join("\n")}
 
+/* On the title screen the dots drift, and a tapped fruit tints them and the page. */
+@property --th-plain-heat {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --th-plain-fruit {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffbf3c;
+}
 [data-part="screen"] {
   background-color: var(--th-bg);
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    color-mix(in oklab, var(--th-text) 14%, transparent) 1.2px,
-    transparent 0
-  );
-  background-size: 26px 26px;
+  background-image:
+    radial-gradient(
+      circle at 1px 1px,
+      color-mix(
+          in oklab,
+          var(--th-plain-fruit) calc(var(--th-plain-heat, 0) * 70%),
+          color-mix(in oklab, var(--th-text) 14%, transparent)
+        )
+        1.2px,
+      transparent 0
+    ),
+    linear-gradient(
+      color-mix(in oklab, var(--th-plain-fruit) calc(var(--th-plain-heat, 0) * 14%), transparent),
+      color-mix(in oklab, var(--th-plain-fruit) calc(var(--th-plain-heat, 0) * 14%), transparent)
+    );
+  background-size: 26px 26px, auto;
+  background-position: var(--th-plain-dx, 0px) var(--th-plain-dy, 0px), 0 0;
+  transition: --th-plain-heat 900ms ease-out, --th-plain-fruit 500ms ease-out;
 }
 
 /* A slow glow of all five fruit colors behind the title. */

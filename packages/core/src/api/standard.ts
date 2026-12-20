@@ -52,6 +52,12 @@ export interface Standard extends StandardRules {
   language: string;
   /** One sentence for players choosing a standard. */
   about: string;
+  /**
+   * True for the standard the setup screen starts on, until the player chooses another or
+   * none. At most one standard of a language should say so (the first is used). A language's
+   * main house style is the usual choice, as CantoCaptions is for Cantonese. Default: none.
+   */
+  byDefault?: boolean;
   /** Load long lists on demand. What it returns is added to the fields above. */
   load?: () => Promise<StandardRules>;
 }

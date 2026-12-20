@@ -18,6 +18,7 @@
     ownSource,
     packFor,
     standardsFor,
+    startingStandard,
     trackSource,
     warmUp,
     type Choices,
@@ -89,11 +90,10 @@
   const styles = $derived(pack ? standardsFor(pack) : []);
   const NONE = "";
   let style = $state(NONE);
-  // Show the style last chosen for this language.
+  // Show the style last chosen for this language, or its default until one is chosen.
   $effect(() => {
     if (!pack) return;
-    const saved = settings.standards[pack.language.id] ?? null;
-    style = styles.some((s) => s.id === saved) ? saved! : NONE;
+    style = startingStandard(pack, settings.standards[pack.language.id])?.id ?? NONE;
   });
 
   // Load the pack while the player chooses, so the game is ready soon after Start.

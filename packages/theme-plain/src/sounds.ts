@@ -8,7 +8,7 @@
 
 /** The sounds, by what happened. */
 export type SoundName =
-  "catch" | "stamp" | "wrong" | "miss" | "up" | "up-faster" | "spike" | "clear" | "end";
+  "catch" | "stamp" | "wrong" | "miss" | "up" | "up-faster" | "spike" | "clear" | "end" | "bloop";
 
 export interface Sounds {
   /** Play a sound. `step` raises a catch's pitch, one step of the scale per catch in a row. */
@@ -123,6 +123,13 @@ function createSounds(doc: Document): Sounds {
     stamp(step) {
       noise({ dur: 0.03, vol: 0.25, f: 3000, type: "highpass" });
       tone({ f: note(660, step), type: "triangle", dur: 0.07, vol: 0.18 });
+    },
+    // A soft, round note for playing with the fruits on the title screen, a little higher
+    // for each fruit.
+    bloop(step) {
+      const f = note(262, step * 2);
+      tone({ f: f * 0.96, f2: f, dur: 0.45, vol: 0.12 });
+      tone({ f: f * 2, dur: 0.3, vol: 0.03, at: 0.02 });
     },
     wrong() {
       tone({ f: 150, f2: 92, type: "square", dur: 0.2, vol: 0.09 });

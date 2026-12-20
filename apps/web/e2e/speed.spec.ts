@@ -20,6 +20,7 @@ async function buildTime(page: Page): Promise<number> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Clips", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "10", exact: true }).check({ force: true });
   await page.waitForTimeout(3000);
   await page.getByRole("button", { name: "Start" }).click();

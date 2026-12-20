@@ -12,6 +12,7 @@ const stop = (page: Page) => page.getByRole("button", { name: "Stop", exact: tru
 /** Start a game on the first sample story, tapping to start if the browser asks. */
 async function startSample(page: Page) {
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Clips", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Start" }).click();
   const tap = page.getByRole("button", { name: "Tap to start" });
   await expect(tap.or(stop(page))).toBeVisible({ timeout: 15_000 });

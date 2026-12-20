@@ -8,12 +8,15 @@
     players: [],
     /** Set to keep playVideo from starting, as a browser's autoplay rules can. */
     refusePlay: false,
+    /** Set to an error code to make the next playVideo report it, and not play. */
+    failNextPlay: 0,
   });
 
   class Player {
     constructor(element, options) {
       this.options = options;
       this.state = -1;
+      this.cueing = false;
       this.rate = 1;
       this.at = 0; // video seconds when the clock last changed
       this.since = 0; // performance.now() then
@@ -38,17 +41,34 @@
       this.state = state;
       this.options.events?.onStateChange?.({ data: state, target: this });
     }
+    // Like YouTube, it answers at once, saying "cued", but finishes later and reports it with
+    // events. A play before then is refused with error 2.
     cueVideoById({ videoId, startSeconds = 0 }) {
       this.video = videoId;
       this.at = startSeconds;
       this.since = performance.now();
       this.state = -1;
+      this.cueing = true;
       setTimeout(() => {
+        this.cueing = false;
         if (videoId === "missing") this.options.events?.onError?.({ data: 100, target: this });
-        else this.set(5);
+        else {
+          this.options.events?.onStateChange?.({ data: -1, target: this });
+          this.set(5);
+        }
       }, 20);
     }
     playVideo() {
+      if (this.cueing) {
+        setTimeout(() => this.options.events?.onError?.({ data: 2, target: this }), 5);
+        return;
+      }
+      if (fake.failNextPlay) {
+        const code = fake.failNextPlay;
+        fake.failNextPlay = 0;
+        setTimeout(() => this.options.events?.onError?.({ data: code, target: this }), 5);
+        return;
+      }
       if (fake.refusePlay) return;
       this.set(3);
       setTimeout(() => this.state === 3 && this.set(1), 30);
@@ -66,7 +86,7 @@
       return Math.floor(this.now() / STEP) * STEP;
     }
     getPlayerState() {
-      return this.state;
+      return this.cueing ? 5 : this.state;
     }
     setPlaybackRate(rate) {
       this.at = this.now();

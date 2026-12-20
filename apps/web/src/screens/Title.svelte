@@ -9,11 +9,13 @@
   import Mountain from "@lucide/svelte/icons/mountain";
   import Play from "@lucide/svelte/icons/play";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
   import { dayOf, loadDays } from "../lib/daily";
   import { LEVELS, levelName } from "../lib/levels";
   import { languagePacks } from "../lib/prepare";
   import { offline, takeUpdate } from "../lib/offline.svelte";
+  import { theme } from "../lib/theme";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import HowToPlay from "../lib/ui/HowToPlay.svelte";
@@ -32,6 +34,10 @@
   }
   let { language = $bindable(), onplay, ondaily, problem = null }: Props = $props();
   let how: HowToPlay;
+  let screen: HTMLElement;
+
+  // The theme may animate the backdrop and let the fruits be played with.
+  onMount(() => theme.attachTitle?.(screen));
   let busy = $state(false);
 
   const languages = languagePacks();
@@ -48,7 +54,7 @@
   }
 </script>
 
-<main class="title-screen" data-part="screen">
+<main class="title-screen" data-part="screen" bind:this={screen}>
   <div class="corner"><SoundToggle /></div>
   <div class="center">
     <h1 data-part="title" aria-label={m.app_name()}><Wordmark /></h1>
@@ -64,7 +70,9 @@
     {/if}
     <div class="fruits" aria-hidden="true">
       {#each LEVELS as level, i (level)}
-        <span class="fruit" style:--i={i}><Fruit {level} size={40} /></span>
+        <span class="fruit" data-part="title-fruit" data-level={level} style:--i={i}>
+          <Fruit {level} size={40} />
+        </span>
       {/each}
     </div>
     <div class="actions">
@@ -100,7 +108,7 @@
     {/if}
     <a href="https://github.com/rookes/typo-hero">{m.title_source()}</a>
   </footer>
-  <HowToPlay bind:this={how} />
+  <HowToPlay bind:this={how} {language} />
 </main>
 
 <style>
@@ -142,6 +150,8 @@
   }
   /* The fruits arrive one after another, then hop when the pointer finds them. */
   .fruit {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
     animation: drop 520ms var(--th-ease) backwards;
     animation-delay: calc(1.4s + var(--i) * 90ms);
     transition: transform var(--th-motion) var(--th-ease);

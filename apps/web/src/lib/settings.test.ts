@@ -20,11 +20,11 @@ describe("settings", () => {
   it("are remembered", () => {
     const store = memory();
     saveSettings(
-      { version: 1, mode: "rush", level: 4, clips: 10, standards: { english: "english-us" } },
+      { version: 2, mode: "rush", level: 4, clips: 10, standards: { english: "english-us" } },
       store,
     );
     expect(loadSettings(store)).toEqual({
-      version: 1,
+      version: 2,
       mode: "rush",
       level: 4,
       clips: 10,
@@ -34,8 +34,8 @@ describe("settings", () => {
 
   it("keep what still makes sense from older or damaged settings", () => {
     expect(upgrade({ level: 2, clips: 3, standards: {}, language: "cantonese" })).toEqual({
-      version: 1,
-      mode: "clips",
+      version: 2,
+      mode: "rush",
       level: 2,
       clips: 3,
       standards: {},
@@ -44,13 +44,39 @@ describe("settings", () => {
     expect(
       upgrade({ mode: "drill", level: 3, clips: 7, standards: { english: 5, french: null } }),
     ).toEqual({
-      version: 1,
-      mode: "clips",
+      version: 2,
+      mode: "rush",
       level: 3,
       clips: DEFAULTS.clips,
       standards: { french: null },
     });
     expect(loadSettings(memory({ "typo-hero:settings": "{not json" }))).toEqual(DEFAULTS);
+  });
+
+  it("start over on the new defaults once, keeping real choices", () => {
+    // Version 1 saved its defaults as choices: Clips, and no standard.
+    expect(
+      upgrade({
+        version: 1,
+        mode: "clips",
+        level: 3,
+        clips: 10,
+        standards: { cantonese: null, english: "english-us" },
+        language: "cantonese",
+      }),
+    ).toEqual({
+      version: 2,
+      mode: "rush",
+      level: 3,
+      clips: 10,
+      standards: { english: "english-us" },
+      language: "cantonese",
+    });
+    // From version 2 on, a mode and a choice of no standard are kept.
+    expect(upgrade({ version: 2, mode: "clips", standards: { cantonese: null } })).toMatchObject({
+      mode: "clips",
+      standards: { cantonese: null },
+    });
   });
 
   it("carry on quietly when storage refuses them", () => {
