@@ -129,9 +129,9 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **commonWord**: how often the word appears in these subtitles.
 - **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits; how long and fast its line is. The reading load replaces the last two.
 
-A pack may add its own with `defineFactor`, listed in `factors`, each described in one sentence.
+A pack may add its own with `defineFactor`, each described in one sentence.
 
-**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (letters a second, or words for English) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its line and its neighbours, as they play, so a plain slip in fast speech can rate 5. The engine aims each typo at the level minus that load, so any level can use any kind. Hunt has no load: its clock is the pressure.
+**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (letters a second, with English letters at half in Cantonese, or words for English) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its line and its neighbours, as they play, so a plain slip in fast speech can rate 5. The engine aims each typo at the level minus that load, so any level can use any kind. Hunt has no load: its clock is the pressure.
 
 **Later:** the play lab's ratings tool joins the app.
 

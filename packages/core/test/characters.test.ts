@@ -248,5 +248,10 @@ describe("line sizes set by the game pack", () => {
     expect(() => defineGamePack({ ...pack, density: { lettersPerTypo: 0 } })).toThrow(
       /density.lettersPerTypo/,
     );
+    const reading = (weights: Record<string, number>) =>
+      defineGamePack({ ...pack, reading: { easy: 3, hard: 6, weights } });
+    expect(() => reading({ Han: 1, other: 0.5 })).not.toThrow();
+    expect(() => reading({ Chinese: 1 })).toThrow(/not a Unicode script/);
+    expect(() => reading({ Latin: -1 })).toThrow(/reading.weights.Latin/);
   });
 });

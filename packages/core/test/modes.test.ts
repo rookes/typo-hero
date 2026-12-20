@@ -84,6 +84,14 @@ describe("reading load and pacing", () => {
     expect(reader.speed(lines, { rate: 1, pause: 2 })).toBe(4 / 3);
   });
 
+  it("weighs letters by their script, when the pack says so", () => {
+    const weighed = createReader({ easy: 3, hard: 6, weights: { Han: 1, other: 0.5 } }, wordsOf);
+    expect(weighed.count("你OK嗎？3")).toBe(3.5); // 2 characters, and 3 others at half
+    expect(createReader({ easy: 3, hard: 6, weights: { Latin: 2 } }, wordsOf).count("ab你")).toBe(
+      5,
+    );
+  });
+
   it("adds difficulty from the easy speed to the hard one", () => {
     expect(reader.load(8)).toBe(0);
     expect(reader.load(15)).toBe(1.8); // half of 3.5, rounded
