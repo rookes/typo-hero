@@ -32,8 +32,9 @@ const STANDARDS: Standard[] = [];
 const packages = new URL("../packages/", import.meta.url);
 for (const folder of readdirSync(packages).filter((name) => name.startsWith("pack-"))) {
   const { name } = JSON.parse(readFileSync(new URL(`${folder}/package.json`, packages), "utf8"));
-  const found = (await import(name)) as { default: GamePack; standards?: Standard[] };
-  PACKS[found.default.id] = found.default;
+  const found = (await import(name)) as { default?: GamePack; standards?: Standard[] };
+  // A pack still being built may have only its language layer so far.
+  if (found.default) PACKS[found.default.id] = found.default;
   STANDARDS.push(...(found.standards ?? []));
 }
 

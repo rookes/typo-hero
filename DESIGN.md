@@ -2,7 +2,7 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **Next** is the Cantonese pack, the real test of the language interfaces. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **In progress** is the Cantonese pack, the real test of the language interfaces: the core reads languages written in characters, and the pack's language layer is built; its standards, game pack and place in the app come next. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 **The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Difficulty).
 
@@ -137,44 +137,43 @@ A pack may define its own with `defineFactor`, and list them in `factors` so too
 
 ## Language packs
 
-A language pack teaches the engine which mistakes are realistic in one language, in three layers, each its own interface:
+A language pack teaches the engine which mistakes are realistic in one language, in three layers:
 
 1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
 3. **Game pack:** the choices: kinds of typo, rules and ratings, and the measures it needs.
 
-One package may ship all three. Dependencies run one way: game pack, standards, language, core.
+One package may ship all three. Dependencies run one way: game pack, standards, language, core. `npm run build:data` builds a pack's data, which loads with the first session.
 
-**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Its kinds and rules:
+**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Its kinds:
 
 - **Spelling:** a slip onto a neighbouring key, two letters swapped, a doubled letter, a dropped letter.
-- **Sound-alike:** a common word that sounds the same, from the sound measure (their/there), or one often confused, from a list (then/than).
-- **Dropped:** a short word left out (the, a, to, of).
-- **Added:** a short word typed twice.
+- **Sound-alike:** a word that sounds the same (their/there), or one often confused (then/than).
+- **Dropped:** a short word left out. **Added:** a short word typed twice.
 - **Capitals:** a word's own capital dropped (i, monday).
 
-Each kind rates its own typos from factors. Spelling slips weigh whether the result is a word, how alike it looks and sounds, and whether it touches the word's first or last letter: "bust" for "but" is hard, "bdt" easy. Dropped words are harder when short and common, sound-alikes when they sound the same.
+Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for frequency. Sounds come from the CMU Pronouncing Dictionary, variant groups from SCOWL's newer database. It ships American and British standards.
 
-Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for how common a word is, with capitals kept ("english" is not a word). Its sound measure comes from the CMU Pronouncing Dictionary; variant groups from SCOWL's newer database (see Standards). `npm run build:data` builds the data, which loads with the first session. It ships American and British standards.
-
-**Next:** a Cantonese pack, built from the prototype's: the real test of these interfaces.
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Its dictionary (about 96,000 words) takes words and Jyutping from words.hk and adds standard Chinese from rime-cantonese; frequencies are counted from the CantoCaptions subtitles. Character variants (説 說) are pairs words.hk gives in several words, which Unihan links or which look alike. Simplified lines go through OpenCC; where it used no phrase, the dictionary picks the form (系 → 係). words.hk is for non-commercial use only (see the pack's notice). Its standards and game pack are **next**.
 
 ## Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code, a number), worked out once and reused, then compares two forms.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code, a number), worked out once, then compares two forms.
 
-Every measure is optional for a language. The core always supplies two:
+Every measure is optional; the core always supplies two:
 
 - **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters, and `damerau-levenshtein` gives up past four differences.
-- **Rarity:** how rare a text is, from 0 (the commonest word) to 1 (unknown), by its rank in the dictionary's frequencies. A longer text averages its words. Comparing two texts gives the gap in rarity.
+- **Rarity:** from 0 (the commonest word) to 1 (unknown), by rank in the dictionary's frequencies. A longer text averages its words.
 
-A language may replace either one, and add its own: sound, sight, typing, or anything else. `editDistance` takes optional costs for each change.
+A language may replace either one and add its own. `editDistance` takes optional costs for each change.
 
-English adds a **sight** measure, an edit distance where lookalike letters, letters of the same shape, doubled letters and swaps cost less, counted against at most four letters, so long words get no extra likeness, and a **sound key**, from Double Metaphone (the `double-metaphone` library) plus a count of vowel sounds, since Double Metaphone ignores vowels. The sound key works for made-up words, which the dictionary-based sound measure cannot read.
+English adds a **sight** measure (lookalike letters, doubles and swaps cost less) and a **sound key** from Double Metaphone plus a vowel count, which reads made-up words too.
+
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs measured in cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. No openly licensed data says which characters look alike, so the build draws each in the Chiron Hei HK font and counts the pixels of ink one has and the other lacks (hand-written, about 100 lines); dense characters do not match by chance.
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When the language has none, spelling stands in and a warning is logged once.
 
-**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within a distance under each measure named. A measure may offer `near`, which lists candidates quickly; the search takes them from the first measure that has it and checks them with the rest. The core builds two common indexes: equal forms, and forms one change away.
+**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within a distance under each measure named. A measure may offer `near` to list candidates quickly; the search takes them from the first measure with it and checks them with the rest. The core builds two common indexes: equal forms, and forms one change away.
 
 ## Standards
 

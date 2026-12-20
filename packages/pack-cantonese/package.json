@@ -1,0 +1,24 @@
+{
+  "name": "@typo-hero/pack-cantonese",
+  "version": "0.1.0",
+  "description": "The Cantonese language pack for Typo Hero (language, standards and game layers), for subtitles in written Cantonese and standard written Chinese.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./language": "./src/language/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build:data": "tsx scripts/build-data.ts"
+  },
+  "dependencies": {
+    "@typo-hero/core": "*",
+    "opencc-js": "^1.4.2"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "csv-parse": "^7.0.3"
+  }
+}

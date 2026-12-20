@@ -1,0 +1,95 @@
+/**
+ * The Cantonese sight measure: how alike two texts look. It is an edit distance over
+ * characters where a lookalike character (己 for 已, 末 for 未) costs less than another one.
+ * The cost is a share of the longer text, but never of more than two characters, the length
+ * of most words: one wrong character stands out as much in a long word as in a short one.
+ *
+ * The lookalikes (data/sight.json) are found by drawing every character in a font and
+ * comparing the ink, since no openly licensed data says which characters look alike. See
+ * scripts/build-data.ts and DESIGN.md, Measures.
+ */
+import { chars, defineMeasure, editDistance, type Lexicon, type Measure } from "@typo-hero/core";
+
+/** How lookalikes are found and what changes cost. */
+export const SIGHT = {
+  /** The size of the square each character is drawn in, in pixels. */
+  size: 64,
+  /** The pixels of ink one character has and the other lacks that make them unlike. */
+  fullDifference: 360,
+  /** The highest cost, from 0 to 1, at which a character is kept as a lookalike. */
+  keep: 0.7,
+  /** The most lookalikes kept for each character, among characters people use. */
+  mostLookalikes: 8,
+  /** And among rare characters that an input method still offers. */
+  mostRare: 2,
+  /** A character typed twice, or one of a pair left out. */
+  doubled: 0.5,
+  /** Two neighbouring characters swapped. */
+  swap: 0.5,
+  /** A letter written in the other case. */
+  case: 0.3,
+  /** The most characters a change is shared across: longer texts count as this long. */
+  span: 2,
+};
+
+/** The sight data, as scripts/build-data.ts writes it. */
+export interface SightData {
+  size: number;
+  /** One character a line: the character, then each lookalike followed by its cost in hundredths. */
+  lookalikes: string;
+}
+
+/** True when `list[i]` repeats a neighbour. */
+const doubled = (list: readonly string[], i: number) =>
+  list[i - 1] === list[i] || list[i + 1] === list[i];
+
+export function createSightMeasure(data: SightData, lexicon: Lexicon): Measure<string[]> {
+  const alike = new Map<string, Map<string, number>>();
+  for (const line of data.lookalikes.split("\n")) {
+    const [ch, list] = line.split("\t") as [string, string];
+    const costs = new Map<string, number>();
+    for (const item of list.split(" ")) {
+      const [other] = chars(item) as [string];
+      costs.set(other, Number(item.slice(other.length)) / 100);
+    }
+    alike.set(ch, costs);
+  }
+  const change = (from: string, to: string) => {
+    const listed = alike.get(from)?.get(to);
+    if (listed !== undefined) return listed;
+    return from.toLowerCase() === to.toLowerCase() ? SIGHT.case : 1;
+  };
+  const span = (a: readonly string[], b: readonly string[]) =>
+    Math.min(SIGHT.span, Math.max(a.length, b.length));
+
+  return defineMeasure<string[]>({
+    id: "cantonese-sight",
+    role: "sight",
+    about: "How alike two texts look, where lookalike characters, doubles and swaps count less.",
+    encode: (text) => chars(text),
+    compare: (a, b) =>
+      a.length || b.length
+        ? Math.min(
+            1,
+            editDistance(a, b, {
+              change,
+              add: (_ch, j, list) => (doubled(list, j) ? SIGHT.doubled : 1),
+              remove: (_ch, i, list) => (doubled(list, i) ? SIGHT.doubled : 1),
+              swap: () => SIGHT.swap,
+            }) / span(a, b),
+          )
+        : 0,
+    // Words one lookalike away: the only near matches that stay under a full change.
+    *near(form, maxDistance) {
+      const text = form.join("");
+      if (lexicon.has(text)) yield text;
+      const most = maxDistance * span(form, form);
+      for (let i = 0; i < form.length; i++)
+        for (const [other, cost] of alike.get(form[i]!) ?? []) {
+          if (cost > most) continue;
+          const word = [...form.slice(0, i), other, ...form.slice(i + 1)].join("");
+          if (lexicon.has(word)) yield word;
+        }
+    },
+  });
+}
