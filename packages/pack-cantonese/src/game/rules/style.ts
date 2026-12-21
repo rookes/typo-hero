@@ -16,12 +16,15 @@ export const otherCharacter: Rule = defineRule({
   about: "Writes a character in a form the standard does not use, such as 說 for 説.",
   where: R.eachChar({ is: { han: true } }),
   change: (t, line, ctx) =>
-    ctx.standard.formsOf(t.text).map((form) => ({
-      replacement: form,
-      note: `${t.text} written as ${form}`,
-      weight: 0.2 + commonness(form, line.lexicon.freq),
-      asWritten: true,
-    })),
+    ctx.standard
+      .formsOf(t.text)
+      .filter((form) => !ctx.standard.corrects(t.text, form))
+      .map((form) => ({
+        replacement: form,
+        note: `${t.text} written as ${form}`,
+        weight: 0.2 + commonness(form, line.lexicon.freq),
+        asWritten: true,
+      })),
   // With no standard, both are right.
   never: ["小説", "好啦"],
 });
@@ -36,6 +39,7 @@ export const otherWord: Rule = defineRule({
     ctx.standard
       .formsOf(t.text)
       .filter((form) => line.lexicon.fold(form) !== line.lexicon.fold(t.text))
+      .filter((form) => !ctx.standard.corrects(t.text, form))
       .map((form) => ({
         replacement: form,
         note: `${t.text} written as ${form}`,
@@ -47,8 +51,13 @@ export const otherWord: Rule = defineRule({
 
 export const styleRules = [otherWord, otherCharacter];
 
-/** How hard a house-style slip is to spot: a lookalike form (說 for 説) is the hardest. */
+/**
+ * How hard a house-style slip is to spot. These slips are right in everyday writing and wrong
+ * only by the house style, so they are hard to begin with: a lookalike form (說 for 説) is the
+ * hardest, and so is one readers see all the time (咁 for 噉).
+ */
 export const styleDifficulty: DifficultyPart[] = [
-  3.5,
-  R.use(factors.looksAlike, { maxAmount: 1.5, neutralDistance: 0.6 }),
+  3.2,
+  R.use(factors.looksAlike, { maxAmount: 0.8, neutralDistance: 0.8 }),
+  R.use(factors.familiarForm, { maxAmount: 0.8 }),
 ];

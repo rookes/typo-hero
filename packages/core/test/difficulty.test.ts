@@ -180,6 +180,30 @@ describe("difficulty factors", () => {
     expect(rate(3).factorValues.wordEdge).toBe(2);
   });
 
+  it("rates a typo harder when it writes a form readers see all the time", () => {
+    const pack = packWith(
+      [drop],
+      [2, R.use(factors.familiarForm, { maxAmount: 1.5, fadesAt: 0.8 })],
+    );
+    const lexicon = createLexicon({
+      words: ["cat", "cot", "cut", "cit", "cet", "dog"].map((w) => [w, [w]] as const),
+      // "cot" is the commonest word, "cut" in the middle, "cet" among the rarest.
+      freq: { cot: 1000, dog: 800, cat: 600, cut: 300, cit: 20, cet: 10 },
+    });
+    const ctx = prepareTrack(setupPack(pack, lexicon), []);
+    const rate = (replacement: string) =>
+      rateChange(cue("cat"), { start: 1, end: 2, replacement, kind: "omit" }, ctx);
+    const familiar = rate("o");
+    expect(familiar.difficultyParts.map((p) => p.why)).toContain("familiar form");
+    // Commoner forms add more; a form that is no word, or very rare, adds nothing.
+    const amount = (e: ReturnType<typeof rate>) =>
+      e.difficultyParts.find((p) => p.why === "familiar form")?.amount ?? 0;
+    expect(amount(familiar)).toBeGreaterThan(amount(rate("u")));
+    expect(amount(rate("u"))).toBeGreaterThan(0);
+    expect(amount(rate("e"))).toBe(0);
+    expect(amount(rate("q"))).toBe(0);
+  });
+
   it("ranks the words of the subtitles being played", () => {
     const corpus = buildCorpus([{ text: "The cat and the dog." }, { text: "THE END" }]);
     expect(corpus.wordRank("the")).toBe(1);

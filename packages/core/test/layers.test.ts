@@ -215,6 +215,22 @@ describe("defining and loading the layers", () => {
     expect(() => defineGamePack({ ...generic, needs: [""] })).toThrow(/"needs" must be a list/);
     const notes = ["a", "b", "c", "d"] as unknown as [string, string, string, string, string];
     expect(() => defineGamePack({ ...generic, levelNotes: notes })).toThrow(/five sentences/);
+    const mix = (level: object) => [level, level, level, level, level] as never;
+    expect(() => defineGamePack({ ...generic, levelMix: [{ swap: 1 }] as never })).toThrow(
+      /five mixes/,
+    );
+    expect(() => defineGamePack({ ...generic, levelMix: mix({ nope: 5 }) })).toThrow(
+      /names the kind "nope"/,
+    );
+    expect(() => defineGamePack({ ...generic, levelMix: mix({ swap: 120 }) })).toThrow(
+      /percentage from 0 to 100/,
+    );
+    expect(() => defineGamePack({ ...generic, levelMix: mix({ swap: 0 }) })).toThrow(
+      /nothing could be planted/,
+    );
+    expect(() =>
+      defineGamePack({ ...generic, levelMix: mix({ swap: 60, omit: 40 }) }),
+    ).not.toThrow();
   });
 
   it("a game pack that needs a missing measure still loads, with a warning", async () => {

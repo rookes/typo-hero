@@ -1,6 +1,7 @@
 // The Cantonese game pack and the CantoCaptions standard.
 import {
   applyEdit,
+  buildSession,
   candidates,
   checkRule,
   createRandom,
@@ -44,6 +45,35 @@ describe("the Cantonese pack", () => {
   });
 });
 
+describe("the levels' mix of kinds", () => {
+  const cues = Array.from({ length: 80 }, (_, i) => ({
+    start: i * 3,
+    end: i * 3 + 2.5,
+    text: ["你而家係噉樣㗎啦", "佢好鍾意食嘢啊", "我哋一齊去睇戲"][i % 3]!,
+  }));
+  const kindsAt = async (level: 1 | 5) => {
+    const session = await buildSession([{ id: "t", cues }], cantonese, {
+      level,
+      clips: 10,
+      typoRate: 1,
+      seed: 4,
+      standard: cantoCaptions,
+    });
+    return new Set(session.clips.flatMap((c) => c.lines.map((l) => l.edit?.kind)));
+  };
+
+  it("keeps house style out of Mango, and brings it in later", async () => {
+    expect((await kindsAt(1)).has("house-style")).toBe(false);
+    expect((await kindsAt(5)).has("house-style")).toBe(true);
+  });
+
+  it("is set on the levels, not on the kinds", () => {
+    for (const kind of cantonese.kinds) expect(Object.keys(kind)).not.toContain("fromLevel");
+    expect(cantonese.levelMix).toHaveLength(5);
+    expect(cantonese.levelMix![0]["house-style"]).toBe(0);
+  });
+});
+
 describe("the CantoCaptions standard", () => {
   const view = () => styled.standard;
 
@@ -78,5 +108,26 @@ describe("the CantoCaptions standard", () => {
     expect(shown("好啦", "other-character", cantoCaptions)).toContain("好喇");
     // With no standard, every form is right.
     expect(shown("我哋而家去", "other-word")).toEqual([]);
+  });
+
+  it("counts 咁 for 噉 a mistake only by its style, since readers meet 咁 all the time", () => {
+    expect(view().rejects("咁")).toBe(true);
+    expect(view().corrects("咁", "噉")).toBe(true);
+    // Planted as house style, never as a same-sound slip, and only under the standard.
+    expect(shown("係噉樣", "other-character", cantoCaptions)).toContain("係咁樣");
+    expect(shown("係噉樣", "mixup", cantoCaptions)).not.toContain("係咁樣");
+    expect(shown("係噉樣", "mixup")).not.toContain("係咁樣");
+    expect(shown("係噉樣", "other-character")).toEqual([]);
+    // Where the line has 咁 (so), the style never offers to change it to 噉.
+    expect(shown("咁好", "other-character", cantoCaptions)).toEqual([]);
+  });
+
+  it("rates a slip between forms readers see all the time among the hardest", () => {
+    const rating = (text: string, was: string, now: string) =>
+      candidates({ text, start: 0, end: 3 }, prepareTrack(styled, []), createRandom(1), {
+        rules: cantonese.rules.filter((r) => r.kind === "house-style"),
+      }).find((e) => applyEdit(text, e) === text.replace(was, now))!.difficulty;
+    // 咁 is everywhere; 渠 is rare, so it stands out.
+    expect(rating("係噉樣", "噉", "咁")).toBeGreaterThanOrEqual(3.5);
   });
 });

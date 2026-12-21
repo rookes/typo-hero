@@ -16,6 +16,7 @@ import {
   createReader,
   fitScript,
   formatOf,
+  mixFor,
   loadPack,
   parseSubtitles,
   pick,
@@ -104,7 +105,7 @@ for (const i of [...chosen].sort((a, b) => a - b)) {
   const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), level as Level);
   const load = reader.loadAt(cues, i, pacing);
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});
-  const picked = pick(all, { target: level, load, rng });
+  const picked = pick(all, { mix: mixFor(pack, level), target: level, load, rng });
   const shown = rules ? all : picked ? [withLoad(picked, load)] : [];
   const pause = reader.pauseAfter(cue, pacing);
   const paced = pause ? `, pause ${pause}s` : pacing.rate > 1 ? `, ${pacing.rate}×` : "";

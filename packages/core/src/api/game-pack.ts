@@ -23,6 +23,12 @@ export interface Kind {
   difficulty?: DifficultyPart | DifficultyPart[];
 }
 
+/**
+ * How likely each kind is on one level, as a percentage by kind id. Percentages are shares of
+ * the whole, so they need not add up to 100. A kind left out is never planted on that level.
+ */
+export type KindMix = Readonly<Record<string, number>>;
+
 /** A piece of a line found by the parser: a word, a punctuation mark or another run. */
 export interface Token {
   text: string;
@@ -269,6 +275,14 @@ export interface GamePack {
    * picker. Default: the app's general notes.
    */
   levelNotes?: readonly [string, string, string, string, string];
+  /**
+   * For each level, easiest first, how likely each kind is among the typos planted there,
+   * such as `{ spelling: 60, dropped: 25, capitals: 15 }`. This sits on the level, not on the
+   * kinds: a kind says how hard its typos are, and the level says how much of each it holds.
+   * The kind of each typo is chosen by these shares, then its difficulty picks among that
+   * kind's typos. Default: no mix, and kinds are chosen by how well their typos fit the level.
+   */
+  levelMix?: readonly [KindMix, KindMix, KindMix, KindMix, KindMix];
   /**
    * How hard the reading itself is: a typo is harder to find when there is more to read,
    * faster. Each typo's rating gains a reading load from how fast its lines must be read,

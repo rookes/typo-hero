@@ -51,6 +51,21 @@ describe("picking typos", () => {
       if (pick(cands, { kinds: ["a"], target: 5, rng })!.difficulty === 5) hard++;
     expect(hard).toBeGreaterThan(190);
   });
+
+  it("chooses kinds by the share a mix gives them, whatever their difficulty", () => {
+    const edit = (kind: string, difficulty: number) => ({ kind, difficulty, weight: 1 }) as Edit;
+    const cands = [edit("a", 1), edit("b", 5), edit("c", 5)];
+    const rng = createRandom(9);
+    const counts: Record<string, number> = { a: 0, b: 0, c: 0 };
+    // The target favors "a", but the mix wants three "b" for each "a" and no "c".
+    for (let i = 0; i < 2000; i++)
+      counts[pick(cands, { mix: { a: 25, b: 75 }, target: 1, rng })!.kind]!++;
+    expect(counts.c).toBe(0);
+    expect(counts.b! / counts.a!).toBeGreaterThan(2.5);
+    expect(counts.b! / counts.a!).toBeLessThan(3.6);
+    // A mix that names none of the kinds on offer plants nothing.
+    expect(pick(cands, { mix: { z: 100 }, rng })).toBeNull();
+  });
 });
 
 describe("sessions", () => {
@@ -115,6 +130,30 @@ describe("sessions", () => {
         expect(edit!.difficulty).toBeGreaterThanOrEqual(1 + load);
       }
     }
+  });
+
+  it("follow the level's mix of kinds, set on the pack and not on its kinds", async () => {
+    const mixed = {
+      ...generic,
+      levelMix: [
+        { swap: 100, omit: 0, double: 0, transpose: 0 },
+        { swap: 0, omit: 100 },
+        { swap: 50, omit: 50 },
+        { swap: 50, omit: 50 },
+        { swap: 50, omit: 50 },
+      ] as const,
+    };
+    const kindsAt = async (level: 1 | 2) => {
+      const s = await buildSession(tracks, mixed, { ...options, level, typoRate: 1, clips: 6 });
+      return new Set(s.clips.flatMap((c) => c.lines.map((l) => l.edit!.kind)));
+    };
+    expect(await kindsAt(1)).toEqual(new Set(["swap"]));
+    expect(await kindsAt(2)).toEqual(new Set(["omit"]));
+    // The player's own choice of kinds still narrows it.
+    const only = await buildSession(tracks, mixed, { ...options, level: 3, kinds: ["omit"] });
+    expect(
+      new Set(only.clips.flatMap((c) => c.lines.flatMap((l) => (l.edit ? [l.edit.kind] : [])))),
+    ).toEqual(new Set(["omit"]));
   });
 
   it("only use the kinds asked for", async () => {

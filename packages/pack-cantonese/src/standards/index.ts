@@ -19,6 +19,11 @@ export const cantoCaptions: Standard = defineStandard({
     "Traditional characters, 而家 not 宜家, and each tone of a particle its own character (啦, 喇).",
   // Lines written in Simplified characters play converted to Traditional.
   scripts: ["hant"],
+  // Written by hand, from how the project's subtitles write it: 噉 for "like this" (噉樣,
+  // 好好噉), where everyday writing often has 咁. Readers meet 咁 all the time, so it is only
+  // a mistake by this style, and one of the hardest to spot.
+  prefer: ["噉"],
+  variants: [["噉", "咁"]],
   load: async () => (await import("../../data/standards.json")).default,
 });
 

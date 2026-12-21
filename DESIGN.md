@@ -92,7 +92,7 @@ For each line, the engine:
 1. **Reads** the line with the pack's parser.
 2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is not a typo (colour to color).
 3. **Rates** each edit by adding up its difficulty parts (see Difficulty).
-4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. An edit the standard counts as the same line is set aside, and the pick is made again.
+4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. The game pack's level mix, if it has one, sets each level's share of each kind (see Language packs). An edit the standard counts as the same line is set aside, and the pick is made again.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
 
@@ -128,7 +128,7 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **stillAWord**, **muchRarer**: is the result a word, and a much rarer one?
 - **looksAlike**, **soundsAlike**: how close it is by sight or sound.
 - **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
-- **commonWord**: how often the word appears in these subtitles.
+- **commonWord**, **familiarForm**: how common the word is in these subtitles; how common the form written is.
 - **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits; how long and fast its line is. The reading load replaces the last two.
 
 A pack may add its own with `defineFactor`, each described in one sentence.
@@ -143,39 +143,39 @@ A language pack teaches the engine which mistakes are realistic in one language,
 
 1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
-3. **Game pack:** the choices: kinds of typo, rules and ratings, and the measures it needs.
+3. **Game pack:** the choices: kinds of typo, rules, ratings, each level's mix of kinds, and the measures it needs.
 
-One package may ship all three. Dependencies run one way: game pack, standards, language, core. `npm run build:data` builds a pack's data, which loads with the first session.
+One package may ship all three. Dependencies run one way: game pack, standards, language, core.
 
-**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Its kinds:
+**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Kinds:
 
-- **Spelling:** a slip onto a neighbouring key, two letters swapped, a doubled letter, a dropped letter.
-- **Sound-alike:** a word that sounds the same (their/there), or one often confused (then/than).
+- **Spelling:** a neighbouring key, swapped, doubled or dropped letters.
+- **Sound-alike:** a word that sounds the same (their/there) or is often confused (then/than).
 - **Dropped:** a short word left out. **Added:** a short word typed twice.
-- **Capitals:** a word's own capital dropped (i, monday).
+- **Capitals:** a word's capital dropped (i, monday).
 
-Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for frequency. Sounds come from the CMU Pronouncing Dictionary, variant groups from SCOWL's newer database. It ships American and British standards.
+Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from the CMU Pronouncing Dictionary. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; Simplified lines go through OpenCC. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words (咗, 都, particles), house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家) and a character per particle tone (啦, 喇).
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; OpenCC converts Simplified lines. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words, house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家), 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, most of all familiar forms (咁); Mango's mix leaves them out.
 
 ## Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code, a number), worked out once, then compares two forms.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code), worked out once, then compares two forms.
 
 Every measure is optional; the core always supplies two:
 
-- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters, and `damerau-levenshtein` gives up past four differences.
+- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters; `damerau-levenshtein` gives up past four differences.
 - **Rarity:** from 0 (the commonest word) to 1 (unknown), by rank in the dictionary's frequencies. A longer text averages its words.
 
-A language may replace either one and add its own. `editDistance` takes optional costs for each change.
+A language may replace either or add its own. `editDistance` takes optional costs.
 
-English adds a **sight** measure (lookalike letters, doubles and swaps cost less) and a **sound key** from Double Metaphone plus a vowel count, which reads made-up words too.
+English adds a **sight** measure (lookalike letters, doubles and swaps cost less) and a **sound key** (Double Metaphone plus a vowel count), which reads made-up words.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs measured in cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. No openly licensed data says which characters look alike, so the build draws each in the Chiron Hei HK font and counts the pixels of ink one has and the other lacks (hand-written, about 100 lines); dense characters do not match by chance.
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼; 啊 holds 阿), from cjk-decomp's table of how characters are built, with parts counted by strokes. Close pairs sharing none (貴 and 責) come from drawing common characters in Chiron Hei HK and comparing their ink. Both are hand-written, since no library does either.
 
-A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When the language has none, spelling stands in and a warning is logged once.
+A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in and a warning is logged once.
 
-**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within a distance under each measure named. A measure may offer `near` to list candidates quickly; the search takes them from the first measure with it and checks them with the rest. The core builds two common indexes: equal forms, and forms one change away.
+**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within the distance given for each measure. A measure may offer `near` to list candidates quickly; the search takes them from the first measure with it and checks them with the rest. The core builds two indexes: equal forms, and forms one change away.
 
 ## Standards
 

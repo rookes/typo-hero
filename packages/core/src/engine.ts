@@ -2,7 +2,15 @@
  * The typo engine: runs a language pack's rules over a line, rates every edit they suggest,
  * and picks one at random, leaning toward the kinds and difficulty the player asked for.
  */
-import type { Edit, LineView, RawEdit, Rule, RuleContext } from "./api/game-pack";
+import type {
+  Edit,
+  GamePack,
+  KindMix,
+  LineView,
+  RawEdit,
+  Rule,
+  RuleContext,
+} from "./api/game-pack";
 import type { Script } from "./api/language";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
@@ -216,9 +224,18 @@ function correctsTheLine(edit: RawEdit, line: LineView, ctx: TrackContext): bool
 export const fit = (difficulty: number, target: number | null): number =>
   target == null ? 1 : Math.exp(-((difficulty - target) ** 2) / (2 * 0.8 * 0.8));
 
+/** The pack's mix of kinds for a level (see `GamePack.levelMix`), or null when it has none. */
+export const mixFor = (pack: GamePack, level: number): KindMix | null =>
+  pack.levelMix?.[Math.round(level) - 1] ?? null;
+
 export interface PickOptions {
   /** Only these kinds; all kinds when left out. */
   kinds?: readonly string[] | null;
+  /**
+   * How likely each kind is, by kind id (see `GamePack.levelMix`); a kind left out is never
+   * picked. Default: the level's mix in plantTypo, and otherwise kinds are chosen by fit.
+   */
+  mix?: KindMix | null;
   /** The difficulty to aim for. */
   target?: number | null;
   /**
@@ -235,7 +252,7 @@ export interface PickOptions {
  */
 export function pick(
   cands: readonly Edit[],
-  { kinds = null, target: wanted = null, load = 0, rng }: PickOptions,
+  { kinds = null, mix = null, target: wanted = null, load = 0, rng }: PickOptions,
 ): Edit | null {
   const target = wanted == null ? null : wanted - load;
   const allowed = kinds ? cands.filter((c) => kinds.includes(c.kind)) : cands;
@@ -245,10 +262,13 @@ export function pick(
     if (group) group.push(c);
     else byKind.set(c.kind, [c]);
   }
-  // A kind whose best candidate is implausible or off-target is chosen less often.
+  // With a mix, each kind has its share. Without one, a kind whose best candidate is
+  // implausible or off-target is chosen less often.
   const group = weightedPick(
     [...byKind.values()],
-    (g) => Math.max(...g.map((c) => Math.min(1, c.weight) * fit(c.difficulty, target))),
+    mix
+      ? (g) => mix[g[0]!.kind] ?? 0
+      : (g) => Math.max(...g.map((c) => Math.min(1, c.weight) * fit(c.difficulty, target))),
     rng,
   );
   return group ? weightedPick(group, (c) => c.weight * fit(c.difficulty, target), rng) : null;
@@ -261,9 +281,16 @@ export function pick(
  */
 export function plantTypo(cue: Cue, ctx: TrackContext, options: PickOptions): Edit | null {
   const { line, edits, read } = suggestions(cue, ctx, options.rng, {});
+  // The target is the level, which has its own mix of kinds.
+  const mix =
+    options.mix !== undefined
+      ? options.mix
+      : options.target == null
+        ? null
+        : mixFor(ctx.pack, options.target);
   let left = edits;
   for (;;) {
-    const edit = pick(left, options);
+    const edit = pick(left, { ...options, mix });
     if (!edit) return null;
     if (isTypo(read.get(edit)!, line, ctx)) return withLoad(edit, options.load ?? 0);
     left = left.filter((e) => e !== edit);

@@ -76,6 +76,7 @@ export {
   candidates,
   checkRule,
   fit,
+  mixFor,
   fitScript,
   pick,
   plantTypo,

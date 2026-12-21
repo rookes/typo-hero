@@ -122,6 +122,26 @@ describe("the measures", () => {
     expect(distance("sight", "己", "好")).toBe(1);
   });
 
+  it("see characters that share a large part as alike, and those that share a small one as not", () => {
+    // 喎 and 禍 share 咼; 啊 holds 阿; 傢 holds 家; 衣 and 农 share 𧘇.
+    for (const [a, b] of [
+      ["喎", "禍"],
+      ["啊", "阿"],
+      ["傢", "家"],
+      ["衣", "农"],
+      ["而家", "而傢"],
+    ] as const)
+      expect(distance("sight", a, b), a + b).toBeLessThan(0.5);
+    // 喎 and 㖞 share only 口, which anyone who reads Chinese tells apart.
+    expect(distance("sight", "喎", "㖞")).toBe(1);
+    expect(distance("sight", "噉", "咁")).toBe(1);
+    // Close pairs with no shared part, and two ways to write one character.
+    expect(distance("sight", "貴", "責")).toBeLessThan(0.15);
+    expect(distance("sight", "說", "説")).toBeLessThanOrEqual(0.1);
+    // Particles that share a group only by sound do not look alike.
+    expect(distance("sight", "啦", "喇")).toBe(1);
+  });
+
   it("find dictionary words one lookalike away", () => {
     const similar = loaded.measures.similar("己經", { sight: 0.2 }).map((w) => w.word);
     expect(similar).toContain("已經");
