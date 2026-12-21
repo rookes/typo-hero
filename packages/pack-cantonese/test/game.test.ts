@@ -1,6 +1,7 @@
 // The Cantonese game pack and the CantoCaptions standard.
 import {
   applyEdit,
+  buildSession,
   candidates,
   checkRule,
   createRandom,
@@ -41,6 +42,35 @@ describe("the Cantonese pack", () => {
   it("never drops or adds a word inside a dictionary word", () => {
     expect(shown("先生", "dropped-word")).toEqual([]);
     expect(shown("我哋", "doubled-word")).toEqual([]);
+  });
+});
+
+describe("the levels' mix of kinds", () => {
+  const cues = Array.from({ length: 80 }, (_, i) => ({
+    start: i * 3,
+    end: i * 3 + 2.5,
+    text: ["你而家係噉樣㗎啦", "佢好鍾意食嘢啊", "我哋一齊去睇戲"][i % 3]!,
+  }));
+  const kindsAt = async (level: 1 | 5) => {
+    const session = await buildSession([{ id: "t", cues }], cantonese, {
+      level,
+      clips: 10,
+      typoRate: 1,
+      seed: 4,
+      standard: cantoCaptions,
+    });
+    return new Set(session.clips.flatMap((c) => c.lines.map((l) => l.edit?.kind)));
+  };
+
+  it("keeps house style out of Mango, and brings it in later", async () => {
+    expect((await kindsAt(1)).has("house-style")).toBe(false);
+    expect((await kindsAt(5)).has("house-style")).toBe(true);
+  });
+
+  it("is set on the levels, not on the kinds", () => {
+    for (const kind of cantonese.kinds) expect(Object.keys(kind)).not.toContain("fromLevel");
+    expect(cantonese.levelMix).toHaveLength(5);
+    expect(cantonese.levelMix![0]["house-style"]).toBe(0);
   });
 });
 

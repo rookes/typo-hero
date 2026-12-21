@@ -26,11 +26,60 @@ export const cantonese = defineGamePack({
     { id: "lookalike", label: "Lookalike characters", difficulty: lookalikeDifficulty },
     { id: "dropped", label: "Dropped words", difficulty: droppedDifficulty },
     { id: "added", label: "Added words", difficulty: addedDifficulty },
-    // Common slips, but only by the style, so not for the first level.
-    { id: "house-style", label: "House style", difficulty: styleDifficulty, fromLevel: 2 },
+    { id: "house-style", label: "House style", difficulty: styleDifficulty },
     { id: "english", label: "English slips", difficulty: englishDifficulty },
   ],
   needs: ["sound", "sight"],
+  // How much of each kind a level holds, easiest first. House style is tricky, if common,
+  // so Mango leaves it out and each level after has more. Started from what each level's
+  // ratings gave; tune it in the ratings tool.
+  levelMix: [
+    {
+      "same-sound": 40,
+      misheard: 30,
+      lookalike: 8,
+      dropped: 5,
+      added: 15,
+      "house-style": 0,
+      english: 2,
+    },
+    {
+      "same-sound": 32,
+      misheard: 25,
+      lookalike: 14,
+      dropped: 9,
+      added: 13,
+      "house-style": 5,
+      english: 2,
+    },
+    {
+      "same-sound": 23,
+      misheard: 19,
+      lookalike: 19,
+      dropped: 12,
+      added: 10,
+      "house-style": 15,
+      english: 2,
+    },
+    {
+      "same-sound": 18,
+      misheard: 15,
+      lookalike: 21,
+      dropped: 17,
+      added: 5,
+      "house-style": 22,
+      english: 2,
+    },
+    {
+      "same-sound": 13,
+      misheard: 15,
+      lookalike: 21,
+      dropped: 17,
+      added: 3,
+      "house-style": 29,
+      english: 2,
+    },
+  ],
   // When two rules make the same change, the earlier one wins.
   rules: [...styleRules, ...soundRules, ...sightRules, ...wordRules, ...englishRules],
   // About four times denser than English: a Chinese line has about a quarter of the letters

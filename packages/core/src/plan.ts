@@ -10,7 +10,7 @@ import type { Standard } from "./api/standard";
 import {
   candidates,
   fitScript,
-  kindsFor,
+  mixFor,
   pick,
   plantTypo,
   prepareTrack,
@@ -181,7 +181,8 @@ export async function createPlanter(
       let added = false;
       for (let tries = 0; tries < 4 && list.length && !added; tries++) {
         const found = pick(list, {
-          kinds: kindsFor(pack, line.level, kinds),
+          kinds,
+          mix: mixFor(pack, line.level),
           target: line.level,
           load,
           rng,

@@ -92,7 +92,7 @@ For each line, the engine:
 1. **Reads** the line with the pack's parser.
 2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is not a typo (colour to color).
 3. **Rates** each edit by adding up its difficulty parts (see Difficulty).
-4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest (a kind may start at a later level), then one edit of that kind, favoring difficulties near the level. An edit the standard counts as the same line is set aside, and the pick is made again.
+4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. The game pack's level mix, if it has one, sets each level's share of each kind (see Language packs). An edit the standard counts as the same line is set aside, and the pick is made again.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
 
@@ -143,20 +143,20 @@ A language pack teaches the engine which mistakes are realistic in one language,
 
 1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
-3. **Game pack:** the choices: kinds of typo, rules and ratings, and the measures it needs.
+3. **Game pack:** the choices: kinds of typo, rules, ratings, each level's mix of kinds, and the measures it needs.
 
-One package may ship all three. Dependencies run one way: game pack, standards, language, core. `npm run build:data` builds a pack's data.
+One package may ship all three. Dependencies run one way: game pack, standards, language, core.
 
 **English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Kinds:
 
 - **Spelling:** a neighbouring key, swapped, doubled or dropped letters.
 - **Sound-alike:** a word that sounds the same (their/there) or is often confused (then/than).
 - **Dropped:** a short word left out. **Added:** a short word typed twice.
-- **Capitals:** a word's own capital dropped (i, monday).
+- **Capitals:** a word's capital dropped (i, monday).
 
-Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary holds about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from the CMU Pronouncing Dictionary. It ships American and British standards.
+Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from the CMU Pronouncing Dictionary. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; Simplified lines go through OpenCC. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words, house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家), 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, most of all forms readers see constantly (咁).
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; OpenCC converts Simplified lines. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words, house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家), 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, most of all familiar forms (咁); Mango's mix leaves them out.
 
 ## Measures
 

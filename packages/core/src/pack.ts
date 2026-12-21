@@ -97,6 +97,24 @@ export function defineGamePack(pack: GamePack): GamePack {
     fail(`"needs" must be a list of measure ids or roles, such as ["sound"].`);
   if (pack.levelNotes != null && !(pack.levelNotes.length === 5 && pack.levelNotes.every(isText)))
     fail(`"levelNotes" must be five sentences, one per level, easiest first.`);
+  const kindIds = new Set(pack.kinds.map((k) => k?.id));
+  if (pack.levelMix != null) {
+    const mix = pack.levelMix;
+    if (!Array.isArray(mix) || mix.length !== 5)
+      fail(`"levelMix" must be five mixes, one per level, easiest first.`);
+    mix.forEach((level, i) => {
+      const at = `"levelMix" level ${i + 1}`;
+      if (!level || typeof level !== "object" || Array.isArray(level))
+        fail(`${at} must map kind ids to percentages, such as { spelling: 60, dropped: 40 }.`);
+      for (const [id, share] of Object.entries(level)) {
+        if (!kindIds.has(id)) fail(`${at} names the kind "${id}", which the pack does not list.`);
+        if (!(typeof share === "number" && Number.isFinite(share) && share >= 0 && share <= 100))
+          fail(`${at}: the share for "${id}" must be a percentage from 0 to 100.`);
+      }
+      if (!Object.values(level).some((share) => share > 0))
+        fail(`${at} gives every kind no share, so nothing could be planted.`);
+    });
+  }
   for (const kind of pack.kinds) {
     if (!isText(kind?.id) || !isText(kind.label))
       fail(
@@ -104,8 +122,6 @@ export function defineGamePack(pack: GamePack): GamePack {
       );
     const problem = partsProblem(kind.difficulty);
     if (problem) fail(`kind "${kind.id}": ${problem}`);
-    if (kind.fromLevel != null && ![1, 2, 3, 4, 5].includes(kind.fromLevel))
-      fail(`kind "${kind.id}": "fromLevel" must be a level from 1 to 5.`);
   }
   if (pack.reading != null) {
     const r = pack.reading;
