@@ -92,7 +92,7 @@ For each line, the engine:
 1. **Reads** the line with the pack's parser.
 2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is not a typo (colour to color).
 3. **Rates** each edit by adding up its difficulty parts (see Difficulty).
-4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. An edit the standard counts as the same line is set aside, and the pick is made again.
+4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest (a kind may start at a later level), then one edit of that kind, favoring difficulties near the level. An edit the standard counts as the same line is set aside, and the pick is made again.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
 
@@ -160,22 +160,22 @@ Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. It
 
 ## Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code, a number), worked out once, then compares two forms.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code), worked out once, then compares two forms.
 
 Every measure is optional; the core always supplies two:
 
-- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters, and `damerau-levenshtein` gives up past four differences.
+- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters; `damerau-levenshtein` gives up past four differences.
 - **Rarity:** from 0 (the commonest word) to 1 (unknown), by rank in the dictionary's frequencies. A longer text averages its words.
 
-A language may replace either one and add its own. `editDistance` takes optional costs for each change.
+A language may replace either or add its own. `editDistance` takes optional costs.
 
-English adds a **sight** measure (lookalike letters, doubles and swaps cost less) and a **sound key** from Double Metaphone plus a vowel count, which reads made-up words too.
+English adds a **sight** measure (lookalike letters, doubles and swaps cost less) and a **sound key** (Double Metaphone plus a vowel count), which reads made-up words.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs measured in cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. No openly licensed data says which characters look alike, so the build draws each in the Chiron Hei HK font and counts the pixels of ink one has and the other lacks (hand-written, about 100 lines); dense characters do not match by chance.
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼; 啊 holds 阿), from cjk-decomp's table of how characters are built, with parts counted by strokes. Close pairs sharing none (貴 and 責) come from drawing common characters in Chiron Hei HK and comparing their ink. Both are hand-written, since no library does either.
 
-A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). When the language has none, spelling stands in and a warning is logged once.
+A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in and a warning is logged once.
 
-**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within a distance under each measure named. A measure may offer `near` to list candidates quickly; the search takes them from the first measure with it and checks them with the rest. The core builds two common indexes: equal forms, and forms one change away.
+**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within the distance given for each measure. A measure may offer `near` to list candidates quickly; the search takes them from the first measure with it and checks them with the rest. The core builds two indexes: equal forms, and forms one change away.
 
 ## Standards
 

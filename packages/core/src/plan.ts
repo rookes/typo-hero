@@ -10,6 +10,7 @@ import type { Standard } from "./api/standard";
 import {
   candidates,
   fitScript,
+  kindsFor,
   pick,
   plantTypo,
   prepareTrack,
@@ -179,7 +180,12 @@ export async function createPlanter(
       let list = candidates(cue, ctx, rng).filter(clear);
       let added = false;
       for (let tries = 0; tries < 4 && list.length && !added; tries++) {
-        const found = pick(list, { kinds, target: line.level, load, rng });
+        const found = pick(list, {
+          kinds: kindsFor(pack, line.level, kinds),
+          target: line.level,
+          load,
+          rng,
+        });
         if (!found) break;
         const edit = withLoad(found, load);
         const typos = [...line.typos, edit].sort((a, b) => a.start - b.start);

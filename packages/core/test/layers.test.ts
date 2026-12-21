@@ -215,6 +215,8 @@ describe("defining and loading the layers", () => {
     expect(() => defineGamePack({ ...generic, needs: [""] })).toThrow(/"needs" must be a list/);
     const notes = ["a", "b", "c", "d"] as unknown as [string, string, string, string, string];
     expect(() => defineGamePack({ ...generic, levelNotes: notes })).toThrow(/five sentences/);
+    const kinds = generic.kinds.map((k) => ({ ...k, fromLevel: 6 as 5 }));
+    expect(() => defineGamePack({ ...generic, kinds })).toThrow(/"fromLevel" must be a level/);
   });
 
   it("a game pack that needs a missing measure still loads, with a warning", async () => {

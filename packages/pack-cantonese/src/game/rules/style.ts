@@ -57,7 +57,7 @@ export const styleRules = [otherWord, otherCharacter];
  * hardest, and so is one readers see all the time (咁 for 噉).
  */
 export const styleDifficulty: DifficultyPart[] = [
-  3.5,
-  R.use(factors.looksAlike, { maxAmount: 1.5, neutralDistance: 0.6 }),
-  R.use(factors.familiarForm, { maxAmount: 2 }),
+  3.2,
+  R.use(factors.looksAlike, { maxAmount: 0.8, neutralDistance: 0.8 }),
+  R.use(factors.familiarForm, { maxAmount: 0.8 }),
 ];

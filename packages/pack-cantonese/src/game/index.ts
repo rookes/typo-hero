@@ -26,7 +26,8 @@ export const cantonese = defineGamePack({
     { id: "lookalike", label: "Lookalike characters", difficulty: lookalikeDifficulty },
     { id: "dropped", label: "Dropped words", difficulty: droppedDifficulty },
     { id: "added", label: "Added words", difficulty: addedDifficulty },
-    { id: "house-style", label: "House style", difficulty: styleDifficulty },
+    // Common slips, but only by the style, so not for the first level.
+    { id: "house-style", label: "House style", difficulty: styleDifficulty, fromLevel: 2 },
     { id: "english", label: "English slips", difficulty: englishDifficulty },
   ],
   needs: ["sound", "sight"],

@@ -21,6 +21,11 @@ export interface Kind {
    * rule's own `difficulty` replaces it. Default 2.5.
    */
   difficulty?: DifficultyPart | DifficultyPart[];
+  /**
+   * The easiest level that plants this kind, from 1 (Mango) to 5. Lower levels leave it out,
+   * however it is rated. Default 1: every level.
+   */
+  fromLevel?: 1 | 2 | 3 | 4 | 5;
 }
 
 /** A piece of a line found by the parser: a word, a punctuation mark or another run. */

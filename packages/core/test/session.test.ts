@@ -117,6 +117,30 @@ describe("sessions", () => {
     }
   });
 
+  it("leave out a kind below the level it starts at", async () => {
+    const late = {
+      ...generic,
+      kinds: generic.kinds.map((k) => (k.id === "omit" ? { ...k, fromLevel: 3 as const } : k)),
+    };
+    const kindsAt = async (level: 1 | 3) => {
+      const s = await buildSession(tracks, late, { ...options, level, typoRate: 1, clips: 10 });
+      return new Set(s.clips.flatMap((c) => c.lines.map((l) => l.edit!.kind)));
+    };
+    expect((await kindsAt(1)).has("omit")).toBe(false);
+    expect((await kindsAt(1)).size).toBeGreaterThan(1);
+    expect((await kindsAt(3)).has("omit")).toBe(true);
+    // A kind chosen by the player is still left out, and the rest stay.
+    const only = await buildSession(tracks, late, {
+      ...options,
+      level: 1,
+      typoRate: 1,
+      kinds: ["omit", "swap"],
+    });
+    expect(new Set(only.clips.flatMap((c) => c.lines.map((l) => l.edit!.kind)))).toEqual(
+      new Set(["swap"]),
+    );
+  });
+
   it("only use the kinds asked for", async () => {
     const s = await buildSession(tracks, generic, { ...options, typoRate: 1, kinds: ["omit"] });
     expect(new Set(s.clips.flatMap((c) => c.lines.map((l) => l.edit!.kind)))).toEqual(

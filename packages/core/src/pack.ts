@@ -104,6 +104,8 @@ export function defineGamePack(pack: GamePack): GamePack {
       );
     const problem = partsProblem(kind.difficulty);
     if (problem) fail(`kind "${kind.id}": ${problem}`);
+    if (kind.fromLevel != null && ![1, 2, 3, 4, 5].includes(kind.fromLevel))
+      fail(`kind "${kind.id}": "fromLevel" must be a level from 1 to 5.`);
   }
   if (pack.reading != null) {
     const r = pack.reading;

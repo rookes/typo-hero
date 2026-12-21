@@ -4,8 +4,9 @@
  * The cost is a share of the longer text, but never of more than two characters, the length
  * of most words: one wrong character stands out as much in a long word as in a short one.
  *
- * The lookalikes (data/sight.json) are found by drawing every character in a font and
- * comparing the ink, since no openly licensed data says which characters look alike. See
+ * The lookalikes (data/sight.json) are characters that share a large part (喎 and 禍 share 咼),
+ * read from a table of how characters are built, plus the few close pairs with no part in
+ * common (貴 and 責), found by drawing characters in a font and comparing the ink. See
  * scripts/build-data.ts and DESIGN.md, Measures.
  */
 import { chars, defineMeasure, editDistance, type Lexicon, type Measure } from "@typo-hero/core";
@@ -16,8 +17,21 @@ export const SIGHT = {
   size: 64,
   /** The pixels of ink one character has and the other lacks that make them unlike. */
   fullDifference: 360,
-  /** The highest cost, from 0 to 1, at which a character is kept as a lookalike. */
-  keep: 0.7,
+  /**
+   * The share of each character's strokes that a part they have in common must make for
+   * them to look alike. 喎 and 禍 share 咼, which is 75% and 64% of them; 喎 and 㖞 share
+   * only 口.
+   */
+  sharedPart: 0.6,
+  /** The cheapest a shared part makes a change: even a part that is all of one is a change. */
+  leastCost: 0.1,
+  /**
+   * The highest ink cost, from 0 to 1, at which two common characters with no shared part
+   * still look alike (貴 and 責 cost 0.08).
+   */
+  keep: 0.2,
+  /** The same for a rare character, which only a near copy of a common one (市 and 巿) matches. */
+  keepRare: 0.1,
   /** The most lookalikes kept for each character, among characters people use. */
   mostLookalikes: 8,
   /** And among rare characters that an input method still offers. */

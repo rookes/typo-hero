@@ -10,8 +10,9 @@
  *   different ways to write the same thing, all from words.hk.
  * - data/scripts.json: the characters that tell Simplified from Traditional writing, from
  *   Unihan.
- * - data/sight.json: each character's lookalikes, found by drawing every character in the
- *   Chiron Hei HK font and comparing the ink.
+ * - data/sight.json: each character's lookalikes: characters that share a large part, from
+ *   cjk-decomp's table of how characters are built, and close pairs with no part in common,
+ *   found by drawing every character in the Chiron Hei HK font and comparing the ink.
  * - data/standards.json: the CantoCaptions standard, read from the project's conventions
  *   (see scripts/conventions.ts). Its grid of sentence-final particles also joins the
  *   dictionary: particles that differ only in tone, such as 啦 and 喇, count as one
@@ -104,6 +105,12 @@ const UNIHAN_SHA256 = "4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721
 const FONT_COMMIT = "ddb5fd115d7c059fefd53927f0c67f16945f30dd";
 const FONT_URL = `https://raw.githubusercontent.com/chiron-fonts/chiron-hei-hk/${FONT_COMMIT}/STATIC_TTF/ChironHeiHK-R.ttf`;
 const FONT_SHA256 = "e6e2788c4dcb9c9a4d0f936d3b30d8dc2622eed04e2ed1a2db4534c982bfb0bb";
+
+// cjk-decomp: how each character is built from parts. Offered under several licenses, among them
+// Apache 2.0 and MIT.
+const DECOMP_COMMIT = "c29b391fd6267e7a3541387e03a3dd60b1cd34d1";
+const DECOMP_URL = `https://raw.githubusercontent.com/amake/cjk-decomp/${DECOMP_COMMIT}/cjk-decomp.txt`;
+const DECOMP_SHA256 = "5accf5661dd509d4bc5966afaeb7f763231a39f23b00acda89d6c040740b8ab6";
 
 /** A word the segmenter can find: Chinese characters only, or letters and digits only. */
 const usable = (term: string) =>
@@ -225,17 +232,20 @@ interface Unihan {
   traditional: Map<string, string[]>;
   /** Characters Unihan gives as the same character in another shape, or with the same meaning. */
   variants: Map<string, string[]>;
+  /** How many strokes each character has. */
+  strokes: Map<string, number>;
 }
 
 function readUnihan(zip: string): Unihan {
   const files = unzipSync(readFileSync(zip), {
-    filter: (f) => /Unihan_(Readings|Variants)\.txt$/.test(f.name),
+    filter: (f) => /Unihan_(Readings|Variants|IRGSources)\.txt$/.test(f.name),
   });
   const out: Unihan = {
     cantonese: new Map(),
     simplified: new Map(),
     traditional: new Map(),
     variants: new Map(),
+    strokes: new Map(),
   };
   const fields: Record<string, Map<string, string[]>> = {
     kCantonese: out.cantonese,
@@ -248,6 +258,10 @@ function readUnihan(zip: string): Unihan {
   for (const data of Object.values(files)) {
     for (const line of new TextDecoder().decode(data).split("\n")) {
       const [cp, field, value] = line.split("\t");
+      if (field === "kTotalStrokes" && cp && value) {
+        out.strokes.set(point(cp), parseInt(value, 10));
+        continue;
+      }
       const map = field && fields[field];
       if (!map || !cp || !value) continue;
       const values = value.split(" ");
@@ -356,22 +370,19 @@ async function glyphs() {
     /** How unlike two characters look, from 0 to 1. */
     cost: (a: string, b: string) => cost(unlike(draw(a), draw(b))),
     /**
-     * The lookalikes of each character in `from`, cheapest first, among `among`. Glyphs are
-     * compared in order of how much ink they have, since two glyphs whose ink differs by
-     * more than the limit cannot look alike.
+     * The characters in `among` that look like each other, up to `SIGHT.keep`, with their cost.
+     * Glyphs are compared in order of how much ink they have, since two glyphs whose ink
+     * differs by more than the limit cannot look alike.
      */
-    lookalikes(from: Iterable<string>, among: Iterable<string>): Map<string, [string, number][]> {
-      const sources = new Set(from);
-      const all = [...new Set([...sources, ...among])]
-        .map((ch) => ({ ch, glyph: draw(ch), source: sources.has(ch) }))
+    lookalikes(among: Iterable<string>): Map<string, [string, number][]> {
+      const all = [...new Set(among)]
+        .map((ch) => ({ ch, glyph: draw(ch) }))
         .filter((g) => g.glyph.count)
         .sort((a, b) => a.glyph.count - b.glyph.count);
       const most = SIGHT.keep * SIGHT.fullDifference;
       const found = new Map<string, [string, number][]>();
       all.forEach((a, i) => {
-        if (!a.source) return;
         const look = (b: (typeof all)[number]) => {
-          if (b.ch === a.ch) return;
           const pixels = unlike(a.glyph, b.glyph);
           if (pixels <= most) push(found, a.ch, [b.ch, cost(pixels)] as [string, number]);
         };
@@ -380,19 +391,119 @@ async function glyphs() {
         for (let j = i - 1; j >= 0 && a.glyph.count - all[j]!.glyph.count <= most; j--)
           look(all[j]!);
       });
-      // Rare characters only take a few places, so they do not crowd out common ones.
-      for (const [ch, list] of found) {
-        list.sort((x, y) => x[1] - y[1]);
-        const common = list.filter(([o]) => sources.has(o)).slice(0, SIGHT.mostLookalikes);
-        const rare = list.filter(([o]) => !sources.has(o)).slice(0, SIGHT.mostRare);
-        found.set(
-          ch,
-          [...common, ...rare].sort((x, y) => x[1] - y[1]),
-        );
+      return found;
+    },
+  };
+}
+
+/**
+ * How characters are built from parts, to find those that share a large part: 喎 (口 and
+ * 咼) and 禍 (礻 and 咼), or 啊 (口 and 阿) and 阿 itself. A part counts by its strokes, and
+ * two characters look alike when a part they share makes up a good share of both.
+ */
+function shapes(strokes: ReadonlyMap<string, number>) {
+  const built = new Map<string, string[]>();
+  for (const line of readFileSync(join(cacheDir, "cjk-decomp.txt"), "utf8").split("\n")) {
+    const m = /^([^:]+):[^(]+\((.*)\)$/.exec(line);
+    if (m) built.set(m[1]!, m[2]!.split(",").filter(Boolean));
+  }
+  // Strokes of a part with none given (a radical form, say): those of its own parts.
+  const weights = new Map<string, number>();
+  const weight = (part: string, path = new Set<string>()): number => {
+    const known = strokes.get(part) ?? weights.get(part);
+    if (known) return known;
+    if (path.has(part)) return 1;
+    path.add(part);
+    const own = built.get(part);
+    const total = own?.length ? own.reduce((sum, p) => sum + weight(p, path), 0) : 1;
+    weights.set(part, total);
+    return total;
+  };
+  /** A character and every part inside it, however deep. */
+  const insides = new Map<string, Set<string>>();
+  const within = (part: string, path = new Set<string>()): Set<string> => {
+    const known = insides.get(part);
+    if (known) return known;
+    const out = new Set([part]);
+    if (!path.has(part)) {
+      path.add(part);
+      for (const p of built.get(part) ?? []) for (const q of within(p, path)) out.add(q);
+    }
+    insides.set(part, out);
+    return out;
+  };
+  /**
+   * A part smaller than the character it is in, or the character itself. The table has odd
+   * entries (之 is built from 𪜋, which is built from 主), where a "part" is as big as the
+   * whole: those say nothing about looks.
+   */
+  const inside = (part: string, whole: string) => part === whole || weight(part) < weight(whole);
+  /** The share of the less-covered character that a part they share makes up; 0 for none. */
+  const share = (a: string, b: string) => {
+    const inB = within(b);
+    let best = 0;
+    for (const part of within(a)) {
+      if (!inB.has(part) || !inside(part, a) || !inside(part, b)) continue;
+      const w = weight(part);
+      best = Math.max(best, Math.min(1, w / weight(a), w / weight(b)));
+    }
+    return best;
+  };
+  return {
+    /** The characters in `among` that look like each of `from`, with their cost. */
+    lookalikes(from: Iterable<string>, among: Iterable<string>): Map<string, [string, number][]> {
+      const all = [...new Set([...from, ...among])];
+      // Characters by the larger parts they hold, so each is compared only with those it can match.
+      const holding = new Map<string, string[]>();
+      for (const ch of all)
+        for (const part of within(ch)) if (weight(part) >= 3) push(holding, part, ch);
+      const found = new Map<string, [string, number][]>();
+      for (const a of from) {
+        const seen = new Set<string>();
+        for (const part of within(a)) {
+          if (weight(part) / weight(a) < SIGHT.sharedPart) continue;
+          for (const b of holding.get(part) ?? []) {
+            if (b === a || seen.has(b)) continue;
+            seen.add(b);
+            const s = share(a, b);
+            if (s >= SIGHT.sharedPart)
+              push(found, a, [
+                b,
+                Math.round(100 * (SIGHT.leastCost + (1 - SIGHT.leastCost) * (1 - s))) / 100,
+              ] as [string, number]);
+          }
+        }
       }
       return found;
     },
   };
+}
+
+/**
+ * Each character's lookalikes from several finders, the cheapest cost for each pair, cheapest
+ * first and the commoner first among equals. Rare characters only take a few places, so they
+ * do not crowd out common ones.
+ */
+function choose(
+  finds: Map<string, [string, number][]>[],
+  sources: ReadonlySet<string>,
+  count: ReadonlyMap<string, number>,
+): Map<string, [string, number][]> {
+  const out = new Map<string, [string, number][]>();
+  for (const ch of sources) {
+    const cheapest = new Map<string, number>();
+    for (const found of finds)
+      for (const [other, cost] of found.get(ch) ?? [])
+        cheapest.set(other, Math.min(cost, cheapest.get(other) ?? 1));
+    const list = [...cheapest].sort(
+      (x, y) => x[1] - y[1] || (count.get(y[0]) ?? 0) - (count.get(x[0]) ?? 0),
+    );
+    const common = list.filter(([o]) => sources.has(o)).slice(0, SIGHT.mostLookalikes);
+    const rare = list.filter(([o]) => !sources.has(o)).slice(0, SIGHT.mostRare);
+    const kept = [...common, ...rare].sort((x, y) => x[1] - y[1]);
+    if (kept.length) out.set(ch, kept);
+  }
+  return out;
 }
 
 // ---- Building -------------------------------------------------------------------------
@@ -436,6 +547,7 @@ async function main() {
     ...readRime(await rimeFile("jyut6ping3.lettered.dict.yaml")),
   ];
   const unihan = readUnihan(await download(UNIHAN_URL, "Unihan.zip", UNIHAN_SHA256));
+  await download(DECOMP_URL, "cjk-decomp.txt", DECOMP_SHA256);
 
   const glyph = await glyphs();
 
@@ -652,9 +764,26 @@ async function main() {
   });
 
   if (args["skip-sight"]) return;
-  // Lookalikes for the characters people use, among those an input method offers.
-  const seen = [...known].filter((ch) => charCount.has(ch) || readings.has(ch));
-  const sight = glyph.lookalikes(seen, charReadings.keys());
+  // Lookalikes for the characters people use, among those an input method offers: those that
+  // share a large part, and the close pairs of common characters that share none.
+  const seen = new Set([...known].filter((ch) => charCount.has(ch) || readings.has(ch)));
+  const ink = glyph.lookalikes([...seen, ...charReadings.keys()]);
+  for (const [ch, list] of ink)
+    ink.set(
+      ch,
+      list.filter(([other, cost]) => seen.has(other) || cost <= SIGHT.keepRare),
+    );
+  // Characters that are only different ways to write one character (説 and 說, from words.hk)
+  // look the same. The particles that share a group only by sound (啦 and 喇) do not.
+  const sameChar = new Map<string, [string, number][]>();
+  for (const group of new Set(groupOf.values()))
+    for (const a of chars(group))
+      for (const b of chars(group)) if (a !== b) push(sameChar, a, [b, SIGHT.leastCost]);
+  const sight = choose(
+    [shapes(unihan.strokes).lookalikes(seen, charReadings.keys()), ink, sameChar],
+    seen,
+    charCount,
+  );
   writeData("sight.json", {
     size: SIGHT.size,
     lookalikes: [...sight]

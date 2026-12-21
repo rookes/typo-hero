@@ -2,7 +2,7 @@
  * The typo engine: runs a language pack's rules over a line, rates every edit they suggest,
  * and picks one at random, leaning toward the kinds and difficulty the player asked for.
  */
-import type { Edit, LineView, RawEdit, Rule, RuleContext } from "./api/game-pack";
+import type { Edit, GamePack, LineView, RawEdit, Rule, RuleContext } from "./api/game-pack";
 import type { Script } from "./api/language";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
@@ -216,6 +216,20 @@ function correctsTheLine(edit: RawEdit, line: LineView, ctx: TrackContext): bool
 export const fit = (difficulty: number, target: number | null): number =>
   target == null ? 1 : Math.exp(-((difficulty - target) ** 2) / (2 * 0.8 * 0.8));
 
+/**
+ * The kinds that may be planted at a level: those in `chosen` (all, when null) that start at
+ * this level or earlier (`Kind.fromLevel`). Null when every kind may be.
+ */
+export function kindsFor(
+  pack: GamePack,
+  level: number,
+  chosen: readonly string[] | null = null,
+): readonly string[] | null {
+  if (pack.kinds.every((k) => (k.fromLevel ?? 1) <= level)) return chosen;
+  const open = pack.kinds.filter((k) => (k.fromLevel ?? 1) <= level).map((k) => k.id);
+  return chosen ? open.filter((id) => chosen.includes(id)) : open;
+}
+
 export interface PickOptions {
   /** Only these kinds; all kinds when left out. */
   kinds?: readonly string[] | null;
@@ -261,9 +275,12 @@ export function pick(
  */
 export function plantTypo(cue: Cue, ctx: TrackContext, options: PickOptions): Edit | null {
   const { line, edits, read } = suggestions(cue, ctx, options.rng, {});
+  // The target is the level, so kinds that start at a later one are left out.
+  const kinds =
+    options.target == null ? options.kinds : kindsFor(ctx.pack, options.target, options.kinds);
   let left = edits;
   for (;;) {
-    const edit = pick(left, options);
+    const edit = pick(left, { ...options, kinds });
     if (!edit) return null;
     if (isTypo(read.get(edit)!, line, ctx)) return withLoad(edit, options.load ?? 0);
     left = left.filter((e) => e !== edit);
