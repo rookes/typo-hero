@@ -90,11 +90,11 @@ The typo engine decides what mistakes to plant. Every typo is one **edit** to th
 For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
-2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar. Only a change the standard counts as the same writing of the same speech is not a typo (colour to color).
+2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar, unless the standard counts it as the same writing (colour to color).
 3. **Rates** each edit by adding up its difficulty parts (see Difficulty).
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. The game pack's level mix, if it has one, sets each level's share of each kind (see Language packs). An edit the standard counts as the same line is set aside, and the pick is made again.
 
-The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap.
+The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap. Text added as a copy of the text beside it ("我我", "the the") counts on either copy. In Rush, a word dropped at a line's edge can also be tapped on the nearest word of the line beside it.
 
 **Tuning:** `npm run typos -- <file.srt> --pack english` prints sample typos for any subtitle file. `--explain` shows how each difficulty was worked out, and `--rule` tries one rule.
 

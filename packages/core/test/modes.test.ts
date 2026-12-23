@@ -176,6 +176,36 @@ describe("lines with several typos", () => {
     expect(fixed.zones[1]).toEqual({ from: 19, to: 23 });
   });
 
+  it("tap either copy of text added as a copy of its neighbor", () => {
+    // "我我" from "我": the first 我 is as much the typo as the second.
+    const dup = compose("我食飯", [{ edit: edit(1, 1, "我"), on: true }]);
+    expect(dup.text).toBe("我我食飯");
+    expect(dup.zones[0]).toEqual({ from: 0, to: 2 });
+    // The same when the copy goes in before the original, and for a run of copies.
+    expect(compose("食飯", [{ edit: edit(0, 0, "食"), on: true }]).zones[0]).toEqual({
+      from: 0,
+      to: 2,
+    });
+    expect(compose("哈哈", [{ edit: edit(2, 2, "哈"), on: true }]).zones[0]).toEqual({
+      from: 0,
+      to: 3,
+    });
+    // A word copied with its space.
+    expect(compose("go the way", [{ edit: edit(6, 6, " the"), on: true }]).zones[0]).toEqual({
+      from: 2,
+      to: 10,
+    });
+    // Added text that is not a copy keeps its own zone, and so does a changed word.
+    expect(compose("我食飯", [{ edit: edit(1, 1, "又"), on: true }]).zones[0]).toEqual({
+      from: 1,
+      to: 2,
+    });
+    expect(compose("我我食", [{ edit: edit(1, 2, "你"), on: true }]).zones[0]).toEqual({
+      from: 1,
+      to: 2,
+    });
+  });
+
   it("must be at least a word apart", () => {
     const near = [
       { edit: edit(4, 7, "cot"), on: true },
@@ -276,6 +306,68 @@ describe("Rush", () => {
     createRush(climb, { events }).tick(3.1);
     const up = seen.find((s) => s.type === "level-up")!.e as GameEventMap["level-up"];
     expect(up).toMatchObject({ level: 4, spike: true, hot: true });
+  });
+});
+
+describe("Rush, a word dropped at the edge of a line", () => {
+  // "the" ends line 1 in the original; line 2 starts with "park".
+  const make = (second: PlannedLine["typos"] = [], first = [edit(10, 14, "")]) => {
+    const lines = [
+      planned(0, 0, "Warm up line."),
+      planned(1, 3, "we went to the", first),
+      planned(2, 6, "park and home", second),
+      planned(3, 9, "Another clean one."),
+    ];
+    return createRush(lines);
+  };
+
+  it("can be tapped on the first word of the next line, or the last word of its own", () => {
+    const rush = make();
+    rush.tick(6.1);
+    expect(rush.lines[1]!.shown).toBe("we went to");
+    expect(rush.tap(2, 1)).toBe("hit"); // "park"
+    expect(rush.lines[1]!.state).toBe("caught");
+    expect(rush.lines[2]!.state).toBe("showing"); // no life lost, and no false alarm
+    const again = make();
+    again.tick(6.1);
+    expect(again.tap(1, 8)).toBe("hit"); // "to"
+  });
+
+  it("is a wrong tap on any other word of the next line", () => {
+    const rush = make();
+    rush.tick(6.1);
+    expect(rush.tap(2, 6)).toBe("wrong"); // "and"
+    expect(rush.lines[1]!.marks[0]!.on).toBe(true);
+  });
+
+  it("can be tapped on the last word of the line before, when dropped at the start", () => {
+    const rush = createRush([
+      planned(0, 0, "Warm up line."),
+      planned(1, 3, "we went to"),
+      planned(2, 6, "the park", [edit(0, 4, "")]),
+    ]);
+    rush.tick(6.1);
+    expect(rush.lines[2]!.shown).toBe("park");
+    expect(rush.tap(1, 8)).toBe("hit"); // "to", the line before
+    expect(rush.lines[2]!.state).toBe("caught");
+    expect(rush.lives).toBe(3);
+  });
+
+  it("is not reached from a line that is not showing, or past a word kept", () => {
+    const rush = make();
+    rush.tick(3.1); // line 2 has not started
+    expect(rush.tap(2, 1)).toBe("ignored");
+    // A word dropped mid-line is not at an edge: the next line's first word is a wrong tap.
+    const mid = make([], [edit(3, 8, "")]);
+    mid.tick(6.1);
+    expect(mid.tap(2, 1)).toBe("wrong");
+  });
+
+  it("leaves the next line's own typo on its first word to that line", () => {
+    const rush = make([edit(0, 4, "perk")]);
+    rush.tick(6.1);
+    expect(rush.tap(2, 1)).toBe("hit");
+    expect(rush.lines[1]!.marks[0]!.on).toBe(true); // line 1 still waits
   });
 });
 
