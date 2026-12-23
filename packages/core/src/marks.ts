@@ -62,6 +62,24 @@ export function tapZone(text: string, start: number, added: number): Range {
 }
 
 /**
+ * Where text added as a copy of the text beside it ("我我", "the the") can be tapped: the
+ * copy and the copies next to it, since either one is the typo. A range that is not a copy,
+ * or only spaces, comes back as it was.
+ */
+export function copyZone(text: string, range: Range): Range {
+  const c = chars(text);
+  const size = range.to - range.from;
+  const added = c.slice(range.from, range.to).join("");
+  if (size <= 0 || !added.trim()) return range;
+  const copy = (at: number) =>
+    at >= 0 && at + size <= c.length && c.slice(at, at + size).join("") === added;
+  let { from, to } = range;
+  while (copy(from - size)) from -= size;
+  while (copy(to)) to += size;
+  return { from, to };
+}
+
+/**
  * The characters a fix put back, for marking them: the restored text without spaces at its
  * edges, so a restored word is marked alone. Restored nothing (an added word taken out)
  * marks the words either side.
@@ -77,8 +95,8 @@ export function restoredZone(text: string, start: number, restored: number): Ran
 
 /**
  * A line with its typos: the text with the typos still `on` applied, and for each typo,
- * where it is in that text. A typo still showing gets its tap zone; a found one, the
- * characters its fix restored.
+ * where it is in that text. A typo still showing gets its tap zone (see `tapZone` and
+ * `copyZone`); a found one, the characters its fix restored.
  */
 export function compose(
   original: string,
@@ -94,7 +112,13 @@ export function compose(
     const added = chars(edit.replacement).length;
     const removed = edit.end - edit.start;
     const at = edit.start + shift;
-    zones[k] = on ? tapZone(text, at, added) : restoredZone(text, at, removed);
+    if (!on) zones[k] = restoredZone(text, at, removed);
+    else {
+      const zone = tapZone(text, at, added);
+      // Text that was only added may be a copy of what is beside it.
+      const copies = removed === 0 ? copyZone(text, { from: at, to: at + added }) : zone;
+      zones[k] = { from: Math.min(zone.from, copies.from), to: Math.max(zone.to, copies.to) };
+    }
     if (on) shift += added - removed;
   }
   return { text, zones };

@@ -17,7 +17,7 @@ import { compose, overlap, tapAt, type PlacedTypo, type WordFinder, wordsOf } fr
 import { EXTRA_TYPOS, type PlannedLine } from "./plan";
 import { breakTimes } from "./reading";
 import { isRareFind } from "./stats";
-import { chars } from "./text";
+import { chars, isLetter } from "./text";
 
 /** How a line ended up. */
 export type RushLineState = "waiting" | "showing" | "caught" | "missed" | "clean" | "false-alarm";
@@ -185,6 +185,52 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     };
   }
 
+  /** The player found typo `k` of `line`. */
+  function catchMark(line: RushLine, k: number): "hit" {
+    const mark = line.marks[k]!;
+    const range = line.zones[k]!;
+    mark.on = false;
+    mark.hit = true;
+    Object.assign(line, shownOf(line.original, line.marks));
+    if (!line.marks.some((m) => m.on)) line.state = "caught";
+    streak++;
+    best = Math.max(best, streak);
+    const rare = isRareFind(mark.edit.difficulty, line.level);
+    events.emit("hit", { line: line.number, range, level: line.level, rare });
+    return "hit";
+  }
+
+  /**
+   * A word dropped at the end of a line sits just before the next line's first word, and one
+   * dropped at the start sits just after the last word of the line before, so a tap on that
+   * word finds it too. The typo's line must still be on screen.
+   */
+  function besideEdge(tapped: RushLine, reach: Range): { line: RushLine; k: number } | null {
+    const word = words(tapped.shown);
+    const first = word[0];
+    const last = word.at(-1);
+    const onScreen = showing();
+    for (const [other, atEnd, edge] of [
+      [lines[tapped.number - 1], true, first],
+      [lines[tapped.number + 1], false, last],
+    ] as const) {
+      if (!other || !edge || !onScreen.includes(other) || other.state !== "showing") continue;
+      if (!overlap(edge, reach)) continue;
+      const k = other.marks.findIndex((m, i) => m.on && droppedAtEdge(other, i, atEnd));
+      if (k >= 0) return { line: other, k };
+    }
+    return null;
+  }
+
+  /** Typo `k` of `line` drops text at the end of the line (or its start), leaving no letters after it (or before it, at the start). */
+  function droppedAtEdge(line: RushLine, k: number, atEnd: boolean): boolean {
+    const { start, end, replacement } = line.marks[k]!.edit;
+    if (replacement !== "") return false;
+    const c = chars(line.original);
+    const rest = atEnd ? c.slice(end) : c.slice(0, start);
+    return !rest.some((ch) => isLetter(ch));
+  }
+
   return {
     events,
     lines,
@@ -240,25 +286,15 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
       if (!showing().includes(line)) return "ignored";
       const reach = tapAt(line.shown, index, words);
       if (!reach) return "ignored";
-      const k = line.marks.findIndex((m, i) => m.on && overlap(line.zones[i]!, reach));
-      if (k < 0) {
-        wrongTaps++;
-        events.emit("wrong-tap", { line: number, range: { from: reach.from, to: reach.to } });
-        if (!line.marks.length) line.state = "false-alarm";
-        loseLife();
-        return "wrong";
-      }
-      const mark = line.marks[k]!;
-      const range = line.zones[k]!;
-      mark.on = false;
-      mark.hit = true;
-      Object.assign(line, shownOf(line.original, line.marks));
-      if (!line.marks.some((m) => m.on)) line.state = "caught";
-      streak++;
-      best = Math.max(best, streak);
-      const rare = isRareFind(mark.edit.difficulty, line.level);
-      events.emit("hit", { line: number, range, level: line.level, rare });
-      return "hit";
+      const own = line.marks.findIndex((m, i) => m.on && overlap(line.zones[i]!, reach));
+      if (own >= 0) return catchMark(line, own);
+      const beside = besideEdge(line, reach);
+      if (beside) return catchMark(beside.line, beside.k);
+      wrongTaps++;
+      events.emit("wrong-tap", { line: number, range: { from: reach.from, to: reach.to } });
+      if (!line.marks.length) line.state = "false-alarm";
+      loseLife();
+      return "wrong";
     },
 
     finish,

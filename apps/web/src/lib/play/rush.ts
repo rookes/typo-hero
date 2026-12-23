@@ -262,16 +262,21 @@ export function createRushPlay(options: RushPlayOptions) {
     /** A tap on character `index` of line `number`. */
     tap(number: number, index: number) {
       if (loading || paused || ending) return;
-      const before = slotOf(number);
+      // A tap can find a typo in the line beside it (a word dropped at a line's edge).
+      const near = [number - 1, number, number + 1];
+      const before = near.map((n) => ({ n, slot: slotOf(n), shown: rush.lines[n]?.shown }));
       const result = rush.tap(number, index);
       if (result === "ignored") return;
       // Keep the old text while the theme's feedback plays on it, then show the new.
-      if (result === "hit" && before) {
-        held.set(number, { slot: before, until: performance.now() + FEEDBACK_MS });
-        later(() => {
-          held.delete(number);
-          changed();
-        }, FEEDBACK_MS);
+      if (result === "hit") {
+        for (const { n, slot, shown } of before) {
+          if (!slot || rush.lines[n]?.shown === shown) continue;
+          held.set(n, { slot, until: performance.now() + FEEDBACK_MS });
+          later(() => {
+            held.delete(n);
+            changed();
+          }, FEEDBACK_MS);
+        }
       }
       changed();
       if (rush.lives <= 0) end(OUT_MS);
