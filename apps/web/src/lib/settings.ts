@@ -2,7 +2,8 @@
  * The player's choices, remembered on the device between visits. The stored settings carry
  * a version number, so a later release can update old settings instead of losing them.
  */
-import { difficultyOf } from "./difficulty";
+import type { Pace } from "@typo-hero/core";
+import { difficultyOf, PACES } from "./difficulty";
 
 export const CLIP_CHOICES = [3, 5, 10] as const;
 
@@ -20,6 +21,11 @@ export interface Settings {
    */
   difficulties: Record<string, string>;
   /**
+   * The reading speed the player set for themselves in each language (by the language's id).
+   * A language with no entry is read at its difficulty's speed.
+   */
+  paces: Record<string, Pace>;
+  /**
    * The chosen standard for each language (by the language's id), or null for none. A
    * language with no entry starts on its default standard.
    */
@@ -36,8 +42,15 @@ export const DEFAULTS: Settings = {
   mode: "rush",
   clips: 5,
   difficulties: {},
+  paces: {},
   standards: {},
 };
+
+/** The settings with a difficulty chosen in a language, read at that difficulty's own speed. */
+export function withDifficulty(settings: Settings, language: string, id: string): Settings {
+  const { [language]: _, ...paces } = settings.paces;
+  return { ...settings, paces, difficulties: { ...settings.difficulties, [language]: id } };
+}
 
 const KEY = "typo-hero:settings";
 
@@ -69,11 +82,16 @@ export function upgrade(stored: unknown): Settings {
   if (old.difficulties && typeof old.difficulties === "object")
     for (const [language, id] of Object.entries(old.difficulties))
       if (typeof id === "string" && difficultyOf(id)) difficulties[language] = id;
+  const paces: Record<string, Pace> = {};
+  if (old.paces && typeof old.paces === "object")
+    for (const [language, pace] of Object.entries(old.paces))
+      if (PACES.includes(pace as Pace)) paces[language] = pace as Pace;
   return {
     version: 3,
     mode: !first && MODES.includes(old.mode as never) ? (old.mode as Mode) : DEFAULTS.mode,
     clips: CLIP_CHOICES.includes(old.clips as never) ? (old.clips as number) : DEFAULTS.clips,
     difficulties,
+    paces,
     standards,
     ...(typeof old.language === "string" && { language: old.language }),
   };

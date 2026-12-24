@@ -5,7 +5,7 @@
  * speed. See DESIGN.md, Difficulty and Session builder.
  */
 import type { Reading } from "./api/game-pack";
-import type { LoadRange } from "./difficulty";
+import type { Pace } from "./difficulty";
 import type { WordFinder } from "./marks";
 import { chars, clamp, isLetter } from "./text";
 
@@ -14,9 +14,20 @@ export const MAX_RATE = 1.25;
 /** The shortest pause after a line, in seconds, unless the pack says otherwise. */
 export const MIN_PAUSE = 1;
 /** The longest pause after a line, in seconds, unless the pack says otherwise. */
-export const MAX_PAUSE = 3;
+export const MAX_PAUSE = 6;
 /** The most the reading load adds to a typo's difficulty, unless the pack says otherwise. */
 export const MOST_LOAD = 3.5;
+/**
+ * How far under the player's reading speed a stretch may run, as a share of it, before it
+ * is played faster: speech has its own rhythm, so only a clearly slow stretch is hurried.
+ */
+export const SLACK = 0.77;
+/** The slowest reading speed there is, as a share of the pack's easy speed. */
+const SLOWEST = 0.2;
+
+/** The reading speed a pace stands for in this pack, in its units a second (see `Pace`). */
+export const paceSpeed = ({ easy, hard }: Pick<Reading, "easy" | "hard">, pace: Pace): number =>
+  Math.max(SLOWEST * easy, easy + (hard - easy) * pace);
 
 /**
  * How a stretch of lines plays: its speed, and the reading speed its pauses aim for. A line
@@ -94,10 +105,6 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
     return Math.round(most * share * 10) / 10;
   };
 
-  /** The speed that adds this load: the other way round from `load`. */
-  const speedFor = (wanted: number): number =>
-    reading ? reading.easy + ((reading.hard - reading.easy) * wanted) / most : 0;
-
   return {
     count,
     speed,
@@ -105,21 +112,18 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
     pauseAfter,
 
     /**
-     * How to play a stretch of lines so that its load falls in a range, the same for every
-     * line in it. A stretch with less load than the range's least plays faster. Otherwise
-     * each line read faster than the range's most allows is followed by a pause (see
-     * `pauseAfter`) and the rest play on.
+     * How to play a stretch of lines for a player who reads at this pace, the same for every
+     * line in it. Each line that goes by faster is followed by a pause (see `pauseAfter`) and
+     * the rest play on. A stretch clearly slower than the player reads (see `SLACK`) plays
+     * faster.
      */
-    pace(lines: readonly TimedText[], [least, highest]: LoadRange): Pacing {
+    pace(lines: readonly TimedText[], pace: Pace): Pacing {
       if (!reading || !lines.length) return NORMAL;
       const natural = speed(lines);
       if (!(natural > 0)) return NORMAL;
-      const floor = Math.min(most, least);
-      if (load(natural) < floor) {
-        const rate = clamp(speedFor(floor) / natural, 1, maxRate);
-        return { rate: Math.round(rate * 20) / 20, aim: 0 };
-      }
-      return { rate: 1, aim: speedFor(Math.min(most, highest)) };
+      const aim = paceSpeed(reading, pace);
+      const rate = Math.round(clamp((aim * SLACK) / natural, 1, maxRate) * 20) / 20;
+      return { rate, aim };
     },
 
     /** The load of line `k` of a track: the line and those either side, as they play. */

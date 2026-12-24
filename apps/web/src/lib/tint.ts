@@ -1,10 +1,11 @@
 /**
- * The page's fruit color during play: that of the typo caught last, so the stage takes on
- * what the player finds. It starts on the theme's accent.
+ * The page's fruit color during play, kept on an element's `data-level`. Each function returns
+ * another that stops it.
  */
-import type { GameEvents, Level } from "@typo-hero/core";
+import type { GameEventMap, GameEvents, Level } from "@typo-hero/core";
+import { stageLevel } from "./levels";
 
-/** Keep an element's `data-level` on the last typo caught. Returns a function to stop. */
+/** Follow the typo caught last, so the page takes on what the player finds. */
 export function followCatches(events: GameEvents, element: HTMLElement): () => void {
   const follow = ({ level }: { level: Level }) => {
     element.dataset.level = String(level);
@@ -15,4 +16,14 @@ export function followCatches(events: GameEvents, element: HTMLElement): () => v
     events.off("hit", follow);
     events.off("catch", follow);
   };
+}
+
+/** Follow the run's stages, from Mango at the first to Plum at the last. */
+export function followStages(events: GameEvents, element: HTMLElement): () => void {
+  const follow = ({ stage, of }: Pick<GameEventMap["stage"], "stage" | "of">) => {
+    element.dataset.level = String(stageLevel(stage, of));
+  };
+  follow({ stage: 1, of: 1 });
+  events.on("stage", follow);
+  return () => events.off("stage", follow);
 }

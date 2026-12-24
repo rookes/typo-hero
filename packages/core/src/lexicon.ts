@@ -149,10 +149,12 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     options.freq instanceof Map
       ? options.freq
       : Object.entries((options.freq as Record<string, number> | undefined) ?? {});
+  // Forms that fold together (啦 and 喇) are one word, so their counts add up.
+  const folded = new Map<string, number>();
+  if (groupOfChar.size || !(options.freq instanceof Map))
+    for (const [term, n] of given) folded.set(fold(term), (folded.get(fold(term)) ?? 0) + n);
   const counts: ReadonlyMap<string, number> =
-    groupOfChar.size || !(options.freq instanceof Map)
-      ? new Map([...given].map(([term, n]) => [fold(term), n]))
-      : options.freq;
+    groupOfChar.size || !(options.freq instanceof Map) ? folded : options.freq;
 
   const groupsByForm = new Map<string, VariantGroup[]>();
   for (const raw of options.variants ?? []) {

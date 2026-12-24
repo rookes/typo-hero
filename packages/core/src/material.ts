@@ -17,6 +17,7 @@ import { chars, clamp, isLetter } from "./text";
 export const MATERIAL = {
   variety: [0.6, 0.76],
   rareWords: [0.05, 0.3],
+  rareFrom: 0.1,
 } as const;
 
 /** The most each part adds. The reading load adds up to the pack's own `reading.most`. */
@@ -24,8 +25,6 @@ const MOST_VARIETY = 1.5;
 const MOST_RARE = 0.75;
 /** Variety is the share of different words in this many in a row. */
 const WINDOW = 100;
-/** A word at least this rare (see `rarityMeasure`) counts as a rare word. */
-const RARE_WORD = 0.1;
 
 /** A clip's rating, and the parts that add up to it. */
 export interface MaterialRating {
@@ -46,7 +45,7 @@ export function rateMaterial(setup: PackSetup, lines: readonly Cue[]): MaterialR
   // Without word frequencies, every word would seem rare, so none counts.
   const isRare = (word: string) => {
     const rarity = setup.measures.encode("rarity", word);
-    return typeof rarity === "number" && rarity >= RARE_WORD;
+    return typeof rarity === "number" && rarity >= ranges.rareFrom;
   };
   const known = setup.lexicon.frequencies().size > 0;
   const rareWords = known ? mean(words.map((word) => (isRare(word) ? 1 : 0))) : 0;

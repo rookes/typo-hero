@@ -11,14 +11,16 @@
   import { onMount, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
   import { DIFFICULTIES, difficultyName } from "../lib/difficulty";
+  import { levelName, stageLevel } from "../lib/levels";
   import { createRushPlay, type RushPlay, type RushState } from "../lib/play/rush";
   import { showsPicture, type Prepared } from "../lib/prepare";
   import { changeText } from "../lib/cards";
   import { theme } from "../lib/theme";
-  import { followCatches } from "../lib/tint";
+  import { followCatches, followStages } from "../lib/tint";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import CatchPlate from "../lib/ui/CatchPlate.svelte";
+  import Fruit from "../lib/ui/Fruit.svelte";
   import LineText from "../lib/ui/LineText.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
@@ -42,8 +44,13 @@
     rate: 1,
     progress: 0,
     sections: 1,
+    section: 0,
     slots: [null, null],
   });
+  /** The fruit of the stage being played. The trial's parts are difficulties, not fruits. */
+  const stageFruit = $derived(
+    prepared.mode === "rush" ? stageLevel(view.section + 1, view.sections) : null,
+  );
   let banner = $state<{ title: string; sub: string; spike: boolean; key: number } | null>(null);
   let strip = $state<{ text: string; key: number } | null>(null);
   let hot = $state(false);
@@ -77,16 +84,17 @@
     stripTimer = setTimeout(() => (strip = null), 2400);
   }
 
-  /** What the banner says at a new stage: in the trial, the difficulty it has reached. */
+  /** What the banner says at a new stage: its fruit, or in the trial, the difficulty reached. */
   function newsOf({ stage: number, of: total, spike, faster }: GameEventMap["stage"]) {
     if (prepared.mode === "trial")
       return {
         title: difficultyName(DIFFICULTIES[number - 1]?.id ?? ""),
         sub: (faster ? m.rush_part_faster : m.rush_part_note)({ number, total }),
       };
+    const name = levelName(stageLevel(number, total));
     return spike
-      ? { title: m.rush_frenzy(), sub: m.rush_frenzy_note() }
-      : { title: m.rush_stage({ number }), sub: m.rush_stage_note() };
+      ? { title: m.rush_frenzy({ fruit: name }), sub: m.rush_frenzy_note() }
+      : { title: name, sub: m.rush_stage_note() };
   }
 
   function listen(events: PlayEvents) {
@@ -131,7 +139,8 @@
     });
     play = controller;
     hot = prepared.rush.lines[0]?.hot ?? false;
-    const untint = followCatches(controller.rush.events, document.documentElement);
+    const tint = prepared.mode === "rush" ? followStages : followCatches;
+    const untint = tint(controller.rush.events, document.documentElement);
     const detachTheme = theme.attach(controller.rush.events, stage);
     const quiet = listen(controller.rush.events);
     void controller.start();
@@ -171,6 +180,11 @@
   <h1 class="sr-only">{label}</h1>
   <header class="hud">
     <CatchPlate caught={view.caught} streak={view.streak} level={fruit} />
+    {#if stageFruit}
+      <span class="tier">
+        <Fruit level={stageFruit} size={22} /> <span>{levelName(stageFruit)}</span>
+      </span>
+    {/if}
     {#if view.rate > 1}
       <span class="speed" title={m.rush_speed_label()}>
         {view.rate.toFixed(2).replace(/0$/, "")}×
@@ -186,9 +200,14 @@
       onclick={() => play?.toggle()}
     />
   </header>
-  <!-- How far through the run, with a notch where each stage starts. -->
-  <div class="track" aria-hidden="true" style:--sections={view.sections}>
-    <i style:width={`${view.progress * 100}%`}></i>
+  <!-- How far through the run: a piece for each stage, filled in its fruit's color. -->
+  <div class="track" aria-hidden="true">
+    {#each { length: view.sections } as _, i (i)}
+      {@const filled = Math.min(1, Math.max(0, view.progress * view.sections - i))}
+      <span data-level={stageFruit && stageLevel(i + 1, view.sections)}>
+        <i style:width={`${filled * 100}%`}></i>
+      </span>
+    {/each}
   </div>
 
   <div class="stage" class:hot data-part="stage" bind:this={stage}>
@@ -302,22 +321,26 @@
   .grow {
     flex: 1;
   }
-  .track {
-    height: 6px;
-    border-radius: 4px;
-    position: relative;
-    background: color-mix(in oklab, var(--th-line) 25%, transparent);
-    overflow: hidden;
+  .tier {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.85rem 0.35rem 0.5rem;
+    border: 2px solid var(--level);
+    border-radius: 999px;
+    font: 800 1rem / 1 var(--th-font-heading);
+    transition: border-color 600ms;
   }
-  .track::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(
-      90deg,
-      transparent 0 calc(100% / var(--sections) - 3px),
-      var(--th-bg) calc(100% / var(--sections) - 3px) calc(100% / var(--sections))
-    );
+  .track {
+    display: flex;
+    gap: 4px;
+  }
+  .track span {
+    flex: 1;
+    height: 7px;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--level) 28%, transparent);
+    overflow: hidden;
   }
   .track i {
     display: block;
@@ -387,7 +410,7 @@
 
   /*
    * Two fixed slots, low on the picture, sitting together: lines take turns, so a line never
-   * moves while it is on screen. The newest is flagged in the last fruit's color.
+   * moves while it is on screen. The newest is flagged in the stage's color.
    */
   .slots {
     position: absolute;
@@ -447,7 +470,7 @@
     }
   }
 
-  /* Each stage lands big in the last fruit's color; the frenzy slams in. */
+  /* Each stage lands big in its fruit's color; the frenzy slams in. */
   .banner {
     position: absolute;
     inset: 28% 0 auto;
@@ -614,6 +637,17 @@
   @media (max-width: 35rem) {
     .hud {
       gap: 0.4rem;
+    }
+    /* The fruit alone, so the bar stays on one row; the banner has just named it. */
+    .tier {
+      padding: 0.35rem;
+    }
+    .tier span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 

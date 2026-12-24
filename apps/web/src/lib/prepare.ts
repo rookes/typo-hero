@@ -258,7 +258,7 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   await fonts;
   const { words } = planter;
   if (choices.mode === "rush") {
-    const lines = planter.run(sectionsOf(difficulty.stages, difficulty.load));
+    const lines = planter.run(sectionsOf(difficulty.stages, difficulty.pace));
     if (lines.length < 2) throw new Error(m.error_no_lines());
     const rush = createRush(lines, { words });
     return { mode: "rush", rush, daily: null, source, pack, choices: played, words, clip };
@@ -268,7 +268,7 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
 }
 
 /** Lines for each difficulty in the trial: about a minute and a half in all. */
-const TRIAL_LINES = 7;
+const TRIAL_LINES = 6;
 /** The fewest typos in each part, so one slip does not decide it. */
 const TRIAL_TYPOS = 4;
 
@@ -330,7 +330,7 @@ export async function prepareDaily(
     mine.map(async (s) => ({ id: s.id, cues: (await open(s, standard?.id ?? null)).cues })),
   );
   const planter = await createPlanter(tracks, pack, { seed: day.seed, standard });
-  const lines = planter.run(sectionsOf(DAILY_STAGES, difficulty.load));
+  const lines = planter.run(sectionsOf(DAILY_STAGES, difficulty.pace));
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
   const { words } = planter;

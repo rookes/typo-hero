@@ -18,7 +18,7 @@ export const MIXUPS: [string, string][] = [
   ["返", "翻"], ["晒", "曬"], ["個", "過"], ["過", "個"], ["隻", "只"], ["只", "隻"],
 ];
 
-/** Particles that end a sentence, which a quick typist leaves out. */
+/** Particles that end a sentence. */
 export const PARTICLES = [..."啦喇嘞囖咯囉嚛吖啊呀㗎嘎嘅啫唧咋吒喎呢咩嘛噃啩吓嗎吧"];
 
 /** Aspect markers, which follow a verb: 食咗, 做緊, 去過, 講晒. */

@@ -78,5 +78,8 @@ describe("rating a clip", () => {
     expect(hardest.rating).toBeLessThanOrEqual(5);
     const strict = defineGamePack({ ...pack, material: { variety: [0.05, 0.1] } });
     expect(part(await rate(linesOf(common.slice(0, 10), 2), strict), "variety")).toBe(1.5);
+    // With a higher bar for what counts as rare, no word here is.
+    const lenient = defineGamePack({ ...pack, material: { rareFrom: 1 } });
+    expect(part(await rate(linesOf(rare, 2), lenient), "rare words")).toBe(0);
   });
 });

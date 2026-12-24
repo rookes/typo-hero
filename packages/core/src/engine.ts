@@ -221,9 +221,15 @@ function correctsTheLine(edit: RawEdit, line: LineView, ctx: TrackContext): bool
   return !!was && !!now && ctx.standard.corrects(was, now);
 }
 
+/**
+ * How far from the target a typo's rating may stray, as a standard deviation. Narrow enough
+ * that a run's stages feel different, and wide enough that a stage is not all one typo.
+ */
+const SPREAD = 0.5;
+
 /** How well a difficulty fits the target: 1 on target, falling off on either side. */
 export const fit = (difficulty: number, target: number | null): number =>
-  target == null ? 1 : Math.exp(-((difficulty - target) ** 2) / (2 * 0.8 * 0.8));
+  target == null ? 1 : Math.exp(-((difficulty - target) ** 2) / (2 * SPREAD ** 2));
 
 /** The pack's mix of kinds for a rating (see `GamePack.levelMix`), or null when it has none. */
 export const mixFor = (pack: GamePack, rating: number): KindMix | null =>

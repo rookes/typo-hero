@@ -6,27 +6,19 @@
 import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { ADVERBS, ASPECT, AWKWARD_VERBS, COUNTERS, DOUBLED, DROPPABLE, PARTICLES } from "../data";
 
-export const droppedParticle: Rule = defineRule({
-  id: "dropped-particle",
-  kind: "dropped",
-  about: "Leaves out the particle that ends a sentence, such as 喇 or 㗎.",
-  where: R.tokens({ is: PARTICLES }),
-  when: (t, line) => line.clauseEndsAt(t.end) && !line.clauseStartsAt(t.start),
-  change: R.drop(),
-  examples: { 佢嚟咗喇: ["佢嚟咗"], "係㗎，我知。": ["係，我知。"] },
-  never: ["喇", "呢個好"],
-});
-
 export const droppedWord: Rule = defineRule({
   id: "dropped-word",
   kind: "dropped",
   about: "Leaves out a small word, such as 嘅, 啲, 都 or 咗.",
   where: R.tokens({ is: DROPPABLE }),
-  when: (t, line) => !(line.clauseStartsAt(t.start) && line.clauseEndsAt(t.end)),
+  // A particle that ends a clause (係我嘅) is never dropped: speakers are often so vague about
+  // them that nobody could say one is missing.
+  when: (t, line) =>
+    !line.clauseEndsAt(t.end) || !(PARTICLES.includes(t.text) || line.clauseStartsAt(t.start)),
   change: R.drop(),
   weight: 0.8,
-  examples: { 我都想去: ["我想去"], 佢走咗喇: ["佢走喇"] },
-  never: ["先生好", "都"],
+  examples: { 我都想去: ["我想去"], 佢走咗喇: ["佢走喇"], 我嘅書: ["我書"] },
+  never: { 先生好: ["生好"], 都: [""], 係我嘅: ["係我"], "係我嘅，走啦": ["係我，走啦"] },
 });
 
 export const droppedMeasure: Rule = defineRule({
@@ -83,14 +75,7 @@ export const doubledWord: Rule = defineRule({
   never: ["我哋"],
 });
 
-export const wordRules = [
-  droppedParticle,
-  droppedWord,
-  droppedMeasure,
-  addedAspect,
-  addedAdverb,
-  doubledWord,
-];
+export const wordRules = [droppedWord, droppedMeasure, addedAspect, addedAdverb, doubledWord];
 
 /** How hard a dropped word is to spot: readers' eyes fill the gap, most of all for common ones. */
 export const droppedDifficulty: DifficultyPart[] = [

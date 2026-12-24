@@ -5,8 +5,8 @@
  * - data/lexicon.json: the dictionary. Words and readings come from words.hk, the authority
  *   for Cantonese, and from rime-cantonese, which adds the words of standard written
  *   Chinese. Unihan gives readings for characters neither has. How common each word is
- *   comes from counting the human-made subtitles of the CantoCaptions project. It also
- *   holds parts of speech, variant forms and the groups of characters that are only
+ *   comes from counting the best of the human-made CantoCaptions subtitles: the episodes that
+ *   cantocaptions-dataset grades "strict" (see countCorpus). It also holds parts of speech, variant forms and the groups of characters that are only
  *   different ways to write the same thing, all from words.hk.
  * - data/scripts.json: the characters that tell Simplified from Traditional writing, from
  *   Unihan.
@@ -20,8 +20,9 @@
  *
  * The downloads come from fixed releases, are checked against known checksums, and are
  * kept in .cache/. words.hk and the CantoCaptions subtitles are read from local copies,
- * given with --wordshk, --subtitles, --manifest, --readme and --rules (defaults: the sibling
- * folders cantocaptions-proofread, CantoCaptions and cantocaptions-dataset next to this repo).
+ * given with --wordshk, --subtitles, --manifest, --grades, --readme and --rules (defaults: the
+ * sibling folders cantocaptions-proofread, CantoCaptions and cantocaptions-dataset next to this
+ * repo). `cantocaptions-dataset stdcheck` writes the grades.
  * --skip-sight keeps data/sight.json, which takes a few minutes to build.
  * See data/NOTICE.md for each source's terms.
  */
@@ -55,6 +56,10 @@ const { values: args } = parseArgs({
     manifest: {
       type: "string",
       default: join(repo, "../cantocaptions-dataset/data/manifest.json"),
+    },
+    grades: {
+      type: "string",
+      default: join(repo, "../cantocaptions-dataset/data/std/episodes.json"),
     },
     readme: { type: "string", default: join(repo, "../CantoCaptions/README.md") },
     rules: {
@@ -274,28 +279,93 @@ function readUnihan(zip: string): Unihan {
 
 // ---- The corpus -----------------------------------------------------------------------
 
-/** The text of every human-made subtitle file in the CantoCaptions corpus, once per episode. */
-async function corpusLines(): Promise<string[]> {
-  if (!existsSync(args.manifest) || !existsSync(args.subtitles))
+/** The grade cantocaptions-dataset gives an episode that follows the house style throughout. */
+const CURATED = "strict";
+
+/**
+ * The lines of the CantoCaptions subtitles, once per episode: `curated` from the episodes
+ * graded strict, and `other` from the rest.
+ */
+async function corpusLines(): Promise<{ curated: string[]; other: string[] }> {
+  if (![args.manifest, args.subtitles, args.grades].every((path) => existsSync(path)))
     throw new Error(
-      "The CantoCaptions corpus was not found. Give --subtitles and --manifest (see the top of this file).",
+      "The CantoCaptions corpus was not found. Give --subtitles, --manifest and --grades (see the top of this file).",
     );
   const { records } = JSON.parse(readFileSync(args.manifest, "utf8")) as {
-    records: { srt_path: string; sync_variant_key: string }[];
+    records: { episode_id: string; srt_path: string; sync_variant_key: string }[];
   };
+  const grades = JSON.parse(readFileSync(args.grades, "utf8")) as Record<string, { tier: string }>;
+  const isCurated = (r: { episode_id: string }) => grades[r.episode_id]?.tier === CURATED;
   const seen = new Set<string>();
-  const lines: string[] = [];
-  for (const record of records) {
+  const curated: string[] = [];
+  const other: string[] = [];
+  let episodes = 0;
+  // Curated releases first, so an episode that has one is counted from it.
+  for (const record of [...records].sort((a, b) => +isCurated(b) - +isCurated(a))) {
     // An episode can have several releases with near-identical text: count it once.
     if (seen.has(record.sync_variant_key)) continue;
     seen.add(record.sync_variant_key);
     const file = join(args.subtitles, record.srt_path);
     if (!existsSync(file)) continue;
+    if (isCurated(record)) episodes++;
+    const lines = isCurated(record) ? curated : other;
     for (const cue of await parseSubtitles(readFileSync(file, "utf8"), "srt"))
       lines.push(...cue.text.split("\n"));
   }
-  console.log(`Corpus: ${seen.size} episodes, ${lines.length} lines`);
-  return lines;
+  if (!curated.length) throw new Error(`No episode in ${args.grades} is graded "${CURATED}".`);
+  console.log(
+    `Corpus: ${episodes} curated episodes of ${seen.size}, ${curated.length} lines (${other.length} others)`,
+  );
+  return { curated, other };
+}
+
+/** How often each character, and each word of two characters or more, appears in some lines. */
+function countLines(
+  lines: readonly string[],
+  segment: (line: string) => { text: string }[],
+  isWord: (text: string) => boolean,
+) {
+  const charCount = new Map<string, number>();
+  const wordCount = new Map<string, number>();
+  const add = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
+  let total = 0;
+  for (const line of lines) {
+    for (const ch of chars(line))
+      if (isHan(ch)) {
+        add(charCount, ch);
+        total++;
+      }
+    for (const { text } of segment(line))
+      if (chars(text).length > 1 && isWord(text)) add(wordCount, text);
+  }
+  return { charCount, wordCount, total };
+}
+
+/**
+ * How common each character and word is, counted in the curated episodes. Those never hold
+ * the forms the house style rejects (俾, 宜家), though readers see them every day, so these
+ * are counted in the other episodes and scaled to the same amount of text.
+ */
+async function countCorpus(
+  segment: (line: string) => { text: string }[],
+  isWord: (text: string) => boolean,
+  rejected: ReadonlySet<string>,
+) {
+  const lines = await corpusLines();
+  const { charCount, wordCount, total } = countLines(lines.curated, segment, isWord);
+  const others = countLines(lines.other, segment, isWord);
+  // How often each character appears in every episode, whatever its grade: what people write.
+  const anywhere = new Map(others.charCount);
+  for (const [ch, count] of charCount) anywhere.set(ch, (anywhere.get(ch) ?? 0) + count);
+  for (const form of rejected) {
+    const [own, elsewhere] =
+      chars(form).length > 1 ? [wordCount, others.wordCount] : [charCount, others.charCount];
+    const scaled = Math.round(((elsewhere.get(form) ?? 0) * total) / Math.max(1, others.total));
+    if (scaled > (own.get(form) ?? 0)) own.set(form, scaled);
+  }
+  // Every character that appears anywhere is one the dictionary should know.
+  for (const ch of anywhere.keys()) if (!charCount.has(ch)) charCount.set(ch, 0);
+  return { charCount, wordCount, anywhere };
 }
 
 // ---- Lookalike characters -------------------------------------------------------------
@@ -632,15 +702,12 @@ async function main() {
   // Count the corpus with a dictionary of these words.
   const counting = createLexicon({ words: [...readings.keys()].map((w) => [w, []] as const) });
   const segment = longestMatch(counting, LONGEST_WORD);
-  const wordCount = new Map<string, number>();
-  const charCount = new Map<string, number>();
-  for (const line of await corpusLines()) {
-    for (const ch of chars(line)) if (isHan(ch)) charCount.set(ch, (charCount.get(ch) ?? 0) + 1);
-    for (const piece of segment(line)) {
-      const term = readings.has(piece.text) ? piece.text : null;
-      if (term && chars(term).length > 1) wordCount.set(term, (wordCount.get(term) ?? 0) + 1);
-    }
-  }
+  const rejected = new Set([...conventions.choices.values()].flatMap((forms) => [...forms]));
+  const { charCount, wordCount, anywhere } = await countCorpus(
+    (line) => segment(line),
+    (text) => readings.has(text),
+    rejected,
+  );
 
   // The particles CantoCaptions writes with a character for each tone (啦 laa1, 喇 laa3)
   // are one character written loosely, wherever it stands (嘅 in 嘅嘢 too): a swap is no
@@ -656,7 +723,7 @@ async function main() {
     .map((row) =>
       row.filter(
         (ch) =>
-          !otherUses.has(ch) && !groupOf.has(ch) && (charCount.get(ch) ?? 0) >= MIN_PARTICLE_COUNT,
+          !otherUses.has(ch) && !groupOf.has(ch) && (anywhere.get(ch) ?? 0) >= MIN_PARTICLE_COUNT,
       ),
     )
     .filter((row) => row.length > 1);
@@ -712,7 +779,7 @@ async function main() {
   const charLines: string[] = [];
   for (const [ch, list] of charData) {
     const word = headwords.has(ch) || charCount.has(ch);
-    charLines.push([ch, charCount.get(ch) ?? "", word ? "w" : "", ...list].join("\t"));
+    charLines.push([ch, charCount.get(ch) || "", word ? "w" : "", ...list].join("\t"));
   }
   writeData("lexicon.json", {
     words: wordLines.join("\n"),

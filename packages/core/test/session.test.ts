@@ -71,9 +71,9 @@ describe("picking typos", () => {
 });
 
 /** A difficulty that aims every clip at one rating. */
-const aimed = (rating: number, load: Difficulty["load"] = [0, 0]): Difficulty => ({
+const aimed = (rating: number, pace: Difficulty["pace"] = 0): Difficulty => ({
   id: "test",
-  load,
+  pace,
   stages: [{ rating, crowd: 1, extra: 0 }],
 });
 
@@ -113,12 +113,11 @@ describe("sessions", () => {
     expect(every.clips.every((c) => c.lines.every((l) => l.edit !== null))).toBe(true);
   });
 
-  it("are paced to the difficulty's load; ratings count the lines at normal speed", async () => {
+  it("are paced to the player's reading speed; ratings count the lines at normal speed", async () => {
     // "line number 7" is 11 letters in 2.5 seconds: 4.4 a second, a load of 2.1.
     const paced = { ...generic, reading: { easy: 2, hard: 6, maxPause: 4 } };
     const easy = await buildSession(tracks, paced, { ...options, difficulty: DIFFICULTIES[0] });
-    // Easy allows no load: each line pauses until it reads at 2 letters a second, except
-    // the last, where the clip ends.
+    // Easy is far slower: each line but the last, where the clip ends, gets a long pause.
     for (const clip of easy.clips) {
       expect(clip.rate).toBe(1);
       expect(clip.lines.at(-1)!.pause).toBe(0);
@@ -127,10 +126,10 @@ describe("sessions", () => {
         expect(line.pause).toBeLessThanOrEqual(4);
       }
     }
-    // A load of up to 2.5 leaves the lines as they are.
+    // A player who reads 5 letters a second hears the lines as they are.
     const hard = await buildSession(tracks, paced, {
       ...options,
-      difficulty: aimed(2, [0, 2.5]),
+      difficulty: aimed(2, 0.75),
       typoRate: 1,
     });
     for (const clip of hard.clips) {
@@ -157,7 +156,7 @@ describe("sessions", () => {
     const stages = [1, 5].map((rating) => ({ rating, crowd: 1, extra: 0 }));
     const s = await buildSession(tracks, generic, {
       ...options,
-      difficulty: { id: "test", load: [0, 0], stages },
+      difficulty: { id: "test", pace: 0, stages },
       typoRate: 1,
       clips: 2,
     });

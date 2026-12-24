@@ -123,7 +123,7 @@ export function defineGamePack(pack: GamePack): GamePack {
   }
   if (pack.reading != null) {
     const r = pack.reading;
-    const { unit = "letters", most = 3.5, maxRate = 1.25, minPause = 2, maxPause = 3 } = r;
+    const { unit = "letters", most = 3.5, maxRate = 1.25, minPause = 1, maxPause = 6 } = r;
     const positive = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x > 0;
     if (unit !== "letters" && unit !== "words")
       fail(`"reading.unit" must be "letters" or "words".`);
@@ -149,8 +149,11 @@ export function defineGamePack(pack: GamePack): GamePack {
     }
   }
   if (pack.material != null) {
-    for (const [key, range] of Object.entries(pack.material)) {
-      const [easy, hard] = Array.isArray(range) ? range : [];
+    const { rareFrom = 0.1, ...ranges } = pack.material;
+    if (!(rareFrom > 0 && rareFrom <= 1))
+      fail(`"material.rareFrom" must be a rarity above 0, at most 1.`);
+    for (const [key, range] of Object.entries(ranges)) {
+      const [easy = NaN, hard = NaN] = Array.isArray(range) ? range : [];
       if (!(range?.length === 2 && easy >= 0 && hard <= 1 && easy < hard))
         fail(`"material.${key}" must be two shares from 0 to 1, easy first, such as [0.6, 0.76].`);
     }

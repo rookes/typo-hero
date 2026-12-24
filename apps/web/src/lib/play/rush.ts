@@ -40,8 +40,9 @@ export interface RushState {
   rate: number;
   /** Lines played, as a share of the run. */
   progress: number;
-  /** How many sections the run has. */
+  /** How many sections the run has, and the one it is in, from 0. */
   sections: number;
+  section: number;
   /** The two slots, by number: even lines in the first, odd in the second. */
   slots: [Slot | null, Slot | null];
 }
@@ -139,6 +140,7 @@ export function createRushPlay(options: RushPlayOptions) {
       rate: rush.rate,
       progress: rush.lines.length ? (rush.current + 1) / rush.lines.length : 0,
       sections: rush.sections,
+      section: rush.section,
       slots,
     };
   };

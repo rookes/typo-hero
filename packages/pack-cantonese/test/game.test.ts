@@ -43,6 +43,39 @@ describe("the Cantonese pack", () => {
     expect(shown("先生", "dropped-word")).toEqual([]);
     expect(shown("我哋", "doubled-word")).toEqual([]);
   });
+
+  it("never leaves out the particle that ends a sentence", () => {
+    const lines = ["佢嚟咗喇", "你食咗飯未啊", "係我嘅", "佢走咗喇，我知㗎"];
+    for (const text of lines)
+      for (const line of shown(text)) {
+        const ends = (t: string) => t.split("，").map((clause) => clause.at(-1));
+        if ([...line].length < [...text].length) expect(ends(line), line).toEqual(ends(text));
+      }
+    // Inside a clause, the same word can still be missed.
+    expect(shown("我嘅書", "dropped-word")).toContain("我書");
+  });
+
+  it("never writes an everyday character as one that is rare in Cantonese", () => {
+    for (const [text, odd] of [
+      ["我覺得係噉樣做", "禁"],
+      ["佢真係咁叻", "禁"],
+      ["佢同我去", "俄"],
+    ] as const)
+      expect(shown(text).filter((line) => line.includes(odd))).toEqual([]);
+    // Slips people really make stay.
+    expect(shown("我覺得係噉", "mixup")).toContain("我覺得系噉");
+  });
+
+  it("rates a typo by where it is in the line: easiest at the start", () => {
+    const ctx = prepareTrack(setup, []);
+    const rated = (text: string) =>
+      candidates({ text, start: 0, end: 30 }, ctx, createRandom(1), {
+        rules: cantonese.rules.filter((r) => r.id === "mixup"),
+      }).find((e) => e.replacement.includes("系"))!.difficulty;
+    const [first, second, middle] = ["係佢話我知", "佢係話我知", "我哋都知係佢話嘅"].map(rated);
+    expect(middle! - first!).toBeCloseTo(1);
+    expect(middle! - second!).toBeCloseTo(0.3);
+  });
 });
 
 describe("the levels' mix of kinds", () => {
@@ -53,7 +86,7 @@ describe("the levels' mix of kinds", () => {
   }));
   const kindsAt = async (rating: 1 | 5) => {
     const session = await buildSession([{ id: "t", cues }], cantonese, {
-      difficulty: { id: "test", load: [0, 0], stages: [{ rating, crowd: 1, extra: 0 }] },
+      difficulty: { id: "test", pace: 0, stages: [{ rating, crowd: 1, extra: 0 }] },
       clips: 10,
       typoRate: 1,
       seed: 4,
@@ -127,7 +160,7 @@ describe("the CantoCaptions standard", () => {
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, []), createRandom(1), {
         rules: cantonese.rules.filter((r) => r.kind === "house-style"),
       }).find((e) => applyEdit(text, e) === text.replace(was, now))!.difficulty;
-    // 咁 is everywhere; 渠 is rare, so it stands out.
-    expect(rating("係噉樣", "噉", "咁")).toBeGreaterThanOrEqual(3.5);
+    // 咁 is everywhere. The middle of a line is where a typo hides best.
+    expect(rating("我覺得應該係噉樣做先啱", "噉", "咁")).toBeGreaterThanOrEqual(3.5);
   });
 });

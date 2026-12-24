@@ -25,6 +25,7 @@ import type {
   Target,
 } from "./api/game-pack";
 import { applyEdit } from "./edits";
+import { rarityGap } from "./factors";
 import type { Lexicon } from "./lexicon";
 import { chars, isHan, isLetter } from "./text";
 
@@ -457,6 +458,16 @@ export function similarWords({
     return out;
   };
 }
+
+/**
+ * Keep only the changes someone would really make: people, and input methods, hardly ever
+ * write everyday text as something far rarer. `maxGap` is how much rarer the new text may be
+ * than the commonest word it replaces, on the rarity measure, from 0 to 1.
+ */
+export const believable =
+  (change: ChangeFn, { maxGap }: { maxGap: number }): ChangeFn =>
+  (t, line, ctx) =>
+    change(t, line, ctx).filter((s) => (rarityGap(t, s.replacement, line, ctx) ?? 0) <= maxGap);
 
 /** A random letter from the subtitles being played, so a swap stays in the same script. */
 export function randomFromCorpus({ tries = 5 }: { tries?: number } = {}): ChangeFn {

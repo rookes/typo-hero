@@ -49,7 +49,7 @@ describe("English typos for fixed seeds", () => {
       }
       const planter = await createPlanter(tracks, english, { seed: 2000 + i });
       out[`run ${difficulty.id}`] = planter
-        .run(sectionsOf(difficulty.stages, difficulty.load))
+        .run(sectionsOf(difficulty.stages, difficulty.pace))
         .map(
           (l) =>
             `${l.track}#${l.index} S${l.section + 1} ×${l.rate} +${l.pause}s: ${l.typos.map(brief).join(" | ")}`,

@@ -10,6 +10,7 @@ import {
   defineGamePack,
   defineLanguage,
   defineMeasure,
+  defineRule,
   defineStandard,
   editDistance,
   exactIndex,
@@ -75,6 +76,52 @@ describe("measures", () => {
     expect(rarityMeasure(named, segment).encode("Red")).toBe(
       rarityMeasure(named, segment).encode("red"),
     );
+  });
+
+  it("rarity can go by count, which tells everyday words apart", () => {
+    const freq = { the: 9999, good: 999, fine: 99, odd: 9, rest: 9, last: 9 };
+    const by = (how: "rank" | "count") =>
+      rarityMeasure(createLexicon({ freq }), segment, { by: how });
+    const count = by("count");
+    // Each time a word is ten times rarer adds the same.
+    expect(["the", "good", "fine", "odd"].map((w) => count.encode(w))).toEqual([
+      0,
+      expect.closeTo(0.25),
+      expect.closeTo(0.5),
+      expect.closeTo(0.75),
+    ]);
+    expect(count.encode("qwxz")).toBe(1);
+    expect(by("rank").encode("good")).toBeCloseTo(1 / 6);
+  });
+
+  it("forms that count as one word add their counts together", () => {
+    const merged = createLexicon({
+      freq: { 啦: 30, 喇: 12, 我: 50 },
+      characterVariants: ["啦喇"],
+    });
+    expect([merged.freq("啦"), merged.freq("喇"), merged.freq("我")]).toEqual([42, 42, 50]);
+  });
+
+  it("a change can be kept believable: not far rarer than the text it replaces", () => {
+    const freq = { the: 9999, good: 999, odd: 9 };
+    const swapped = (from: string) => {
+      const change = R.replace(["good", "odd"].map((to) => [from, to] as const));
+      const rule = defineRule({
+        id: "swap",
+        kind: generic.kinds[0]!.id,
+        about: "Writes one word as another.",
+        where: R.text([from]),
+        change: R.believable(change, { maxGap: 0.4 }),
+      });
+      const cue = { text: "see the odder end", start: 0, end: 2 };
+      const ctx = prepareTrack(setupPack(generic, createLexicon({ freq })), []);
+      return candidates(cue, ctx, createRandom(1), { rules: [rule] }).map((e) => e.replacement);
+    };
+    expect(swapped("the")).toEqual(["good"]);
+    // Text of several words is as common as its commonest one.
+    expect(swapped("the odder")).toEqual(["good"]);
+    // Rare text may be written as anything.
+    expect(swapped("odder")).toHaveLength(2);
   });
 
   it("a measure is found by id or role, and a missing one falls back with one warning", () => {
