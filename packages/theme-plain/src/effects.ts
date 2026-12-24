@@ -605,6 +605,33 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
         );
     },
 
+    // ---- Last Word: the blanks at the ends of a line ----
+
+    named({ line: n, blank, first }) {
+      if (first) sounds.play("catch", streak++);
+      else {
+        streak = 0;
+        sounds.play("stamp");
+      }
+      const line = lineNumber(n);
+      const slot = line?.querySelector<HTMLElement>(`[data-blank="${blank}"]`);
+      if (!line || !slot) return;
+      // Juice in the theme's own color: a particle has no fruit.
+      if (first) {
+        splat(line, [slot], [0], false);
+        flare();
+      }
+      hop([slot], false);
+    },
+
+    misheard({ line: n, blank }) {
+      mistake("wrong");
+      const slot = lineNumber(n)?.querySelector<HTMLElement>(`[data-blank="${blank}"]`);
+      if (!slot) return;
+      tint(slot, SLATE);
+      shake([slot]);
+    },
+
     "page-clear"() {
       sounds.play("clear");
       if (!still())

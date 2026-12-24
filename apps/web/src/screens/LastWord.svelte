@@ -1,0 +1,793 @@
+<!--
+  The Last Word screen: the scene that leads up to a line, then the line with a blank for each
+  of its endings. The player hears it as often as they like, types a reading (or uses the
+  chart) to fill each blank, and checks. Wrong guesses leave clues. There is no clock.
+-->
+<script lang="ts">
+  import AudioLines from "@lucide/svelte/icons/audio-lines";
+  import Check from "@lucide/svelte/icons/check";
+  import Delete from "@lucide/svelte/icons/delete";
+  import Grid from "@lucide/svelte/icons/grid-3x3";
+  import History from "@lucide/svelte/icons/history";
+  import PlayIcon from "@lucide/svelte/icons/play";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Next from "@lucide/svelte/icons/arrow-right";
+  import Square from "@lucide/svelte/icons/square";
+  import Turtle from "@lucide/svelte/icons/turtle";
+  import X from "@lucide/svelte/icons/x";
+  import {
+    chars,
+    matchParticles,
+    type Blank,
+    type LastWordResult,
+    type ParticleClue,
+  } from "@typo-hero/core";
+  import { onMount, tick } from "svelte";
+  import { m } from "../paraglide/messages.js";
+  import {
+    createLastWordPlay,
+    markOf,
+    type LastWordPlay,
+    type LastWordState,
+  } from "../lib/play/last-word";
+  import { showsPicture, type Prepared } from "../lib/prepare";
+  import { theme } from "../lib/theme";
+  import { players } from "../plugins";
+  import Button from "../lib/ui/Button.svelte";
+  import ParticleChart from "../lib/ui/ParticleChart.svelte";
+  import SoundToggle from "../lib/ui/SoundToggle.svelte";
+  import Splotch from "../lib/ui/Splotch.svelte";
+
+  interface Props {
+    prepared: Extract<Prepared, { mode: "last-word" }>;
+    ondone: (result: LastWordResult) => void;
+    onback: () => void;
+  }
+  let { prepared, ondone, onback }: Props = $props();
+
+  /** The most choices shown for what was typed. */
+  const MOST_CHOICES = 12;
+
+  let stage: HTMLElement;
+  let mediaHost: HTMLElement;
+  let field = $state<HTMLInputElement>();
+  let play: LastWordPlay | undefined;
+  let view = $state.raw<LastWordState>({
+    loading: true,
+    needsTap: false,
+    error: null,
+    line: null,
+    blanks: [],
+    guessesLeft: 0,
+    done: false,
+    context: [],
+    more: false,
+    speaking: null,
+    playing: false,
+    marks: [],
+    total: 0,
+  });
+  /** The particles chosen for each blank, and the blank being filled. */
+  let picks = $state<string[][]>([]);
+  let active = $state(0);
+  let typed = $state("");
+  let cursor = $state(0);
+  let said = $state("");
+  /** Typing suits a keyboard, and the chart a touch screen. */
+  const touch = matchMedia("(pointer: coarse)").matches;
+  let showChart = $state(touch);
+
+  const chart = $derived(prepared.chart);
+  const lang = $derived(prepared.pack.language.code);
+  const choices = $derived(matchParticles(typed, chart).slice(0, MOST_CHOICES));
+  const readings = $derived(new Map(chart.particles.map((p) => [p.text, p.syllable + p.tone])));
+  const read = (particles: readonly string[]) => particles.map((p) => readings.get(p)).join(" ");
+  const ready = $derived(view.blanks.every((b, i) => b.result || picks[i]?.length));
+
+  /** The line in pieces: its text, and its blanks in their places. */
+  const pieces = $derived.by(() => {
+    if (!view.line) return [];
+    const c = chars(view.line.original);
+    const out: ({ text: string } | { blank: number })[] = [];
+    let at = 0;
+    view.line.endings.forEach((ending, blank) => {
+      out.push({ text: c.slice(at, ending.from).join("") }, { blank });
+      at = ending.to;
+    });
+    return [...out, { text: c.slice(at).join("") }];
+  });
+
+  const CLUES: Record<ParticleClue["clue"], () => string> = {
+    right: m.last_word_clue_right,
+    syllable: m.last_word_clue_syllable,
+    tone: m.last_word_clue_tone,
+    neither: m.last_word_clue_neither,
+  };
+  const COUNTS = { more: m.last_word_clue_more, fewer: m.last_word_clue_fewer, same: null };
+
+  function say(text: string) {
+    said = "";
+    void tick().then(() => (said = text));
+  }
+
+  onMount(() => {
+    const controller = createLastWordPlay({
+      prepared,
+      players,
+      mediaHost,
+      onState: (state) => (view = state),
+      onDone: ondone,
+    });
+    play = controller;
+    const detachTheme = theme.attach(controller.round.events, stage);
+    fresh();
+    void controller.start();
+    return () => {
+      detachTheme();
+      controller.destroy();
+    };
+  });
+
+  /** Empty the blanks still open, and start on the first of them. */
+  function clear() {
+    picks = view.blanks.map(() => []);
+    active = Math.max(
+      0,
+      view.blanks.findIndex((b) => !b.result),
+    );
+    typed = "";
+    cursor = 0;
+  }
+
+  /** A new line is up. */
+  function fresh() {
+    if (play) view = play.state;
+    clear();
+    if (!touch) void tick().then(() => field?.focus({ preventScroll: true }));
+  }
+
+  function pick(particles: readonly string[]) {
+    if (view.done || !picks[active]) return;
+    picks[active]!.push(...particles);
+    typed = "";
+    cursor = 0;
+    if (!touch) field?.focus({ preventScroll: true });
+  }
+
+  function erase() {
+    picks[active] = (picks[active] ?? []).slice(0, -1);
+  }
+
+  function choose(blank: number) {
+    active = blank;
+    if (!touch) field?.focus({ preventScroll: true });
+  }
+
+  /** Go to the next empty blank, or check the line when there is none. */
+  function submit() {
+    if (!ready) {
+      active = view.blanks.findIndex((b, i) => !b.result && !picks[i]?.length);
+      return;
+    }
+    check();
+  }
+
+  function check() {
+    if (!play) return;
+    const { result, done } = play.guess(picks);
+    if (result === "repeated") return say(m.last_word_say_repeated());
+    if (done) return finishLine(result === "right" ? m.last_word_say_right() : null);
+    if (result === "wrong") {
+      say(`${m.last_word_say_wrong()} ${clueText()}`);
+      clear();
+    }
+  }
+
+  /** Every clue on the line, for screen readers. */
+  const clueText = () =>
+    view.blanks
+      .filter((b) => !b.result)
+      .flatMap((b) => {
+        const clues = b.guesses.at(-1)?.clues;
+        if (!clues) return [];
+        const count = COUNTS[clues.count];
+        return [
+          ...clues.particles.map((p) => `${p.text}: ${CLUES[p.clue]()}.`),
+          ...(count ? [`${count()}.`] : []),
+        ];
+      })
+      .join(" ");
+
+  function finishLine(praise: string | null) {
+    const answer = view.blanks.map((b) => b.ending.text).join(" · ");
+    say([praise ?? m.last_word_say_wrong(), m.last_word_say_answer({ answer })].join(" "));
+    typed = "";
+  }
+
+  function reveal() {
+    play?.reveal();
+    finishLine(null);
+  }
+
+  function next() {
+    play?.next();
+    if (play && !play.round.over) fresh();
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (!play || view.loading || view.error) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    // An input method is still composing: its keys are its own.
+    if (event.isComposing || event.keyCode === 229) return;
+    const target = event.target as HTMLElement;
+    const typing = target === field;
+    if (!typing && target?.closest?.("button, a, [role=region]")) return;
+    const { key } = event;
+    if (key === " " && !(typing && typed)) {
+      event.preventDefault();
+      play.toggle();
+    } else if (key === "Enter") {
+      event.preventDefault();
+      if (view.done) next();
+      else if (typed.trim()) {
+        const choice = choices[cursor];
+        if (choice) pick(choice);
+      } else submit();
+    } else if (typing && key === "Backspace" && !typed) {
+      event.preventDefault();
+      erase();
+    } else if (typing && choices.length && (key === "ArrowDown" || key === "ArrowUp")) {
+      event.preventDefault();
+      cursor = (cursor + (key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length;
+    }
+  }
+
+  const blankName = (blank: Blank, i: number) => {
+    const name =
+      view.blanks.length > 1
+        ? m.last_word_blank({ number: i + 1, total: view.blanks.length })
+        : m.last_word_blank_only();
+    const text = blank.result ? blank.ending.text : (picks[i] ?? []).join("");
+    return `${name}: ${text || m.last_word_empty()}`;
+  };
+</script>
+
+<svelte:window {onkeydown} />
+
+<main class="last-word" data-part="screen">
+  <h1 class="sr-only">{m.mode_last_word()}</h1>
+  <header class="hud">
+    <span
+      class="progress"
+      role="img"
+      aria-label={m.last_word_progress({
+        current: Math.min(view.total, view.marks.length + (view.done ? 0 : 1)),
+        total: view.total,
+      })}
+    >
+      {#each { length: view.total } as _, i (i)}
+        {@const mark = view.marks[i]}
+        <span class="step" class:now={view.line?.number === i}>
+          {#if mark}<Splotch seed={i} level={null} {mark} />{/if}
+        </span>
+      {/each}
+    </span>
+    <span class="grow"></span>
+    <SoundToggle />
+    <Button variant="secondary" icon={X} label={m.last_word_end()} onclick={() => play?.quit()} />
+  </header>
+
+  <div class="stage" data-part="stage" bind:this={stage}>
+    <!-- Audio plays unseen; a video shows, as video sites require. -->
+    <div
+      class="host"
+      class:picture={showsPicture(prepared.source.media)}
+      data-part="media"
+      bind:this={mediaHost}
+      aria-hidden="true"
+    ></div>
+
+    {#if view.line}
+      <ol class="context" {lang}>
+        {#each view.context as before (before.index)}
+          <li class:speaking={view.speaking === before.index}>{before.text}</li>
+        {/each}
+      </ol>
+      <p
+        class="line"
+        class:speaking={view.speaking === view.line.index}
+        data-part="subtitle"
+        data-line={view.line.number}
+        {lang}
+      >
+        {#each pieces as piece, i (`${view.line.number}-${i}`)}{#if "blank" in piece}
+            {@const blank = view.blanks[piece.blank]!}
+            <button
+              type="button"
+              class={["blank", blank.result && markOf(blank)]}
+              class:active={!view.done && active === piece.blank}
+              data-blank={piece.blank}
+              disabled={!!blank.result}
+              aria-label={blankName(blank, piece.blank)}
+              aria-pressed={blank.result ? undefined : active === piece.blank}
+              onclick={() => choose(piece.blank)}
+            >
+              {blank.result ? blank.ending.text : (picks[piece.blank] ?? []).join("")}
+            </button>
+          {:else}{piece.text}{/if}{/each}
+      </p>
+    {/if}
+
+    {#if view.error}
+      <div class="overlay" role="alert">
+        <p class="message">{view.error}</p>
+        <Button onclick={onback}>{m.play_error_back()}</Button>
+      </div>
+    {:else if view.needsTap}
+      <div class="overlay">
+        <Button size="xl" icon={PlayIcon} onclick={() => play?.hear("scene")}>
+          {m.play_tap()}
+        </Button>
+      </div>
+    {:else if view.loading}
+      <div class="overlay quiet" role="status" aria-label={m.play_loading()}>
+        <span class="spinner" aria-hidden="true"></span>
+      </div>
+    {/if}
+  </div>
+
+  <div class="listen">
+    <Button
+      variant="secondary"
+      icon={view.playing ? Square : RotateCcw}
+      disabled={view.loading}
+      onclick={() => play?.toggle()}
+    >
+      {view.playing ? m.last_word_stop() : m.last_word_scene()}
+    </Button>
+    <Button
+      variant="secondary"
+      icon={AudioLines}
+      label={m.last_word_line()}
+      disabled={view.loading}
+      onclick={() => play?.hear("line")}
+    />
+    <Button
+      variant="secondary"
+      icon={Turtle}
+      label={m.last_word_slow()}
+      disabled={view.loading}
+      onclick={() => play?.hear("slow")}
+    />
+    <Button
+      variant="secondary"
+      icon={History}
+      label={m.last_word_earlier()}
+      disabled={view.loading || !view.more}
+      onclick={() => play?.earlier()}
+    />
+  </div>
+
+  {#if view.done}
+    <section class="answer">
+      <ul class="told">
+        {#each view.blanks as blank, i (i)}
+          <li class={markOf(blank)}>
+            <b {lang}>{blank.ending.text}</b>
+            <span class="reading">{read(blank.ending.particles)}</span>
+            {#if blank.result !== "first" && blank.guesses[0]}
+              {@const heard = blank.guesses[0].particles}
+              <span class="heard">
+                {m.last_word_heard()}: <span {lang}>{heard.join("")}</span>
+                {read(heard)}
+              </span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <Button size="lg" icon={Next} onclick={next}>
+        {view.marks.length < view.total ? m.last_word_next() : m.last_word_finish()}
+      </Button>
+    </section>
+  {:else}
+    <section class="answer">
+      {#each view.blanks as blank, i (i)}
+        {@const last = blank.guesses.at(-1)}
+        {#if last && !blank.result}
+          {@const count = COUNTS[last.clues.count]}
+          <ul class="clues">
+            {#each last.clues.particles as clue, k (k)}
+              <li class={clue.clue}>
+                <b {lang}>{clue.text}</b>
+                <span>{read([clue.text])}: {CLUES[clue.clue]()}</span>
+              </li>
+            {/each}
+            {#if count}<li class="count">{count()}</li>{/if}
+          </ul>
+        {/if}
+      {/each}
+
+      <div class="entry">
+        <label class="field">
+          <span class="sr-only">{m.last_word_type()}</span>
+          <input
+            bind:this={field}
+            bind:value={typed}
+            oninput={() => (cursor = 0)}
+            placeholder={m.last_word_type_hint()}
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        </label>
+        <Button
+          variant="quiet"
+          icon={Delete}
+          label={m.last_word_erase()}
+          disabled={!picks[active]?.length}
+          onclick={erase}
+        />
+        <Button
+          variant="quiet"
+          icon={Grid}
+          label={showChart ? m.last_word_chart_hide() : m.last_word_chart_show()}
+          aria-expanded={showChart}
+          onclick={() => (showChart = !showChart)}
+        />
+      </div>
+
+      <!-- The choices take the place of Check, so neither pushes the other off the screen. -->
+      {#if choices.length}
+        <ul class="choices" aria-label={m.last_word_choices()}>
+          {#each choices as choice, i (choice.join(" "))}
+            <li>
+              <button
+                type="button"
+                class="choice"
+                class:on={cursor === i}
+                onclick={() => pick(choice)}
+              >
+                <b {lang}>{choice.join("")}</b>
+                <span>{read(choice)}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else if typed.trim()}
+        <p class="note">{m.last_word_no_match()}</p>
+      {:else}
+        <div class="go">
+          <Button size="lg" icon={Check} disabled={!ready || view.loading} onclick={check}>
+            {m.last_word_check()}
+          </Button>
+          <Button variant="quiet" disabled={view.loading} onclick={reveal}>
+            {m.last_word_reveal()}
+          </Button>
+          <span class="note">
+            {view.guessesLeft === 1
+              ? m.last_word_guesses_one()
+              : m.last_word_guesses_n({ count: view.guessesLeft })}
+          </span>
+        </div>
+      {/if}
+
+      {#if showChart}
+        <ParticleChart {chart} {lang} onpick={(p) => pick([p])} />
+      {/if}
+
+      <p class="note keys">{m.last_word_keys()}</p>
+    </section>
+  {/if}
+  <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
+</main>
+
+<style>
+  .last-word {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    min-height: 100dvh;
+    padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 1.5rem;
+  }
+  .last-word > * {
+    width: 100%;
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .hud {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .grow {
+    flex: 1;
+  }
+
+  /* One place for each line: a dot to come, a splotch once it is done. */
+  .progress {
+    display: flex;
+    min-width: 0;
+    gap: 0.1rem;
+  }
+  .step {
+    position: relative;
+    flex: 0 1 1.5rem;
+    width: 1.5rem;
+    min-width: 0;
+    aspect-ratio: 1;
+  }
+  .step:not(:has(:global(svg)))::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: auto;
+    border-radius: 50%;
+    background: var(--th-line);
+  }
+  .step.now:not(:has(:global(svg)))::before {
+    width: 0.9rem;
+    height: 0.9rem;
+    background: var(--th-accent);
+  }
+
+  .stage {
+    position: relative;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .host {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+  .host.picture {
+    position: relative;
+    /* Smaller on a short screen, so the answer fits below. YouTube needs 200px of height. */
+    width: min(100%, 26rem, max(356px, 50dvh));
+    height: auto;
+    min-height: 200px;
+    aspect-ratio: 16 / 9;
+    margin: 0 auto;
+  }
+  .context {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0;
+    padding: 0;
+    color: var(--th-muted);
+    font: 600 1.125rem/1.4 var(--th-font-subtitle);
+    list-style: none;
+    text-align: center;
+    white-space: pre-line;
+  }
+  .context li {
+    transition: color var(--th-motion);
+  }
+  .context .speaking {
+    color: var(--th-text);
+  }
+  .line {
+    margin: 0;
+    padding: 0.35em 0.8em;
+    font-size: clamp(1.5rem, 6vw, 2.125rem);
+    line-height: 1.6;
+    text-align: center;
+    white-space: pre-line;
+  }
+  .line.speaking {
+    outline: 3px solid var(--th-accent);
+    outline-offset: 2px;
+  }
+
+  /* A blank does not say how many particles it takes: it grows as they are picked. */
+  .blank {
+    display: inline-block;
+    min-width: 2em;
+    min-height: 1.4em;
+    margin: 0 0.12em;
+    padding: 0 0.25em;
+    border: 2px dashed #9fb2d8;
+    border-radius: 0.3em;
+    background: rgb(255 255 255 / 0.08);
+    color: inherit;
+    font: inherit;
+    line-height: 1.3;
+    vertical-align: middle;
+    cursor: pointer;
+  }
+  .blank.active {
+    border: 2px solid #ffffff;
+    background: rgb(255 255 255 / 0.2);
+  }
+  .blank:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+  .blank.caught {
+    border: 2px solid transparent;
+    background: var(--th-accent);
+    color: var(--th-on-accent);
+  }
+  .blank.found {
+    border: 2px solid #ffffff;
+    color: #ffffff;
+  }
+  .blank.missed {
+    border: 2px dashed #9fb2d8;
+    color: #9fb2d8;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1rem;
+    min-height: 12rem;
+    padding: 1rem;
+    border-radius: var(--th-radius);
+    background: color-mix(in oklab, var(--th-bg) 88%, transparent);
+    text-align: center;
+  }
+  .overlay.quiet {
+    background: none;
+    pointer-events: none;
+  }
+  .message {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+  .spinner {
+    width: 3rem;
+    height: 3rem;
+    border: 5px solid var(--th-line);
+    border-top-color: var(--th-accent);
+    border-radius: 50%;
+    animation: turn 900ms linear infinite;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  .listen,
+  .go,
+  .entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+  }
+  .answer {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .field {
+    flex: 1;
+    min-width: 12rem;
+    max-width: 22rem;
+  }
+  input {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 1rem;
+    border: var(--th-border) solid var(--th-line);
+    border-radius: calc(var(--th-radius) * 0.75);
+    background: var(--th-raised);
+    color: var(--th-text);
+    font: 700 1.25rem var(--th-font);
+  }
+  input::placeholder {
+    color: var(--th-muted);
+    font-weight: 400;
+    font-size: 1.0625rem;
+    opacity: 1;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .choice {
+    display: grid;
+    justify-items: center;
+    min-width: 4rem;
+    margin-bottom: var(--th-depth);
+    padding: 0.35rem 0.7rem;
+    border: var(--th-border) solid var(--th-line);
+    border-radius: var(--th-radius);
+    background: var(--th-raised);
+    color: var(--th-text);
+    box-shadow: 0 var(--th-depth) 0 var(--th-line);
+    font: 400 0.9375rem var(--th-font);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform var(--th-motion) var(--th-ease),
+      box-shadow var(--th-motion) var(--th-ease);
+  }
+  .choice b {
+    font: 700 1.75rem/1.2 var(--th-font-subtitle);
+  }
+  .choice.on {
+    border-color: var(--th-accent);
+    box-shadow: 0 var(--th-depth) 0 var(--th-accent);
+  }
+  @media (hover: hover) {
+    .choice:hover {
+      transform: translateY(calc(-1 * var(--th-lift)));
+      box-shadow: 0 calc(var(--th-depth) + var(--th-lift)) 0 var(--th-line);
+    }
+  }
+  .choice:active {
+    transform: translateY(var(--th-depth));
+    box-shadow: 0 0 0 var(--th-line);
+  }
+
+  .clues,
+  .told {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .clues li,
+  .told li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.5rem;
+    padding: 0.3rem 0.9rem;
+    border: var(--th-border) dashed var(--th-line);
+    border-radius: var(--th-radius);
+    background: var(--th-surface);
+  }
+  .clues b,
+  .told b {
+    font: 700 1.5rem/1.3 var(--th-font-subtitle);
+  }
+  .clues .right,
+  .clues .syllable,
+  .clues .tone,
+  .told .caught,
+  .told .found {
+    border: var(--th-border) solid var(--th-accent);
+  }
+  .clues .count {
+    align-items: center;
+    font-weight: 700;
+  }
+  .told {
+    font-size: 1.125rem;
+  }
+  .told .heard {
+    color: var(--th-muted);
+  }
+  .answer > :global(.btn) {
+    justify-self: center;
+  }
+  .note {
+    margin: 0;
+    color: var(--th-muted);
+    text-align: center;
+  }
+  @media (pointer: coarse) {
+    .keys {
+      display: none;
+    }
+  }
+</style>

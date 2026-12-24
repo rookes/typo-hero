@@ -41,6 +41,7 @@ A theme's style sheet may add backdrops, glows and plates to these parts, set th
 - The stop function must cancel running effects and remove everything added.
 - Make good and bad plainly different, and aim at the text: the events say which characters the typo or the wrong spot covers (`hitZone` turns a typo into characters), and each character is a `data-i` span.
 - In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `stage` says when a run gets harder: `hot` marks a stage with several typos a line, and `spike` the first of them. `page-clear` says Hunt's page is done.
+- In Last Word, `named` and `misheard` give a line's number and which of its blanks was guessed; find it by `data-blank` inside the line. Particles have no difficulty, so use a neutral color, never a fruit.
 
 Plain uses the browser's own animations (`element.animate`), draws with SVG and makes its sounds with Web Audio. Good moments are juicy, in the typo's fruit color: a catch splats juice on the typo's words with a pop, the words hop and the stage glows; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the stages stay that hard.
 

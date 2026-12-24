@@ -32,4 +32,9 @@ export interface PlayerPlugin<Host = unknown> {
   id: string;
   canPlay(media: MediaRef): boolean;
   create(host: Host): Player;
+  /**
+   * Optional: a web address that opens the media at a time in seconds, for pointing someone to
+   * a line. Leave it out when others cannot open the media, such as a player's own file.
+   */
+  link?(media: MediaRef, seconds: number): string | null;
 }

@@ -29,6 +29,7 @@ const report = (rows: [string, Level, Mark[]][]): Report => ({
     cards: marks.map((mark) => card(level, mark)),
   })),
   note: "1 false alarm",
+  words: { heading: "", marks: { caught: "", found: "", missed: "" }, shown: "", line: "" },
   share: "",
   details: [],
 });

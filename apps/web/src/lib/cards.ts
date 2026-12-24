@@ -68,17 +68,38 @@ export function changeText(original: string, edit: Change): string {
 /** How a typo went: caught (in Hunt, fixed), found but not fixed, or missed. */
 export type Mark = "caught" | "found" | "missed";
 
-/** One typo on the results screen: a splotch in its row and a card in the list. */
-export interface TypoCard {
+/** When a line is said, in seconds of its media. */
+export interface LineTimes {
+  start: number;
+  end: number;
+}
+
+/**
+ * One thing to find on the results screen, a typo or the ending of a line: a splotch in its
+ * row and a card in the list.
+ */
+export interface ResultCard {
+  /** Its fruit, or null for an ending, which has none. */
+  level: Level | null;
+  mark: Mark;
+  /** The line as it should read, with the characters in question picked out. */
+  line: MarkedLine;
+  /** The line as the player saw it, or as they heard it. */
+  shown: MarkedLine;
+  /** The change in short, such as "their → there". */
+  change: string;
+  /** What kind of typo it was, or how an ending was named. */
+  kind: string;
+  rating: number | null;
+  at: LineTimes;
+  /** What the player typed, when it was not the fix. */
+  typed?: string | null;
+}
+
+/** One typo on the results screen. */
+export interface TypoCard extends ResultCard {
   /** Its fruit: the level nearest its rating. */
   level: Level;
-  mark: Mark;
-  /** The line as it should read, with the typo's characters picked out. */
-  line: MarkedLine;
-  /** The line as the player saw it, with the typo planted. */
-  shown: MarkedLine;
-  kind: string;
-  change: string;
   rating: number;
   /** Seconds from its line appearing to the catch, where the mode times it. */
   reaction: number | null;
@@ -91,6 +112,8 @@ export function cardOf(
   pack: GamePack,
   typo: {
     original: string;
+    start: number;
+    end: number;
     edit: Edit;
     mark: Mark;
     typed?: string | null;
@@ -105,6 +128,7 @@ export function cardOf(
     kind: pack.kinds.find((k) => k.id === typo.edit.kind)?.label ?? typo.edit.kind,
     change: changeText(typo.original, typo.edit),
     rating: typo.edit.difficulty,
+    at: { start: typo.start, end: typo.end },
     reaction: typo.reaction ?? null,
     typed: typo.typed ?? null,
   };

@@ -245,5 +245,7 @@ export const youtubePlayer = definePlayer<HTMLElement>({
   id: "youtube",
   canPlay: isYouTube,
   create,
+  link: (media, seconds) =>
+    isYouTube(media) ? `https://youtu.be/${media.id}?t=${Math.max(0, Math.floor(seconds))}` : null,
 });
 export default youtubePlayer;

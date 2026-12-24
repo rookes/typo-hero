@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULTS, loadSettings, saveSettings, upgrade, withDifficulty } from "./settings";
+import {
+  DEFAULTS,
+  loadSettings,
+  modesFor,
+  saveSettings,
+  upgrade,
+  withDifficulty,
+} from "./settings";
 
 /** A stand-in for local storage. */
 function memory(initial: Record<string, string> = {}) {
@@ -10,6 +17,17 @@ function memory(initial: Record<string, string> = {}) {
     data,
   };
 }
+
+describe("the modes offered", () => {
+  it("hold Last Word only where there is a particle chart, and fall back without it", () => {
+    expect(modesFor(true, "last-word").mode).toBe("last-word");
+    expect(modesFor(true, "hunt").offered).toContain("last-word");
+    expect(modesFor(false, "last-word")).toEqual({
+      offered: ["clips", "rush", "hunt"],
+      mode: "rush",
+    });
+  });
+});
 
 describe("settings", () => {
   it("start from the defaults", () => {

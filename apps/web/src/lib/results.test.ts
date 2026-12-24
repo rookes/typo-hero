@@ -1,13 +1,23 @@
 import {
   applyEdit,
   createGame,
+  createLastWord,
+  findEndings,
   type Edit,
   type GamePack,
+  type ParticleChart,
   type Session,
   type SessionLine,
 } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import { clipsReport, exportLog, huntReport, rushReport, type Report } from "./results";
+import {
+  clipsReport,
+  exportLog,
+  huntReport,
+  lastWordReport,
+  rushReport,
+  type Report,
+} from "./results";
 
 const typo = (start: number, end: number, replacement: string, difficulty = 2): Edit => ({
   start,
@@ -118,6 +128,8 @@ describe("clipsReport", () => {
 describe("rushReport and huntReport", () => {
   const t = (outcome: "caught" | "found" | "missed", rating: number, reaction?: number) => ({
     original: "I went home.",
+    start: 3,
+    end: 5,
     edit: typo(3, 4, "a", rating),
     outcome,
     ...(reaction !== undefined && { reaction }),
@@ -200,5 +212,58 @@ describe("exportLog", () => {
     expect(data.log.map((e) => e.type)).toContain("catch");
     expect(data.lines.map((l) => l.index)).toEqual([0, 1, 5]);
     expect(JSON.parse(JSON.stringify(data))).toEqual(data);
+  });
+});
+
+describe("lastWordReport", () => {
+  const chart: ParticleChart = {
+    particles: [
+      { text: "啦", syllable: "laa", tone: "1" },
+      { text: "喇", syllable: "laa", tone: "3" },
+      { text: "啊", syllable: "aa", tone: "3" },
+    ],
+  };
+  const lines = ["好啦，我明喇", "係啊"].map((original, number) => ({
+    number,
+    index: number,
+    context: number,
+    start: number * 5 + 1,
+    end: number * 5 + 3,
+    original,
+    endings: findEndings(original, chart),
+  }));
+  const before = { 啦: { named: 1, missed: false } };
+
+  it("has a mark for each ending, with no fruit, and marks the particles that are new", () => {
+    const round = createLastWord(lines, chart, { history: before });
+    round.guess([["啦"], ["啦"]]);
+    round.guess([[], ["喇"]]);
+    round.next();
+    round.guess([["啊"]]);
+    const report = lastWordReport(round.finish(), chart, before, { title: "A story" });
+    expect(report.share.split("\n")).toEqual([
+      "Typo Hero · Last Word",
+      "Getting your ear in · 2/3",
+      "●◐● Endings",
+      "A story",
+      "2 of 3 particles named",
+    ]);
+    expect(report.level).toBeNull();
+    const cards = report.rows[0]!.cards;
+    expect(cards.map((c) => c.level)).toEqual([null, null, null]);
+    expect(cards.map((c) => c.change)).toEqual(["啦 laa1", "啦 laa1 → 喇 laa3", "啊 aa3"]);
+    // Each ending is picked out in its own place, as said and as heard.
+    expect(cards[1]!.line).toMatchObject({ before: "好啦，我明", typo: "喇", after: "" });
+    expect(cards[1]!.shown).toMatchObject({ before: "好啦，我明", typo: "啦" });
+    expect(cards[2]!.at).toEqual({ start: 6, end: 8 });
+    expect(report.particles!.fresh).toEqual(["啊"]);
+    expect(report.particles!.heardAs).toEqual([{ said: "喇", heard: "啦", count: 1 }]);
+  });
+
+  it("says so when the round ended before any line", () => {
+    const round = createLastWord(lines, chart);
+    const report = lastWordReport(round.finish(), chart, {}, { title: "A story" });
+    expect(report.headline).toBe("0/0");
+    expect(report.rows[0]!.cards).toEqual([]);
   });
 });

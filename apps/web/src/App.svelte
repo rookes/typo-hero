@@ -19,11 +19,13 @@
     type Source,
   } from "./lib/prepare";
   import { difficultyOf, withPace } from "./lib/difficulty";
-  import { clipsReport, huntReport, rushReport, type Report } from "./lib/results";
+  import { saveParticles } from "./lib/particles";
+  import { clipsReport, huntReport, lastWordReport, rushReport, type Report } from "./lib/results";
   import { loadSettings, saveSettings, withDifficulty } from "./lib/settings";
   import { m } from "./paraglide/messages.js";
   import Gallery from "./screens/Gallery.svelte";
   import Hunt from "./screens/Hunt.svelte";
+  import LastWord from "./screens/LastWord.svelte";
   import Play from "./screens/Play.svelte";
   import Results from "./screens/Results.svelte";
   import Rush from "./screens/Rush.svelte";
@@ -34,6 +36,7 @@
     DIFFICULTIES,
     suggestDifficulty,
     type HuntResult,
+    type LastWordResult,
     type RushResult,
     type SectionScore,
   } from "@typo-hero/core";
@@ -172,7 +175,7 @@
   }
 
   /** A game ended: show the results, and keep its media for offline play if it can be. */
-  function finished(result?: RushResult | HuntResult) {
+  function finished(result?: RushResult | HuntResult | LastWordResult) {
     if (!prepared || prepared.mode === "trial") return;
     const setting = { clip: prepared.clip, difficulty: prepared.choices.difficulty };
     if (prepared.mode === "clips") report = clipsReport(prepared.game, prepared.pack, setting);
@@ -186,7 +189,13 @@
           typos: run.planted,
         });
       }
-    } else report = huntReport(result as HuntResult, prepared.pack, setting);
+    } else if (prepared.mode === "hunt")
+      report = huntReport(result as HuntResult, prepared.pack, setting);
+    else {
+      const round = result as LastWordResult;
+      report = lastWordReport(round, prepared.chart, prepared.history, prepared.source);
+      if (prepared.choices.standard) saveParticles(prepared.choices.standard, round.history);
+    }
     show("results");
     void keepMedia(prepared.source.media);
   }
@@ -236,8 +245,10 @@
       <Rush {prepared} ondone={trialDone} onback={() => show("trial")} />
     {:else if prepared.mode === "rush"}
       <Rush {prepared} ondone={finished} onback={toSetup} />
-    {:else}
+    {:else if prepared.mode === "hunt"}
       <Hunt {prepared} ondone={finished} onback={toSetup} />
+    {:else}
+      <LastWord {prepared} ondone={finished} onback={toSetup} />
     {/if}
   {/key}
 {:else if screen === "results" && prepared && report}
@@ -245,7 +256,11 @@
 {:else}
   <Title
     bind:language={() => language, (id) => (settings = { ...settings, language: id })}
-    onplay={() => (difficulty ? show("setup") : findDifficulty(() => show("setup")))}
+    onplay={() =>
+      // Last Word has no difficulty, so it needs no trial.
+      difficulty || settings.mode === "last-word"
+        ? show("setup")
+        : findDifficulty(() => show("setup"))}
     ondaily={daily}
     {problem}
   />

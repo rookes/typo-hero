@@ -1,0 +1,198 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./helpers";
+
+/**
+ * Last Word, on a Cantonese sample: naming the particles that end each line. YouTube's script is
+ * swapped for the player's stand-in. The answers come from the sample's own subtitles.
+ */
+const packages = new URL("../../../packages/", import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, packages), "utf8");
+const fakeYouTube = read("player-youtube/test/fake-youtube.js");
+const chart = JSON.parse(read("pack-cantonese/data/particles.json")) as {
+  particles: { text: string; syllable: string; tone: string }[];
+};
+const media = new URL("library-cantocaptions-samples/media/", packages);
+const said = readdirSync(media)
+  .filter((f) => f.endsWith(".srt"))
+  .flatMap((f) => readFileSync(new URL(f, media), "utf8").split(/\r?\n\r?\n/))
+  .map((block) => block.split(/\r?\n/).slice(2).join("\n").trim())
+  .filter(Boolean);
+
+test.beforeEach(async ({ page }) => {
+  await page.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: fakeYouTube }),
+  );
+});
+
+const line = (page: Page) => page.locator('[data-part="subtitle"][data-line]');
+const field = (page: Page) => page.getByLabel("What do you hear?");
+const heardAloud = (page: Page) => page.locator("[aria-live]");
+
+async function openSetup(page: Page) {
+  await page.goto("./");
+  await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+}
+
+async function start(page: Page, seed = "7") {
+  await openSetup(page);
+  await page.getByRole("radio", { name: "Last Word" }).check({ force: true });
+  await page.getByText("More options").click();
+  await page.getByLabel("Seed").fill(seed);
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(line(page)).toBeVisible({ timeout: 20_000 });
+  const tap = page.getByRole("button", { name: "Tap to start" });
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  await expect(tap.or(stop)).toBeVisible({ timeout: 15_000 });
+  if (await tap.isVisible()) await tap.click();
+}
+
+/** What each blank of the line on screen should hold: the line in the file that fits around them. */
+async function answers(page: Page): Promise<string[]> {
+  const parts = await line(page).evaluate((element) => {
+    const out = [""];
+    for (const node of element.childNodes)
+      if (node instanceof HTMLElement && node.dataset.blank !== undefined) out.push("");
+      else if (node instanceof Text) out.push(out.pop()! + node.data);
+    return out;
+  });
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const particle = `((?:${chart.particles.map((p) => p.text).join("|")})+)`;
+  const fits = new RegExp(`^${parts.map(escape).join(particle)}$`, "u");
+  const found = said.map((text) => fits.exec(text)).find(Boolean);
+  expect(found, parts.join("＿")).toBeTruthy();
+  return found!.slice(1);
+}
+
+const typedFor = (particles: string) =>
+  Array.from(particles)
+    .map((text) => chart.particles.find((p) => p.text === text)!)
+    .map((p) => p.syllable + p.tone)
+    .join("");
+
+/** Type the endings, one after the other, and check them. */
+async function answer(page: Page, endings: string[]) {
+  for (const ending of endings) {
+    await field(page).fill(typedFor(ending));
+    // The likeliest choice is the ending itself, so Enter picks it.
+    await expect(page.locator(".choice b").first()).toHaveText(ending);
+    await field(page).press("Enter");
+    // Enter again goes to the next blank, or checks the line after the last.
+    await field(page).press("Enter");
+  }
+}
+
+test("a round: type what you hear, then see the chart and the mix-ups", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await start(page);
+  await expect(page.locator("iframe[data-fake-youtube]")).toBeVisible();
+  const first = await answers(page);
+  await expectAccessible(page);
+
+  // A wrong guess leaves a clue; the right one fills the blank.
+  const wrong = first.map((ending) => (ending === "啊" ? "啦" : "啊"));
+  await answer(page, wrong);
+  await expect(page.getByText("2 guesses left")).toBeVisible();
+  await expect(page.locator(".clues li").first()).toContainText(wrong[0]!);
+  await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
+  await expect(heardAloud(page)).toContainText("Not quite.");
+  await answer(page, first);
+  await expect(heardAloud(page)).toContainText("Right!");
+  await expect(line(page).locator(".blank").first()).toHaveText(first[0]!);
+  await expectAccessible(page);
+
+  // The rest: one shown, the others named at once.
+  for (let n = 1; n < 10; n++) {
+    await page.getByRole("button", { name: "Next line" }).click();
+    await expect(line(page)).toHaveAttribute("data-line", String(n));
+    if (n === 1) await page.getByRole("button", { name: "Show me" }).click();
+    else await answer(page, await answers(page));
+  }
+  await page.getByRole("button", { name: "See results" }).click();
+  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Mix-ups" })).toBeVisible();
+  await expect(page.getByText(/^\d+ of 52 particles named$/).first()).toBeVisible();
+  await expectAccessible(page);
+
+  // Report a line: what is needed to find it is copied, and the player is told to paste it.
+  await page
+    .getByRole("button", { name: /^Report this line/ })
+    .first()
+    .click();
+  await expect(page.getByText(/^Copied\. Paste it/)).toBeVisible();
+  const report = await page.evaluate(() => navigator.clipboard.readText());
+  expect(report).toMatch(/^Link: https:\/\/youtu\.be\/\S+\?t=\d+$/m);
+  expect(report).toMatch(/^ID: doraemon-\d+$/m);
+  expect(report).toMatch(/^Time: 00:\d\d:\d\d,\d{3} --> 00:\d\d:\d\d,\d{3}$/m);
+  expect(said).toContain(/^Line: ([\s\S]+)$/m.exec(report)![1]!.trim());
+
+  // A line can be heard again here.
+  await page
+    .getByRole("button", { name: /^Hear this line/ })
+    .first()
+    .click();
+  await expect(page.locator("iframe[data-fake-youtube]")).toBeVisible();
+
+  // The chart is remembered: setup counts fewer particles as new.
+  await page.getByRole("button", { name: "Change settings" }).click();
+  await expect(page.getByRole("radio", { name: "Last Word" })).toBeChecked();
+  await expect(page.getByText(/particles? new to you/).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a whole scene, a clue and Check fit on a laptop's screen", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a phone scrolls");
+  await start(page);
+  for (let n = 0; n < 9 && (await page.locator(".context li").count()) < 3; n++) {
+    await page.getByRole("button", { name: "Show me" }).click();
+    await page.getByRole("button", { name: "Next line" }).click();
+  }
+  await expect(page.locator(".context li")).toHaveCount(3);
+  const ending = (await answers(page))[0]!;
+  await answer(page, [ending === "啊" ? "啦" : "啊"]);
+  await expect(page.locator(".clues li").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the chart picks particles by tapping, and Erase takes one back", async ({ page }) => {
+  await start(page);
+  const show = page.getByRole("button", { name: "Show the chart" });
+  if (await show.isVisible()) await show.click();
+  const chartBox = page.getByRole("region", { name: "Particle chart" });
+  const blank = line(page).locator(".blank").first();
+  await chartBox.getByRole("button", { name: "㗎 gaa3" }).click();
+  await chartBox.getByRole("button", { name: "喇 laa3" }).click();
+  await expect(blank).toHaveText("㗎喇");
+  await page.getByRole("button", { name: "Erase the last particle" }).click();
+  await expect(blank).toHaveText("㗎");
+  await expectAccessible(page);
+});
+
+test("Last Word shows only under a house style with a particle chart", async ({ page }) => {
+  await openSetup(page);
+  const mode = page.getByRole("radio", { name: "Last Word" });
+  await mode.check({ force: true });
+  // It has no difficulty or reading speed to set.
+  await expect(page.getByRole("radio", { name: "Expert" })).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole("radio", { name: "Any", exact: true }).check({ force: true });
+  await expect(mode).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Rush", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "CantoCaptions" }).check({ force: true });
+  await expect(mode).toBeChecked();
+
+  // English has no chart, so the saved mode gives way to Rush there.
+  await page.getByRole("button", { name: "Start" }).waitFor();
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("radio", { name: "English" }).check({ force: true });
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Rush", exact: true })).toBeChecked();
+  await expect(mode).toHaveCount(0);
+});

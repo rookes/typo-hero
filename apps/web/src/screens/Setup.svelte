@@ -10,15 +10,23 @@
   import Target from "@lucide/svelte/icons/target";
   import Wifi from "@lucide/svelte/icons/wifi";
   import Play from "@lucide/svelte/icons/play";
-  import type { ContentLibrary, MaterialRating, Track } from "@typo-hero/core";
+  import {
+    DIFFICULTIES,
+    type ContentLibrary,
+    type MaterialRating,
+    type ParticleChart,
+    type Track,
+  } from "@typo-hero/core";
   import { onMount, untrack } from "svelte";
   import { m } from "../paraglide/messages.js";
   import {
+    chartOf,
     chosenPack,
     librariesFor,
     needsConnection,
     ownSource,
     packFor,
+    particlesIn,
     rateSource,
     standardsFor,
     startingStandard,
@@ -28,7 +36,14 @@
     type Source,
   } from "../lib/prepare";
   import { difficultyOf, withPace } from "../lib/difficulty";
-  import { CLIP_CHOICES, MODES, withDifficulty, type Mode, type Settings } from "../lib/settings";
+  import { isNamed, loadParticles } from "../lib/particles";
+  import {
+    CLIP_CHOICES,
+    modesFor,
+    withDifficulty,
+    type Mode,
+    type Settings,
+  } from "../lib/settings";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
   import ClipRating from "../lib/ui/ClipRating.svelte";
@@ -109,6 +124,46 @@
     if (pack) warmUp(pack, style || null);
   });
 
+  // Last Word is offered under a house style with a particle chart.
+  let chart = $state.raw<ParticleChart | null>(null);
+  $effect(() => {
+    const standard = styles.find((s) => s.id === style) ?? null;
+    let left = false;
+    chartOf(standard)
+      .catch(() => null)
+      .then((found) => {
+        if (!left) chart = found;
+      });
+    return () => (left = true);
+  });
+  const modes = $derived(modesFor(!!chart, settings.mode));
+  const mode = $derived(modes.mode);
+  const byEar = $derived(mode === "last-word");
+
+  /** How many particles of each sample the player has not named yet, by its key. */
+  let unnamed = $state<Record<string, number>>({});
+  $effect(() => {
+    const using = chart;
+    if (!byEar || !using) return;
+    const history = loadParticles(style);
+    let left = false;
+    void (async () => {
+      for (const { key, library, track } of shown) {
+        await pause();
+        if (left || busy) return;
+        const found = await particlesIn(trackSource(library, track), using).catch(() => null);
+        if (found && !left) unnamed[key] = found.filter((p) => !isNamed(history, p)).length;
+      }
+    })();
+    return () => (left = true);
+  });
+  const newParticles = (count: number) =>
+    count === 0
+      ? m.last_word_new_none()
+      : count === 1
+        ? m.last_word_new_one()
+        : m.last_word_new_n({ count });
+
   /** How hard each clip is to read, by its key, once worked out. */
   let ratings = $state<Record<string, MaterialRating>>({});
   const pause = () => new Promise((done) => setTimeout(done));
@@ -164,11 +219,13 @@
     clips: m.mode_clips,
     rush: m.mode_rush,
     hunt: m.mode_hunt,
+    "last-word": m.mode_last_word,
   };
   const MODE_NOTES: Record<Mode, () => string> = {
     clips: m.mode_clips_note,
     rush: m.mode_rush_note,
     hunt: m.mode_hunt_note,
+    "last-word": m.mode_last_word_note,
   };
 
   async function start(event: SubmitEvent) {
@@ -194,15 +251,17 @@
         ...settings,
         standards: { ...settings.standards, [pack.language.id]: style || null },
       };
-    if (!playing) return;
+    // Last Word has no difficulty; the easiest only fills its place.
+    const setting = playing ?? (byEar ? DIFFICULTIES[0] : null);
+    if (!setting) return;
     const number = Number.parseInt(seed, 10);
     busy = true;
     try {
       await onstart(
         source,
         {
-          mode: settings.mode,
-          difficulty: playing,
+          mode,
+          difficulty: setting,
           clips: settings.clips,
           standard: style || null,
           ...(Number.isFinite(number) && { seed: number }),
@@ -230,10 +289,10 @@
       <Segmented
         label={m.mode_label()}
         name="mode"
-        bind:value={() => settings.mode, (mode) => remember("mode", mode)}
-        options={MODES.map((mode) => ({ value: mode, label: MODE_NAMES[mode]() }))}
+        bind:value={() => mode, (chosen) => remember("mode", chosen)}
+        options={modes.offered.map((mode) => ({ value: mode, label: MODE_NAMES[mode]() }))}
       />
-      <p class="mode-note">{MODE_NOTES[settings.mode]()}</p>
+      <p class="mode-note">{MODE_NOTES[mode]()}</p>
     </div>
 
     <fieldset class="what">
@@ -248,7 +307,11 @@
             <span class="card-title">{track.title}</span>
             {#if track.byline}<span class="card-byline">{track.byline}</span>{/if}
             <span class="card-note rating">
-              {#if ratings[key]}<ClipRating rating={ratings[key]} />{/if}
+              {#if byEar}
+                {#if unnamed[key] !== undefined}{newParticles(unnamed[key])}{/if}
+              {:else if ratings[key]}
+                <ClipRating rating={ratings[key]} />
+              {/if}
             </span>
             {#if !allOnline && needsConnection(track.media)}
               <span class="card-note">
@@ -281,12 +344,12 @@
               onchange={(e) => (subtitleFile = fileOf(e))}
             />
             <span class="hint">{m.setup_subtitles_hint()}</span>
-            {#if ratings[OWN]}<ClipRating rating={ratings[OWN]} />{/if}
+            {#if ratings[OWN] && !byEar}<ClipRating rating={ratings[OWN]} />{/if}
           </label>
           <label class="file">
             <span class="file-label">{m.setup_media()}</span>
             <input type="file" accept="audio/*,video/*" onchange={(e) => (mediaFile = fileOf(e))} />
-            <span class="hint">{m.setup_media_hint()}</span>
+            <span class="hint">{byEar ? m.setup_media_needed() : m.setup_media_hint()}</span>
           </label>
           {#if ownPack}
             <p class="hint">{m.setup_own_language({ language: ownPack.language.name })}</p>
@@ -295,17 +358,19 @@
       {/if}
     </fieldset>
 
-    <div class="difficulty">
-      <DifficultyPicker bind:value={() => difficulty, setDifficulty} />
-      <Button variant="quiet" icon={Target} onclick={ontrial}>{m.trial_offer()}</Button>
-      <!-- Hunt goes by its own clock, not by how fast lines are read. -->
-      {#if ownPack?.reading && playing && settings.mode !== "hunt"}
-        <PacePicker pack={ownPack} bind:value={() => playing.pace, setPace} />
-      {/if}
-    </div>
+    {#if !byEar}
+      <div class="difficulty">
+        <DifficultyPicker bind:value={() => difficulty, setDifficulty} />
+        <Button variant="quiet" icon={Target} onclick={ontrial}>{m.trial_offer()}</Button>
+        <!-- Hunt goes by its own clock, not by how fast lines are read. -->
+        {#if ownPack?.reading && playing && mode !== "hunt"}
+          <PacePicker pack={ownPack} bind:value={() => playing.pace, setPace} />
+        {/if}
+      </div>
+    {/if}
 
     <div class="row">
-      {#if settings.mode === "clips"}
+      {#if mode === "clips"}
         <Segmented
           label={m.clips_label()}
           name="clips"
@@ -336,7 +401,12 @@
     {/if}
 
     <div class="go">
-      <Button type="submit" size="xl" icon={Play} disabled={busy || !chosen || !difficulty}>
+      <Button
+        type="submit"
+        size="xl"
+        icon={Play}
+        disabled={busy || !chosen || !(difficulty || byEar)}
+      >
         {busy ? m.setup_starting() : m.setup_start()}
       </Button>
     </div>

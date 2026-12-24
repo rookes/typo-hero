@@ -7,24 +7,30 @@
   what next.
 -->
 <script lang="ts">
+  import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
+  import Flag from "@lucide/svelte/icons/flag";
   import Home from "@lucide/svelte/icons/house";
   import ImageIcon from "@lucide/svelte/icons/image";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Settings from "@lucide/svelte/icons/settings-2";
   import Share from "@lucide/svelte/icons/share-2";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import type { Prepared } from "../lib/prepare";
-  import type { Mark } from "../lib/cards";
+  import { showsPicture, type Prepared } from "../lib/prepare";
+  import type { ResultCard } from "../lib/cards";
+  import { createStretcher, type Stretcher } from "../lib/play/stretch";
+  import { reportText } from "../lib/report-line";
   import { exportLog, type Report } from "../lib/results";
   import { canShareImage, drawShare, pngOf, sendImage, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import Highlights from "../lib/ui/Highlights.svelte";
+  import ParticleResults from "../lib/ui/ParticleResults.svelte";
   import Sentence from "../lib/ui/Sentence.svelte";
   import Splotch from "../lib/ui/Splotch.svelte";
+  import { players } from "../plugins";
 
   interface Props {
     report: Report;
@@ -58,11 +64,49 @@
       cards: row.cards.map((card) => ({ ...card, i: i++ })),
     }));
   });
-  const STATUS: Record<Mark, () => string> = {
-    caught: m.results_status_caught,
-    found: m.results_status_found,
-    missed: m.results_status_missed,
-  };
+  const status = $derived(report.words.marks);
+
+  /** The card whose line was reported last, and the text if it could not be copied. */
+  let reported = $state<{ i: number; text: string | null } | null>(null);
+
+  /** Copy what someone needs to find a line, for the player to paste into a report. */
+  async function reportLine(card: ResultCard & { i: number }) {
+    const { media } = prepared.source;
+    const link = players.find((p) => p.canPlay(media))?.link?.(media, card.at.start) ?? null;
+    const { before, typo, after } = card.line;
+    const text = reportText(prepared.source, { text: before + typo + after, at: card.at }, link);
+    try {
+      await navigator.clipboard.writeText(text);
+      reported = { i: card.i, text: null };
+    } catch {
+      reported = { i: card.i, text };
+    }
+  }
+
+  // Last Word is about sound, so its lines can be heard again here.
+  let mediaHost = $state<HTMLElement>();
+  let listening = $state(false);
+  let ear: { ready: Promise<Stretcher>; destroy: () => void } | null = null;
+  function listener() {
+    if (ear) return ear.ready;
+    const { media } = prepared.source;
+    const player = players.find((p) => p.canPlay(media))!.create(mediaHost!);
+    ear = {
+      ready: player.load(media, 0).then(() => createStretcher(player, () => undefined)),
+      destroy: () => player.destroy(),
+    };
+    return ear.ready;
+  }
+  async function hear(card: ResultCard) {
+    listening = true;
+    await tick();
+    try {
+      await (await listener()).play({ from: card.at.start, to: card.at.end });
+    } catch {
+      // The browser or the site would not play it: the button can be tried again.
+    }
+  }
+  onDestroy(() => ear?.destroy());
 
   async function again() {
     busy = true;
@@ -198,8 +242,20 @@
     />
   </div>
 
+  {#if report.particles}
+    <div><ParticleResults report={report.particles} note={report.note} {lang} /></div>
+  {/if}
+
   <section class="typos">
-    <h2>{m.results_typos_heading()}</h2>
+    <h2>{report.words.heading}</h2>
+    {#if report.particles}
+      <div
+        class="player"
+        class:picture={listening && showsPicture(prepared.source.media)}
+        bind:this={mediaHost}
+        aria-hidden="true"
+      ></div>
+    {/if}
     {#if cards.length}
       <div class="rows" aria-label={m.results_marks_label()}>
         {#each rows as row (row.label)}
@@ -216,7 +272,7 @@
                 class={["spot", card.mark]}
                 class:lit={lit === card.i}
                 class:chosen={chosen === card.i}
-                aria-label={`${STATUS[card.mark]()}: ${card.change}`}
+                aria-label={`${status[card.mark]}: ${card.change}`}
                 aria-pressed={chosen === card.i}
                 onpointerenter={() => (lit = card.i)}
                 onpointerleave={() => (lit = null)}
@@ -233,7 +289,7 @@
           </span>
         {/each}
       </div>
-      <p class="note">{report.note}</p>
+      {#if !report.particles}<p class="note">{report.note}</p>{/if}
 
       <div class="box" class:above class:below>
         <ol class="cards" bind:this={box} onscroll={edges}>
@@ -243,7 +299,7 @@
               class={["card", card.mark]}
               class:lit={lit === card.i}
               class:chosen={chosen === card.i}
-              style:--sq={`var(--th-level-${card.level})`}
+              style:--sq={card.level ? `var(--th-level-${card.level})` : "var(--th-accent)"}
               onpointerenter={() => (lit = card.i)}
               onpointerleave={() => (lit = null)}
             >
@@ -252,7 +308,7 @@
                   type="button"
                   class="toggle"
                   aria-expanded={details || chosen === card.i}
-                  aria-label={`${STATUS[card.mark]()}: ${card.change}`}
+                  aria-label={`${status[card.mark]}: ${card.change}`}
                   onfocus={() => (lit = card.i)}
                   onblur={() => (lit = null)}
                   onclick={(event) => toggle(event, card.i)}
@@ -271,24 +327,56 @@
                 >
                   {#if details || chosen === card.i}
                     <span class="version">
-                      <span class="tag">{m.results_as_shown()}</span>
+                      <span class="tag">{report.words.shown}</span>
                       <Sentence line={card.shown} {lang} slip />
                     </span>
                     <span class="version">
-                      <span class="tag">{m.results_should_read()}</span>
+                      <span class="tag">{report.words.line}</span>
                       <Sentence line={card.line} {lang} />
                     </span>
                   {:else}
                     <Sentence line={card.line} {lang} />
                   {/if}
                 </span>
+                {#if report.particles}
+                  <button
+                    type="button"
+                    class="tool"
+                    aria-label={`${m.last_word_hear_line()}: ${card.change}`}
+                    title={m.last_word_hear_line()}
+                    onclick={() => hear(card)}
+                  >
+                    <AudioLines size={18} aria-hidden="true" />
+                  </button>
+                {/if}
+                <button
+                  type="button"
+                  class="tool"
+                  aria-label={`${m.report_button()}: ${card.change}`}
+                  title={m.report_button()}
+                  onclick={() => reportLine(card)}
+                >
+                  <Flag size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <div role="status">
+                {#if reported?.i === card.i}
+                  <p class="reported">
+                    {reported.text === null ? m.report_copied() : m.report_blocked()}
+                  </p>
+                  {#if reported.text !== null}<pre class="reported">{reported.text}</pre>{/if}
+                {/if}
               </div>
               {#if details || chosen === card.i}
                 <p class="about">
-                  <b>{STATUS[card.mark]()}</b> · {card.kind}:
-                  <code {lang}>{card.change}</code>
-                  · <Fruit level={card.level} size={18} />
-                  {m.results_rated({ rating: card.rating.toFixed(1) })}
+                  <b>{status[card.mark]}</b>
+                  {#if card.level && card.rating !== null}
+                    · {card.kind}: <code {lang}>{card.change}</code>
+                    · <Fruit level={card.level} size={18} />
+                    {m.results_rated({ rating: card.rating.toFixed(1) })}
+                  {:else}
+                    · <code {lang}>{card.change}</code>
+                  {/if}
                   {#if card.typed}
                     · {m.results_typed({ text: card.typed })}
                   {/if}
@@ -603,6 +691,52 @@
   .toggle:focus-visible {
     outline: 3px solid var(--th-focus);
     outline-offset: -3px;
+  }
+  /* Hear a line, or report it. */
+  .tool {
+    flex: none;
+    align-self: center;
+    display: grid;
+    place-content: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--th-muted);
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .tool:hover {
+      background: color-mix(in oklab, var(--th-text) 9%, transparent);
+      color: var(--th-text);
+    }
+  }
+  .reported {
+    margin: 0;
+    padding: 0 0.8rem 0.6rem 2.6rem;
+    font-size: 0.9375rem;
+  }
+  pre.reported {
+    font-family: var(--th-font);
+    white-space: pre-wrap;
+    user-select: all;
+  }
+  .player {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+  .player.picture {
+    position: relative;
+    width: min(100%, 26rem);
+    height: auto;
+    min-height: 200px;
+    aspect-ratio: 16 / 9;
+    margin: 0 0 0.75rem;
+    border-radius: var(--th-radius);
+    background: #000;
   }
   .versions {
     display: grid;
