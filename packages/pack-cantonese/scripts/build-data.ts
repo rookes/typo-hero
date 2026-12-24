@@ -727,7 +727,7 @@ async function main() {
       ),
     )
     .filter((row) => row.length > 1);
-  characterVariants.push(...particles.map((row) => row.join("")));
+  characterVariants.push(...particles.map((row) => row.join("")), ...LOOSE_PAIRS);
   console.log(`Particles that differ in tone: ${particles.map((row) => row.join("")).join(" ")}`);
   // Characters' readings: their own entries in words.hk and rime-cantonese, or Unihan's,
   // with the reading the corpus uses most first.
@@ -858,6 +858,12 @@ async function main() {
       .join("\n"),
   });
 }
+
+/**
+ * Characters for one word in two tones that everyday writing does not tell apart, as with the
+ * particles: 噉 gam2 (like this) and 咁 gam3 (so), which most people both write 咁.
+ */
+const LOOSE_PAIRS = ["噉咁"];
 
 /** The fewest times a particle must appear in the corpus to join its row's group. */
 const MIN_PARTICLE_COUNT = 50;

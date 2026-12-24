@@ -22,6 +22,17 @@ export const MOST_LOAD = 3.5;
  * is played faster: speech has its own rhythm, so only a clearly slow stretch is hurried.
  */
 export const SLACK = 0.77;
+/** What counts toward a typo's rating in play: a pack's `reading` holds these. */
+export type ReadingShares = Pick<Reading, "typoShare" | "levelShare">;
+
+/** How hard a line is to read, as it adds to the rating of a typo in it. */
+export interface ReadingLoad {
+  /** From how fast the line and its neighbours go by (see `Reader.loadAt`). */
+  speed: number;
+  /** From how varied and rare the clip's words are (see `readingLevel`). */
+  level: number;
+}
+
 /** The slowest reading speed there is, as a share of the pack's easy speed. */
 const SLOWEST = 0.2;
 

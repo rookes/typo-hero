@@ -16,16 +16,18 @@ import {
   plantTypo,
   prepareTrack,
   type TrackContext,
-  withLoad,
+  withReading,
 } from "./engine";
 import { loadPack } from "./load";
 import { apart } from "./marks";
+import { readingLevel } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed } from "./random";
-import { createReader, NORMAL, type Pacing } from "./reading";
+import { createReader, NORMAL, type Pacing, type ReadingLoad } from "./reading";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
+import { createVariety, type Variety } from "./variety";
 
 /** A line to play, with its typos (none, one or several). */
 export interface PlannedLine {
@@ -111,6 +113,17 @@ export async function createPlanter(
   const lettersPerTypo = options.lettersPerTypo ?? density.lettersPerTypo;
   const reader = createReader(pack.reading, setup.words);
 
+  const levels = new Map<TrackCues, number>();
+  /** How hard line `k` of a track is to read, or null when the pack does not say. */
+  const readingAt = (track: TrackCues, k: number): ReadingLoad | null => {
+    if (!pack.reading) return null;
+    let level = levels.get(track);
+    if (level === undefined) levels.set(track, (level = readingLevel(setup, track.cues)));
+    return { speed: reader.loadAt(track.cues, k), level };
+  };
+  /** What Hunt's pages have held: they follow each other in one game. */
+  const pages = createVariety(setup.words);
+
   /** A line of a track, with no typos yet, played as `pacing` says. */
   const bare = (
     track: TrackCues,
@@ -134,13 +147,15 @@ export async function createPlanter(
 
   /**
    * Plant typos in a bare line, as a stage says: one at the line's chance, or for sure with
-   * `force`, then maybe more. `load` is the line's reading load, added to each rating.
+   * `force`, then maybe more. A line that could only repeat a typo is left alone, unless
+   * forced. `reading` counts toward each rating.
    */
   function plant(
     line: PlannedLine,
     track: TrackCues,
     stage: Stage,
-    { force = false, load = 0 } = {},
+    variety: Variety,
+    { force = false, reading = null }: { force?: boolean; reading?: ReadingLoad | null } = {},
   ): PlannedLine {
     const cue = track.cues[line.index]!;
     const n = letters(cue.text);
@@ -148,10 +163,18 @@ export async function createPlanter(
     const roll = rng();
     if (n < density.fewestLetters || (!force && roll >= chance)) return line;
     const ctx = contexts.get(track)!;
-    const first = plantTypo(cue, ctx, { kinds, target: stage.rating, load, rng });
-    if (!first) return line;
+    const before = variety.on(cue.text);
+    const first = plantTypo(cue, ctx, {
+      kinds,
+      target: stage.rating,
+      reading,
+      variety: before,
+      rng,
+    });
+    if (!first || (!force && before.repeats(first))) return line;
+    variety.add(cue.text, first);
     const planted = { ...line, typos: [first] };
-    addExtras(planted, cue, ctx, stage, n, load);
+    addExtras(planted, cue, ctx, stage, n, variety, reading);
     return planted;
   }
 
@@ -162,7 +185,8 @@ export async function createPlanter(
     ctx: TrackContext,
     { rating, extra }: Stage,
     n: number,
-    load: number,
+    variety: Variety,
+    reading: ReadingLoad | null,
   ) {
     while (
       line.typos.length < 3 &&
@@ -172,17 +196,19 @@ export async function createPlanter(
     ) {
       const clear = (e: Edit) =>
         line.typos.every((t) => e.end + 1 < t.start || e.start > t.end + 1);
-      let list = candidates(cue, ctx, rng).filter(clear);
+      const before = variety.on(cue.text);
+      let list = candidates(cue, ctx, rng).filter((e) => clear(e) && !before.repeats(e));
       let added = false;
       for (let tries = 0; tries < 4 && list.length && !added; tries++) {
         const found = pick(list, {
           kinds,
           mix: mixFor(pack, rating),
           target: rating,
+          variety: before,
           rng,
         });
         if (!found) break;
-        const edit = withLoad(found, load);
+        const edit = withReading(found, reading, pack.reading);
         const typos = [...line.typos, edit].sort((a, b) => a.start - b.start);
         if (
           apart(
@@ -192,6 +218,7 @@ export async function createPlanter(
           )
         ) {
           line.typos = typos;
+          variety.add(cue.text, edit);
           added = true;
         } else list = list.filter((e) => e !== found);
       }
@@ -249,10 +276,11 @@ export async function createPlanter(
         const hot = sections[section]!.extra > 0;
         return bare(track, from + i, { section, hot, pacing: pacing[section]! });
       });
+      const variety = createVariety(setup.words);
       const put = (i: number, force: boolean) =>
-        plant(lines[i]!, track, sections[lines[i]!.section]!, {
+        plant(lines[i]!, track, sections[lines[i]!.section]!, variety, {
           force,
-          load: reader.loadAt(track.cues, from + i),
+          reading: readingAt(track, from + i),
         });
       for (let i = 1; i < count; i++) lines[i] = put(i, false);
       // A section that drew too few typos gets more, on lines long enough to take one.
@@ -275,7 +303,7 @@ export async function createPlanter(
     /**
      * A page of `size` lines in a row from a random track, with typos near one rating (about
      * one per `lettersPerTypo` letters, from the fewest a page holds to four), one per line.
-     * They carry no reading load: Hunt's clock is its pressure.
+     * They keep their own ratings, whatever the reading: Hunt's clock is its pressure.
      */
     page({ rating }: Pick<Stage, "rating">, size = 7): PlannedLine[] {
       const track = trackFor(size);
@@ -289,7 +317,7 @@ export async function createPlanter(
       for (const i of shuffle([...lines.keys()], rng)) {
         if (have >= want) break;
         if (letters(lines[i]!.original) < density.fewestToTopUp) continue;
-        lines[i] = plant(lines[i]!, track, { rating, crowd: 1, extra: 0 }, { force: true });
+        lines[i] = plant(lines[i]!, track, { rating, crowd: 1, extra: 0 }, pages, { force: true });
         have += lines[i]!.typos.length;
       }
       return lines;

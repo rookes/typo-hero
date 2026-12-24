@@ -13,6 +13,7 @@ import { lookalikeDifficulty, sightRules } from "./rules/sight";
 import { misheardDifficulty, sameSoundDifficulty, soundRules } from "./rules/sound";
 import { styleDifficulty, styleRules } from "./rules/style";
 import { addedDifficulty, droppedDifficulty, wordRules } from "./rules/words";
+import { writtenDifficulty, writtenRules } from "./rules/written";
 
 export const cantonese = defineGamePack({
   apiVersion: API_VERSION,
@@ -26,62 +27,76 @@ export const cantonese = defineGamePack({
     { id: "lookalike", label: "Lookalike characters", difficulty: lookalikeDifficulty },
     { id: "dropped", label: "Dropped words", difficulty: droppedDifficulty },
     { id: "added", label: "Added words", difficulty: addedDifficulty },
-    { id: "house-style", label: "House style", difficulty: styleDifficulty },
+    { id: "written", label: "Written Chinese", difficulty: writtenDifficulty },
+    // Only with a standard on: without one, every form of a word is right.
+    { id: "standardization", label: "Standardization", difficulty: styleDifficulty },
     { id: "english", label: "English slips", difficulty: englishDifficulty },
   ],
   needs: ["sound", "sight"],
-  // How much of each kind there is among typos aimed at each level, easiest first. Slips made by
-  // ear are plain, so they fade as the levels rise; dropped words and house style are tricky, if
-  // common, so Mango leaves them out and each level after has more. Tune it in the ratings tool.
+  // How much of each kind there is among typos aimed at each level, easiest first. Every level
+  // holds all of them in nearly the same shares, because most of the difficulty is in the
+  // reading: only the balance shifts, from slips that stand out a little to ones that hide.
   levelMix: [
     {
-      "same-sound": 45,
-      misheard: 42,
-      lookalike: 4,
-      dropped: 0,
-      added: 7,
-      "house-style": 0,
-      english: 2,
-    },
-    {
-      "same-sound": 35,
-      misheard: 32,
-      lookalike: 12,
-      dropped: 2,
-      added: 14,
-      "house-style": 3,
-      english: 2,
-    },
-    {
-      "same-sound": 22,
-      misheard: 20,
-      lookalike: 22,
-      dropped: 10,
-      added: 10,
-      "house-style": 14,
-      english: 2,
-    },
-    {
-      "same-sound": 12,
-      misheard: 14,
-      lookalike: 28,
-      dropped: 16,
-      added: 5,
-      "house-style": 23,
-      english: 2,
-    },
-    {
-      "same-sound": 6,
+      "same-sound": 20,
       misheard: 12,
-      lookalike: 28,
-      dropped: 20,
-      added: 2,
-      "house-style": 30,
+      lookalike: 14,
+      dropped: 7,
+      added: 10,
+      written: 24,
+      standardization: 11,
+      english: 2,
+    },
+    {
+      "same-sound": 19,
+      misheard: 12,
+      lookalike: 15,
+      dropped: 8,
+      added: 9,
+      written: 22,
+      standardization: 13,
+      english: 2,
+    },
+    {
+      "same-sound": 18,
+      misheard: 12,
+      lookalike: 16,
+      dropped: 9,
+      added: 8,
+      written: 20,
+      standardization: 15,
+      english: 2,
+    },
+    {
+      "same-sound": 16,
+      misheard: 12,
+      lookalike: 17,
+      dropped: 11,
+      added: 7,
+      written: 18,
+      standardization: 17,
+      english: 2,
+    },
+    {
+      "same-sound": 14,
+      misheard: 12,
+      lookalike: 18,
+      dropped: 13,
+      added: 6,
+      written: 16,
+      standardization: 19,
       english: 2,
     },
   ],
   // When two rules make the same change, the earlier one wins.
-  rules: [...styleRules, ...soundRules, ...sightRules, ...wordRules, ...englishRules],
+  rules: [
+    ...styleRules,
+    ...writtenRules,
+    ...soundRules,
+    ...sightRules,
+    ...wordRules,
+    ...englishRules,
+  ],
   // About four times denser than English: a Chinese line has about a quarter of the letters
   // of an English one that says the same.
   density: { lettersPerTypo: 25, lettersPerExtraTypo: 3, fewestLetters: 2, fewestToTopUp: 3 },

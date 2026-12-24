@@ -53,6 +53,8 @@ function create(host: HTMLElement): Player {
   let closed = false;
   /** YouTube's last reported time, and when it changed, to count on from. */
   let report = { time: 0, at: 0 };
+  /** False from a pause until the first look at the time once it plays again. */
+  let moving = false;
   /** The last time given, so time never runs backwards while playing. */
   let given = 0;
 
@@ -201,6 +203,7 @@ function create(host: HTMLElement): Player {
       player.setPlaybackRate(rate);
     },
     pause() {
+      moving = false;
       yt?.pauseVideo();
     },
     seek,
@@ -209,7 +212,13 @@ function create(host: HTMLElement): Player {
       const now = performance.now();
       const reported = yt.getCurrentTime();
       if (reported !== report.time) report = { time: reported, at: now };
-      if (yt.getPlayerState() !== State.playing) return (given = reported);
+      if (yt.getPlayerState() !== State.playing) {
+        moving = false;
+        return (given = reported);
+      }
+      // Starting again: the last report is as old as the pause, so count on from now.
+      if (!moving) report = { time: reported, at: now };
+      moving = true;
       const ahead = Math.min(((now - report.at) / 1000) * rate, MOST_AHEAD);
       return (given = Math.max(given, report.time + ahead));
     },

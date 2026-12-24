@@ -11,7 +11,7 @@ import { clamp } from "./text";
 
 /** What the typos in a stretch of lines are like. */
 export interface Stage {
-  /** The rating to aim for in each typo, before its reading load, from 1 to 5. */
+  /** The rating to aim for in each typo, before its reading is counted, from 1 to 5. */
   rating: number;
   /**
    * How likely a line is to get a typo, as a multiple of the game pack's `density`. Only
@@ -60,14 +60,15 @@ export const climb = (from: number, to: number, extra: number): Stage[] =>
   }));
 
 /**
- * The difficulties, easiest first. Paces are measured on each game pack's own scale, so these
- * suit any language. Easy gives about twice the time of ordinary speech.
+ * The difficulties, easiest first. What sets them apart is the pace, measured on each game
+ * pack's own scale, so these suit any language: Easy gives about twice the time of ordinary
+ * speech. The typos are nearly the same at each, and as varied.
  */
 export const DIFFICULTIES = [
-  { id: "easy", pace: -0.5, stages: climb(1, 2, 0.25) },
-  { id: "normal", pace: 0, stages: climb(1.25, 2.75, 0.35) },
-  { id: "hard", pace: 0.5, stages: climb(1.75, 3.5, 0.45) },
-  { id: "expert", pace: 1, stages: climb(2.25, 4.25, 0.55) },
+  { id: "easy", pace: -0.5, stages: climb(1.25, 3.25, 0.3) },
+  { id: "normal", pace: 0, stages: climb(1.5, 3.5, 0.35) },
+  { id: "hard", pace: 0.5, stages: climb(1.75, 3.75, 0.45) },
+  { id: "expert", pace: 1, stages: climb(2, 4, 0.55) },
 ] as const satisfies readonly Difficulty[];
 
 /** The stage a share of the way through a run: 0 is the first, 1 the last. */

@@ -33,6 +33,21 @@ export interface MaterialRating {
   parts: DifficultyAmount[];
 }
 
+/** How much of a clip's reading level each typo's rating gains, unless the pack says otherwise. */
+export const LEVEL_SHARE = 0.5;
+
+/**
+ * What a clip's words add to the rating of every typo in it: a share of what they add to the
+ * clip's own rating.
+ */
+export function readingLevel(setup: PackSetup, lines: readonly Cue[]): number {
+  const words = rateMaterial(setup, lines).parts.filter(
+    (part) => part.why === "variety" || part.why === "rare words",
+  );
+  const share = setup.pack.reading?.levelShare ?? LEVEL_SHARE;
+  return tenths(share * words.reduce((sum, part) => sum + part.amount, 0));
+}
+
 /** Rate a clip's lines as they are written, at normal speed. */
 export function rateMaterial(setup: PackSetup, lines: readonly Cue[]): MaterialRating {
   const cues = fitScript(setup, lines);

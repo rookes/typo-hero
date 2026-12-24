@@ -8,10 +8,12 @@ import { type Difficulty, stageAt } from "./difficulty";
 import { applyEdit } from "./edits";
 import { fitScript, plantTypo, prepareTrack } from "./engine";
 import { loadPack } from "./load";
+import { readingLevel } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed, type Rng } from "./random";
 import { createReader } from "./reading";
 import type { Cue } from "./subtitles";
+import { createVariety } from "./variety";
 
 /** A track's id and its subtitle lines, ready for the builder. */
 export interface TrackCues {
@@ -133,6 +135,8 @@ export async function buildSession(
     chosen.push(clip!);
   }
 
+  const variety = createVariety(setup.words);
+  const levels = new Map<TrackCues, number>();
   session.clips = chosen.map(({ track, from, to }, i): SessionClip => {
     const ctx = contexts.get(track)!;
     const cues = track.cues.slice(from, to + 1);
@@ -141,13 +145,19 @@ export async function buildSession(
     // The whole clip plays one way. A typo's rating counts its line at normal speed, so
     // pacing changes neither the typos nor their ratings.
     const pacing = reader.pace(cues, difficulty.pace);
-    const plant = (cue: Cue, k: number) =>
-      plantTypo(cue, ctx, {
+    if (pack.reading && !levels.has(track)) levels.set(track, readingLevel(setup, track.cues));
+    const level = levels.get(track);
+    const plant = (cue: Cue, k: number) => {
+      const edit = plantTypo(cue, ctx, {
         kinds,
         target: rating,
-        load: reader.loadAt(track.cues, from + k),
+        reading: level === undefined ? null : { speed: reader.loadAt(track.cues, from + k), level },
+        variety: variety.on(cue.text),
         rng,
       });
+      if (edit) variety.add(cue.text, edit);
+      return edit;
+    };
     const edits = cues.map((cue, k) => (rng() < typoRate ? plant(cue, k) : null));
     // Top up a clip that drew too few typos, on lines picked at random.
     const empty = shuffle(

@@ -3,7 +3,7 @@
  * offered first (系 for 係), and words misheard as others that sound close (一道 for 一路).
  * Spell checkers miss both, since the result is made of real characters.
  */
-import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
+import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { MIXUPS, PARTICLES } from "../data";
 
 export const mixup: Rule = defineRule({
@@ -12,6 +12,8 @@ export const mixup: Rule = defineRule({
   about: "Writes a character as a common mix-up, such as 系 for 係 or 左 for 咗.",
   where: R.eachChar({ is: MIXUPS.map(([right]) => right) }),
   change: R.replace(MIXUPS),
+  // These are the slips people really make most, so they come up well above any other.
+  weight: 3,
   examples: { 係咪呀: ["系咪呀", "喺咪呀"], 佢食咗飯: ["佢食左飯"] },
 });
 
@@ -50,14 +52,14 @@ export const misheard: Rule = defineRule({
     max: 4,
     every: (ch, _i, line) => !PARTICLES.includes(ch) && line.lexicon.readingsOf(ch).length > 0,
   }),
-  when: (t, line) =>
-    line.tokenAt(t.start)?.start === t.start && line.tokenAt(t.end - 1)?.end === t.end,
+  when: R.wholeWords(),
   // Only words about as common as the one said: rare ones, and other scripts, stand out.
   change: R.believable(
     R.soundAlike({ maxDistance: { 1: 0.2, 2: 0.25, 3: 0.25, 4: 0.25 }, perSpan: 12 }),
     { maxGap: MAX_GAP },
   ),
-  weight: 0.35,
+  // One syllable gives a mishearing little to go on, so most take in two or more.
+  weight: (t) => (chars(t.text).length > 1 ? 0.6 : 0.15),
   examples: { 我一路做嘢: ["我一道做嘢"] },
   never: { 我知道喇: ["我知道家"], 係噉樣: ["係禁樣"] },
 });

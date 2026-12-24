@@ -280,10 +280,10 @@ export interface GamePack {
   levelMix?: readonly [KindMix, KindMix, KindMix, KindMix, KindMix];
   /**
    * How hard the reading itself is: a typo is harder to find when there is more to read,
-   * faster. Each typo's rating gains a reading load from how fast its lines are read at
-   * normal speed, and clips are paced (paused after the lines read too fast, or played
+   * faster. In Rush and Clips, most of a typo's rating is its reading: how fast its
+   * lines are read at normal speed, and how hard the clip's words are. Clips are paced (paused after the lines read too fast, or played
    * faster) to suit the player's reading speed, which is a place on this scale.
-   * Default: no reading load, and every clip plays at normal speed.
+   * Default: typos keep their own ratings, and every clip plays at normal speed.
    */
   reading?: Reading;
   /**
@@ -349,6 +349,16 @@ export interface Reading {
   hard: number;
   /** The most the reading load adds to a typo's difficulty. Default 3.5. */
   most?: number;
+  /**
+   * How much of a typo's own rating above 1 counts beside its reading, from 0 to 1: at 0.4,
+   * the default, the subtlest typo adds 1.6.
+   */
+  typoShare?: number;
+  /**
+   * How much of what variety and rare words add to the clip's rating (up to 2.25) is added to
+   * each typo's, from 0 to 1. Default 0.5.
+   */
+  levelShare?: number;
   /** The fastest the media may play, as a multiple of normal speed. Default 1.25. */
   maxRate?: number;
   /**

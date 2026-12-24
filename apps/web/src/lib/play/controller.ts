@@ -61,7 +61,7 @@ export function createPlay(options: PlayOptions) {
   let showing: PlayLine | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   /** The clip's pauses after the lines that read too fast, when it is paced for the player's difficulty. */
-  const breaks = createBreaks();
+  const breaks = createBreaks(() => player.time());
 
   const state = (): PlayState => ({
     mode: game.mode,
@@ -94,6 +94,10 @@ export function createPlay(options: PlayOptions) {
       if (t >= game.clip().end - 0.25) t = game.clip().end + GRACE + 0.3;
       else return stop();
     }
+    // A pause after the line comes before anything the next one brings.
+    const rest = breaks.due(t);
+    const asked = t;
+    if (rest) t = rest.at;
     const now = game.tick(t);
     if (now.ended) {
       pause();
@@ -105,11 +109,9 @@ export function createPlay(options: PlayOptions) {
       showing = now.line;
       line.show(now.line ? game.textOf(now.line) : "");
     }
-    // A pause after the line, while it is still on screen; then play on.
-    const rest = breaks.due(t);
     if (rest) {
       pause();
-      breaks.rest(rest, () => {
+      breaks.rest(rest, asked, () => {
         if (game.mode === "playing" && !closed) void playMedia();
       });
     }
