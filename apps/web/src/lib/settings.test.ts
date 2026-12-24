@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULTS, loadSettings, saveSettings, upgrade } from "./settings";
+import { DEFAULTS, loadSettings, saveSettings, upgrade, withDifficulty } from "./settings";
 
 /** A stand-in for local storage. */
 function memory(initial: Record<string, string> = {}) {
@@ -25,6 +25,7 @@ describe("settings", () => {
         mode: "rush",
         clips: 10,
         difficulties: { english: "hard" },
+        paces: { english: 0.25 },
         standards: { english: "english-us" },
       },
       store,
@@ -34,6 +35,7 @@ describe("settings", () => {
       mode: "rush",
       clips: 10,
       difficulties: { english: "hard" },
+      paces: { english: 0.25 },
       standards: { english: "english-us" },
     });
   });
@@ -44,6 +46,7 @@ describe("settings", () => {
       mode: "rush",
       clips: 3,
       difficulties: {},
+      paces: {},
       standards: {},
       language: "cantonese",
     });
@@ -54,6 +57,7 @@ describe("settings", () => {
       mode: "rush",
       clips: DEFAULTS.clips,
       difficulties: {},
+      paces: {},
       standards: { french: null },
     });
     expect(loadSettings(memory({ "typo-hero:settings": "{not json" }))).toEqual(DEFAULTS);
@@ -75,6 +79,7 @@ describe("settings", () => {
       mode: "rush",
       clips: 10,
       difficulties: {},
+      paces: {},
       standards: { english: "english-us" },
       language: "cantonese",
     });
@@ -93,6 +98,18 @@ describe("settings", () => {
       mode: "hunt",
       difficulties: {},
     });
+  });
+
+  it("keep a reading speed for each language, until a difficulty is chosen", () => {
+    const paces = { english: -0.25, cantonese: 0.3, french: "fast" };
+    expect(upgrade({ version: 3, paces }).paces).toEqual({ english: -0.25 });
+    const chosen = withDifficulty(
+      { ...DEFAULTS, paces: { english: -0.25, cantonese: 1 } },
+      "english",
+      "hard",
+    );
+    expect(chosen.difficulties).toEqual({ english: "hard" });
+    expect(chosen.paces).toEqual({ cantonese: 1 });
   });
 
   it("carry on quietly when storage refuses them", () => {

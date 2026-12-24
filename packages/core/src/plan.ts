@@ -7,7 +7,7 @@
  */
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Standard } from "./api/standard";
-import type { LoadRange, Section, Stage } from "./difficulty";
+import type { Section, Stage } from "./difficulty";
 import {
   candidates,
   fitScript,
@@ -210,13 +210,12 @@ export async function createPlanter(
   }
 
   /**
-   * How each section plays. Sections with the same range of loads are paced together, so a
-   * run at one difficulty keeps one pace from start to end.
+   * How each section plays. Sections with the same pace are paced together, so a run at one
+   * difficulty plays the same from start to end.
    */
   function pacings(sections: readonly Section[], at: readonly (readonly Cue[])[]): Pacing[] {
-    const same = (a: LoadRange, b: LoadRange) => a[0] === b[0] && a[1] === b[1];
-    return sections.map(({ load }) =>
-      reader.pace(at.filter((_, i) => same(sections[i]!.load, load)).flat(), load),
+    return sections.map(({ pace }) =>
+      reader.pace(at.filter((_, i) => sections[i]!.pace === pace).flat(), pace),
     );
   }
 
@@ -230,7 +229,7 @@ export async function createPlanter(
     /**
      * A run of lines from one track, `linesPerSection` in each section. The first line is a
      * warm-up with no typo. A short track gives a shorter run. The same seed plants the same
-     * typos whatever the sections' loads, which only pace the run.
+     * typos whatever the sections' paces, which only say how it plays.
      */
     run(
       sections: readonly Section[],

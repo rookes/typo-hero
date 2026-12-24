@@ -16,8 +16,7 @@ describe("the ladder of difficulties", () => {
   it("gets harder at every step, in reading and in typos", () => {
     for (let i = 1; i < DIFFICULTIES.length; i++) {
       const [easier, harder] = [DIFFICULTIES[i - 1]!, DIFFICULTIES[i]!];
-      expect(harder.load[1]).toBeGreaterThan(easier.load[1]);
-      expect(harder.load[0]).toBeGreaterThanOrEqual(easier.load[0]);
+      expect(harder.pace).toBeGreaterThan(easier.pace);
       harder.stages.forEach((stage, k) =>
         expect(stage.rating).toBeGreaterThan(easier.stages[k]!.rating),
       );
@@ -37,9 +36,9 @@ describe("the ladder of difficulties", () => {
     expect([0, 0.5, 1, 7].map((x) => stageAt(stages, x).rating)).toEqual([1, 3, 5, 5]);
   });
 
-  it("gives every section of a run the same load", () => {
-    const { stages, load } = DIFFICULTIES[2];
-    expect(sectionsOf(stages, load).every((s) => s.load === load)).toBe(true);
+  it("gives every section of a run the same pace", () => {
+    const { stages, pace } = DIFFICULTIES[2];
+    expect(sectionsOf(stages, pace).every((s) => s.pace === pace)).toBe(true);
   });
 });
 
@@ -48,8 +47,8 @@ describe("the trial", () => {
   const suggested = (...scores: ReturnType<typeof score>[]) =>
     suggestDifficulty(scores, DIFFICULTIES).id;
 
-  it("has one section for each difficulty, read at its load", () => {
-    expect(trialSections().map((s) => s.load)).toEqual(DIFFICULTIES.map((d) => d.load));
+  it("has one section for each difficulty, read at its pace", () => {
+    expect(trialSections().map((s) => s.pace)).toEqual(DIFFICULTIES.map((d) => d.pace));
   });
 
   it("suggests the hardest difficulty passed, along with every easier one", () => {

@@ -51,6 +51,27 @@ test("the trial suggests a difficulty, then goes on to the daily climb", async (
   });
 });
 
+test("the reading speed can be set by hand, until a difficulty is chosen", async ({ page }) => {
+  await page.goto("./");
+  await play(page).click();
+  await page.getByRole("button", { name: /^Easy/ }).click();
+  const speed = page.getByRole("slider", { name: "Reading speed" });
+  await expect(speed).toHaveAttribute("aria-valuetext", "1.5 words a second");
+  await speed.press("ArrowRight");
+  await expect(speed).toHaveAttribute("aria-valuetext", "2 words a second");
+  await expect(page.getByRole("radio", { name: "Easy", exact: true })).toBeChecked();
+  await expectAccessible(page);
+
+  await page.reload();
+  await play(page).click();
+  await expect(speed).toHaveAttribute("aria-valuetext", "2 words a second");
+  await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
+  await expect(speed).toHaveAttribute("aria-valuetext", "3.5 words a second");
+  // Hunt has a clock of its own, so the speed is not offered there.
+  await page.getByRole("radio", { name: "Hunt", exact: true }).check({ force: true });
+  await expect(speed).toHaveCount(0);
+});
+
 test("setup rates each clip, and the player's own file, by its subtitles", async ({ page }) => {
   await page.goto("./");
   await play(page).click();

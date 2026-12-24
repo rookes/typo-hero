@@ -22,4 +22,4 @@ To rebuild the data, put local copies of the words.hk CSV export, the CantoCapti
 npm run build:data -w @typo-hero/pack-cantonese
 ```
 
-`--wordshk`, `--subtitles`, `--manifest`, `--readme` and `--rules` give other paths. The other sources are downloaded and checked against fixed checksums.
+`--wordshk`, `--subtitles`, `--manifest`, `--grades`, `--readme` and `--rules` give other paths. Words are counted in the episodes the dataset grades `strict`, its most carefully written ones; `--grades` is the file that holds the grades. The other sources are downloaded and checked against fixed checksums.

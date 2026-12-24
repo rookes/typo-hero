@@ -69,8 +69,6 @@ test("Rush: tap a typo before its line leaves; mistakes never end the run", asyn
           .dispatchEvent("pointerdown");
         await expect(said(page).last()).toHaveText(/^(Caught it|Rare find)!$/);
         await expect(page.getByRole("img", { name: "1 caught" })).toBeVisible();
-        // The page takes the color of the typo's fruit.
-        await expect(page.locator("html")).toHaveAttribute("data-level", /[1-5]/);
         caught = true;
       } else if (
         !typo &&
@@ -126,6 +124,21 @@ test("Rush: tap a typo before its line leaves; mistakes never end the run", asyn
   await expect(page.locator(".card.caught.chosen")).toHaveCount(1);
   await expectAccessible(page);
   expect(errors).toEqual([]);
+});
+
+test("Rush climbs through the fruits, a stage at a time", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Expert", exact: true }).check({ force: true });
+  await startOwn(page, "Rush");
+  const tier = page.locator(".tier");
+  await expect(tier).toHaveText("Mango");
+  await expect(page.locator("html")).toHaveAttribute("data-level", "1");
+  await expect(page.locator(".track > span")).toHaveCount(5);
+  await expect(tier).toHaveText("Persimmon", { timeout: 60_000 });
+  await expect(page.locator(".banner")).toContainText("Persimmon");
+  await expect(page.locator("html")).toHaveAttribute("data-level", "2");
 });
 
 test("Hunt: fix a line in place; a wrong edit is struck out", async ({ page }) => {

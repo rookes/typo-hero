@@ -20,28 +20,28 @@ body {
   font: 1.0625rem/1.5 var(--th-font);
 }
 
-/* The level's color: the theme's accent until a level is chosen. */
+/* The level's color: the page's, or an element's own. The theme's accent stands for no level. */
 :root {
   --level: var(--th-accent);
   --on-level: var(--th-on-accent);
 }
-:root[data-level="1"] {
+[data-level="1"] {
   --level: var(--th-level-1);
   --on-level: var(--th-on-level-1);
 }
-:root[data-level="2"] {
+[data-level="2"] {
   --level: var(--th-level-2);
   --on-level: var(--th-on-level-2);
 }
-:root[data-level="3"] {
+[data-level="3"] {
   --level: var(--th-level-3);
   --on-level: var(--th-on-level-3);
 }
-:root[data-level="4"] {
+[data-level="4"] {
   --level: var(--th-level-4);
   --on-level: var(--th-on-level-4);
 }
-:root[data-level="5"] {
+[data-level="5"] {
   --level: var(--th-level-5);
   --on-level: var(--th-on-level-5);
 }

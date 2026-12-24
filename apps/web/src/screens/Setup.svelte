@@ -27,12 +27,13 @@
     type Choices,
     type Source,
   } from "../lib/prepare";
-  import { difficultyOf } from "../lib/difficulty";
-  import { CLIP_CHOICES, MODES, type Mode, type Settings } from "../lib/settings";
+  import { difficultyOf, withPace } from "../lib/difficulty";
+  import { CLIP_CHOICES, MODES, withDifficulty, type Mode, type Settings } from "../lib/settings";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
   import ClipRating from "../lib/ui/ClipRating.svelte";
   import DifficultyPicker from "../lib/ui/DifficultyPicker.svelte";
+  import PacePicker from "../lib/ui/PacePicker.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
 
   interface Props {
@@ -144,9 +145,16 @@
   /** The player's difficulty in this language: chosen, or found by the trial. */
   const difficulty = $derived(settings.difficulties[ownPack?.language.id ?? ""] ?? "");
   function setDifficulty(id: string) {
+    if (ownPack) settings = withDifficulty(settings, ownPack.language.id, id);
+  }
+  /** What will be played: the difficulty, at the reading speed set by hand if there is one. */
+  const playing = $derived.by(() => {
+    const found = difficultyOf(difficulty);
+    return found && withPace(found, settings.paces[ownPack?.language.id ?? ""]);
+  });
+  function setPace(pace: number) {
     if (!ownPack) return;
-    const difficulties = { ...settings.difficulties, [ownPack.language.id]: id };
-    settings = { ...settings, difficulties };
+    settings = { ...settings, paces: { ...settings.paces, [ownPack.language.id]: pace } };
   }
 
   const remember = (key: keyof Settings, value: unknown) =>
@@ -186,8 +194,7 @@
         ...settings,
         standards: { ...settings.standards, [pack.language.id]: style || null },
       };
-    const chosenDifficulty = difficultyOf(difficulty);
-    if (!chosenDifficulty) return;
+    if (!playing) return;
     const number = Number.parseInt(seed, 10);
     busy = true;
     try {
@@ -195,7 +202,7 @@
         source,
         {
           mode: settings.mode,
-          difficulty: chosenDifficulty,
+          difficulty: playing,
           clips: settings.clips,
           standard: style || null,
           ...(Number.isFinite(number) && { seed: number }),
@@ -291,6 +298,10 @@
     <div class="difficulty">
       <DifficultyPicker bind:value={() => difficulty, setDifficulty} />
       <Button variant="quiet" icon={Target} onclick={ontrial}>{m.trial_offer()}</Button>
+      <!-- Hunt goes by its own clock, not by how fast lines are read. -->
+      {#if ownPack?.reading && playing && settings.mode !== "hunt"}
+        <PacePicker pack={ownPack} bind:value={() => playing.pace, setPace} />
+      {/if}
     </div>
 
     <div class="row">

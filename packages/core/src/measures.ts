@@ -78,10 +78,26 @@ export const spellingMeasure: Measure<string[]> = {
 
 /**
  * The built-in rarity measure. A word's rarity runs from 0 (the commonest word) to 1 (not in
- * the dictionary), by its rank among the dictionary's frequencies. A longer text averages
- * its words. Comparing two texts gives the gap in their rarity.
+ * the dictionary). A longer text averages its words. Comparing two texts gives the gap in
+ * their rarity. `by` says what rarity goes by:
+ *
+ * - `"rank"`, the default: the share of the dictionary's words that are commoner. It suits
+ *   rough frequencies, such as size levels, but puts every everyday word near 0.
+ * - `"count"`: how often the word is used, on a log scale, so each time a word is ten times
+ *   rarer counts the same. It needs real counts, and tells everyday words apart. A language
+ *   chooses it by returning this measure from `loadMeasures`.
  */
-export function rarityMeasure(lexicon: Lexicon, segment: Segmenter): Measure<number> {
+export function rarityMeasure(
+  lexicon: Lexicon,
+  segment: Segmenter,
+  { by = "rank" }: { by?: "rank" | "count" } = {},
+): Measure<number> {
+  // The commonest word's count on the log scale, worked out on first use.
+  let top = 0;
+  const onLogScale = (count: number) => {
+    top ||= Math.log1p([...lexicon.frequencies().values()].reduce((a, b) => Math.max(a, b), 1));
+    return 1 - Math.log1p(count) / top;
+  };
   // Every listed count, commonest first, sorted on first use.
   let sorted: number[] | null = null;
   /** The share of listed words that are more common than `count`. */
@@ -100,7 +116,8 @@ export function rarityMeasure(lexicon: Lexicon, segment: Segmenter): Measure<num
     // A word with a capital may be a common word starting a sentence ("Will"), so the
     // commoner of the two spellings counts.
     const count = Math.max(lexicon.freq(word), lexicon.freq(word.toLowerCase()));
-    return count ? rankOf(count) : 1;
+    if (!count) return 1;
+    return by === "count" ? onLogScale(count) : rankOf(count);
   };
   return {
     id: "rarity",

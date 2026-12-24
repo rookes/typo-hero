@@ -12,6 +12,7 @@ import {
   climb,
   DIFFICULTIES,
   sectionsOf,
+  paceSpeed,
   NORMAL,
   breakTimes,
   tapAt,
@@ -105,17 +106,23 @@ describe("reading load and pacing", () => {
     expect(createReader(undefined, wordsOf).load(40)).toBe(0); // a pack with no reading
   });
 
-  it("aims its pauses at the most load allowed", () => {
-    // 15 letters a second: a load of 1.8. Allowed none, lines slow to 10 a second.
-    expect(reader.pace(stretch(2), [0, 0])).toEqual({ rate: 1, aim: 10 });
-    // A load of 0.5 is 11.4 letters a second, and 2.5 is 17.1.
-    expect(reader.pace(stretch(2), [0, 0.5]).aim).toBeCloseTo(11.43, 2);
-    expect(reader.pace(stretch(2), [0, 2.5]).aim).toBeCloseTo(17.14, 2);
-    // A stretch that is easy to read still has its fast lines paused.
-    expect(reader.pace(stretch(3), [0, 0])).toEqual({ rate: 1, aim: 10 });
+  it("turns a pace into a reading speed, on the pack's own scale", () => {
+    const speeds = [-0.5, 0, 0.5, 1].map((pace) => paceSpeed({ easy: 10, hard: 20 }, pace));
+    expect(speeds).toEqual([5, 10, 15, 20]);
+    expect(paceSpeed({ easy: 10, hard: 20 }, -9)).toBe(2); // never slower than a fifth of easy
   });
 
-  it("pauses only after lines read too fast, for one to three seconds", () => {
+  it("aims its pauses at the player's reading speed", () => {
+    // These lines run at 15 letters a second.
+    expect(reader.pace(stretch(2), -0.5)).toEqual({ rate: 1, aim: 5 });
+    expect(reader.pace(stretch(2), 0)).toEqual({ rate: 1, aim: 10 });
+    expect(reader.pace(stretch(2), 0.5)).toEqual({ rate: 1, aim: 15 });
+    // A pack with no reading speeds, or no lines, plays as it is.
+    expect(createReader(undefined, wordsOf).pace(stretch(2), 0)).toEqual(NORMAL);
+    expect(reader.pace([], 0)).toEqual(NORMAL);
+  });
+
+  it("pauses only after lines read too fast, for one to six seconds", () => {
     const aimed = { rate: 1, aim: 10 };
     const line = (text: string, seconds: number) => ({ text, start: 0, end: seconds });
     const thirty = "abcdefghij abcdefghij abcdefghij"; // 30 letters need 3 seconds at 10 a second
@@ -125,6 +132,7 @@ describe("reading load and pacing", () => {
     // Pauses grow in half seconds, and no line waits more than the longest pause.
     expect(reader.pauseAfter(line(thirty, 1.7), aimed)).toBe(1.5);
     expect(reader.pauseAfter(line(thirty, 0.01), aimed)).toBe(3);
+    expect(reader.pauseAfter(line(thirty, 0.5), { rate: 1, aim: 3 })).toBe(6); // needs 9.5
     // A short or slow line is left alone, and so is one only a moment too fast (under half
     // the shortest pause); one a little more too fast gets the shortest.
     expect(reader.pauseAfter(line("abc", 3), aimed)).toBe(0);
@@ -139,12 +147,12 @@ describe("reading load and pacing", () => {
     expect(long.pauseAfter(line(thirty, 2.4), aimed)).toBe(0);
   });
 
-  it("plays faster when there is less load than the range's least", () => {
-    // 10 letters a second: no load. A load of 1.5 is 14.3 a second, past the fastest rate.
-    expect(reader.pace(stretch(3), [1.5, 3.5])).toEqual({ rate: 1.25, aim: 0 });
-    expect(reader.pace(stretch(2.5), [1.5, 3.5])).toEqual({ rate: 1.2, aim: 0 }); // 14.3 / 12
-    expect(reader.pace(stretch(3), [0.5, 2.5])).toEqual({ rate: 1.15, aim: 0 });
-    expect(reader.pace(stretch(2), [0.5, 2.5]).rate).toBe(1);
+  it("plays a stretch faster when it is clearly slower than the player reads", () => {
+    // 10 letters a second, for a player who reads 20: past the fastest rate.
+    expect(reader.pace(stretch(3), 1)).toEqual({ rate: 1.25, aim: 20 });
+    // At 15 a second it is only a little slow: 0.77 of 15 is 11.6.
+    expect(reader.pace(stretch(3), 0.5)).toEqual({ rate: 1.15, aim: 15 });
+    expect(reader.pace(stretch(2), 0.5).rate).toBe(1);
   });
 
   it("pauses while each line is still on screen", () => {
@@ -470,7 +478,7 @@ describe("planting runs and pages", () => {
 
   it("plays its sections in order, with a warm-up and at least two typos in each", async () => {
     const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 4 });
-    const run = planter.run(sectionsOf(climb(1.5, 4, 0), [0, 1]), { linesPerSection: 5 });
+    const run = planter.run(sectionsOf(climb(1.5, 4, 0), 0), { linesPerSection: 5 });
     expect(run).toHaveLength(25);
     expect(run[0]!.typos).toEqual([]);
     expect(run.map((l) => l.section)).toEqual(run.map((_, i) => Math.floor(i / 5)));
@@ -488,7 +496,7 @@ describe("planting runs and pages", () => {
     const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 5 });
     // The warm-up leaves the first section seven lines, which is enough.
     const thin = climb(1, 3, 0).map((stage) => ({ ...stage, crowd: 0 }));
-    const run = planter.run(sectionsOf(thin, [0, 1]));
+    const run = planter.run(sectionsOf(thin, 0));
     for (const s of [0, 1, 2, 3, 4]) expect(sum(run.filter((l) => l.section === s))).toBe(3);
   });
 
@@ -496,7 +504,7 @@ describe("planting runs and pages", () => {
     const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 8 });
     const calm = { rating: 2, crowd: 0.5, extra: 0 };
     const wild = { rating: 2, crowd: 3, extra: 1 };
-    const run = planter.run(sectionsOf([calm, wild], [0, 1]), { linesPerSection: 20 });
+    const run = planter.run(sectionsOf([calm, wild], 0), { linesPerSection: 20 });
     const [first, last] = [0, 1].map((s) => run.filter((l) => l.section === s));
     expect(sum(last!)).toBeGreaterThan(2 * sum(first!));
     expect(first!.every((l) => !l.hot) && last!.every((l) => l.hot)).toBe(true);
@@ -510,14 +518,16 @@ describe("planting runs and pages", () => {
 
   it("plants the same typos, with the same ratings, at every pace", async () => {
     const paced = { ...generic, reading: { easy: 10, hard: 30 } };
-    const at = async (load: readonly [number, number]) => {
+    const at = async (pace: number) => {
       const planter = await createPlanter([{ id: "t", cues }], paced, { seed: 6 });
-      return planter.run(sectionsOf(climb(1, 3.5, 0.3), load));
+      return planter.run(sectionsOf(climb(1, 3.5, 0.3), pace));
     };
-    const [slow, fast] = [await at([0, 0]), await at([3, 3.5])];
+    const [slow, fast] = [await at(-0.5), await at(1)];
     expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
-    expect(slow.some((l) => l.pause > 0)).toBe(true);
-    expect(fast.every((l) => l.rate > 1 && l.pause === 0)).toBe(true);
+    const rest = (lines: typeof slow) => lines.reduce((sum, l) => sum + l.pause, 0);
+    expect(rest(slow)).toBeGreaterThan(rest(fast));
+    expect(slow.every((l) => l.rate === 1)).toBe(true);
+    expect(fast.every((l) => l.rate > 1)).toBe(true);
   });
 
   it("keeps one pace through a run at one difficulty, but not through a trial", async () => {
@@ -526,12 +536,12 @@ describe("planting runs and pages", () => {
     const rushed = cues.map((c, i) => ({ ...c, end: c.start + 3 - i * 0.03 }));
     const planter = await createPlanter([{ id: "t", cues: rushed }], paced, { seed: 6 });
     const hard = DIFFICULTIES[3];
-    const run = planter.run(sectionsOf(hard.stages, hard.load));
+    const run = planter.run(sectionsOf(hard.stages, hard.pace));
     expect(new Set(run.map((l) => l.rate)).size).toBe(1);
     const even = await createPlanter([{ id: "t", cues }], paced, { seed: 6 });
     const mixed = even.run([
-      { rating: 1, crowd: 1, extra: 0, load: [0, 0] },
-      { rating: 1, crowd: 1, extra: 0, load: [3, 3.5] },
+      { rating: 1, crowd: 1, extra: 0, pace: 0 },
+      { rating: 1, crowd: 1, extra: 0, pace: 1 },
     ]);
     expect(new Set(mixed.map((l) => l.rate)).size).toBe(2);
   });

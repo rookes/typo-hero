@@ -1,7 +1,7 @@
 /**
  * The player's difficulty: what they asked for, as plain data. See DESIGN.md, Difficulty.
  *
- * A difficulty says how much reading the player is given, and what each stage of a run holds.
+ * A difficulty says how fast the player reads, and what each stage of a run holds.
  * It is not a typo's rating (the game pack's), nor a clip's (worked out in ./material). The
  * modes play the stages they are given and know nothing else about difficulty, so an app may
  * use its own ladder in place of `DIFFICULTIES`.
@@ -22,21 +22,26 @@ export interface Stage {
   extra: number;
 }
 
-/** The least and most reading load a stretch may have as it plays (see `Reader.pace`). */
-export type LoadRange = readonly [least: number, most: number];
+/**
+ * How fast a player reads, as a place on the game pack's own scale of reading speeds: 0 is
+ * its easy speed and 1 its hard one, and below 0 is slower still. See `paceSpeed`, which
+ * turns it into characters or words a second.
+ */
+export type Pace = number;
 
 /** One step of a ladder of difficulties. */
 export interface Difficulty {
   /** A short id, such as "easy". The app names it for players. */
   id: string;
-  load: LoadRange;
+  /** The reading speed: what sets one difficulty apart from another most. */
+  pace: Pace;
   /** From the start of a run to its end. */
   stages: readonly Stage[];
 }
 
 /** A stretch of a run: what its typos are like, and how fast it reads. */
 export interface Section extends Stage {
-  load: LoadRange;
+  pace: Pace;
 }
 
 const CROWD = [1.2, 1.4, 1.6, 1.8, 2] as const;
@@ -55,27 +60,27 @@ export const climb = (from: number, to: number, extra: number): Stage[] =>
   }));
 
 /**
- * The difficulties, easiest first. Reading loads are measured by each game pack's own easy
- * and hard speeds, so these suit any language.
+ * The difficulties, easiest first. Paces are measured on each game pack's own scale, so these
+ * suit any language. Easy gives about twice the time of ordinary speech.
  */
 export const DIFFICULTIES = [
-  { id: "easy", load: [0, 0], stages: climb(1, 2, 0.25) },
-  { id: "normal", load: [0, 1], stages: climb(1.25, 2.75, 0.35) },
-  { id: "hard", load: [0.5, 2], stages: climb(1.75, 3.5, 0.45) },
-  { id: "expert", load: [1.75, 3.5], stages: climb(2.25, 4.25, 0.55) },
+  { id: "easy", pace: -0.5, stages: climb(1, 2, 0.25) },
+  { id: "normal", pace: 0, stages: climb(1.25, 2.75, 0.35) },
+  { id: "hard", pace: 0.5, stages: climb(1.75, 3.5, 0.45) },
+  { id: "expert", pace: 1, stages: climb(2.25, 4.25, 0.55) },
 ] as const satisfies readonly Difficulty[];
 
 /** The stage a share of the way through a run: 0 is the first, 1 the last. */
 export const stageAt = (stages: readonly Stage[], share: number): Stage =>
   stages[Math.round(clamp(share, 0, 1) * (stages.length - 1))]!;
 
-/** A run's sections: some stages, all read at one difficulty's load. */
-export const sectionsOf = (stages: readonly Stage[], load: LoadRange): Section[] =>
-  stages.map((stage) => ({ ...stage, load }));
+/** A run's sections: some stages, all read at one pace. */
+export const sectionsOf = (stages: readonly Stage[], pace: Pace): Section[] =>
+  stages.map((stage) => ({ ...stage, pace }));
 
 /** The trial: one section for each difficulty, easiest first, each its middle stage. */
 export const trialSections = (ladder: readonly Difficulty[] = DIFFICULTIES): Section[] =>
-  ladder.map(({ stages, load }) => ({ ...stageAt(stages, 0.5), load }));
+  ladder.map(({ stages, pace }) => ({ ...stageAt(stages, 0.5), pace }));
 
 /** How one section of a run went. */
 export interface SectionScore {

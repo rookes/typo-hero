@@ -62,9 +62,9 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 A session is a run of clips picked at random from a track, each of whole lines within set lengths. The builder asks the typo engine for a typo in each line at the typo rate. A clip that drew fewer than its minimum (three with seven lines or more, else one) gets more.
 
-**Pacing.** Each clip, and each whole Rush, is paced once, to keep its reading load inside the player's difficulty (see Difficulty). When the load is under the least the difficulty asks for, it plays faster, up to 1.25 times, pitch kept, where the player can. Otherwise each line read faster than the most it allows is followed by a pause, and the rest play on, so Easy pauses most. A pause lasts as long as the line needs, from 1 to 3 seconds; a line needing under half a second is left alone. Nothing changes the pace during play. Pacing never changes which typos are planted.
+**Pacing.** Each clip, and each whole Rush, is paced once, to the player's reading speed (see Difficulty). A line that goes by faster is followed by a pause that gives the time it is short of, from 1 to 6 seconds; a line short of under half a second is left alone. A clip that runs well under the speed (below about three quarters of it) plays faster, up to 1.25 times, pitch kept, where the player can. Nothing changes the pace during play. Pacing never changes which typos are planted.
 
-**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, the clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, the reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
 **Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
@@ -73,10 +73,10 @@ A session is a run of clips picked at random from a track, each of whole lines w
 Each mode is a core state machine with its own screen. All share the engine, the theme's events and the results.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** a stretch of a story plays to its end, whatever happens. Nobody can fail: the aim is to hit as many typos as possible, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. The screen shows typos caught and the streak; a miss or a wrong tap ends the streak. A run has five stages of eight lines, each with harder and more typos than the last.
-- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click over a line's text edits it at the nearest word; clicking its time plays from there. Fixes and cleared pages earn time; wrong edits cost it. Each page is a stage on. A video shows above the page.
+- **Rush:** a stretch of a story plays to its end, and nobody can fail: the aim is to hit as many typos as possible, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. A run climbs through five stages of eight lines, each with harder and more typos than the last, and each named and colored by a fruit, Mango to Plum.
+- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it at the nearest word; a click on its time plays from there. Fixes and cleared pages earn time; wrong edits cost it. Each page is a stage on. A video shows above the page.
 - **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same lines and typos that day; their difficulty only sets the pace. Its seed hashes the date (FNV-1a, hand-written), so no server is needed. Each language's first play counts; later ones are practice.
-- **Trial:** a short Rush that suggests a difficulty (see Difficulty).
+- **Trial:** a short Rush that suggests a difficulty.
 
 **Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a banner, a shake, and drifting embers (a hand-written canvas). The pack's `density` sets the letters each typo needs.
 
@@ -128,29 +128,32 @@ Three things are hard in their own way, and each has one owner.
 | **Clip rating**       | how hard a clip is to read, before any typo | worked out in the core from its subtitles                      |
 | **Player difficulty** | what this player asked for                  | data in the core; its names and the player's choice in the app |
 
-**Clip rating.** From 1 to 5, never set by hand, so it works for the player's own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` can move those two ranges. In Cantonese, Peppa Pig rates about 2.5, Doraemon 3.0 and Attack on Titan 4.1. Neither speed nor stroke counts separate the first two; repetition does.
+**Clip rating.** From 1 to 5, never set by hand, so it works for the player's own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. In Cantonese, Peppa Pig rates about 2.4, Doraemon 3.2 and Attack on Titan 4.1.
 
-**Player difficulty.** Easy, Normal, Hard or Expert. Each is data: the reading load it allows (`load`), and its **stages**, each with the typo rating to aim at, how crowded its lines are, and the chance of several in one. A mode only plays the stages it is given. Loads are measured by each pack's own speeds, so one ladder suits every language.
+**Player difficulty.** Easy, Normal, Hard or Expert. Above all it sets the **reading speed**: Easy gives about twice the time of ordinary speech. Each is data: its `pace`, and its **stages**, each with the typo rating to aim at and how crowded its lines are. A mode only plays the stages it is given. A pace is a place on the pack's own scale (0 its easy speed, 1 its hard one), so one ladder suits every language.
 
-**The trial.** The first Play or Daily climb in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, wrong taps counted against) with every easier one is suggested. The player can skip it, or change the difficulty at any time; it never changes by itself.
+**Reading speed** can also be set by itself (not in Hunt), in steps, shown in the language's own units (2 characters a second). Choosing a difficulty resets it.
+
+**The trial.** The first play in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, less wrong taps) with every easier one is suggested. The player can skip it. The difficulty never changes by itself.
 
 ## Typo ratings
 
-Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: those of its kind (or its rule's own), the pack's `adjust` list, and its reading load. Ratings belong to the game pack; the language and standards supply the facts they read. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. Fruit means nothing else.
+Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own), the pack's `adjust` list, and its reading load. Ratings belong to the game pack; the other layers supply the facts. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. A run's stages are fruits too; the player's difficulty never is.
 
-A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot, with **settings**. A factor **reads** a number from the typo (a distance, a length), then **rates** it with its settings, so tools re-rate typos instantly. The core's factors work in any language:
+A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot. A factor **reads** a number from the typo (a distance, a length), then **rates** it with its **settings**. The core's factors work in any language:
 
 - **stillAWord**, **muchRarer**: is the result a word, and a much rarer one?
 - **looksAlike**, **soundsAlike**: how close it is by sight or sound.
 - **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
-- **commonWord**, **familiarForm**: how common the word, and the form written, are.
-- **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits; how long and fast its line is (the reading load replaces these two).
+- **commonWord**, **familiarForm**, **rarerText**: how common the word and the form written are; is the new text rarer than the old?
+- **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest? The start is much easier to spot, the end slightly, as are a Chinese line's second and third characters.
+- **acrossLineBreak**, **longLine**, **fastLine**: where it sits; how long and fast its line is.
 
-A pack may add its own with `defineFactor`, each described in one sentence.
+A pack may add its own with `defineFactor`.
 
-**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (letters a second, with English letters at half in Cantonese, or words for English) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its line and its neighbours at normal speed, so its fruit is the same for every player. Hunt has no load: its clock is the pressure.
+**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (words a second, or characters in Cantonese) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its lines at normal speed, so its fruit is the same for every player. Hunt has no load.
 
-**Later:** the play lab's ratings tool joins the app.
+**Later:** the ratings tool joins the app.
 
 ## Language packs
 
@@ -158,20 +161,20 @@ A language pack teaches the engine which mistakes are realistic in one language,
 
 1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
-3. **Game pack:** the choices: kinds of typo, rules, ratings, the mix of kinds at each rating, and the measures it needs.
+3. **Game pack:** the choices: kinds of typo, rules, ratings and the mix of kinds at each rating.
 
 One package may ship all three. Dependencies run one way: game pack, standards, language, core.
 
-**English pack.** The reference pack, worked through in `docs/write-a-language-pack.md`. Kinds:
+**English pack.** The reference pack (see `docs/write-a-language-pack.md`). Kinds:
 
 - **Spelling:** a neighbouring key, swapped, doubled or dropped letters.
 - **Sound-alike:** a word that sounds the same (their/there) or is often confused (then/than).
 - **Dropped:** a short word left out. **Added:** a short word typed twice.
 - **Capitals:** a word's capital dropped (i, monday).
 
-Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from the CMU Pronouncing Dictionary. It ships American and British standards.
+"Bust" for "but" rates hard, "bdt" easy. Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from CMU's. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; OpenCC converts Simplified lines. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words, house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家), 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, most of all familiar forms (咁); the mix for Mango leaves them out.
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified lines. Frequencies are counted in the best-kept CantoCaptions subtitles (graded `strict`); forms their standard rejects (俾) are counted in the rest. Its kinds: same-sound characters (系 for 係), mishearings, lookalikes, dropped and added words, house style and English slips. A swap to a far rarer character (噉 to 禁) is never planted, nor is a sentence's last particle dropped, since speakers are vague about them. Ratings are eased for learners. Its CantoCaptions standard prefers Hong Kong forms (説), 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, and Mango leaves them out.
 
 ## Measures
 
@@ -179,8 +182,8 @@ A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). 
 
 Every measure is optional; the core always supplies two:
 
-- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written (about 20 lines): `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters; `damerau-levenshtein` gives up past four differences.
-- **Rarity:** from 0 (the commonest word) to 1 (unknown), by rank in the dictionary's frequencies. A longer text averages its words.
+- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written: `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters; `damerau-levenshtein` gives up past four differences.
+- **Rarity:** from 0 (the commonest word) to 1 (unknown). A longer text averages its words. By default it goes by rank, which suits English's rough size levels. Cantonese has real counts, so it goes by `count`, on a log scale, which tells everyday characters apart.
 
 A language may replace either or add its own. `editDistance` takes optional costs.
 
@@ -188,9 +191,9 @@ English adds a **sight** measure (lookalike letters, doubles and swaps cost less
 
 Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼; 啊 holds 阿), from cjk-decomp's table of how characters are built, with parts counted by strokes. Close pairs sharing none (貴 and 責) come from drawing common characters in Chiron Hei HK and comparing their ink. Both are hand-written, since no library does either.
 
-A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in and a warning is logged once.
+A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in, with a warning.
 
-**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within the distance given for each measure. A measure may offer `near` to list candidates quickly; the search takes them from the first measure with it and checks them with the rest. The core builds two indexes: equal forms, and forms one change away.
+**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within the distance given for each measure. A measure may offer `near` to list candidates quickly. The core builds two such indexes: equal forms, and forms one change away.
 
 ## Standards
 
@@ -284,15 +287,15 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 ## Look and feel
 
-Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Everything pressable rises under the pointer and sinks like a key.
+Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
 
 **Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. The backdrop's dots drift slowly; tapping a fruit plays a soft note and, for a while, tints the page in its color and speeds the dots up. Play goes to setup; Daily climb starts today's climb.
 
 **Themes.** A theme sets design tokens (colors, fonts, shape, depth, motion), decorates the parts screens mark (`data-part`), and plays feedback for game events.
 
-**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by the fruit last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. `#/gallery` shows every control and effect.
+**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a chime for a clear page, a soft note for a title fruit. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a chime for a clear page. A speaker button turns sound off (`data-sound="off"`).
 
 **Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
 
@@ -306,7 +309,7 @@ The game must be fully playable on a phone, and every browser test also runs on 
 
 **Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys are hidden on devices without a keyboard.
 
-**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is large, so it is saved once a game with it ends; YouTube videos cannot be saved, so those samples need a connection. The Chinese font (2 MB) is saved when first used; the app loads fonts before a game starts, so no character shows in a stand-in font. The player's own files are never saved: they are opened from the device each time.
+**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is large, so it is saved once a game with it ends; YouTube videos cannot be saved, so those samples need a connection. The Chinese font (2 MB) is saved when first used; the app loads fonts before a game starts, so no character shows in a stand-in font. The player's own files are never saved.
 
 Saving audio is hand-written, because a media element asks for pieces of a file, and a piece cannot be saved as the whole. The app fetches the whole file once; later plays cut pieces from that copy.
 

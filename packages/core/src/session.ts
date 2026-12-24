@@ -20,7 +20,7 @@ export interface TrackCues {
 }
 
 export interface SessionOptions {
-  /** The clips climb through its stages, and are paced to its load. */
+  /** The clips climb through its stages, and are played at its pace. */
   difficulty: Difficulty;
   /** How many clips to play. Default 5. */
   clips?: number;
@@ -140,7 +140,7 @@ export async function buildSession(
     const { rating } = stageAt(difficulty.stages, clips > 1 ? i / (clips - 1) : 0.5);
     // The whole clip plays one way. A typo's rating counts its line at normal speed, so
     // pacing changes neither the typos nor their ratings.
-    const pacing = reader.pace(cues, difficulty.load);
+    const pacing = reader.pace(cues, difficulty.pace);
     const plant = (cue: Cue, k: number) =>
       plantTypo(cue, ctx, {
         kinds,

@@ -5,7 +5,7 @@
  * This is the reference pack: docs/write-a-language-pack.md walks through it. A game pack
  * is one object made with `defineGamePack`, which checks it and explains any mistake.
  */
-import { API_VERSION, defineGamePack } from "@typo-hero/core";
+import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { englishLanguage } from "../language";
 import { englishFactors } from "./factors";
 import { capitalDifficulty, capitalRules } from "./rules/capitals";
@@ -35,6 +35,9 @@ export const english = defineGamePack({
   rules: [...soundAlikeRules, ...wordRules, ...capitalRules, ...spellingRules],
   // The pack's own factors, offered by tools beside the core's.
   factors: englishFactors,
+  // Whatever the kind, a typo in a line's first word is much easier to spot, and one in its last
+  // word a little easier.
+  adjust: [R.use(factors.lineStart, { first: -1 }), R.use(factors.lineEnd, { last: -0.3 })],
   // Reading adds to every typo's difficulty, in words a second: nothing at 2.5, all 3.5 at
   // 4.5. The sample stories run at about 3.1 (a load of 1); 4.5 is hurried speech.
   reading: { unit: "words", easy: 2.5, hard: 4.5 },

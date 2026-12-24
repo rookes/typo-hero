@@ -165,8 +165,8 @@ test("tapping a letter stops play with that letter chosen", async ({ page }) => 
 });
 
 test("on Easy, a clip pauses after a fast line, keeping the line on screen", async ({ page }) => {
-  // Each story line is 9 words in 2.6 seconds, which Easy slows to 2.5 words a second: a
-  // pause of a second after the line.
+  // Each story line is about 9 words in 2.6 seconds, which Easy slows to 1.5 words a second: a
+  // pause of about 3.5 seconds after the line.
   await startOwnGame(page);
   const shownFor = await subtitle(page).evaluate(
     (element) =>
@@ -185,8 +185,8 @@ test("on Easy, a clip pauses after a fast line, keeping the line on screen", asy
         watch();
       }),
   );
-  expect(shownFor).toBeGreaterThan(3300);
-  expect(shownFor).toBeLessThan(4500);
+  expect(shownFor).toBeGreaterThan(4800);
+  expect(shownFor).toBeLessThan(7500);
 });
 
 test("clips can be skipped, and the last one leads to the results", async ({ page }) => {

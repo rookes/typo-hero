@@ -6,9 +6,16 @@
  *
  * The factors here work in any language. A pack can make its own with `defineFactor`.
  */
-import type { DifficultyAmount, Factor, FactorSetting, FactorUse, LineView } from "./api/game-pack";
+import type {
+  DifficultyAmount,
+  Factor,
+  FactorSetting,
+  FactorUse,
+  LineView,
+  RuleContext,
+} from "./api/game-pack";
 import { DefinitionError } from "./errors";
-import { chars, clamp, isLetter } from "./text";
+import { chars, clamp, isHan, isLetter } from "./text";
 
 /** Factor and setting ids are written like variables: "looksAlike", "maxAmount". */
 const VARIABLE = /^[a-z][A-Za-z0-9]*$/;
@@ -156,6 +163,47 @@ const muchRarer = defineFactor({
   rate: (gap, s) => (gap > s.rarityGap! ? reason("much rarer word", s.amount!) : null),
 });
 
+/** New text much rarer than the text it replaces stands out, whatever word it is in. */
+const rarerText = defineFactor({
+  id: "rarerText",
+  about:
+    "How much rarer the new text is than the text it replaces, such as 禁 in place of the everyday 噉. Suits languages whose typos swap whole characters or words.",
+  settings: {
+    amount: setting(-1, -3, 2, 0.05, "Added when the new text is rarer by fullGap or more."),
+    noGap: setting(
+      0.1,
+      0,
+      1,
+      0.05,
+      "The gap on the rarity measure, from 0 (commonest) to 1 (unknown), up to which nothing is added.",
+    ),
+    fullGap: setting(0.4, 0.05, 1, 0.05, "The gap that adds all of amount."),
+  },
+  read: (edit, line, ctx) => rarityGap(edit, edit.replacement, line, ctx),
+  rate: (gap, s) => {
+    const room = Math.max(0.01, s.fullGap! - s.noGap!);
+    return reason("rarer text", s.amount! * clamp((gap - s.noGap!) / room, 0, 1));
+  },
+});
+
+/**
+ * How much rarer a replacement is than the text it replaces, on the rarity measure: above 0
+ * when it is rarer. Text of several words is as common as its commonest one, since losing an
+ * everyday word is what readers notice. Null when text was only added or dropped.
+ */
+export function rarityGap(
+  { start, end }: { start: number; end: number },
+  replacement: string,
+  line: LineView,
+  { measures }: Pick<RuleContext, "measures">,
+): number | null {
+  const was = line.chars.slice(start, end).join("");
+  if (!was.trim() || !replacement.trim()) return null;
+  const rarity = (text: string) => (measures.encode("rarity", text) as number | null) ?? 1;
+  const words = line.tokens.filter((t) => t.start >= start && t.end <= end).map((t) => t.text);
+  return round(rarity(replacement) - Math.min(rarity(was), ...words.map(rarity)));
+}
+
 /** How alike the typo looks, by the language's sight measure. */
 const looksAlike = likeness({
   id: "looksAlike",
@@ -295,6 +343,61 @@ const acrossLineBreak = defineFactor({
   rate: (value, s) => (value ? reason("across a line break", s.amount!) : null),
 });
 
+/**
+ * The places in a line, counted in words, where each Chinese character is a place of its own:
+ * what an eye steps over.
+ */
+function placesIn(line: LineView, from: number, to: number): number {
+  let places = 0;
+  for (const token of line.tokens) {
+    if (token.end <= from || token.start >= to || token.tags.has("punctuation")) continue;
+    const han = line.chars
+      .slice(Math.max(from, token.start), Math.min(to, token.end))
+      .filter((ch) => isHan(ch)).length;
+    // A word of letters counts once it lies wholly on this side.
+    places += han || (token.start >= from && token.end <= to ? 1 : 0);
+  }
+  return places;
+}
+
+/** Eyes land on the start of a line, so a typo there is seen at once. */
+const lineStart = defineFactor({
+  id: "lineStart",
+  about:
+    "How near the typo is to the start of its line, in words, or in characters for Chinese. Readers' eyes land there, so a typo is easier to spot.",
+  settings: {
+    first: setting(-1, -3, 1, 0.05, "Added when nothing comes before the typo."),
+    near: setting(-0.3, -3, 1, 0.05, "Added when only a few places come before it: up to nearby."),
+    nearby: setting(0, 0, 10, 1, "How many places after the first count as near the start."),
+  },
+  read: (edit, line) => placesIn(line, 0, edit.start),
+  rate: (before, s) =>
+    before === 0
+      ? reason("start of the line", s.first!)
+      : before <= s.nearby!
+        ? reason("near the start", s.near!)
+        : null,
+});
+
+/** Eyes rest at the end of a line before they leave it. */
+const lineEnd = defineFactor({
+  id: "lineEnd",
+  about:
+    "How near the typo is to the end of its line, in words, or in characters for Chinese. Readers' eyes rest there, so a typo is a little easier to spot.",
+  settings: {
+    last: setting(-0.3, -3, 1, 0.05, "Added when nothing comes after the typo."),
+    near: setting(-0.15, -3, 1, 0.05, "Added when only a few places come after it: up to nearby."),
+    nearby: setting(0, 0, 10, 1, "How many places before the last count as near the end."),
+  },
+  read: (edit, line) => placesIn(line, edit.end, line.chars.length),
+  rate: (after, s) =>
+    after === 0
+      ? reason("end of the line", s.last!)
+      : after <= s.nearby!
+        ? reason("near the end", s.near!)
+        : null,
+});
+
 /** A typo is harder to find in a long line. */
 const longLine = defineFactor({
   id: "longLine",
@@ -345,6 +448,9 @@ export const factors = {
   wordEdge,
   commonWord,
   familiarForm,
+  rarerText,
+  lineStart,
+  lineEnd,
   acrossLineBreak,
   longLine,
   fastLine,

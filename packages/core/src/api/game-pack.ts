@@ -282,7 +282,7 @@ export interface GamePack {
    * How hard the reading itself is: a typo is harder to find when there is more to read,
    * faster. Each typo's rating gains a reading load from how fast its lines are read at
    * normal speed, and clips are paced (paused after the lines read too fast, or played
-   * faster) to suit the player's difficulty.
+   * faster) to suit the player's reading speed, which is a place on this scale.
    * Default: no reading load, and every clip plays at normal speed.
    */
   reading?: Reading;
@@ -320,9 +320,17 @@ export interface Material {
   variety?: readonly [easy: number, hard: number];
   /** The share of words that are rare in the dictionary. Default [0.05, 0.3]. */
   rareWords?: readonly [easy: number, hard: number];
+  /**
+   * How rare a word must be to count as rare, on the language's rarity measure, from 0 to 1.
+   * Default 0.1, which suits rarity by rank.
+   */
+  rareFrom?: number;
 }
 
-/** How reading speed adds to a typo's difficulty. See `GamePack.reading`. */
+/**
+ * How reading speed adds to a typo's difficulty. `easy` and `hard` are also the scale players'
+ * reading speeds are measured on (see `paceSpeed`). See `GamePack.reading`.
+ */
 export interface Reading {
   /**
    * What a reader takes in, to count speeds by: "letters" (letters and digits, the
@@ -348,6 +356,6 @@ export interface Reading {
    * left alone, so no pause is a short stop. Default 1.
    */
   minPause?: number;
-  /** The longest pause after a line, in seconds. Default 3. */
+  /** The longest pause after a line, in seconds. Default 6. */
   maxPause?: number;
 }

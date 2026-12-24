@@ -114,7 +114,7 @@ const reader = createReader(pack.reading, setup.words);
 for (const i of [...chosen].sort((a, b) => a - b)) {
   const cue = cues[i]!;
   // Paced as a clip of the eight lines around it would be, as the game paces it.
-  const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), difficulty.load);
+  const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), difficulty.pace);
   const load = reader.loadAt(cues, i);
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});
   const picked = pick(all, { mix: mixFor(pack, target), target, rng });

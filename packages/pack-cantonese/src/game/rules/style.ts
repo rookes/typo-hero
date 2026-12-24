@@ -59,5 +59,5 @@ export const styleRules = [otherWord, otherCharacter];
 export const styleDifficulty: DifficultyPart[] = [
   3.2,
   R.use(factors.looksAlike, { maxAmount: 0.8, neutralDistance: 0.8 }),
-  R.use(factors.familiarForm, { maxAmount: 0.8 }),
+  R.use(factors.familiarForm, { maxAmount: 0.8, fadesAt: 0.8 }),
 ];

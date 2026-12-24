@@ -204,6 +204,55 @@ describe("difficulty factors", () => {
     expect(amount(rate("q"))).toBe(0);
   });
 
+  it("rates a typo easier at the start of a line, and a little easier at the end", () => {
+    const pack = packWith(
+      [drop],
+      [
+        3,
+        R.use(factors.lineStart, { first: -1, near: -0.3, nearby: 2 }),
+        R.use(factors.lineEnd, { last: -0.4 }),
+      ],
+    );
+    const ctx = prepareTrack(setupPack(pack, createLexicon()), []);
+    const at = (text: string, start: number, end = start + 1) => {
+      const { difficulty } = rateChange(
+        cue(text),
+        { start, end, replacement: "", kind: "omit" },
+        ctx,
+      );
+      return Math.round(difficulty * 10) / 10;
+    };
+    // Places are words, and any letter of the first word is at the start.
+    const words = "one two three four five six";
+    expect([at(words, 0), at(words, 2)]).toEqual([2, 2]);
+    expect([at(words, 4), at(words, 8), at(words, 14)]).toEqual([2.7, 2.7, 3]);
+    expect(at(words, 24)).toBe(2.6);
+    // In Chinese every character is a place, whatever words they make; marks are not.
+    const han = "「我哋一齊去睇戲。」";
+    expect([1, 2, 3, 4, 7].map((k) => at(han, k))).toEqual([2, 2.7, 2.7, 3, 2.6]);
+    // A line of one word is both.
+    expect(at("one", 1)).toBe(1.6);
+  });
+
+  it("rates a typo easier the rarer its text is than the text it replaces", () => {
+    const pack = packWith(
+      [drop],
+      [3, R.use(factors.rarerText, { amount: -1, noGap: 0.1, fullGap: 0.5 })],
+    );
+    const lexicon = createLexicon({
+      words: ["cat", "cot", "cut"].map((w) => [w, [w]] as const),
+      freq: { cat: 1000, cot: 900, cut: 1 },
+    });
+    const ctx = prepareTrack(setupPack(pack, lexicon), []);
+    const rate = (replacement: string, text = "cat") =>
+      rateChange(cue(text), { start: 0, end: 3, replacement, kind: "omit" }, ctx).difficulty;
+    expect(rate("qqq")).toBe(2); // no word at all
+    expect(rate("cut")).toBeLessThan(rate("cot"));
+    // Commoner text, and text left out, change nothing.
+    expect(rate("cat", "cut")).toBe(3);
+    expect(rate("")).toBe(3);
+  });
+
   it("ranks the words of the subtitles being played", () => {
     const corpus = buildCorpus([{ text: "The cat and the dog." }, { text: "THE END" }]);
     expect(corpus.wordRank("the")).toBe(1);

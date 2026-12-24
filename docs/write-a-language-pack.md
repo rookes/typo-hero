@@ -63,7 +63,9 @@ Positions always count characters, never UTF-16 units, so rare characters such a
 
 ### Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike): `encode` turns a text into the measure's own form, such as its phonemes, and `compare` compares two forms. The core always supplies **spelling** (edit distance) and **rarity** (by rank in the dictionary's frequencies). A language adds its own with `loadMeasures`, made with `defineMeasure`, each with a role such as `"sound"` or `"sight"` so game packs can ask for any measure of that kind. One with the same role as a built-in measure replaces it.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike): `encode` turns a text into the measure's own form, such as its phonemes, and `compare` compares two forms. The core always supplies **spelling** (edit distance) and **rarity** (how uncommon a word is in the dictionary). A language adds its own with `loadMeasures`, made with `defineMeasure`, each with a role such as `"sound"` or `"sight"` so game packs can ask for any measure of that kind. One with the same role as a built-in measure replaces it.
+
+**How rarity is counted.** Rarity runs from 0, the commonest word, to 1, a word not listed. It goes by rank unless you say otherwise, which suits rough frequencies like English's size levels. If your dictionary holds real counts, return `rarityMeasure(lexicon, segment, { by: "count" })` from `loadMeasures`, as Cantonese does. Each time a word is ten times rarer then adds the same, so everyday words are told apart. Count them in text like the subtitles people will play, as well written as you can find.
 
 English adds three measures:
 
@@ -92,9 +94,9 @@ The game pack is one object made with `defineGamePack`. It names its language, l
 
 **Which kinds go where.** `levelMix` sets how much of each kind of typo there is at each rating, from Mango (1) to Plum (5), as percentages by kind id, easiest first: `{ "same-sound": 40, "house-style": 0, … }`. A kind left out of a rating is not planted when a game aims there. Keep the mix out of the kinds: a kind only says how hard its typos are. The mix chooses a typo's kind, among the kinds a line has a typo for; its difficulty then picks among that kind's typos. Without `levelMix`, kinds are chosen by how close their typos come to the rating a game aims at.
 
-**Reading speed.** `reading` says how much reading adds to a typo's difficulty: a typo is harder to find when there is more to read, faster. `easy` is the reading speed that adds nothing and `hard` the speed that adds the most (`most`, default 3.5); `unit` counts speed in `"letters"` (the default) or `"words"`. `weights` says how much a letter of each Unicode script counts, with `other` for the rest. English uses `{ unit: "words", easy: 2.5, hard: 4.5 }`, and Cantonese `{ easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } }`, in characters, with English letters at half a character. Every typo then rates its own difficulty plus the load of its lines at normal speed. The same speeds pace each game to the player's difficulty: lines that read too fast for it are followed by a pause (from `minPause` to `maxPause`, 1 to 3 seconds; a line that needs less than half of `minPause` is left alone), and the clip plays faster when the load is too low (up to `maxRate`, 1.25 times). Set the speeds from your own subtitles: half of them should add about 1.
+**Reading speed.** `reading` says how much reading adds to a typo's difficulty: a typo is harder to find when there is more to read, faster. `easy` is the reading speed that adds nothing and `hard` the speed that adds the most (`most`, default 3.5); `unit` counts speed in `"letters"` (the default) or `"words"`. `weights` says how much a letter of each Unicode script counts, with `other` for the rest. English uses `{ unit: "words", easy: 2.5, hard: 4.5 }`, and Cantonese `{ easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } }`, in characters, with English letters at half a character. Every typo then rates its own difficulty plus the load of its lines at normal speed. The same two speeds are the scale for the player's own reading speed: Normal reads at `easy`, Expert at `hard`, and Easy at half a step below `easy`. A line that goes by faster than that is followed by a pause (from `minPause` to `maxPause`, 1 to 6 seconds; a line that needs less than half of `minPause` is left alone), and a clip that is clearly slower plays faster (up to `maxRate`, 1.25 times). Set the speeds from your own subtitles: half of them should add about 1.
 
-**Clip ratings.** The app rates how hard each clip is to read, from its reading load and its words. `material` tunes the second part, as ranges from easy to hard: `variety` (default `[0.6, 0.76]`) is the share of different words in every hundred, and `rareWords` (default `[0.05, 0.3]`) the share of words that are rare in your dictionary. The defaults suit English and Cantonese; `npm run typos` prints a file's rating, so you can compare shows you know.
+**Clip ratings.** The app rates how hard each clip is to read, from its reading load and its words. `material` tunes the second part, as ranges from easy to hard: `variety` (default `[0.6, 0.76]`) is the share of different words in every hundred, and `rareWords` (default `[0.05, 0.3]`) the share of words that are rare in your dictionary. A word is rare from `rareFrom` on the rarity measure (default 0.1, which suits rarity by rank; Cantonese, by count, uses 0.64). The defaults suit English and Cantonese; `npm run typos` prints a file's rating, so you can compare shows you know.
 
 **Density.** `density` sets how many typos fit in a line in Rush, Hunt and the daily climb: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
 
@@ -147,6 +149,8 @@ The rule says nothing about how hard its typos are to spot: its kind rates them 
 
 `R` is the rule kit: small helpers for common cases. Any field can be your own function instead. Some helpers use the language's measures: the same-sound rule in `src/game/rules/sound-alike.ts` is `R.similarWords({ by: { sound: 0 }, maxRarity: 0.1 })`, which offers common words that sound the same. The pack lists no homophones; its choice is only which ones make fair typos.
 
+**Keep it believable.** A rule that looks words up can find ones nobody would write by mistake. Wrap its change in `R.believable(change, { maxGap: 0.33 })` to drop any that are much rarer than the commonest word they replace, on the rarity measure. Cantonese does this, so the everyday 噉 is never written as the uncommon 禁.
+
 **What counts as a typo.** Subtitles record what was said, so any change to the words is a typo, even when the result is still good grammar: "I think he's right" is wrong if the speaker said "I think that he's right". The engine drops only changes that write the same speech another accepted way, as the language's variant groups and the chosen standard define it (colour to color, with no standard). Rules do not need to check grammar, though a game pack may use it to judge how plausible a typo is.
 
 ### Rate the difficulty
@@ -174,6 +178,8 @@ The core's `factors` work in any language:
 - **stillAWord** and **muchRarer:** does the typo leave a word, and a much rarer one?
 - **looksAlike** and **soundsAlike:** how close the typo stays under the sight or sound measure.
 - **wordLength** and **wordEdge:** how long the word is, and whether the typo changes its first or last letter.
+- **rarerText:** how much rarer the new text is than the text it replaces. It suits languages whose typos swap whole characters.
+- **lineStart** and **lineEnd:** how near the typo is to either end of its line, in words, or in characters for Chinese. Eyes rest there, so these make a typo easier: by default a lot at the start and a little at the end. `nearby` says how many more places count as near.
 - **commonWord:** how often the word appears in the subtitles being played.
 - **familiarForm:** how common the form the typo writes is. A form readers see all the time passes as right, so it is harder to catch.
 - **acrossLineBreak**, **longLine** and **fastLine:** where the typo sits and how fast its line goes by.
@@ -203,7 +209,7 @@ export const soundsTheSame = defineFactor({
 
 Write ids and setting names like variables, and give each a one-sentence `about`: tools show them as they are. List your own factors in the pack's `factors`, so tools can offer them; one with a core factor's id takes its place. English replaces `soundsAlike` with one that reads its sound key, which knows made-up words.
 
-A part can also be a plain number or a function of the edit, for a one-off rule. A rule may carry its own `difficulty`, which replaces its kind's. `adjust` on the game pack adds parts to every typo: English uses `longLine` and `fastLine`.
+A part can also be a plain number or a function of the edit, for a one-off rule. A rule may carry its own `difficulty`, which replaces its kind's. `adjust` on the game pack adds parts to every typo: both packs use `lineStart` and `lineEnd`.
 
 `rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes. Every rated typo also carries `factorValues`, what each factor read, so a tool can re-rate it with other settings at once; the play lab does this.
 

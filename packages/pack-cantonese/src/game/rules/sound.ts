@@ -16,6 +16,12 @@ export const mixup: Rule = defineRule({
 });
 
 /**
+ * How much rarer, at most, a character or word written by ear may be than the right one: up
+ * to about 30 times. 理 is written for 你, but nobody writes 禁 for the everyday 噉.
+ */
+const MAX_GAP = 0.33;
+
+/**
  * Any character written as a common one with the same main sound. The dictionary gives the
  * sounds, so this needs no list.
  */
@@ -24,17 +30,11 @@ export const sameSound: Rule = defineRule({
   kind: "same-sound",
   about: "Writes a character as a common one that sounds the same.",
   where: R.eachChar({ is: { han: true } }),
-  change: R.sameSound({ minFreq: 50, top: 4 }),
+  change: R.believable(R.sameSound({ minFreq: 20, top: 4 }), { maxGap: MAX_GAP }),
   weight: 0.4,
-  examples: { 佢喺度: ["距喺度"] },
+  examples: { 我知道: ["我之道"] },
+  never: { 噉樣好: ["禁樣好"] },
 });
-
-/** How often the rarest character of a text appears in the subtitles the dictionary counted. */
-const rarest = (text: string, freq: (ch: string) => number) =>
-  Math.min(...[...text].map((ch) => freq(ch)));
-
-/** The fewest times a character must appear in the counted subtitles to be planted. */
-const MIN_FREQ = 20;
 
 /**
  * Mishearings: one to four syllables written as a dictionary word that sounds close, most
@@ -52,33 +52,35 @@ export const misheard: Rule = defineRule({
   }),
   when: (t, line) =>
     line.tokenAt(t.start)?.start === t.start && line.tokenAt(t.end - 1)?.end === t.end,
-  // Only words of characters people write: rare ones, and other scripts, stand out.
-  change: (t, line, ctx) =>
-    R.soundAlike({ maxDistance: { 1: 0.2, 2: 0.25, 3: 0.25, 4: 0.25 }, perSpan: 6 })(
-      t,
-      line,
-      ctx,
-    ).filter((s) => rarest(s.replacement, line.lexicon.freq) >= MIN_FREQ),
+  // Only words about as common as the one said: rare ones, and other scripts, stand out.
+  change: R.believable(
+    R.soundAlike({ maxDistance: { 1: 0.2, 2: 0.25, 3: 0.25, 4: 0.25 }, perSpan: 12 }),
+    { maxGap: MAX_GAP },
+  ),
   weight: 0.35,
   examples: { 我一路做嘢: ["我一道做嘢"] },
-  never: { 我知道喇: ["我知道家"] },
+  never: { 我知道喇: ["我知道家"], 係噉樣: ["係禁樣"] },
 });
 
 export const soundRules = [mixup, sameSound, misheard];
 
+/** Everyday text swapped for something rarer stands out, the more so the rarer it is. */
+const RARER = { amount: -1.5, noGap: 0.1, fullGap: 0.4 };
+
 /**
- * How hard a same-sound slip is to spot: harder when it still makes a word, easier when that
- * word is much rarer than the right one.
+ * How hard a same-sound slip is to spot: harder when it still makes a word or looks alike (系
+ * for 係), easier when it is rarer than the right one.
  */
 export const sameSoundDifficulty: DifficultyPart[] = [
   2.6,
   R.use(factors.stillAWord, { ifWord: 0.8, ifNotAWord: -0.7 }),
-  R.use(factors.muchRarer, { amount: -0.5, rarityGap: 0.4 }),
+  R.use(factors.looksAlike, { maxAmount: 0.8, neutralDistance: 0.6 }),
+  R.use(factors.rarerText, RARER),
 ];
 
 /** How hard a mishearing is to spot: the closer the sound, the harder. */
 export const misheardDifficulty: DifficultyPart[] = [
   2.6,
   R.use(factors.soundsAlike, { maxAmount: 1.5, neutralDistance: 0.12 }),
-  R.use(factors.muchRarer, { amount: -0.5, rarityGap: 0.4 }),
+  R.use(factors.rarerText, RARER),
 ];

@@ -18,9 +18,9 @@
     type Prepared,
     type Source,
   } from "./lib/prepare";
-  import { difficultyOf } from "./lib/difficulty";
+  import { difficultyOf, withPace } from "./lib/difficulty";
   import { clipsReport, huntReport, rushReport, type Report } from "./lib/results";
-  import { loadSettings, saveSettings } from "./lib/settings";
+  import { loadSettings, saveSettings, withDifficulty } from "./lib/settings";
   import { m } from "./paraglide/messages.js";
   import Gallery from "./screens/Gallery.svelte";
   import Hunt from "./screens/Hunt.svelte";
@@ -74,12 +74,13 @@
   const difficulty = $derived(difficultyOf(settings.difficulties[language]));
   function setDifficulty(id: string) {
     if (!language) return;
-    settings = { ...settings, difficulties: { ...settings.difficulties, [language]: id } };
+    settings = withDifficulty(settings, language, id);
   }
 
-  // The page takes a fruit's color: the last caught, which the play screens set, or on the
-  // results the hardest caught. Elsewhere it has the theme's own.
-  $effect(() => {
+  // The page takes a fruit's color, which the play screens set (the stage's, or the last
+  // caught), or on the results the hardest caught. Elsewhere it has the theme's own.
+  // It runs before a new screen is drawn, so it never undoes the color that screen sets.
+  $effect.pre(() => {
     const root = document.documentElement;
     if (route === "#/gallery") return;
     if (screen === "results" && report?.level) root.dataset.level = String(report.level);
@@ -120,7 +121,7 @@
   /** Today's climb. Played already today, it is practice. */
   async function daily() {
     if (!difficulty) return findDifficulty(() => void daily());
-    const chosen = difficulty;
+    const chosen = withPace(difficulty, settings.paces[language]);
     await open(async () => prepareDaily(await samples(), dayOf(language), chosen));
   }
 
