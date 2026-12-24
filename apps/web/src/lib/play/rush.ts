@@ -1,20 +1,19 @@
 /**
- * Playing a Rush or a daily climb: the frame loop, joining the run, the media player and
+ * Playing a Rush, a daily climb or the trial: the frame loop, joining the run, the media player and
  * the screen. The run (in the core) decides what everything means; this passes it the
  * media's time on every frame and each tap, keeps the media at the run's speed, and tells
  * the screen what to draw.
  *
  * Plain TypeScript, outside Svelte, because it needs exact control of timing.
  */
-import { compose, type Level, type PlayerPlugin, type RushResult } from "@typo-hero/core";
+import { compose, levelOf, type PlayerPlugin, type RushResult } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import type { Prepared } from "../prepare";
 import { createBreaks } from "./breaks";
+import type { Marks } from "./words";
 
 /** How long a catch shows the typo, under the theme's splash, before the fixed text. */
 const FEEDBACK_MS = 260;
-/** After the last life goes, a moment to see why before the results. */
-const OUT_MS = 900;
 /** Playback starts this long before the first line, so it does not appear with a jump. */
 const LEAD_IN = 0.6;
 
@@ -22,10 +21,8 @@ const LEAD_IN = 0.6;
 export interface Slot {
   number: number;
   text: string;
-  /** The line's own level, which may be below the run's after a level-up. */
-  level: Level;
   /** Ranges to mark: typos found (restored text), and typos missed when the line left. */
-  marks: { from: number; to: number; kind: "found" | "missed" }[];
+  marks: Marks;
   /** The line on screen longest, which leaves next. */
   leaving: boolean;
   done: boolean;
@@ -36,24 +33,21 @@ export interface RushState {
   needsTap: boolean;
   paused: boolean;
   error: string | null;
-  lives: number;
-  maxLives: number;
-  level: Level;
+  /** Typos caught, and how many of them in a row. */
+  caught: number;
+  streak: number;
   /** The media's speed, 1 for normal. */
   rate: number;
   /** Lines played, as a share of the run. */
   progress: number;
-  /** The lines at this level, and how many have started. */
-  levelLines: number;
-  levelDone: number;
-  /** The last level of the run. */
-  top: Level;
+  /** How many sections the run has. */
+  sections: number;
   /** The two slots, by number: even lines in the first, odd in the second. */
   slots: [Slot | null, Slot | null];
 }
 
 export interface RushPlayOptions {
-  prepared: Extract<Prepared, { mode: "rush" }>;
+  prepared: Extract<Prepared, { mode: "rush" | "trial" }>;
   players: PlayerPlugin<HTMLElement>[];
   mediaHost: HTMLElement;
   onState(state: RushState): void;
@@ -82,8 +76,7 @@ export function createRushPlay(options: RushPlayOptions) {
   /** Lines whose redraw waits for the theme's feedback, until the time given. */
   const held = new Map<number, { slot: Slot; until: number }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  const top = (rush.lines.at(-1)?.level ?? 5) as Level;
-  /** Pauses after each line, at levels paced to read more slowly. */
+  /** Pauses after the lines that read too fast for the player's difficulty. */
   const breaks = createBreaks();
 
   const later = (fn: () => void, ms: number) => {
@@ -103,12 +96,13 @@ export function createRushPlay(options: RushPlayOptions) {
     // marks the typos found so far.
     const missed = line.state === "missed";
     const found = line.marks.flatMap((mark, k) =>
-      mark.hit ? [{ ...line.zones[k]!, kind: "found" as const }] : [],
+      mark.hit
+        ? [{ ...line.zones[k]!, kind: "found" as const, level: levelOf(mark.edit.difficulty) }]
+        : [],
     );
     return {
       number,
       text: missed ? line.original : line.shown,
-      level: line.level,
       marks: missed ? missedMarks(number) : found,
       leaving: number < rush.current,
       done: line.state !== "showing",
@@ -125,12 +119,11 @@ export function createRushPlay(options: RushPlayOptions) {
     return zones.map((zone, k) => ({
       ...zone,
       kind: line.marks[k]!.hit ? ("found" as const) : ("missed" as const),
+      level: levelOf(line.marks[k]!.edit.difficulty),
     }));
   }
 
   const state = (): RushState => {
-    const level = rush.level;
-    const at = rush.lines.filter((l) => l.level === level);
     const slots: [Slot | null, Slot | null] = [null, null];
     for (const n of [rush.current - 1, rush.current]) {
       const slot = slotOf(n);
@@ -141,14 +134,11 @@ export function createRushPlay(options: RushPlayOptions) {
       needsTap,
       paused,
       error,
-      lives: rush.lives,
-      maxLives: rush.maxLives,
-      level,
+      caught: rush.caught,
+      streak: rush.streak,
       rate: rush.rate,
       progress: rush.lines.length ? (rush.current + 1) / rush.lines.length : 0,
-      levelLines: at.length,
-      levelDone: at.filter((l) => l.number <= rush.current).length,
-      top,
+      sections: rush.sections,
       slots,
     };
   };
@@ -164,8 +154,13 @@ export function createRushPlay(options: RushPlayOptions) {
   }
 
   function tick() {
-    if (loading || paused || ending || closed || breaks.resting) return;
+    if (loading || paused || ending || closed) return;
     let t = player.time();
+    if (breaks.resting) {
+      // The media is held, but time passes for the player.
+      rush.tick(t, breaks.rested());
+      return;
+    }
     if (expectPlaying && !player.playing()) {
       // The media ended, or the device paused it.
       const last = rush.lines.at(-1);
@@ -173,9 +168,9 @@ export function createRushPlay(options: RushPlayOptions) {
       else return pause(true);
     }
     const rate = rush.rate;
-    const over = rush.tick(t);
+    const over = rush.tick(t, breaks.rested());
     if (rush.rate !== rate) player.setRate?.(rush.rate);
-    if (over) return end(rush.lives <= 0 ? OUT_MS : 0);
+    if (over) return end();
     if (rush.current !== current) {
       current = rush.current;
       changed();
@@ -204,17 +199,14 @@ export function createRushPlay(options: RushPlayOptions) {
     }
   }
 
-  function end(delay: number) {
+  function end() {
     if (ending) return;
     ending = true;
     breaks.cancel();
     expectPlaying = false;
     player.pause();
-    changed();
-    later(() => {
-      cancelAnimationFrame(frame);
-      onDone(rush.finish());
-    }, delay);
+    cancelAnimationFrame(frame);
+    onDone(rush.finish());
   }
 
   function pause(on: boolean) {
@@ -279,7 +271,6 @@ export function createRushPlay(options: RushPlayOptions) {
         }
       }
       changed();
-      if (rush.lives <= 0) end(OUT_MS);
     },
 
     pause: () => pause(true),
@@ -287,7 +278,7 @@ export function createRushPlay(options: RushPlayOptions) {
     toggle: () => pause(!paused),
 
     /** End the run now and go to the results. */
-    quit: () => end(0),
+    quit: end,
 
     destroy() {
       closed = true;

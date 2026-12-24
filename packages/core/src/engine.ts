@@ -12,6 +12,7 @@ import type {
   RuleContext,
 } from "./api/game-pack";
 import type { Script } from "./api/language";
+import { levelOf } from "./difficulty";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
 import { buildCorpus, readLine } from "./parse";
@@ -224,25 +225,20 @@ function correctsTheLine(edit: RawEdit, line: LineView, ctx: TrackContext): bool
 export const fit = (difficulty: number, target: number | null): number =>
   target == null ? 1 : Math.exp(-((difficulty - target) ** 2) / (2 * 0.8 * 0.8));
 
-/** The pack's mix of kinds for a level (see `GamePack.levelMix`), or null when it has none. */
-export const mixFor = (pack: GamePack, level: number): KindMix | null =>
-  pack.levelMix?.[Math.round(level) - 1] ?? null;
+/** The pack's mix of kinds for a rating (see `GamePack.levelMix`), or null when it has none. */
+export const mixFor = (pack: GamePack, rating: number): KindMix | null =>
+  pack.levelMix?.[levelOf(rating) - 1] ?? null;
 
 export interface PickOptions {
   /** Only these kinds; all kinds when left out. */
   kinds?: readonly string[] | null;
   /**
    * How likely each kind is, by kind id (see `GamePack.levelMix`); a kind left out is never
-   * picked. Default: the level's mix in plantTypo, and otherwise kinds are chosen by fit.
+   * picked. Default: the target's mix in plantTypo, and otherwise kinds are chosen by fit.
    */
   mix?: KindMix | null;
-  /** The difficulty to aim for. */
+  /** The rating to aim for, before any reading load. */
   target?: number | null;
-  /**
-   * The line's reading load (see `createReader`), part of the difficulty: the typo itself
-   * is aimed at the target minus the load. Default 0.
-   */
-  load?: number;
   rng: Rng;
 }
 
@@ -252,9 +248,8 @@ export interface PickOptions {
  */
 export function pick(
   cands: readonly Edit[],
-  { kinds = null, mix = null, target: wanted = null, load = 0, rng }: PickOptions,
+  { kinds = null, mix = null, target = null, rng }: PickOptions,
 ): Edit | null {
-  const target = wanted == null ? null : wanted - load;
   const allowed = kinds ? cands.filter((c) => kinds.includes(c.kind)) : cands;
   const byKind = new Map<string, Edit[]>();
   for (const c of allowed) {
@@ -275,13 +270,18 @@ export function pick(
 }
 
 /**
- * Plant one typo in a line, or return null if no rule applies. A picked change that turns out
+ * Plant one typo in a line, or return null if no rule applies. `load` is the line's reading
+ * load (see `createReader`), which is added to the typo's rating. A picked change that turns out
  * not to be a typo is set aside and the pick made again, which gives each real typo the same
  * chance as picking among real typos only.
  */
-export function plantTypo(cue: Cue, ctx: TrackContext, options: PickOptions): Edit | null {
+export function plantTypo(
+  cue: Cue,
+  ctx: TrackContext,
+  { load = 0, ...options }: PickOptions & { load?: number },
+): Edit | null {
   const { line, edits, read } = suggestions(cue, ctx, options.rng, {});
-  // The target is the level, which has its own mix of kinds.
+  // Each level of rating has its own mix of kinds.
   const mix =
     options.mix !== undefined
       ? options.mix
@@ -292,7 +292,7 @@ export function plantTypo(cue: Cue, ctx: TrackContext, options: PickOptions): Ed
   for (;;) {
     const edit = pick(left, { ...options, mix });
     if (!edit) return null;
-    if (isTypo(read.get(edit)!, line, ctx)) return withLoad(edit, options.load ?? 0);
+    if (isTypo(read.get(edit)!, line, ctx)) return withLoad(edit, load);
     left = left.filter((e) => e !== edit);
   }
 }

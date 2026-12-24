@@ -1,14 +1,14 @@
 <!--
-  One typo's juice splotch, in its level's color: full when caught, half full when found but
+  One typo's juice splotch, in its fruit's color: full when caught, half full when found but
   not fixed, and a dry outline when missed. The same shape is drawn in the share image.
   Decorative: whatever holds it says what it means.
 -->
 <script lang="ts">
   import type { Level } from "@typo-hero/core";
-  import type { Mark } from "../results";
+  import type { Mark } from "../cards";
   import { splotch } from "../splotch";
 
-  let { seed, level, mark }: { seed: number; level: Level; mark: Mark } = $props();
+  let { seed, level, mark }: { seed: number; level: Level | null; mark: Mark } = $props();
   const id = $props.id();
   const shape = $derived(splotch(seed));
 </script>
@@ -17,7 +17,7 @@
   class={["splotch", mark]}
   viewBox="0 0 32 32"
   aria-hidden="true"
-  style:--juice="var(--th-level-{level})"
+  style:--juice={level ? `var(--th-level-${level})` : "var(--th-accent)"}
 >
   {#if mark === "found"}
     <clipPath id="half-{id}"><rect width="16" height="32" /></clipPath>

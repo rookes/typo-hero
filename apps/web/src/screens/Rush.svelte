@@ -1,28 +1,29 @@
 <!--
-  The Rush screen, also used for the daily climb: lives, the level and how far to the next,
-  then the story's card with two fixed line slots. Lines take turns in the slots, so a line
-  never moves under the pointer. A tap on a word or a gap goes to the run; the theme draws
-  the feedback, and a strip says what a mistake was.
+  The Rush screen, also used for the daily climb and the trial: typos caught and the streak,
+  how far through the run it is, then the story's card with two fixed line slots. Lines take
+  turns in the slots, so a line never moves under the pointer. A tap on a word or a gap goes
+  to the run; the theme draws the feedback, and a strip says what a mistake was.
 -->
 <script lang="ts">
   import Pause from "@lucide/svelte/icons/pause";
   import PlayIcon from "@lucide/svelte/icons/play";
-  import { EXTRA_TYPOS, type GameEventMap, type RushResult } from "@typo-hero/core";
+  import type { GameEventMap, Level, RushResult } from "@typo-hero/core";
   import { onMount, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { levelName } from "../lib/levels";
+  import { DIFFICULTIES, difficultyName } from "../lib/difficulty";
   import { createRushPlay, type RushPlay, type RushState } from "../lib/play/rush";
   import { showsPicture, type Prepared } from "../lib/prepare";
-  import { changeText } from "../lib/results";
+  import { changeText } from "../lib/cards";
   import { theme } from "../lib/theme";
+  import { followCatches } from "../lib/tint";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
+  import CatchPlate from "../lib/ui/CatchPlate.svelte";
   import LineText from "../lib/ui/LineText.svelte";
-  import Lives from "../lib/ui/Lives.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   interface Props {
-    prepared: Extract<Prepared, { mode: "rush" }>;
+    prepared: Extract<Prepared, { mode: "rush" | "trial" }>;
     ondone: (result: RushResult) => void;
     onback: () => void;
   }
@@ -36,36 +37,32 @@
     needsTap: false,
     paused: false,
     error: null,
-    lives: 3,
-    maxLives: 3,
-    level: 1,
+    caught: 0,
+    streak: 0,
     rate: 1,
     progress: 0,
-    levelLines: 0,
-    levelDone: 0,
-    top: 5,
+    sections: 1,
     slots: [null, null],
   });
   let banner = $state<{ title: string; sub: string; spike: boolean; key: number } | null>(null);
   let strip = $state<{ text: string; key: number } | null>(null);
   let hot = $state(false);
+  /** The fruit of the last catch. */
+  let fruit = $state<Level | null>(null);
   let said = $state("");
 
   const source = $derived(prepared.source);
   const video = $derived(showsPicture(source.media));
   const label = $derived(
-    prepared.daily
-      ? prepared.daily.practice
-        ? m.daily_practice_title({ number: prepared.daily.number })
-        : m.daily_title({ number: prepared.daily.number })
-      : m.mode_rush(),
+    prepared.mode === "trial"
+      ? m.trial_name()
+      : !prepared.daily
+        ? m.mode_rush()
+        : prepared.daily.practice
+          ? m.daily_practice_title({ number: prepared.daily.number })
+          : m.daily_title({ number: prepared.daily.number }),
   );
   const lang = $derived(prepared.pack.language.code);
-
-  // The page takes the color of the level being played.
-  $effect(() => {
-    document.documentElement.dataset.level = String(view.level);
-  });
 
   let keys = 0;
   /** Whether the last tap was on a space between words, to word the strip. */
@@ -80,10 +77,25 @@
     stripTimer = setTimeout(() => (strip = null), 2400);
   }
 
+  /** What the banner says at a new stage: in the trial, the difficulty it has reached. */
+  function newsOf({ stage: number, of: total, spike, faster }: GameEventMap["stage"]) {
+    if (prepared.mode === "trial")
+      return {
+        title: difficultyName(DIFFICULTIES[number - 1]?.id ?? ""),
+        sub: (faster ? m.rush_part_faster : m.rush_part_note)({ number, total }),
+      };
+    return spike
+      ? { title: m.rush_frenzy(), sub: m.rush_frenzy_note() }
+      : { title: m.rush_stage({ number }), sub: m.rush_stage_note() };
+  }
+
   function listen(events: PlayEvents) {
     const lines = prepared.rush.lines;
     const handlers: { [K in keyof GameEventMap]?: (e: GameEventMap[K]) => void } = {
-      hit: (e) => say(e.rare ? m.say_rare() : m.say_catch()),
+      hit: (e) => {
+        fruit = e.level;
+        say(e.rare ? m.say_rare() : m.say_catch());
+      },
       "wrong-tap": () => say(tappedGap ? m.rush_not_missing() : m.rush_not_typo(), true),
       "line-missed": (e) => {
         const line = lines[e.line];
@@ -93,19 +105,11 @@
         const change = changeText(line.original, typo.edit);
         say(more ? m.rush_missed_more({ change, more }) : m.rush_missed({ change }), true);
       },
-      "level-up": (e) => {
+      stage: (e) => {
         hot = e.hot;
-        const fruit = levelName(e.level);
-        let sub = e.spike
-          ? e.faster
-            ? m.rush_spike_faster()
-            : m.rush_spike()
-          : e.faster
-            ? m.rush_harder_faster()
-            : m.rush_harder();
-        if (e.lifeBack) sub = m.rush_life_back({ news: sub });
-        banner = { title: fruit, sub, spike: e.spike, key: ++keys };
-        say(`${fruit}. ${sub}`);
+        const { title, sub } = newsOf(e);
+        banner = { title, sub, spike: e.spike, key: ++keys };
+        say(`${title}. ${sub}`);
       },
     };
     for (const [name, handler] of Object.entries(handlers))
@@ -126,7 +130,8 @@
       onDone: ondone,
     });
     play = controller;
-    hot = (EXTRA_TYPOS[prepared.rush.level - 1] ?? 0) > 0;
+    hot = prepared.rush.lines[0]?.hot ?? false;
+    const untint = followCatches(controller.rush.events, document.documentElement);
     const detachTheme = theme.attach(controller.rush.events, stage);
     const quiet = listen(controller.rush.events);
     void controller.start();
@@ -134,6 +139,7 @@
       clearTimeout(stripTimer);
       quiet();
       detachTheme();
+      untint();
       controller.destroy();
     };
   });
@@ -164,21 +170,12 @@
 <main class="rush" data-part="screen">
   <h1 class="sr-only">{label}</h1>
   <header class="hud">
-    <Lives count={view.lives} total={view.maxLives} />
-    <span class="tier">{levelName(view.level)}</span>
+    <CatchPlate caught={view.caught} streak={view.streak} level={fruit} />
     {#if view.rate > 1}
       <span class="speed" title={m.rush_speed_label()}>
         {view.rate.toFixed(2).replace(/0$/, "")}×
       </span>
     {/if}
-    <span class="pips" aria-hidden="true">
-      {#each { length: view.levelLines } as _, i (i)}
-        <i class:on={i < view.levelDone}></i>
-      {/each}
-      <span class="pips-label">
-        {view.level < view.top ? m.rush_next_level() : m.rush_last_level()}
-      </span>
-    </span>
     <span class="grow"></span>
     <SoundToggle />
     <Button
@@ -189,7 +186,10 @@
       onclick={() => play?.toggle()}
     />
   </header>
-  <div class="track" aria-hidden="true"><i style:width={`${view.progress * 100}%`}></i></div>
+  <!-- How far through the run, with a notch where each stage starts. -->
+  <div class="track" aria-hidden="true" style:--sections={view.sections}>
+    <i style:width={`${view.progress * 100}%`}></i>
+  </div>
 
   <div class="stage" class:hot data-part="stage" bind:this={stage}>
     <div class="media" class:video data-part="media">
@@ -213,7 +213,6 @@
                   class:done={slot.done}
                   data-part="subtitle"
                   data-line={slot.number}
-                  data-level={slot.level === view.level ? undefined : slot.level}
                   {lang}
                   onpointerdown={(e) => tapLine(e, slot.number)}
                 >
@@ -228,7 +227,6 @@
       {#if banner}
         {#key banner.key}
           <div class="banner" class:spike={banner.spike} aria-hidden="true">
-            {#if banner.spike}<em>{m.rush_spike_tag()}</em>{/if}
             <b>{banner.title}</b>
             <span>{banner.sub}</span>
           </div>
@@ -295,43 +293,11 @@
     gap: 0.6rem;
     flex-wrap: wrap;
   }
-  .tier {
-    padding: 0.45rem 0.9rem;
-    border-radius: 999px;
-    background: var(--level);
-    color: var(--on-level);
-    font: 800 1.0625rem / 1 var(--th-font-heading);
-    transition: background 600ms;
-  }
   .speed {
     padding: 0.4rem 0.6rem;
     border: 2px solid var(--level);
     border-radius: 999px;
     font: 800 0.875rem / 1 var(--th-font-heading);
-  }
-  .pips {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-  .pips i {
-    width: 0.65rem;
-    height: 0.65rem;
-    border: 2px solid var(--th-line);
-    border-radius: 50%;
-    transition:
-      background 200ms,
-      border-color 200ms;
-  }
-  .pips i.on {
-    border-color: var(--level);
-    background: var(--level);
-  }
-  .pips-label {
-    margin-left: 0.25rem;
-    color: var(--th-muted);
-    font-size: 0.8125rem;
-    font-weight: 700;
   }
   .grow {
     flex: 1;
@@ -339,8 +305,19 @@
   .track {
     height: 6px;
     border-radius: 4px;
+    position: relative;
     background: color-mix(in oklab, var(--th-line) 25%, transparent);
     overflow: hidden;
+  }
+  .track::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(100% / var(--sections) - 3px),
+      var(--th-bg) calc(100% / var(--sections) - 3px) calc(100% / var(--sections))
+    );
   }
   .track i {
     display: block;
@@ -363,7 +340,7 @@
     overflow: clip;
     user-select: none;
   }
-  /* Levels with several typos a line run hot: a glow that breathes at the edges. */
+  /* The frenzy, with several typos a line, runs hot: a glow that breathes at the edges. */
   .stage.hot .media {
     animation: hot 2.6s ease-in-out infinite alternate;
   }
@@ -410,7 +387,7 @@
 
   /*
    * Two fixed slots, low on the picture, sitting together: lines take turns, so a line never
-   * moves while it is on screen. The newest is flagged in the level's color.
+   * moves while it is on screen. The newest is flagged in the last fruit's color.
    */
   .slots {
     position: absolute;
@@ -470,7 +447,7 @@
     }
   }
 
-  /* The level's name lands big in its color; a difficulty spike slams in. */
+  /* Each stage lands big in the last fruit's color; the frenzy slams in. */
   .banner {
     position: absolute;
     inset: 28% 0 auto;
@@ -491,17 +468,6 @@
     margin-top: 0.5rem;
     color: #f7f3ff;
     font-weight: 700;
-  }
-  .banner em {
-    margin-bottom: 0.6rem;
-    padding: 0.3rem 0.75rem;
-    border-radius: 999px;
-    background: var(--level);
-    color: var(--on-level);
-    font: 800 0.8125rem / 1 var(--th-font-heading);
-    font-style: normal;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .banner.spike {
     animation: slam 2400ms var(--th-ease) forwards;
@@ -648,17 +614,6 @@
   @media (max-width: 35rem) {
     .hud {
       gap: 0.4rem;
-    }
-    .tier {
-      padding: 0.4rem 0.6rem;
-      font-size: 0.9375rem;
-    }
-    .pips i {
-      width: 0.5rem;
-      height: 0.5rem;
-    }
-    .pips-label {
-      display: none;
     }
   }
 

@@ -1,7 +1,7 @@
 /**
  * The Plain theme's feedback, drawn and heard on the stage when game events happen.
  *
- * Good moments are juicy and use the level's fruit color: a catch splats juice on the typo's
+ * Good moments are juicy and use the typo's fruit color: a catch splats juice on the typo's
  * words with a pop, the words hop and the stage's glow flares; a rare find splats several
  * fruits and glints; a correct fix pops a check mark over the fixed letters. Mistakes are
  * cold and dry, in slate and never in fruit colors: a scribble, a head-shake, a grey sag.
@@ -93,7 +93,6 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
   const running = new Set<Animation>();
   const layers = new Set<Element>();
-  let level: number | null = null;
 
   // ---- Drawing helpers -------------------------------------------------------------------
 
@@ -243,7 +242,8 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
   const juice = (lv: number | null) => (lv ? `var(--th-level-${lv})` : "var(--th-accent)");
   const onJuice = (lv: number | null) => (lv ? `var(--th-on-level-${lv})` : "var(--th-on-accent)");
-  const currentLevel = () => level ?? (Number(doc.documentElement.dataset.level) || null);
+  /** The page's fruit: the last one caught (the app keeps it on the page). */
+  const currentLevel = () => Number(doc.documentElement.dataset.level) || null;
 
   // ---- Good: juice -----------------------------------------------------------------------
 
@@ -451,12 +451,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
   // ---- Events ----------------------------------------------------------------------------
 
   const handlers: Handlers = {
-    "session-start"({ session }) {
-      level = session.level;
-    },
-
     catch(event) {
-      level = event.level;
       sounds.play("catch", streak++);
       const line = part("subtitle");
       if (!line) return;
@@ -561,7 +556,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
         });
     },
 
-    // ---- Rush, the daily climb and Hunt: several numbered lines ----
+    // ---- Rush, the daily climb, the trial and Hunt: several numbered lines ----
 
     hit(event) {
       sounds.play("catch", streak++);
@@ -585,8 +580,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       });
     },
 
-    "level-up"({ level: to, spike, hot, faster }) {
-      level = to;
+    stage({ spike, hot, faster }) {
       sounds.play(spike ? "spike" : faster ? "up-faster" : "up");
       flare();
       // The theme is usually attached to the stage itself.
@@ -595,9 +589,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       if (!still()) {
         // Over the picture's own background, under the lines.
         embers ??= createEmbers(part("media") ?? stage);
-        embers.color(
-          getComputedStyle(stage).getPropertyValue(`--th-level-${to}`).trim() || "#ff4d5e",
-        );
+        embers.color(getComputedStyle(stage).getPropertyValue("--th-plain-juice") || "#ff4d5e");
         if (spike) embers.burst(140);
         embers.steady(hot ? 24 : 0);
       }

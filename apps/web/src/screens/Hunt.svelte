@@ -1,6 +1,6 @@
 <!--
-  The Hunt screen: the clock, the page's typos as fruits to fill, and a page of lines. The
-  narration reads the page on its own. Clicking a line's words edits it in place, with the
+  The Hunt screen: the page number, its typos as fruits to fill, the clock, and a page of
+  lines. The narration reads the page on its own. Clicking a line's words edits it in place, with the
   clicked word selected; a click in the space just above or below the words picks the nearest
   one. Enter saves and Esc cancels. Clicking a line's time, or beside its text, plays the
   narration from it, and Space pauses or plays the narration.
@@ -12,11 +12,11 @@
   import { chars, tapAt, type GameEventMap, type HuntResult } from "@typo-hero/core";
   import { onMount, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { levelName } from "../lib/levels";
   import { createHuntPlay, type HuntPlay, type HuntState } from "../lib/play/hunt";
   import { nearestLetter } from "../lib/play/nearest";
   import { showsPicture, type Prepared } from "../lib/prepare";
   import { theme } from "../lib/theme";
+  import { followCatches } from "../lib/tint";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
@@ -39,7 +39,6 @@
     error: null,
     time: 45,
     share: 0.75,
-    level: 1,
     page: 0,
     rows: [],
     slots: [],
@@ -53,10 +52,6 @@
 
   const source = $derived(prepared.source);
   const lang = $derived(prepared.pack.language.code);
-
-  $effect(() => {
-    document.documentElement.dataset.level = String(view.level);
-  });
 
   function say(text: string) {
     said = "";
@@ -85,10 +80,12 @@
     play = controller;
     const detachTheme = theme.attach(controller.hunt.events, stage);
     const quiet = listen(controller.hunt.events);
+    const untint = followCatches(controller.hunt.events, document.documentElement);
     void controller.start();
     return () => {
       quiet();
       detachTheme();
+      untint();
       controller.destroy();
     };
   });
@@ -208,17 +205,17 @@
 <main class="hunt" data-part="screen">
   <h1 class="sr-only">{m.mode_hunt()}</h1>
   <header class="hud">
-    <span class="tier">{levelName(view.level)}</span>
+    <span class="tier">{m.hunt_page({ number: view.page + 1 })}</span>
     <span
       class="slots"
       role="img"
       aria-label={m.hunt_slots({
-        found: view.slots.filter((s) => s !== "hidden").length,
+        found: view.slots.filter((s) => s.state !== "hidden").length,
         total: view.slots.length,
       })}
     >
       {#each view.slots as slot, i (`${view.page}-${i}`)}
-        <span class={["slot", slot]}><Fruit level={view.level} size={28} /></span>
+        <span class={["slot", slot.state]}><Fruit level={slot.level} size={28} /></span>
       {/each}
     </span>
     <span
@@ -357,8 +354,11 @@
   .grow {
     flex: 1;
   }
-  /* On a phone, the clock takes a row of its own under the level and buttons. */
+  /* On a phone, the clock takes a row of its own under the page number and buttons. */
   @media (max-width: 40rem) {
+    .hud {
+      column-gap: 0.4rem;
+    }
     .clock {
       order: 1;
       flex-basis: calc(100% - 3.5rem);

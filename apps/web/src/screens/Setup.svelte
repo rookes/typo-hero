@@ -1,15 +1,17 @@
 <!--
   The setup screen: the mode, what to play (a sample story in the language chosen on the
-  title screen, or the player's own files, read in that language), the level, the number of
-  clips and the house style. One big Start button builds the game.
+  title screen, or the player's own files, read in that language), the difficulty, the number of
+  clips and the house style. Each clip shows how hard it is to read, worked out from its
+  subtitles. One big Start button builds the game.
 -->
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import FileUp from "@lucide/svelte/icons/file-up";
+  import Target from "@lucide/svelte/icons/target";
   import Wifi from "@lucide/svelte/icons/wifi";
   import Play from "@lucide/svelte/icons/play";
-  import type { ContentLibrary, Track } from "@typo-hero/core";
-  import { onMount } from "svelte";
+  import type { ContentLibrary, MaterialRating, Track } from "@typo-hero/core";
+  import { onMount, untrack } from "svelte";
   import { m } from "../paraglide/messages.js";
   import {
     chosenPack,
@@ -17,6 +19,7 @@
     needsConnection,
     ownSource,
     packFor,
+    rateSource,
     standardsFor,
     startingStandard,
     trackSource,
@@ -24,10 +27,12 @@
     type Choices,
     type Source,
   } from "../lib/prepare";
+  import { difficultyOf } from "../lib/difficulty";
   import { CLIP_CHOICES, MODES, type Mode, type Settings } from "../lib/settings";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
-  import FruitPicker from "../lib/ui/FruitPicker.svelte";
+  import ClipRating from "../lib/ui/ClipRating.svelte";
+  import DifficultyPicker from "../lib/ui/DifficultyPicker.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
 
   interface Props {
@@ -35,8 +40,10 @@
     onback: () => void;
     /** Build the game and start it. Rejects with a message to show if it cannot. */
     onstart: (source: Source, choices: Choices, release?: () => void) => Promise<void>;
+    /** Play the trial, to find a difficulty. */
+    ontrial: () => void;
   }
-  let { settings = $bindable(), onback, onstart }: Props = $props();
+  let { settings = $bindable(), onback, onstart, ontrial }: Props = $props();
 
   const OWN = "own";
   let tracks = $state<{ key: string; library: ContentLibrary; track: Track }[]>([]);
@@ -101,6 +108,47 @@
     if (pack) warmUp(pack, style || null);
   });
 
+  /** How hard each clip is to read, by its key, once worked out. */
+  let ratings = $state<Record<string, MaterialRating>>({});
+  const pause = () => new Promise((done) => setTimeout(done));
+  // Rate the samples on show one at a time, so the screen stays quick, and stop for a game.
+  $effect(() => {
+    const waiting = shown.filter((t) => !untrack(() => ratings[t.key]));
+    let left = false;
+    void (async () => {
+      for (const { key, library, track } of waiting) {
+        await pause();
+        if (left || busy) return;
+        const rating = await rateSource(trackSource(library, track)).catch(() => null);
+        if (rating) ratings[key] = rating;
+      }
+    })();
+    return () => (left = true);
+  });
+  // The player's own file, as soon as they choose one.
+  $effect(() => {
+    const file = subtitleFile;
+    delete ratings[OWN];
+    if (!file || !ownPack) return;
+    let left = false;
+    const { source } = ownSource(file, null, ownPack.language.code);
+    rateSource(source)
+      .then((rating) => {
+        if (!left) ratings[OWN] = rating;
+      })
+      // A file that cannot be read says so when the game starts.
+      .catch(() => undefined);
+    return () => (left = true);
+  });
+
+  /** The player's difficulty in this language: chosen, or found by the trial. */
+  const difficulty = $derived(settings.difficulties[ownPack?.language.id ?? ""] ?? "");
+  function setDifficulty(id: string) {
+    if (!ownPack) return;
+    const difficulties = { ...settings.difficulties, [ownPack.language.id]: id };
+    settings = { ...settings, difficulties };
+  }
+
   const remember = (key: keyof Settings, value: unknown) =>
     (settings = { ...settings, [key]: value });
 
@@ -138,6 +186,8 @@
         ...settings,
         standards: { ...settings.standards, [pack.language.id]: style || null },
       };
+    const chosenDifficulty = difficultyOf(difficulty);
+    if (!chosenDifficulty) return;
     const number = Number.parseInt(seed, 10);
     busy = true;
     try {
@@ -145,7 +195,7 @@
         source,
         {
           mode: settings.mode,
-          level: settings.level,
+          difficulty: chosenDifficulty,
           clips: settings.clips,
           standard: style || null,
           ...(Number.isFinite(number) && { seed: number }),
@@ -190,6 +240,9 @@
             <input type="radio" name="what" value={key} bind:group={chosen} />
             <span class="card-title">{track.title}</span>
             {#if track.byline}<span class="card-byline">{track.byline}</span>{/if}
+            <span class="card-note rating">
+              {#if ratings[key]}<ClipRating rating={ratings[key]} />{/if}
+            </span>
             {#if !allOnline && needsConnection(track.media)}
               <span class="card-note">
                 <Wifi size={16} aria-hidden="true" />
@@ -221,6 +274,7 @@
               onchange={(e) => (subtitleFile = fileOf(e))}
             />
             <span class="hint">{m.setup_subtitles_hint()}</span>
+            {#if ratings[OWN]}<ClipRating rating={ratings[OWN]} />{/if}
           </label>
           <label class="file">
             <span class="file-label">{m.setup_media()}</span>
@@ -234,7 +288,10 @@
       {/if}
     </fieldset>
 
-    <FruitPicker {pack} bind:value={() => settings.level, (level) => remember("level", level)} />
+    <div class="difficulty">
+      <DifficultyPicker bind:value={() => difficulty, setDifficulty} />
+      <Button variant="quiet" icon={Target} onclick={ontrial}>{m.trial_offer()}</Button>
+    </div>
 
     <div class="row">
       {#if settings.mode === "clips"}
@@ -268,7 +325,7 @@
     {/if}
 
     <div class="go">
-      <Button type="submit" size="xl" icon={Play} disabled={busy || !chosen}>
+      <Button type="submit" size="xl" icon={Play} disabled={busy || !chosen || !difficulty}>
         {busy ? m.setup_starting() : m.setup_start()}
       </Button>
     </div>
@@ -316,8 +373,8 @@
     font: 700 1.25rem var(--th-font-heading);
   }
 
-  /* Each story is a card that lifts and tilts under the pointer, and takes the level's
-     color when chosen. */
+  /* Each story is a card that lifts and tilts under the pointer, and takes the main color
+     when chosen. */
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
@@ -396,10 +453,13 @@
     color: var(--th-muted);
     font-size: 0.8125rem;
   }
+  /* Room for the rating while it is worked out, so the cards do not jump. */
+  .card-note.rating {
+    min-height: 1.25rem;
+  }
   .card:has(input:checked) .card-byline,
   .card:has(input:checked) .card-note {
     color: inherit;
-    opacity: 0.85;
   }
   .card:has(input:focus-visible) {
     outline: 3px solid var(--th-focus);
@@ -446,6 +506,12 @@
     font-size: 0.9375rem;
   }
 
+  .difficulty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+  }
   .row {
     display: flex;
     flex-wrap: wrap;

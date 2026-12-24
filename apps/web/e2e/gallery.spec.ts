@@ -7,7 +7,7 @@ test("the gallery shows every control, and passes the accessibility check", asyn
   await expectAccessible(page);
 });
 
-test("choosing a level recolors the main buttons", async ({ page }) => {
+test("choosing a fruit recolors the main buttons", async ({ page }) => {
   await page.goto("./#/gallery");
   const play = page.getByRole("button", { name: "Play", exact: true });
   const face = () => play.evaluate((b) => getComputedStyle(b).backgroundColor);

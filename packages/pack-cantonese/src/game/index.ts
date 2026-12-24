@@ -30,9 +30,9 @@ export const cantonese = defineGamePack({
     { id: "english", label: "English slips", difficulty: englishDifficulty },
   ],
   needs: ["sound", "sight"],
-  // How much of each kind a level holds, easiest first. House style is tricky, if common,
-  // so Mango leaves it out and each level after has more. Started from what each level's
-  // ratings gave; tune it in the ratings tool.
+  // How much of each kind there is among typos aimed at each level, easiest first. House
+  // style is tricky, if common, so Mango leaves it out and each level after has more. Started
+  // from what each level's ratings gave; tune it in the ratings tool.
   levelMix: [
     {
       "same-sound": 40,
@@ -85,11 +85,10 @@ export const cantonese = defineGamePack({
   // About four times denser than English: a Chinese line has about a quarter of the letters
   // of an English one that says the same.
   density: { lettersPerTypo: 25, lettersPerExtraTypo: 3, fewestLetters: 2, fewestToTopUp: 3 },
-  // Tuned for learners, not native speakers: every typo rates 0.7 easier, so each level's
-  // typos are plainer. Plum speeds the story up by 1.1 times at most.
+  // Tuned for learners, not native speakers: every typo rates 0.7 easier, so each stage's
+  // typos are plainer. Expert speeds the story up by 1.1 times at most.
   adjust: [-0.7],
   // Reading adds to every typo's difficulty, in characters a second: nothing at 3.5, all 3.5
   // at 6.5. The Doraemon subtitles run at about 4.2 (a load of 0.8), and few faster than 5.8.
-  // The typos themselves, after `adjust`, span about 1 to 3.5.
-  reading: { easy: 3.5, hard: 6.5, typos: [1, 3.5], maxRate: 1.1, weights: { Han: 1, other: 0.5 } },
+  reading: { easy: 3.5, hard: 6.5, maxRate: 1.1, weights: { Han: 1, other: 0.5 } },
 });

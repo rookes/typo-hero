@@ -7,8 +7,9 @@
  */
 import { createGameEvents, type GameEvents } from "./api/events";
 import type { LogEntry, PlayLine, Session, SessionClip, Summary } from "./api/session";
+import { isRareFind, levelOf } from "./difficulty";
 import { judgeEdit, type Range, type SameLine } from "./edits";
-import { isRareFind, summarize } from "./stats";
+import { summarize } from "./stats";
 import { chars } from "./text";
 
 /** A typo counts as missed once playback has passed its line by this many seconds. */
@@ -256,7 +257,7 @@ export function createGame(session: Session, options: GameOptions = {}) {
       line.reaction = st.navigated || line.replayed ? window : Math.max(0, st.at - line.start);
       line.fixed = verdict.fixed;
       if (verdict.fixed !== null) line.typed = edited;
-      line.rare = isRareFind(edit.difficulty, session.level);
+      line.rare = isRareFind(edit.difficulty);
       st.locked = true;
       record({
         type: "catch",
@@ -273,7 +274,7 @@ export function createGame(session: Session, options: GameOptions = {}) {
         edit,
         reaction: line.reaction,
         rare: line.rare,
-        level: session.level,
+        level: levelOf(edit.difficulty),
       });
       if (verdict.fixed !== null) {
         record({ type: "fix", line: line.index, correct: verdict.fixed });

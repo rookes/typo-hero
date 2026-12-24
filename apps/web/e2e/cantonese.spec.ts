@@ -121,7 +121,7 @@ test("each language keeps its own daily climb", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
 
   await page.getByRole("button", { name: "Home" }).click();
-  await expect(page.getByText(/^Today: reached Mango/)).toBeVisible();
+  await expect(page.getByText(/^Today: \d+ of \d+ caught\.$/)).toBeVisible();
   // English has its own climb, not played yet today.
   await page.getByRole("radio", { name: "English" }).check({ force: true });
   await expect(page.getByText(/^Today:/)).toHaveCount(0);

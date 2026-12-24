@@ -3,7 +3,14 @@
 // altered English by mistake, or it was meant to, and the snapshot is updated on purpose
 // (`npx vitest run tools/english-snapshot.test.ts -u`).
 import { readFileSync } from "node:fs";
-import { buildSession, createPlanter, type Edit, parseSubtitles } from "@typo-hero/core";
+import {
+  buildSession,
+  createPlanter,
+  DIFFICULTIES,
+  type Edit,
+  parseSubtitles,
+  sectionsOf,
+} from "@typo-hero/core";
 import english, { americanSpelling } from "@typo-hero/pack-english";
 import { describe, expect, it } from "vitest";
 
@@ -25,30 +32,30 @@ describe("English typos for fixed seeds", () => {
       })),
     );
     const out: Record<string, unknown> = {};
-    for (const level of [1, 3, 5] as const) {
+    for (const [i, difficulty] of DIFFICULTIES.entries()) {
       for (const standard of [null, americanSpelling]) {
         const session = await buildSession(tracks, english, {
-          level,
+          difficulty,
           clips: 5,
-          seed: 1000 + level,
+          seed: 1000 + i,
           standard,
         });
-        out[`clips L${level} ${standard?.id ?? "none"}`] = session.clips.map((c) => ({
+        out[`clips ${difficulty.id} ${standard?.id ?? "none"}`] = session.clips.map((c) => ({
           track: c.track,
           rate: c.rate,
           pauses: c.lines.flatMap((l, k) => (l.pause ? [`${k}: ${l.pause}s`] : [])),
           lines: c.lines.filter((l) => l.edit).map((l) => `${l.index}: ${brief(l.edit)}`),
         }));
       }
-      const planter = await createPlanter(tracks, english, { seed: 2000 + level });
-      out[`run L${level}`] = planter
-        .run({ level })
+      const planter = await createPlanter(tracks, english, { seed: 2000 + i });
+      out[`run ${difficulty.id}`] = planter
+        .run(sectionsOf(difficulty.stages, difficulty.load))
         .map(
           (l) =>
-            `${l.track}#${l.index} L${l.level} ×${l.rate} +${l.pause}s: ${l.typos.map(brief).join(" | ")}`,
+            `${l.track}#${l.index} S${l.section + 1} ×${l.rate} +${l.pause}s: ${l.typos.map(brief).join(" | ")}`,
         );
-      out[`page L${level}`] = planter
-        .page(level)
+      out[`page ${difficulty.id}`] = planter
+        .page(difficulty.stages[2]!)
         .map((l) => `${l.track}#${l.index}: ${l.typos.map(brief).join(" | ")}`);
     }
     await expect(JSON.stringify(out, null, 1)).toMatchFileSnapshot(

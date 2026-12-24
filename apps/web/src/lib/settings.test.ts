@@ -20,34 +20,40 @@ describe("settings", () => {
   it("are remembered", () => {
     const store = memory();
     saveSettings(
-      { version: 2, mode: "rush", level: 4, clips: 10, standards: { english: "english-us" } },
+      {
+        version: 3,
+        mode: "rush",
+        clips: 10,
+        difficulties: { english: "hard" },
+        standards: { english: "english-us" },
+      },
       store,
     );
     expect(loadSettings(store)).toEqual({
-      version: 2,
+      version: 3,
       mode: "rush",
-      level: 4,
       clips: 10,
+      difficulties: { english: "hard" },
       standards: { english: "english-us" },
     });
   });
 
   it("keep what still makes sense from older or damaged settings", () => {
     expect(upgrade({ level: 2, clips: 3, standards: {}, language: "cantonese" })).toEqual({
-      version: 2,
+      version: 3,
       mode: "rush",
-      level: 2,
       clips: 3,
+      difficulties: {},
       standards: {},
       language: "cantonese",
     });
     expect(
       upgrade({ mode: "drill", level: 3, clips: 7, standards: { english: 5, french: null } }),
     ).toEqual({
-      version: 2,
+      version: 3,
       mode: "rush",
-      level: 3,
       clips: DEFAULTS.clips,
+      difficulties: {},
       standards: { french: null },
     });
     expect(loadSettings(memory({ "typo-hero:settings": "{not json" }))).toEqual(DEFAULTS);
@@ -65,10 +71,10 @@ describe("settings", () => {
         language: "cantonese",
       }),
     ).toEqual({
-      version: 2,
+      version: 3,
       mode: "rush",
-      level: 3,
       clips: 10,
+      difficulties: {},
       standards: { english: "english-us" },
       language: "cantonese",
     });
@@ -76,6 +82,16 @@ describe("settings", () => {
     expect(upgrade({ version: 2, mode: "clips", standards: { cantonese: null } })).toMatchObject({
       mode: "clips",
       standards: { cantonese: null },
+    });
+  });
+
+  it("keep a difficulty for each language, and drop one that is gone", () => {
+    const difficulties = { english: "expert", cantonese: "plum", french: 3 };
+    expect(upgrade({ version: 3, difficulties }).difficulties).toEqual({ english: "expert" });
+    // A level chosen before version 3 was a fruit, not a difficulty: the trial is offered.
+    expect(upgrade({ version: 2, mode: "hunt", level: 4 })).toMatchObject({
+      mode: "hunt",
+      difficulties: {},
     });
   });
 

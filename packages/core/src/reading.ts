@@ -1,11 +1,11 @@
 /**
  * The reading load: how much a typo's difficulty grows with how fast its lines must be read,
- * and how a stretch of lines is paced to suit a level. A game pack sets the speeds in
- * `GamePack.reading`; a pack without it has no load, and plays every clip at normal speed.
- * See DESIGN.md, Difficulty and Session builder.
+ * and how a stretch of lines is paced to suit the player's difficulty. A game pack sets the
+ * speeds in `GamePack.reading`; a pack without it has no load, and plays every clip at normal
+ * speed. See DESIGN.md, Difficulty and Session builder.
  */
 import type { Reading } from "./api/game-pack";
-import type { Level } from "./api/session";
+import type { LoadRange } from "./difficulty";
 import type { WordFinder } from "./marks";
 import { chars, clamp, isLetter } from "./text";
 
@@ -17,8 +17,6 @@ export const MIN_PAUSE = 1;
 export const MAX_PAUSE = 3;
 /** The most the reading load adds to a typo's difficulty, unless the pack says otherwise. */
 export const MOST_LOAD = 3.5;
-/** The ratings typos themselves span, before the load, unless the pack says otherwise. */
-export const TYPO_RANGE = [1.5, 3.5] as const;
 
 /**
  * How a stretch of lines plays: its speed, and the reading speed its pauses aim for. A line
@@ -45,7 +43,6 @@ export type Reader = ReturnType<typeof createReader>;
 /** Count, measure and pace reading as a pack's `reading` says. `words` finds a text's words. */
 export function createReader(reading: Reading | undefined, words: WordFinder) {
   const most = reading?.most ?? MOST_LOAD;
-  const [easiest, hardest] = reading?.typos ?? TYPO_RANGE;
   const maxRate = reading?.maxRate ?? MAX_RATE;
   const maxPause = reading?.maxPause ?? MAX_PAUSE;
   const minPause = Math.min(reading?.minPause ?? MIN_PAUSE, maxPause);
@@ -108,28 +105,25 @@ export function createReader(reading: Reading | undefined, words: WordFinder) {
     pauseAfter,
 
     /**
-     * How to play a stretch of lines at a level, the same for every line in it. The level is
-     * the load plus the typo's own rating. When the typos would have to be harder than the
-     * pack's hardest, the stretch plays faster. Otherwise each line read faster than the
-     * level leaves room for is followed by a pause (see `pauseAfter`) and the rest play on.
-     * Low levels leave room for little, so they pause most.
+     * How to play a stretch of lines so that its load falls in a range, the same for every
+     * line in it. A stretch with less load than the range's least plays faster. Otherwise
+     * each line read faster than the range's most allows is followed by a pause (see
+     * `pauseAfter`) and the rest play on.
      */
-    pace(lines: readonly TimedText[], level: Level): Pacing {
+    pace(lines: readonly TimedText[], [least, highest]: LoadRange): Pacing {
       if (!reading || !lines.length) return NORMAL;
       const natural = speed(lines);
       if (!(natural > 0)) return NORMAL;
-      const now = load(natural);
-      const ceiling = Math.max(0, level - easiest);
-      const floor = Math.min(most, level - hardest);
-      if (now < floor) {
+      const floor = Math.min(most, least);
+      if (load(natural) < floor) {
         const rate = clamp(speedFor(floor) / natural, 1, maxRate);
         return { rate: Math.round(rate * 20) / 20, aim: 0 };
       }
-      return { rate: 1, aim: speedFor(ceiling) };
+      return { rate: 1, aim: speedFor(Math.min(most, highest)) };
     },
 
     /** The load of line `k` of a track: the line and those either side, as they play. */
-    loadAt(lines: readonly TimedText[], k: number, pacing: Pacing): number {
+    loadAt(lines: readonly TimedText[], k: number, pacing: Pacing = NORMAL): number {
       return load(speed(lines.slice(Math.max(0, k - 1), k + 2), pacing));
     },
   };

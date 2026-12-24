@@ -79,7 +79,7 @@ describe("rules", () => {
     );
     expect(() => packWith([ok, ok])).toThrow(/two rules with the id "x"/);
     expect(() => packWith([{ ...ok, kind: "nope" }])).toThrow(/kind "nope"/);
-    expect(() => defineGamePack({ ...generic, apiVersion: 2 as 1 })).toThrow(/interface version 2/);
+    expect(() => defineGamePack({ ...generic, apiVersion: 1 as 2 })).toThrow(/interface version 1/);
   });
 
   it("a rule whose examples are wrong is reported", () => {

@@ -8,15 +8,21 @@ import {
   createHunt,
   createPlanter,
   createRush,
+  DIFFICULTIES,
   formatOf,
   loadPack,
   parseSubtitles,
+  rateMaterial,
+  sectionsOf,
+  trialSections,
   type ContentLibrary,
+  type Difficulty,
   type Game,
   type GamePack,
   type Hunt,
-  type Level,
+  type MaterialRating,
   type MediaRef,
+  type PlannedLine,
   type Rush,
   type Standard,
   type SubtitleFormat,
@@ -25,7 +31,7 @@ import {
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import { libraries, packs, standards } from "../plugins";
-import type { Day } from "./daily";
+import { DAILY_STAGES, type Day } from "./daily";
 import type { Mode } from "./settings";
 
 /** Something to play: one track of media and subtitles. */
@@ -173,7 +179,7 @@ export function startingStandard(
 
 export interface Choices {
   mode: Mode;
-  level: Level;
+  difficulty: Difficulty;
   clips: number;
   /** The standard's id, or null for none. */
   standard: string | null;
@@ -187,12 +193,15 @@ interface Common {
   choices: Choices;
   /** The words of a line as the player taps and sees them, in the pack's language. */
   words: WordFinder;
+  /** How hard the clip is to read, before any typo (see the core's `rateMaterial`). */
+  clip: MaterialRating;
 }
 
-/** A game ready to play, in one of the modes. */
+/** A game ready to play, in one of the modes. The trial is a Rush that ends in a difficulty. */
 export type Prepared =
   | (Common & { mode: "clips"; game: Game })
   | (Common & { mode: "rush"; rush: Rush; daily: Day | null })
+  | (Common & { mode: "trial"; rush: Rush })
   | (Common & { mode: "hunt"; hunt: Hunt });
 
 /** A source's pack, standard and subtitle lines, or a problem in plain words. */
@@ -210,22 +219,30 @@ async function open(source: Source, standardId: string | null) {
   return { pack, standard, cues };
 }
 
+/** How hard a source is to read, for showing before it is played. */
+export async function rateSource(source: Source): Promise<MaterialRating> {
+  const { pack, cues } = await open(source, null);
+  return rateMaterial(await loadPack(pack), cues);
+}
+
 /** Build a game from a source in the chosen mode. */
 export async function prepare(source: Source, choices: Choices): Promise<Prepared> {
   const { pack, standard, cues } = await open(source, choices.standard);
   const fonts = loadFonts(cues.map((c) => c.text).join("\n"));
   const tracks = [{ id: source.id, cues }];
   const seed = choices.seed !== undefined ? { seed: choices.seed } : {};
-  // Already loaded by the builder, so this is quick. A fix in any accepted form counts.
+  // Loaded once and kept, so asking again is quick. A fix in any accepted form counts.
   const setup = () => loadPack(pack, { standard });
   const same = async () => {
     const { standard: view } = await setup();
     return (a: string, b: string) => view.same(a, b);
   };
+  const clip = rateMaterial(await setup(), cues);
+  const { difficulty } = choices;
 
   if (choices.mode === "clips") {
     const session = await buildSession(tracks, pack, {
-      level: choices.level,
+      difficulty,
       clips: choices.clips,
       standard,
       ...seed,
@@ -233,7 +250,7 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
     const game = createGame(session, { same: await same() });
     const { words } = await setup();
     await fonts;
-    return { mode: "clips", game, source, pack, choices, words };
+    return { mode: "clips", game, source, pack, choices, words, clip };
   }
 
   const planter = await createPlanter(tracks, pack, { standard, ...seed });
@@ -241,21 +258,68 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   await fonts;
   const { words } = planter;
   if (choices.mode === "rush") {
-    const lines = planter.run({ level: choices.level });
+    const lines = planter.run(sectionsOf(difficulty.stages, difficulty.load));
     if (lines.length < 2) throw new Error(m.error_no_lines());
     const rush = createRush(lines, { words });
-    return { mode: "rush", rush, daily: null, source, pack, choices: played, words };
+    return { mode: "rush", rush, daily: null, source, pack, choices: played, words, clip };
   }
-  const hunt = createHunt(planter, { level: choices.level, same: await same() });
-  return { mode: "hunt", hunt, source, pack, choices: played, words };
+  const hunt = createHunt(planter, { stages: difficulty.stages, same: await same() });
+  return { mode: "hunt", hunt, source, pack, choices: played, words, clip };
 }
 
+/** Lines for each difficulty in the trial: about a minute and a half in all. */
+const TRIAL_LINES = 7;
+/** The fewest typos in each part, so one slip does not decide it. */
+const TRIAL_TYPOS = 4;
+
 /**
- * The daily climb: Rush from Mango to Plum on a stretch of the sample stories, picked by the
- * day's seed, so everyone plays the same lines and typos that day. It uses the language's
- * default house style, not the player's choice, so the typos are the same for everyone too.
+ * The trial: a short Rush on a sample, one section for each difficulty, easiest first. How
+ * each section goes says which difficulty suits the player (the core's `suggestDifficulty`).
  */
-export async function prepareDaily(sources: readonly Source[], day: Day): Promise<Prepared> {
+export async function prepareTrial(source: Source): Promise<Prepared> {
+  const pack = packFor(source.language);
+  if (!pack) throw new Error(m.error_no_pack({ language: source.language }));
+  const standard = defaultStandardFor(pack);
+  const { cues } = await open(source, standard?.id ?? null);
+  const planter = await createPlanter([{ id: source.id, cues }], pack, { standard });
+  const lines = planter.run(trialSections(DIFFICULTIES), {
+    linesPerSection: TRIAL_LINES,
+    minTypos: TRIAL_TYPOS,
+  });
+  if (lines.length < 2) throw new Error(m.error_no_lines());
+  await loadFonts(textOf(lines));
+  const { words } = planter;
+  return {
+    mode: "trial",
+    rush: createRush(lines, { words }),
+    source,
+    pack,
+    choices: {
+      mode: "rush",
+      difficulty: DIFFICULTIES[0],
+      clips: 0,
+      standard: standard?.id ?? null,
+      seed: planter.seed,
+    },
+    words,
+    clip: rateMaterial(planter.setup, cues),
+  };
+}
+
+/** Every character a run may show. */
+const textOf = (lines: readonly PlannedLine[]) =>
+  lines.flatMap((l) => [l.original, ...l.typos.map((t) => t.replacement)]).join("\n");
+
+/**
+ * The daily climb: a Rush on a stretch of the sample stories, picked by the day's seed, so
+ * everyone plays the same lines and typos that day. It has its own stages, and uses the
+ * language's default house style, not the player's choices; their difficulty sets its pace.
+ */
+export async function prepareDaily(
+  sources: readonly Source[],
+  day: Day,
+  difficulty: Difficulty,
+): Promise<Prepared> {
   const first = sources[0];
   if (!first) throw new Error(m.error_no_lines());
   const pack = packFor(first.language);
@@ -266,20 +330,20 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
     mine.map(async (s) => ({ id: s.id, cues: (await open(s, standard?.id ?? null)).cues })),
   );
   const planter = await createPlanter(tracks, pack, { seed: day.seed, standard });
-  const lines = planter.run({ level: 1 });
+  const lines = planter.run(sectionsOf(DAILY_STAGES, difficulty.load));
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
   const { words } = planter;
   const rush = createRush(lines, { words });
-  await loadFonts(
-    lines.flatMap((l) => [l.original, ...l.typos.map((t) => t.replacement)]).join("\n"),
-  );
+  await loadFonts(textOf(lines));
   const choices: Choices = {
     mode: "rush",
-    level: 1,
+    difficulty,
     clips: 0,
     standard: standard?.id ?? null,
     seed: day.seed,
   };
-  return { mode: "rush", rush, daily: day, source, pack, choices, words };
+  const { cues } = tracks.find((t) => t.id === source.id)!;
+  const clip = rateMaterial(planter.setup, cues);
+  return { mode: "rush", rush, daily: day, source, pack, choices, words, clip };
 }

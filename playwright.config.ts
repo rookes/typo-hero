@@ -3,6 +3,27 @@ import { defineConfig, devices } from "@playwright/test";
 const port = 4173;
 /** GitHub Pages serves the app from a folder named after the repository, so the tests do too. */
 const folder = "/typo-hero/";
+/**
+ * Tests start as a returning player, with a difficulty for each language, so Play goes to setup.
+ * The trial's own tests start with nothing stored.
+ */
+const returning = {
+  cookies: [],
+  origins: [
+    {
+      origin: `http://localhost:${port}`,
+      localStorage: [
+        {
+          name: "typo-hero:settings",
+          value: JSON.stringify({
+            version: 3,
+            difficulties: { english: "easy", cantonese: "easy" },
+          }),
+        },
+      ],
+    },
+  ],
+};
 /** Tests that each run once, on their own, after the others. */
 const alone = ["update.spec.ts", "speed.spec.ts"];
 
@@ -19,6 +40,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${port}${folder}`,
+    storageState: returning,
     trace: "retain-on-failure",
   },
   projects: [

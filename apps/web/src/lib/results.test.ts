@@ -7,16 +7,7 @@ import {
   type SessionLine,
 } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import {
-  changeText,
-  clipsReport,
-  exportLog,
-  huntReport,
-  levelOf,
-  markShown,
-  markTypo,
-  rushReport,
-} from "./results";
+import { clipsReport, exportLog, huntReport, rushReport, type Report } from "./results";
 
 const typo = (start: number, end: number, replacement: string, difficulty = 2): Edit => ({
   start,
@@ -48,13 +39,16 @@ const line = (
   pause: 0,
 });
 
+/** What was played: a clip rated 3.2, on Hard. */
+const setting = { clip: { rating: 3.2 }, difficulty: { id: "hard" } };
+
 const pack = { kinds: [{ id: "spelling", label: "Spelling" }] } as unknown as GamePack;
 
 /** Two clips: a caught typo in the first, a missed one in the second, and a third never reached. */
 function played() {
   const session: Session = {
     seed: 7,
-    level: 2,
+    difficulty: "normal",
     pack: "test",
     standard: null,
     clips: [
@@ -97,80 +91,9 @@ function played() {
   return game;
 }
 
-describe("markTypo", () => {
-  it("picks out the characters the typo changed", () => {
-    expect(markTypo(line(0, 0, 1, "I went home.", typo(3, 4, "a")))).toEqual({
-      before: "I w",
-      typo: "e",
-      after: "nt home.",
-      gap: false,
-    });
-  });
-
-  it("marks a gap where the typo added text", () => {
-    expect(markTypo(line(0, 0, 1, "Good night.", typo(5, 5, "x")))).toMatchObject({
-      before: "Good ",
-      typo: "",
-      gap: true,
-    });
-  });
-
-  it("leaves a clean line whole", () => {
-    expect(markTypo(line(0, 0, 1, "Hello."))).toEqual({
-      before: "Hello.",
-      typo: "",
-      after: "",
-      gap: false,
-    });
-  });
-});
-
-describe("markShown", () => {
-  it("picks out the characters the typo put in", () => {
-    expect(markShown(line(0, 0, 1, "I went home.", typo(3, 4, "a")))).toEqual({
-      before: "I w",
-      typo: "a",
-      after: "nt home.",
-      gap: false,
-    });
-  });
-
-  it("marks a gap where the typo dropped text", () => {
-    expect(markShown(line(0, 0, 1, "I went home.", typo(2, 7, "")))).toEqual({
-      before: "I ",
-      typo: "",
-      after: "home.",
-      gap: true,
-    });
-  });
-
-  it("shows added text as the typo", () => {
-    expect(markShown(line(0, 0, 1, "Good night.", typo(5, 5, "x")))).toMatchObject({
-      before: "Good ",
-      typo: "x",
-      after: "night.",
-      gap: false,
-    });
-  });
-});
-
-describe("levelOf", () => {
-  it("rounds a difficulty to the nearest level, from 1 to 5", () => {
-    expect([0.2, 1.4, 2.5, 4.6, 7].map(levelOf)).toEqual([1, 1, 3, 5, 5]);
-  });
-});
-
-describe("changeText", () => {
-  it("puts a typo's change into words", () => {
-    expect(changeText("cat", { start: 0, end: 1, replacement: "b" })).toBe("c → b");
-    expect(changeText("cat", { start: 1, end: 2, replacement: "" })).toBe("−a");
-    expect(changeText("cat", { start: 3, end: 3, replacement: "s" })).toBe("+s at the end");
-  });
-});
-
 describe("clipsReport", () => {
   it("has a row of splotches per clip, a card per typo, and a share text to compare", () => {
-    const report = clipsReport(played(), pack);
+    const report = clipsReport(played(), pack, setting);
     expect(report.headline).toBe("50%");
     expect(report.rows.map((r) => [r.label, r.cards.map((c) => c.mark)])).toEqual([
       ["Clip 1", ["caught"]],
@@ -181,10 +104,11 @@ describe("clipsReport", () => {
     expect(report.rows[0]!.cards[0]!.shown).toMatchObject({ before: "I w", typo: "a" });
     expect(report.rows[0]!.cards[0]!.line).toMatchObject({ before: "I w", typo: "e" });
     expect(report.share.split("\n")).toEqual([
-      "Typo Hero · Persimmon",
-      "1 of 2 caught",
+      "Typo Hero · Clips",
+      "Getting your eye in · 1 of 2 caught",
       "● Clip 1",
       "○ Clip 2",
+      "Moderate clip · Hard",
       "0 false alarms",
       "Seed 7",
     ]);
@@ -192,43 +116,63 @@ describe("clipsReport", () => {
 });
 
 describe("rushReport and huntReport", () => {
-  const t = (outcome: "caught" | "found" | "missed", level: 1 | 4) => ({
+  const t = (outcome: "caught" | "found" | "missed", rating: number, reaction?: number) => ({
     original: "I went home.",
-    edit: typo(3, 4, "a"),
-    level,
+    edit: typo(3, 4, "a", rating),
     outcome,
+    ...(reaction !== undefined && { reaction }),
   });
+  const run = {
+    complete: true,
+    typos: [t("caught", 1.2, 0.8), t("missed", 1.4), t("caught", 4.1, 2.2)],
+    planted: 3,
+    sections: [],
+    wrongTaps: 1,
+    streak: 2,
+    seconds: 10,
+    characters: 150,
+  };
+  const stat = (report: Report, label: string) =>
+    report.stats.find((s) => s.label === label)!.value;
 
-  it("group a run's typos by level, and name the daily climb", () => {
-    const report = rushReport(
-      {
-        startLevel: 1,
-        reached: 4,
-        cleared: false,
-        typos: [t("caught", 1), t("missed", 1), t("caught", 4)],
-        wrongTaps: 1,
-        streak: 2,
-        seconds: 10,
-        characters: 150,
-      },
-      pack,
-      { number: 12, practice: false },
-    );
+  it("group a run's typos by their own fruit, and name the daily climb", () => {
+    const report = rushReport(run, pack, setting, { number: 12, practice: false });
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Daily climb #12",
-      "Reached Cherry · 2 of 3 caught",
+      "Getting your eye in · 2 of 3 caught",
       "●○ Mango",
       "● Cherry",
+      "Moderate clip · Hard",
       "1 false alarm",
     ]);
-    expect(report.stats.find((s) => s.label === "Characters a second")!.value).toBe("15");
+    // The screen takes the color of the hardest catch.
+    expect(report.level).toBe(4);
+    expect(stat(report, "Accuracy")).toBe("50%"); // 2 of 3 typos and a wrong tap
+    expect(stat(report, "Longest streak")).toBe("2");
+    expect(stat(report, "Average reaction")).toBe("1.5 s");
+    expect(stat(report, "Characters a second")).toBe("15");
+  });
+
+  it("count a daily climb's every typo, though not those a Rush ended before", () => {
+    const early = { ...run, complete: false, planted: 20 };
+    const daily = rushReport(early, pack, setting, { number: 12, practice: false });
+    expect(daily.headline).toBe("2/20");
+    expect(daily.note).toBe("1 false alarm · ended early");
+    expect(rushReport(early, pack, setting, null).headline).toBe("2/3");
+  });
+
+  it("say so when nothing was caught, or nothing played", () => {
+    const none = rushReport({ ...run, typos: [t("missed", 2)] }, pack, setting, null);
+    expect(none).toMatchObject({ level: null, title: "They all got away" });
+    const empty = rushReport({ ...run, typos: [], wrongTaps: 0 }, pack, setting, null);
+    expect(empty.title).toBe("No typos played.");
+    expect(stat(empty, "Accuracy")).toBe("–");
+    expect(empty.highlights).toEqual([]);
   });
 
   it("show a typo found but not fixed as half a mark", () => {
     const report = huntReport(
       {
-        startLevel: 1,
-        reached: 1,
         pages: 1,
         found: 2,
         fixed: 1,
@@ -236,6 +180,7 @@ describe("rushReport and huntReport", () => {
         typos: [t("caught", 1), { ...t("found", 1), typed: "I wnt home." }],
       },
       pack,
+      setting,
     );
     expect(report.share).toContain("●◐ Mango");
     expect(report.rows[0]!.cards[1]!.typed).toBe("I wnt home.");
@@ -245,7 +190,12 @@ describe("rushReport and huntReport", () => {
 describe("exportLog", () => {
   it("saves the session, the summary, the log and every line that played", () => {
     const data = exportLog(played(), { id: "a", title: "A story" });
-    expect(data.session).toEqual({ seed: 7, level: 2, pack: "test", standard: null });
+    expect(data.session).toEqual({
+      seed: 7,
+      difficulty: "normal",
+      pack: "test",
+      standard: null,
+    });
     expect(data.summary.caught).toBe(1);
     expect(data.log.map((e) => e.type)).toContain("catch");
     expect(data.lines.map((l) => l.index)).toEqual([0, 1, 5]);

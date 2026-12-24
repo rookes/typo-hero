@@ -20,12 +20,13 @@
   } from "@typo-hero/core";
   import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
+  import { LEVELS, levelName } from "../lib/levels";
   import { theme } from "../lib/theme";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
-  import FruitPicker from "../lib/ui/FruitPicker.svelte";
+  import CatchPlate from "../lib/ui/CatchPlate.svelte";
+  import DifficultyPicker from "../lib/ui/DifficultyPicker.svelte";
   import LineText from "../lib/ui/LineText.svelte";
-  import Lives from "../lib/ui/Lives.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
 
@@ -34,7 +35,9 @@
   let scheme = $state<"auto" | "light" | "dark">("auto");
   let level = $state<Level>(3);
   let clips = $state(10);
-  let lives = $state(3);
+  let difficulty = $state("normal");
+  let caught = $state(0);
+  let streak = $state(0);
   let seed = $state("");
   let clip = $state(1);
   let stage: HTMLElement;
@@ -115,7 +118,12 @@
         { value: "dark", label: m.gallery_scheme_dark() },
       ]}
     />
-    <FruitPicker bind:value={level} />
+    <Segmented
+      label={m.gallery_fruit()}
+      name="level"
+      bind:value={level}
+      options={LEVELS.map((n) => ({ value: n, label: levelName(n) }))}
+    />
   </div>
 
   <section>
@@ -149,19 +157,16 @@
         options={[5, 10, 15].map((n) => ({ value: n, label: String(n) }))}
       />
       <Field label={m.seed_label()} hint={m.seed_hint()} bind:value={seed} inputmode="numeric" />
+      <DifficultyPicker bind:value={difficulty} />
     </div>
   </section>
 
   <section>
-    <h2>{m.gallery_lives()}</h2>
+    <h2>{m.gallery_catches()}</h2>
     <div class="row">
-      <Lives count={lives} total={3} />
-      <Button variant="secondary" disabled={lives <= 0} onclick={() => lives--}>
-        {m.gallery_lose_life()}
-      </Button>
-      <Button variant="secondary" disabled={lives >= 3} onclick={() => lives++}>
-        {m.gallery_gain_life()}
-      </Button>
+      <CatchPlate {caught} {streak} {level} />
+      <Button variant="secondary" onclick={() => (caught++, streak++)}>{m.effect_catch()}</Button>
+      <Button variant="secondary" onclick={() => (streak = 0)}>{m.effect_miss()}</Button>
     </div>
   </section>
 

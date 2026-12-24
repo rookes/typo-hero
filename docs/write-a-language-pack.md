@@ -88,7 +88,15 @@ A rule can ask the standard for a word's other forms with `ctx.standard.formsOf(
 
 ## 3. The game pack
 
-The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules. `levelNotes` (optional) gives one short phrase per level for the setup screen; without it the app shows its own, such as "Taking it easy". Describe the feel of a level, not its kinds of typo: reading speed shapes a level as much as the typos do, and any level can use any kind. `levelMix` (optional) sets how much of each kind a level holds, as percentages by kind id, one mix per level, easiest first: `{ "same-sound": 40, "house-style": 0, … }`. A kind left out of a level is not planted there. Keep it on the levels and out of the kinds: a kind says how hard its typos are, and a level says how many of each it takes. The mix chooses a typo's kind, among the kinds a line has a typo for; its difficulty then picks among that kind's typos. Without `levelMix`, kinds are chosen by how well their typos fit the level. `reading` (optional) says how much reading adds to a typo's difficulty: a typo is harder to find when there is more to read, faster. `easy` is the reading speed that adds nothing and `hard` the speed that adds the most (`most`, default 3.5); `unit` counts speed in `"letters"` (the default) or `"words"`. `weights` (optional) says how much a letter of each Unicode script counts, with `other` for the rest. English uses `{ unit: "words", easy: 2.5, hard: 4.5 }`, and Cantonese `{ easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } }`, in characters, with English letters at half a character. Every typo then rates its own difficulty plus the load of its lines, and each clip is paced to suit its level: the lines read too fast for the level are followed by a pause (from `minPause` to `maxPause`, 1 to 3 seconds; a line that needs less than half of `minPause` is left alone), and the clip plays faster when the load is too low (up to `maxRate`, 1.25 times). `typos` (default `[1.5, 3.5]`) is the span of ratings your typos themselves cover, which the pacing aims for. Set the speeds from your own subtitles: half of them should add about 1. `density` (optional) sets how many typos fit in a line in Rush, Hunt and the daily climb: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
+The game pack is one object made with `defineGamePack`. It names its language, lists the kinds of typo players can turn on and off, and lists its rules. The rest of its fields are optional.
+
+**Which kinds go where.** `levelMix` sets how much of each kind of typo there is at each rating, from Mango (1) to Plum (5), as percentages by kind id, easiest first: `{ "same-sound": 40, "house-style": 0, … }`. A kind left out of a rating is not planted when a game aims there. Keep the mix out of the kinds: a kind only says how hard its typos are. The mix chooses a typo's kind, among the kinds a line has a typo for; its difficulty then picks among that kind's typos. Without `levelMix`, kinds are chosen by how close their typos come to the rating a game aims at.
+
+**Reading speed.** `reading` says how much reading adds to a typo's difficulty: a typo is harder to find when there is more to read, faster. `easy` is the reading speed that adds nothing and `hard` the speed that adds the most (`most`, default 3.5); `unit` counts speed in `"letters"` (the default) or `"words"`. `weights` says how much a letter of each Unicode script counts, with `other` for the rest. English uses `{ unit: "words", easy: 2.5, hard: 4.5 }`, and Cantonese `{ easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } }`, in characters, with English letters at half a character. Every typo then rates its own difficulty plus the load of its lines at normal speed. The same speeds pace each game to the player's difficulty: lines that read too fast for it are followed by a pause (from `minPause` to `maxPause`, 1 to 3 seconds; a line that needs less than half of `minPause` is left alone), and the clip plays faster when the load is too low (up to `maxRate`, 1.25 times). Set the speeds from your own subtitles: half of them should add about 1.
+
+**Clip ratings.** The app rates how hard each clip is to read, from its reading load and its words. `material` tunes the second part, as ranges from easy to hard: `variety` (default `[0.6, 0.76]`) is the share of different words in every hundred, and `rareWords` (default `[0.05, 0.3]`) the share of words that are rare in your dictionary. The defaults suit English and Cantonese; `npm run typos` prints a file's rating, so you can compare shows you know.
+
+**Density.** `density` sets how many typos fit in a line in Rush, Hunt and the daily climb: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
 
 The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 
@@ -201,7 +209,7 @@ A part can also be a plain number or a function of the edit, for a one-off rule.
 
 Difficulty belongs to the game pack alone. The language and standards never rate typos; they supply the facts and measures that factors read.
 
-Ratings matter: the engine picks typos near the player's level, and a catch rated a level above it counts as a rare find. Aim for the full range from 1 to 5.
+Ratings matter: the engine picks typos near the rating a game's stage aims at, a rating is the fruit players see, and a catch rated a full 5 counts as a rare find. Aim for the full range from 1 to 5. How hard a player wants the game is not the pack's concern: those settings live in the core and suit every language.
 
 ## Test and tune
 
@@ -211,7 +219,7 @@ Three checks keep a pack honest.
 2. **The preview tool** shows the typos a pack plants in a real subtitle file. `--rule` shows every suggestion one rule makes, `--explain` shows how each rating adds up, and `--standard` plays by a standard:
 
    ```sh
-   npm run typos -- my-subtitles.srt --pack english --level 3 --explain
+   npm run typos -- my-subtitles.srt --pack english --difficulty hard --explain
    ```
 
-3. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each level. With two or more packs, the title screen offers each language that has a sample library, and a player's own subtitle files are read in the one chosen.
+3. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each difficulty. With two or more packs, the title screen offers each language that has a sample library, and a player's own subtitle files are read in the one chosen.

@@ -57,7 +57,7 @@ export function splotchSvg(seed: number): string {
 const splotches = [1, 2, 3].map(splotchSvg);
 
 export const decorations = /* css */ `
-/* The juice of the level in play: the page's level, or a line's own. */
+/* The juice in play: the page's fruit (the last one caught), or a found word's own. */
 @property --th-plain-juice {
   syntax: "<color>";
   inherits: true;
@@ -184,8 +184,8 @@ ${[1, 2, 3, 4, 5]
 }
 
 /*
- * The picture area is a dark stage in both schemes, lit from above by the level's fruit.
- * The glow flares on a catch and shakes at a difficulty spike; the words never move.
+ * The picture area is a dark stage in both schemes, lit from above by the last fruit
+ * caught. The glow flares on a catch and shakes at the frenzy; the words never move.
  */
 [data-part="media"] {
   border-radius: var(--th-radius);

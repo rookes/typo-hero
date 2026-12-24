@@ -1,6 +1,6 @@
 <!--
   A subtitle line's text, for themes and taps: one `data-i` span per character, and each
-  word's characters inside a `data-word` span, marked when a typo there was found or missed.
+  word's characters inside a `data-word` span, marked when a typo there was found (in its fruit) or missed.
 -->
 <script lang="ts">
   import { chars, type WordFinder, wordsOf } from "@typo-hero/core";
@@ -20,6 +20,6 @@
   );
 </script>
 
-{#each runs as run, r (r)}{#if run.word}<span data-word data-mark={run.mark}>
+{#each runs as run, r (r)}{#if run.word}<span data-word data-mark={run.mark} data-level={run.level}>
       {#each run.at as i (i)}<span data-i={i}>{letters[i]}</span>{/each}
     </span>{:else}{#each run.at as i (i)}<span data-i={i}>{letters[i]}</span>{/each}{/if}{/each}

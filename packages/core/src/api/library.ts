@@ -42,7 +42,7 @@ export interface Track {
 
 /** A content library. Create one with `defineLibrary`. */
 export interface ContentLibrary {
-  apiVersion: 1;
+  apiVersion: 2;
   id: string;
   name: string;
   /** The subtitles' language, as a BCP 47 code. The app picks a language pack to match. */

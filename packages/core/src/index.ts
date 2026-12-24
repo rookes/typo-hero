@@ -87,6 +87,25 @@ export {
   type PickOptions,
   type TrackContext,
 } from "./engine";
+export {
+  accuracyOf,
+  climb,
+  DIFFICULTIES,
+  isRareFind,
+  levelOf,
+  PASS,
+  RARE,
+  sectionsOf,
+  stageAt,
+  suggestDifficulty,
+  trialSections,
+  type Difficulty,
+  type LoadRange,
+  type Section,
+  type SectionScore,
+  type Stage,
+} from "./difficulty";
+export { MATERIAL, rateMaterial, type MaterialRating } from "./material";
 export { createRandom, newSeed, weightedPick, type Rng } from "./random";
 export { buildSession, pickClip, shuffle, type SessionOptions, type TrackCues } from "./session";
 export {
@@ -97,7 +116,6 @@ export {
   MAX_RATE,
   MOST_LOAD,
   NORMAL,
-  TYPO_RANGE,
   type Pacing,
   type Reader,
   type TimedText,
@@ -105,7 +123,6 @@ export {
 export {
   createPlanter,
   DENSITY,
-  EXTRA_TYPOS,
   type PlannedLine,
   type PlanterOptions,
   type PlantOptions,
@@ -135,7 +152,7 @@ export {
   type StopState,
   type SubmitResult,
 } from "./game";
-export { isRareFind, summarize } from "./stats";
+export { summarize } from "./stats";
 export {
   createRush,
   type Rush,

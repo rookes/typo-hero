@@ -1,6 +1,7 @@
 <!--
-  The results screen, the same for every mode: the headline in the level's color, a few
-  counts, then the typos. Each typo is a juice splotch in its row (a clip, or a level) and a
+  The results screen, the same for every mode: the headline in the color of the hardest
+  fruit caught, a few counts, the highlights, then the typos. Each typo is a juice splotch in
+  its row (a clip, or a fruit) and a
   card in the list below, in the same order; a splotch and its card light each other up, and
   choosing one selects both. The cards scroll in their own box. Then the share image, and
   what next.
@@ -15,12 +16,14 @@
   import Share from "@lucide/svelte/icons/share-2";
   import { tick } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { levelName } from "../lib/levels";
   import type { Prepared } from "../lib/prepare";
-  import { exportLog, type Mark, type MarkedLine, type Report } from "../lib/results";
+  import type { Mark } from "../lib/cards";
+  import { exportLog, type Report } from "../lib/results";
   import { canShareImage, drawShare, pngOf, sendImage, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import Highlights from "../lib/ui/Highlights.svelte";
+  import Sentence from "../lib/ui/Sentence.svelte";
   import Splotch from "../lib/ui/Splotch.svelte";
 
   interface Props {
@@ -158,25 +161,20 @@
   }
 </script>
 
-{#snippet sentence(marked: MarkedLine, slip: boolean)}
-  <span class="sentence" {lang}>
-    {marked.before}<mark class:gap={marked.gap} class:slip>
-      {marked.gap ? "‸" : marked.typo}
-    </mark>{marked.after}
-  </span>
-{/snippet}
-
 <main class="results" data-part="screen">
   <h1 class="sr-only">{m.results_title()}</h1>
 
   <section class="lead">
     <p class="kicker">{report.kicker}</p>
     <div class="badge">
-      <span class="fruit"><Fruit level={report.level} size={64} /></span>
+      {#if report.level}
+        <span class="fruit"><Fruit level={report.level} size={64} /></span>
+      {/if}
       <span class="share" class:small={report.headline.length > 5}>{report.headline}</span>
       <span class="share-label">{report.headlineLabel}</span>
     </div>
     <p class="played">{report.title}</p>
+    <p class="setting">{report.setting}</p>
   </section>
 
   <dl class="stats">
@@ -188,12 +186,29 @@
     {/each}
   </dl>
 
+  <div>
+    <Highlights
+      highlights={report.highlights}
+      kinds={report.kinds}
+      {lang}
+      onchoose={({ card }) => {
+        const i = report.rows.flatMap((r) => r.cards).indexOf(card);
+        if (chosen !== i) void choose(i, true);
+      }}
+    />
+  </div>
+
   <section class="typos">
     <h2>{m.results_typos_heading()}</h2>
     {#if cards.length}
       <div class="rows" aria-label={m.results_marks_label()}>
         {#each rows as row (row.label)}
-          <span class="row-label" style:--row={`var(--th-level-${row.level})`}>{row.label}</span>
+          <span
+            class="row-label"
+            style:--row={row.level ? `var(--th-level-${row.level})` : "var(--th-text)"}
+          >
+            {row.label}
+          </span>
           <span class="spots">
             {#each row.cards as card (card.i)}
               <button
@@ -257,14 +272,14 @@
                   {#if details || chosen === card.i}
                     <span class="version">
                       <span class="tag">{m.results_as_shown()}</span>
-                      {@render sentence(card.shown, true)}
+                      <Sentence line={card.shown} {lang} slip />
                     </span>
                     <span class="version">
                       <span class="tag">{m.results_should_read()}</span>
-                      {@render sentence(card.line, false)}
+                      <Sentence line={card.line} {lang} />
                     </span>
                   {:else}
-                    {@render sentence(card.line, false)}
+                    <Sentence line={card.line} {lang} />
                   {/if}
                 </span>
               </div>
@@ -272,7 +287,7 @@
                 <p class="about">
                   <b>{STATUS[card.mark]()}</b> · {card.kind}:
                   <code {lang}>{card.change}</code>
-                  · <Fruit level={card.fruit} size={18} />
+                  · <Fruit level={card.level} size={18} />
                   {m.results_rated({ rating: card.rating.toFixed(1) })}
                   {#if card.typed}
                     · {m.results_typed({ text: card.typed })}
@@ -338,7 +353,7 @@
       {/if}
       {#if prepared.mode === "clips"}
         <p class="seed">
-          {m.results_seed({ seed: prepared.game.session.seed })} · {levelName(report.level)}
+          {m.results_seed({ seed: prepared.game.session.seed })}
         </p>
         <Button variant="secondary" icon={Download} onclick={save}>{m.results_export()}</Button>
       {/if}
@@ -356,7 +371,7 @@
     margin-inline: auto;
   }
 
-  /* The headline, large, on a badge of the level's color that pops in. */
+  /* The headline, large, on a badge of the fruit's color that pops in. */
   .lead {
     display: grid;
     justify-items: center;
@@ -409,6 +424,10 @@
     margin: 0.5rem 0 0;
     font: 800 clamp(1.5rem, 6vw, 2rem) / 1.1 var(--th-font-heading);
   }
+  .setting {
+    margin: 0;
+    color: var(--th-muted);
+  }
   @keyframes pop {
     from {
       opacity: 0;
@@ -455,7 +474,7 @@
     font: 800 1.75rem/1.1 var(--th-font-heading);
   }
 
-  /* Rows of splotches: one per clip or level. */
+  /* Rows of splotches: one per clip or fruit. */
   .rows {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -611,24 +630,6 @@
     font: 700 0.75rem var(--th-font-heading);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-  }
-  .sentence {
-    font-family: var(--th-font-subtitle);
-  }
-  mark {
-    padding: 0 0.1em;
-    border-radius: 0.25em;
-    background: color-mix(in oklab, var(--sq) 55%, transparent);
-    color: inherit;
-  }
-  mark.gap {
-    font-weight: 700;
-  }
-  /* The slip as the player saw it, in cold slate whatever the outcome. */
-  mark.slip {
-    background: color-mix(in oklab, var(--th-bad) 25%, transparent);
-    text-decoration: underline wavy var(--th-bad);
-    text-underline-offset: 0.2em;
   }
   .about {
     display: flex;

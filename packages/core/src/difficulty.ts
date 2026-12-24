@@ -1,0 +1,118 @@
+/**
+ * The player's difficulty: what they asked for, as plain data. See DESIGN.md, Difficulty.
+ *
+ * A difficulty says how much reading the player is given, and what each stage of a run holds.
+ * It is not a typo's rating (the game pack's), nor a clip's (worked out in ./material). The
+ * modes play the stages they are given and know nothing else about difficulty, so an app may
+ * use its own ladder in place of `DIFFICULTIES`.
+ */
+import type { Level } from "./api/session";
+import { clamp } from "./text";
+
+/** What the typos in a stretch of lines are like. */
+export interface Stage {
+  /** The rating to aim for in each typo, before its reading load, from 1 to 5. */
+  rating: number;
+  /**
+   * How likely a line is to get a typo, as a multiple of the game pack's `density`. Only
+   * Rush uses this and `extra`: Clips and Hunt plant one typo a line, in set numbers.
+   */
+  crowd: number;
+  /** The chance that a line with a typo gets another, and then a third, from 0 to 1. */
+  extra: number;
+}
+
+/** The least and most reading load a stretch may have as it plays (see `Reader.pace`). */
+export type LoadRange = readonly [least: number, most: number];
+
+/** One step of a ladder of difficulties. */
+export interface Difficulty {
+  /** A short id, such as "easy". The app names it for players. */
+  id: string;
+  load: LoadRange;
+  /** From the start of a run to its end. */
+  stages: readonly Stage[];
+}
+
+/** A stretch of a run: what its typos are like, and how fast it reads. */
+export interface Section extends Stage {
+  load: LoadRange;
+}
+
+const CROWD = [1.2, 1.4, 1.6, 1.8, 2] as const;
+/** Several typos a line come in the last two stages: the frenzy. */
+const FRENZY = [0, 0, 0, 0.6, 1] as const;
+
+/**
+ * Five stages that climb from one rating to another, each more crowded than the last. In
+ * the last two, a line may hold several typos: `extra` is the chance at the end.
+ */
+export const climb = (from: number, to: number, extra: number): Stage[] =>
+  CROWD.map((crowd, i) => ({
+    rating: from + ((to - from) * i) / (CROWD.length - 1),
+    crowd,
+    extra: extra * FRENZY[i]!,
+  }));
+
+/**
+ * The difficulties, easiest first. Reading loads are measured by each game pack's own easy
+ * and hard speeds, so these suit any language.
+ */
+export const DIFFICULTIES = [
+  { id: "easy", load: [0, 0], stages: climb(1, 2, 0.25) },
+  { id: "normal", load: [0, 1], stages: climb(1.25, 2.75, 0.35) },
+  { id: "hard", load: [0.5, 2], stages: climb(1.75, 3.5, 0.45) },
+  { id: "expert", load: [1.75, 3.5], stages: climb(2.25, 4.25, 0.55) },
+] as const satisfies readonly Difficulty[];
+
+/** The stage a share of the way through a run: 0 is the first, 1 the last. */
+export const stageAt = (stages: readonly Stage[], share: number): Stage =>
+  stages[Math.round(clamp(share, 0, 1) * (stages.length - 1))]!;
+
+/** A run's sections: some stages, all read at one difficulty's load. */
+export const sectionsOf = (stages: readonly Stage[], load: LoadRange): Section[] =>
+  stages.map((stage) => ({ ...stage, load }));
+
+/** The trial: one section for each difficulty, easiest first, each its middle stage. */
+export const trialSections = (ladder: readonly Difficulty[] = DIFFICULTIES): Section[] =>
+  ladder.map(({ stages, load }) => ({ ...stageAt(stages, 0.5), load }));
+
+/** How one section of a run went. */
+export interface SectionScore {
+  typos: number;
+  caught: number;
+  wrongTaps: number;
+}
+
+/** Typos caught, out of the typos and the wrong taps, so tapping everything does not pay. */
+export const accuracyOf = ({ typos, caught, wrongTaps }: SectionScore): number | null =>
+  typos + wrongTaps ? caught / (typos + wrongTaps) : null;
+
+/** The accuracy that passes a section of the trial. */
+export const PASS = 0.6;
+
+/**
+ * The difficulty a trial suggests: the hardest one passed along with every easier one, or
+ * the easiest when none was. A section with nothing to catch neither passes nor fails.
+ */
+export function suggestDifficulty<D extends Difficulty>(
+  scores: readonly SectionScore[],
+  ladder: readonly [D, ...D[]] | readonly D[],
+): D {
+  let best = ladder[0]!;
+  for (const [i, difficulty] of ladder.entries()) {
+    const score = scores[i];
+    const accuracy = score && accuracyOf(score);
+    if (accuracy == null) continue;
+    if (accuracy < PASS) break;
+    best = difficulty;
+  }
+  return best;
+}
+
+/** A typo's rating as the nearest of the five levels, which players see as fruits. */
+export const levelOf = (rating: number): Level => clamp(Math.round(rating), 1, 5) as Level;
+
+/** A rare find: a catch rated at the very top. */
+export const RARE = 5;
+export const isRareFind = (rating: number): boolean => rating >= RARE;

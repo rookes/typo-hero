@@ -48,17 +48,17 @@ async function startOwn(page: Page, mode: "Rush" | "Hunt", seed = "7") {
   await page.getByRole("button", { name: "Start" }).click();
 }
 
-test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async ({ page }) => {
+test("Rush: tap a typo before its line leaves; mistakes never end the run", async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await startOwn(page, "Rush");
-  await expect(page.getByRole("img", { name: "3 of 3 lives left" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "0 caught" })).toBeVisible();
 
   // Wait for a line with a typo, and tap the word where it is.
   let caught = false;
-  let wrong = false;
-  for (let tries = 0; tries < 120 && !(caught && wrong); tries++) {
+  let wrong = 0;
+  for (let tries = 0; tries < 160 && !(caught && wrong >= 4); tries++) {
     for (const line of await lines(page).all()) {
       const text = await textOf(line).catch(() => "");
       if (!text) continue;
@@ -68,22 +68,24 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
           .locator(`[data-i="${Math.min(typo.at, text.length - 1)}"]`)
           .dispatchEvent("pointerdown");
         await expect(said(page).last()).toHaveText(/^(Caught it|Rare find)!$/);
+        await expect(page.getByRole("img", { name: "1 caught" })).toBeVisible();
+        // The page takes the color of the typo's fruit.
+        await expect(page.locator("html")).toHaveAttribute("data-level", /[1-5]/);
         caught = true;
       } else if (
         !typo &&
-        !wrong &&
+        wrong < 4 &&
         (await line.getAttribute("class"))?.includes("done") === false
       ) {
         await line.locator('[data-i="0"]').dispatchEvent("pointerdown");
-        await expect(page.getByRole("img", { name: "2 of 3 lives left" })).toBeVisible();
-        // The lost life says so: a "−1" floats up from the plate.
-        await expect(page.locator(".lives .delta")).toHaveText("−1");
-        wrong = true;
+        // More mistakes than any number of lives, and the run plays on.
+        await expect(page.getByText("Not a typo", { exact: true }).first()).toBeAttached();
+        wrong++;
       }
     }
     await page.waitForTimeout(250);
   }
-  expect(caught && wrong).toBe(true);
+  expect(caught && wrong).toBe(4);
 
   // Space pauses; ending the run shows the results.
   await page.keyboard.press("Space");
@@ -92,6 +94,9 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
   await page.getByRole("button", { name: "End the run" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
   await expect(page.locator(".card.caught")).toHaveCount(1);
+  await expect(page.locator(".stat").filter({ hasText: "Accuracy" })).toContainText("%");
+  await expect(page.getByRole("heading", { name: "Highlights" })).toBeVisible();
+  await expect(page.getByText(/ clip · Easy$/)).toBeVisible();
   // The share image is drawn, with the share text as its description.
   const image = page.locator("img.share-image");
   await expect(image).toHaveAttribute("alt", /^Typo Hero · Rush\n[^]*●/);
@@ -115,6 +120,10 @@ test("Rush: tap a typo before its line leaves; a wrong tap costs a life", async 
   // Clicking a closed card's text opens it again.
   await page.locator(".card.caught .sentence").click();
   await expect(page.locator(".card.chosen")).toHaveCount(1);
+  // A highlight opens its typo in the list.
+  await page.locator(".card.chosen .toggle").click();
+  await page.getByRole("button", { name: /^Quickest catch/ }).click();
+  await expect(page.locator(".card.caught.chosen")).toHaveCount(1);
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });
@@ -176,7 +185,7 @@ test("the daily climb starts from the title, and a second play is practice", asy
   );
 
   await page.getByRole("button", { name: "Home" }).click();
-  await expect(page.getByText(/^Today: reached Mango/)).toBeVisible();
+  await expect(page.getByText(/^Today: \d+ of \d+ caught\.$/)).toBeVisible();
   await daily.click();
   await expect(page.getByText(/Daily climb #\d+ · practice/).first()).toBeAttached({
     timeout: 20_000,

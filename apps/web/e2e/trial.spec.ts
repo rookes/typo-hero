@@ -1,0 +1,65 @@
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./helpers";
+
+/** The first visit: a trial, or a choice, sets the difficulty, and it is remembered. */
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const play = (page: Page) => page.getByRole("button", { name: "Play", exact: true });
+const heading = (page: Page) => page.getByRole("heading", { name: "Find your difficulty" });
+
+test("a first visit offers the trial, or a choice that later visits remember", async ({ page }) => {
+  await page.goto("./");
+  await play(page).click();
+  await expect(heading(page)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: /^Hard/ }).click();
+  await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Hard", exact: true })).toBeChecked();
+
+  await page.reload();
+  await play(page).click();
+  await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Hard", exact: true })).toBeChecked();
+  // The trial is still there for the asking.
+  await page.getByRole("button", { name: "Find it with a trial" }).click();
+  await expect(heading(page)).toBeVisible();
+});
+
+test("the trial suggests a difficulty, then goes on to the daily climb", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: /^Daily climb/ }).click();
+  await page.getByRole("button", { name: "Start the trial" }).click();
+  const tap = page.getByRole("button", { name: "Tap to start" });
+  const lines = page.locator('[data-part="subtitle"][data-line]');
+  await expect(tap.or(lines.first())).toBeVisible({ timeout: 20_000 });
+  if (await tap.isVisible()) await tap.click();
+
+  // Miss everything for a few lines, then stop: Easy it is.
+  await expect(page.locator('[data-line="4"]')).toBeVisible({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "End the run" }).click();
+  await expect(page.getByRole("heading", { name: "Easy suits you" })).toBeVisible();
+  await expectAccessible(page);
+
+  // The player has the last word.
+  await page.getByRole("radio", { name: "Normal", exact: true }).check({ force: true });
+  await expect(page.getByRole("heading", { name: "Easy suits you" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: /^Daily climb #\d+$/ })).toBeAttached({
+    timeout: 20_000,
+  });
+});
+
+test("setup rates each clip, and the player's own file, by its subtitles", async ({ page }) => {
+  await page.goto("./");
+  await play(page).click();
+  await page.getByRole("button", { name: /^Easy/ }).click();
+  const word = /^(Gentle|Easygoing|Moderate|Busy|Intense) to read$/;
+  await expect(page.locator(".card").getByText(word)).toHaveCount(2);
+  await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
+  await page
+    .getByLabel(/^Subtitles/)
+    .setInputFiles(fileURLToPath(new URL("./fixtures/story.srt", import.meta.url)));
+  await expect(page.locator(".files").getByText(word)).toHaveCount(1);
+});

@@ -12,7 +12,7 @@
   import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
   import { dayOf, loadDays } from "../lib/daily";
-  import { LEVELS, levelName } from "../lib/levels";
+  import { LEVELS } from "../lib/levels";
   import { languagePacks } from "../lib/prepare";
   import { offline, takeUpdate } from "../lib/offline.svelte";
   import { theme } from "../lib/theme";
@@ -82,13 +82,7 @@
       </Button>
       {#if today}
         <p class="today">
-          {today.cleared && today.reached === 5
-            ? m.title_daily_through({ caught: today.caught, total: today.typos })
-            : m.title_daily_reached({
-                fruit: levelName(today.reached),
-                caught: today.caught,
-                total: today.typos,
-              })}
+          {m.title_daily_done({ caught: today.caught, total: today.typos })}
         </p>
       {/if}
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}

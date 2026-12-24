@@ -20,9 +20,9 @@
  * - `data-part="controls"`: the control bar
  * - `data-part="progress"`: the row of clip dots; each dot has `data-clip`, its index
  *
- * The app also sets `data-level` (1 to 5) on the page while a session is chosen or played,
- * and on a line whose level differs from the page's. It sets `data-sound="off"` on the page
- * when the player has turned sound off.
+ * The app also sets `data-level` (1 to 5) on the page while a game is played, to the fruit
+ * of the typo last caught, and on each found word, to its typo's own. It sets
+ * `data-sound="off"` on the page when the player has turned sound off.
  */
 import type { GameEvents } from "./events";
 
@@ -34,7 +34,7 @@ import type { GameEvents } from "./events";
  * - `bg`, `surface` and `raised` are the page, panels, and things that stand up from them.
  * - `text` and `muted` are for text on any of those three.
  * - `line` draws borders, `focus` the focus ring; both must stand out from `bg`.
- * - `accent` fills the main button before a level is chosen; `on-accent` is text on it.
+ * - `accent` fills the main button until a fruit is caught; `on-accent` is text on it.
  * - `good` and `bad` mark right and wrong, as text on `bg`.
  * - `leaf` colors the leaves and stems of the fruit icons.
  * - `level-1` to `level-5` are the fruit colors, Mango to Plum. They are fills; text on
@@ -87,7 +87,7 @@ export const THEME_TOKENS = [
 export type ThemeToken = (typeof THEME_TOKENS)[number];
 
 export interface Theme<Host = unknown> {
-  apiVersion: 1;
+  apiVersion: 2;
   id: string;
   name: string;
   /** A style sheet that sets every token in THEME_TOKENS, and may decorate the parts. */
