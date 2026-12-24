@@ -14,12 +14,14 @@ export async function standardRules(standard: Standard | null): Promise<Standard
   if (!standard) return {};
   const extra = standard.load ? await standard.load() : {};
   const scripts = extra.scripts ?? standard.scripts;
+  const particles = extra.particles ?? standard.particles;
   return {
     prefer: [...(standard.prefer ?? []), ...(extra.prefer ?? [])],
     accept: [...(standard.accept ?? []), ...(extra.accept ?? [])],
     distinguish: [...(standard.distinguish ?? []), ...(extra.distinguish ?? [])],
     variants: [...(standard.variants ?? []), ...(extra.variants ?? [])],
     ...(scripts && { scripts }),
+    ...(particles && { particles }),
     normalize: extra.normalize ?? standard.normalize,
   };
 }
@@ -141,6 +143,7 @@ export function standardView(
   return {
     id,
     scripts: rules.scripts ?? null,
+    particles: rules.particles ?? null,
     canonical,
     same: (a, b) => a === b || canonical(a) === canonical(b),
     rejects(raw) {

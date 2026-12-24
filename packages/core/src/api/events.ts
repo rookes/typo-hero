@@ -52,7 +52,14 @@ export type GameEventMap = {
   stage: { stage: number; of: number; hot: boolean; spike: boolean; faster: boolean };
   /** Hunt's page has no typos left; `page` counts the pages cleared so far. */
   "page-clear": { page: number };
-  /** A run or hunt ended. */
+  /**
+   * Last Word: a line's ending was named; `first`: on the first guess. `blank` is its place
+   * among the line's endings, which the screen puts on the blank as `data-blank`.
+   */
+  named: { line: number; blank: number; first: boolean };
+  /** Last Word: a guess at an ending was wrong. */
+  misheard: { line: number; blank: number };
+  /** A run, hunt or round of Last Word ended. */
   "run-end": Record<string, never>;
 };
 

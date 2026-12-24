@@ -17,6 +17,8 @@
  *   (see scripts/conventions.ts). Its grid of sentence-final particles also joins the
  *   dictionary: particles that differ only in tone, such as 啦 and 喇, count as one
  *   character unless a standard tells them apart.
+ * - data/particles.json: that grid with its readings, and the compounds made of it, for the
+ *   standard's particle chart. --only-particles writes just this file.
  *
  * The downloads come from fixed releases, are checked against known checksums, and are
  * kept in .cache/. words.hk and the CantoCaptions subtitles are read from local copies,
@@ -68,6 +70,8 @@ const { values: args } = parseArgs({
     },
     // Keep data/sight.json as it is: finding lookalikes takes a few minutes.
     "skip-sight": { type: "boolean", default: false },
+    // Write only data/particles.json, which needs nothing but the README and the rules.
+    "only-particles": { type: "boolean", default: false },
   },
 });
 
@@ -610,6 +614,10 @@ function writeData(name: string, data: unknown) {
 }
 
 async function main() {
+  const conventions = readConventions(args.readme, args.rules);
+  writeData("particles.json", conventions.chart);
+  if (args["only-particles"]) return;
+
   const entries = readWordsHk(args.wordshk);
   const rimeChars = readRime(await rimeFile("jyut6ping3.chars.dict.yaml"));
   const rimeWords = [
@@ -647,7 +655,6 @@ async function main() {
     groupOf.set(b, pair);
   }
   const characterVariants = [...new Set(groupOf.values())];
-  const conventions = readConventions(args.readme, args.rules);
   const fold = (text: string) =>
     chars(text)
       .map((ch) => chars(groupOf.get(ch) ?? ch)[0])

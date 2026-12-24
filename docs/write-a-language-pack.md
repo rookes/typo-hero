@@ -84,7 +84,8 @@ A standard is one object made with `defineStandard`. It can:
 - **distinguish** groups of forms the language counts as one, such as 啦, 喇 and 嘞 for a style that gives each tone of a particle its own character;
 - add **variants**, groups the language does not have, for `prefer` to choose among: with `variants: [["而家", "宜家"]]` and 而家 preferred, 宜家 becomes a mistake;
 - accept only some **scripts**, by id: `scripts: ["hant"]` makes Simplified characters mistakes, and lines written in Simplified play converted to Traditional;
-- **normalize** characters it treats as one, such as curly and straight apostrophes.
+- **normalize** characters it treats as one, such as curly and straight apostrophes;
+- give a chart of sentence-final **particles**, for a style that writes each one its own way. This is what offers the Last Word mode. Each particle has its `text`, its `syllable` and its `tone` (喇, `laa`, `3`), and may list other spellings players type (`also: ["la3"]`). `compounds` lists runs used as one, such as 下哇. Mark a particle `onlyInCompounds` when its character is another word elsewhere (下 in 睇下), and `alwaysLast` when none can follow it (咩, so that 做咩啊 ends in 啊 alone).
 
 A rule can ask the standard for a word's other forms with `ctx.standard.formsOf(word)`, then keep those it `rejects`, to plant a mistake by that standard. Put these in a kind of their own (Cantonese calls it Standardization): with no standard every form is right, so the kind plants nothing. Long lists can load on demand through `load`. English has American and British spelling, in `src/standards/index.ts`. Players choose a standard on the setup screen, or play with none; set `byDefault: true` on a language's main house style to start them on it (Cantonese does, with CantoCaptions), and they can still change it. A track may suggest one.
 

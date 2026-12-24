@@ -2,7 +2,7 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Next is the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Five modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Next is the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 **The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Typo ratings).
 
@@ -70,17 +70,34 @@ A session is a run of clips picked at random from a track, each of whole lines w
 
 ## Modes
 
-Each mode is a core state machine with its own screen. All share the engine, the theme's events and the results.
+Each mode is a core state machine with its own screen. All share the theme's events and the results.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** a stretch of a story plays to its end, and nobody can fail: the aim is to hit as many typos as possible, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. A run climbs through five stages of eight lines, each with harder and more typos than the last, and each named and colored by a fruit, Mango to Plum.
+- **Rush:** a stretch of a story plays to its end, and nobody can fail: the aim is to hit as many typos as possible, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. A run climbs through five stages of eight lines, each harder than the last and colored by a fruit, Mango to Plum.
 - **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it at the nearest word; a click on its time plays from there. Fixes and cleared pages earn time; wrong edits cost it. Each page is a stage on. A video shows above the page.
 - **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same lines and typos that day; their difficulty only sets the pace. Its seed hashes the date (FNV-1a, hand-written), so no server is needed. Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
+- **Last Word:** name the particles that end a line, by ear (see Last Word).
 
 **Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a banner, a shake, and drifting embers (a hand-written canvas). The pack's `density` sets the letters each typo needs.
 
 **Later:** rank titles for streaks of daily climbs, and history across days.
+
+## Last Word
+
+Last Word trains the ear for sentence-final particles. No typo is planted, and there is no clock, difficulty or reading speed. It is offered only under a standard with a particle chart (see Standards), and own files need sound.
+
+**A line.** The scene leading up to a line plays, up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay the scene, the line alone or the line slowly, and reach further back, as often as they like.
+
+**Endings.** An ending is the particles that close a clause, at the line's end or before a comma. It may hold several (㗎喇), and the blank does not say how many. A clause of nothing but particles (啊！) is an interjection, so it gets no blank.
+
+**Answering.** Typing a reading lists the particles that match: `laa` gives every tone, `laa3` gives 喇. A chart of syllables and tones does the same by tapping. There are three guesses. A wrong one keeps the blanks that are right and gives clues for the others: right syllable, right tone, and one more or fewer. Then the line plays again, filled in.
+
+**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle first, favoring those never named or missed last time, and no ending comes up more than twice while others remain.
+
+**The chart** is the collection: a particle's cell fills once it is named on a first guess. It is kept on the device. The results show the round's lines and which particles were heard as others.
+
+Particles have no difficulty, so they wear one neutral color, never a fruit.
 
 ## Typo engine
 
@@ -211,7 +228,7 @@ The language marks each group of variant spellings by speech:
 - **Written-only:** sounds the same, spelled differently. Color and colour, 帶 and 带, and 喇 and 啦 in general Cantonese.
 - **Spoken:** an accepted rewrite that sounds different. Toward and towards, learned and learnt, 嚟 and 來.
 
-Data states the class where known; otherwise a pack's build uses a sound measure and the core's `classifySpeech`. Anything unknown is kept apart.
+Data states the class where known; otherwise a pack's build uses a sound measure and the core's `classifySpeech`. The rest are kept apart.
 
 With no standard, written-only forms count as the same, spoken ones as different words, and every script as the same. A standard can:
 
@@ -220,9 +237,10 @@ With no standard, written-only forms count as the same, spoken ones as different
 - **distinguish** forms the language counts as one (CantoCaptions gives 啦 and 喇 a tone each);
 - add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
-- **normalize** text it treats as the same.
+- **normalize** text it treats as the same;
+- give a **particle chart**: each particle's syllable and tone, for Last Word.
 
-A game pack can ask for a word's other forms (`formsOf`), to plant those the standard rejects.
+A game pack can plant the forms a standard rejects (`formsOf`).
 
 **Choosing.** A track may suggest a standard; setup lists the language's standards, plus none, starting on the one marked `byDefault` (CantoCaptions, for Cantonese) until the player chooses.
 
@@ -284,9 +302,11 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 Every mode ends on the same results screen. It leads with the headline (typos caught, or pages cleared) and a verdict in words, colored by the hardest fruit caught. A few counts follow: accuracy, longest streak, average reaction, reading speed.
 
-**Highlights.** A few cards pick out what is worth telling: the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo, naming the sharpest and the blind spot. A line gives the clip's rating and the player's difficulty.
+**Report.** Each line can be reported as wrong: this copies what is needed to find it (the source, a link, the time and the text) and asks the player to paste it.
 
-**The typos.** A row of juice splotches per clip (Clips) or per fruit (Rush, Hunt), one per typo in the order played: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Each splotch's shape comes from its place in the order. Under them, one card per typo shows the line as it should read; opened up, it adds the line as the player saw it. A splotch and its card light each other up, and choosing one selects both. Details, on request, add each typo's kind, change, rating and what the player typed.
+**Highlights.** A few cards show the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the player's difficulty.
+
+**The typos.** A row of juice splotches per clip (Clips) or per fruit (Rush, Hunt), one per typo in the order played: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read; opened up, it adds the line as the player saw it. A splotch and its card light each other up, and choosing one selects both. Details, on request, add each typo's kind, change, rating and what the player typed.
 
 **Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn by hand on a canvas in the theme's light colors and fonts, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 

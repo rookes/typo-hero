@@ -24,7 +24,13 @@ export const cantoCaptions: Standard = defineStandard({
   // a mistake by this style, and one of the hardest to spot.
   // Everyday writing takes the two for one word, so the dictionary does too.
   prefer: ["噉"],
-  load: async () => (await import("../../data/standards.json")).default,
+  async load() {
+    const [{ default: lists }, { default: particles }] = await Promise.all([
+      import("../../data/standards.json"),
+      import("../../data/particles.json"),
+    ]);
+    return { ...lists, particles };
+  },
 });
 
 export const cantoneseStandards = [cantoCaptions];

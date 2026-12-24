@@ -5,6 +5,36 @@
  * See DESIGN.md, Standards.
  */
 
+/** A sentence-final particle, as a standard writes it. */
+export interface Particle {
+  /** How it is written, such as "喇". Each particle of a chart is written its own way. */
+  text: string;
+  /** Its sound without its tone, such as "laa": its row in the chart. */
+  syllable: string;
+  /** Its tone, such as "3": its column in the chart. */
+  tone: string;
+  /** Other readings and spellings a player may type for it, such as ["la3"]. */
+  also?: readonly string[];
+  /**
+   * True when it is a particle only within one of the chart's compounds. 下 is one in 下哇,
+   * but at the end of 睇下 it is a suffix. Default: false.
+   */
+  onlyInCompounds?: boolean;
+  /**
+   * True when no other particle can follow it. 咩 is one, so in 做咩啊 it is the word "what".
+   * Default: false.
+   */
+  alwaysLast?: boolean;
+}
+
+/** The particles that end sentences, arranged by syllable and tone. */
+export interface ParticleChart {
+  /** Every particle, in the order the chart shows its syllables. */
+  particles: readonly Particle[];
+  /** Runs of the particles above that are used as one, such as "下哇". */
+  compounds?: readonly string[];
+}
+
 /** What a standard says about forms. Every field is optional. */
 export interface StandardRules {
   /**
@@ -37,6 +67,11 @@ export interface StandardRules {
    * Default: every script.
    */
   scripts?: readonly string[];
+  /**
+   * The particles that end sentences, for a style that writes each one its own way. The Last
+   * Word mode is offered only under a standard with a chart. Default: none.
+   */
+  particles?: ParticleChart;
   /** Rewrite characters the standard treats as one, such as curly and straight apostrophes. */
   normalize?: (text: string) => string;
 }
@@ -68,6 +103,8 @@ export interface StandardView {
   id: string | null;
   /** The scripts the standard accepts, or null for every script. */
   scripts: readonly string[] | null;
+  /** The standard's chart of particles, or null when it has none. */
+  particles: ParticleChart | null;
   /** True when two texts count as the same under the standard. */
   same(a: string, b: string): boolean;
   /** A text with every accepted variant written one way, for comparing. */

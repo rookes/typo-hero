@@ -12,7 +12,7 @@ It has three layers.
 - **A sight measure** where lookalike characters (己 and 已, 未 and 末) cost less.
 - **Simplified writing**, converted with OpenCC, with the dictionary choosing Cantonese forms (系 → 係).
 
-**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters in their Hong Kong forms (説, 裏), its chosen spellings (而家, not 宜家; 畀, not 俾) and a character for each tone of a particle (啦, 喇, 嘞). Lines in Simplified play converted to Traditional.
+**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters in their Hong Kong forms (説, 裏), its chosen spellings (而家, not 宜家; 畀, not 俾) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. Lines in Simplified play converted to Traditional.
 
 **Game pack** (the main entry), the typos:
 

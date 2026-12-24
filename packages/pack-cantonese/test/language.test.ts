@@ -1,5 +1,14 @@
 // The Cantonese language layer: Jyutping, the dictionary, the measures and Simplified writing.
-import { loadLanguage, scriptOf, type LoadedLanguage } from "@typo-hero/core";
+import {
+  findEndings,
+  loadLanguage,
+  matchParticles,
+  particlesProblem,
+  scriptOf,
+  standardRules,
+  type LoadedLanguage,
+  type ParticleChart,
+} from "@typo-hero/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   cantoneseLanguage,
@@ -8,6 +17,7 @@ import {
   syllableCost,
   toneIndex,
 } from "../src/language";
+import { cantoCaptions } from "../src/standards";
 
 let loaded: LoadedLanguage;
 beforeAll(async () => {
@@ -175,5 +185,44 @@ describe("Simplified writing", () => {
   it("keeps a conversion that changes a text's length as it is", () => {
     const longer = chooseForms((text) => text + "!", "系係系", loaded.lexicon);
     expect(longer("我系")).toBe("我系!");
+  });
+});
+
+describe("the CantoCaptions particle chart", () => {
+  let chart: ParticleChart;
+  beforeAll(async () => {
+    chart = (await standardRules(cantoCaptions)).particles!;
+  });
+  const endings = (text: string) =>
+    findEndings(text, chart, cantoneseLanguage.clauseBreaks).map((e) => e.text);
+  const typed = (text: string) => matchParticles(text, chart).map((p) => p.join(""));
+
+  it("is sound, and gives each syllable and tone one character", () => {
+    expect(particlesProblem(chart)).toBeNull();
+    const cells = chart.particles.map((p) => p.syllable + p.tone);
+    expect(new Set(cells).size).toBe(cells.length);
+    for (const cell of cells) expect(splitSyllable(cell), cell).not.toBeNull();
+  });
+
+  it("finds the particles of real lines", () => {
+    expect(endings("你唔好再講喇")).toEqual(["喇"]);
+    expect(endings("好啦，我明喇")).toEqual(["啦", "喇"]);
+    expect(endings("唔係㗎嘛？")).toEqual(["㗎嘛"]);
+    expect(endings("吓？你講咩啊？")).toEqual(["啊"]);
+    expect(endings("我呢，就唔去㗎喇")).toEqual(["呢", "㗎喇"]);
+    expect(endings("畀我睇下")).toEqual([]);
+    expect(endings("試下啦")).toEqual(["啦"]);
+    expect(endings("佢走咗下哇？")).toEqual(["下哇"]);
+    expect(endings("啊！")).toEqual([]);
+  });
+
+  it("offers characters for typed Jyutping, however it is commonly written", () => {
+    expect(typed("laa3")).toEqual(["喇"]);
+    expect(typed("laa")).toEqual(["啦", "𠸎", "喇", "嗱", "嚹", "嘞"]);
+    expect(typed("la1")).toEqual(["啦"]);
+    expect(typed("ne1")).toEqual(["呢"]);
+    expect(typed("naa4")).toEqual(["嗱"]);
+    expect(typed("gaa3laa3")).toEqual(["㗎喇"]);
+    expect(typed("ga3 ne1")).toContain("嘅呢");
   });
 });

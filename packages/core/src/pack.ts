@@ -8,6 +8,7 @@ import type { Language } from "./api/language";
 import type { Measure } from "./api/measure";
 import type { Standard } from "./api/standard";
 import { defineFactor } from "./factors";
+import { particlesProblem } from "./particles";
 import { scriptPattern } from "./reading";
 import { DefinitionError, defineRule, partsProblem } from "./rules";
 import { API_VERSION } from "./version";
@@ -76,6 +77,8 @@ export function defineStandard(standard: Standard): Standard {
     fail(`"scripts" must be a list of script ids, such as ["hant"].`);
   if (standard.byDefault != null && typeof standard.byDefault !== "boolean")
     fail(`"byDefault" must be true or false.`);
+  const chart = particlesProblem(standard.particles);
+  if (chart) fail(`"particles" ${chart}`);
   for (const key of ["normalize", "load"] as const)
     if (standard[key] != null && typeof standard[key] !== "function")
       fail(`"${key}" must be a function.`);

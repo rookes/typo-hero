@@ -1,0 +1,293 @@
+// Last Word: finding endings, matching what players type, judging guesses, and the round.
+// The chart here is made up, since nothing in the core may depend on one language.
+import { describe, expect, it } from "vitest";
+import {
+  API_VERSION,
+  buildLastWord,
+  compareEnding,
+  contextStart,
+  createLastWord,
+  createRandom,
+  defineStandard,
+  findEndings,
+  LAST_WORD,
+  matchParticles,
+  standardRules,
+  type Cue,
+  type LastWordLine,
+  type ParticleChart,
+} from "../src/index";
+
+const chart: ParticleChart = {
+  particles: [
+    { text: "啦", syllable: "laa", tone: "1", also: ["la1"] },
+    { text: "喇", syllable: "laa", tone: "3", also: ["la3"] },
+    { text: "嘞", syllable: "laak", tone: "3" },
+    { text: "㗎", syllable: "gaa", tone: "3", also: ["ga3"] },
+    { text: "啊", syllable: "aa", tone: "3" },
+    { text: "咩", syllable: "me", tone: "1", alwaysLast: true },
+    { text: "下", syllable: "haa", tone: "6", onlyInCompounds: true },
+    { text: "哇", syllable: "waa", tone: "5" },
+  ],
+  compounds: ["下哇"],
+};
+const endings = (text: string) => findEndings(text, chart).map((e) => e.text);
+
+describe("finding endings", () => {
+  it("takes every particle that closes the line, and says where they are", () => {
+    expect(findEndings("唔得㗎喇！", chart)).toEqual([
+      { from: 2, to: 4, text: "㗎喇", particles: ["㗎", "喇"] },
+    ]);
+    expect(endings("我唔知")).toEqual([]);
+  });
+
+  it("finds the endings before a comma too, each in its place", () => {
+    expect(endings("好啦，我明喇")).toEqual(["啦", "喇"]);
+    expect(endings("係啊\n-快啲啦")).toEqual(["啊", "啦"]);
+    expect(findEndings("好啦，我明喇", chart).map((e) => e.from)).toEqual([1, 5]);
+  });
+
+  it("leaves out interjections: a line, or a clause, of nothing but particles", () => {
+    expect(endings("啊！")).toEqual([]);
+    expect(endings("㗎喇？")).toEqual([]);
+    expect(endings("啊，你嚟喇")).toEqual(["喇"]);
+  });
+
+  it("counts a particle that needs a compound only in one", () => {
+    expect(endings("睇下")).toEqual([]);
+    expect(endings("睇下啦")).toEqual(["啦"]);
+    expect(endings("走咗下哇？")).toEqual(["下哇"]);
+  });
+
+  it("knows a word from a particle that always comes last", () => {
+    expect(endings("你做咩啊？")).toEqual(["啊"]);
+    expect(endings("你走㗎咩？")).toEqual(["㗎咩"]);
+  });
+
+  it("ends clauses where the language does", () => {
+    expect(findEndings("好啦 走喇", chart, /[\s，]/u).map((e) => e.text)).toEqual(["啦", "喇"]);
+    expect(findEndings("好啦 ", chart).map((e) => [e.from, e.to])).toEqual([[1, 2]]);
+  });
+});
+
+describe("matching what a player types", () => {
+  const typed = (text: string) => matchParticles(text, chart).map((p) => p.join(""));
+
+  it("narrows by syllable, then by tone", () => {
+    expect(typed("laa")).toEqual(["啦", "喇", "嘞"]);
+    expect(typed("laa3")).toEqual(["喇"]);
+    expect(typed("3")).toEqual(["喇", "嘞", "㗎", "啊"]);
+    expect(typed("")).toEqual([]);
+    expect(typed("xyz")).toEqual([]);
+  });
+
+  it("takes other spellings, capitals, and the particle itself", () => {
+    expect(typed("la3")).toEqual(["喇"]);
+    expect(typed("LAA1")).toEqual(["啦"]);
+    expect(typed("喇")).toEqual(["喇"]);
+  });
+
+  it("takes several typed together", () => {
+    expect(matchParticles("gaa3 laa3", chart)).toEqual([["㗎", "喇"]]);
+    expect(typed("ga3la")).toEqual(["㗎啦", "㗎喇", "㗎嘞"]);
+    expect(typed("㗎喇")).toEqual(["㗎喇"]);
+  });
+});
+
+describe("comparing a guess", () => {
+  const clues = (guess: string, said: string) => {
+    const result = compareEnding([...guess], [...said], chart);
+    return [result.right, result.count, result.particles.map((p) => p.clue)];
+  };
+
+  it("says what was right about each particle", () => {
+    expect(clues("喇", "喇")).toEqual([true, "same", ["right"]]);
+    expect(clues("啦", "喇")).toEqual([false, "same", ["syllable"]]);
+    expect(clues("啊", "喇")).toEqual([false, "same", ["tone"]]);
+    expect(clues("咩", "喇")).toEqual([false, "same", ["neither"]]);
+  });
+
+  it("lines a guess of another length up where it fits best", () => {
+    expect(clues("喇", "㗎喇")).toEqual([false, "more", ["right"]]);
+    expect(clues("㗎喇", "喇")).toEqual([false, "fewer", ["neither", "right"]]);
+    expect(compareEnding(["㗎", "啦"], ["喇"], chart).particles).toEqual([
+      { text: "㗎", clue: "neither", said: null },
+      { text: "啦", clue: "syllable", said: "喇" },
+    ]);
+  });
+});
+
+/** Lines a second apart, each two seconds long, unless a start is given. */
+const cuesOf = (texts: string[]): Cue[] =>
+  texts.map((text, i) => ({ start: i * 3, end: i * 3 + 2, text }));
+
+describe("the scene before a line", () => {
+  it("reaches back a few lines, but not over a silence or too long a time", () => {
+    const cues = cuesOf(["一", "二", "三", "四", "五啊"]);
+    expect(contextStart(cues, 4)).toBe(1);
+    expect(contextStart(cues, 0)).toBe(0);
+    const apart = cues.map((c, i) => (i < 3 ? c : { ...c, start: c.start + 9, end: c.end + 9 }));
+    expect(contextStart(apart, 4)).toBe(3);
+    const slow = [
+      { start: 0, end: 10, text: "一" },
+      { start: 10, end: 14, text: "二啊" },
+    ];
+    expect(contextStart(slow, 1)).toBe(1);
+  });
+});
+
+describe("building a round", () => {
+  const story = cuesOf([
+    ...Array.from({ length: 30 }, (_, i) => `第${i}句啊`),
+    "走喇",
+    "快啲啦",
+    "唔得㗎",
+    "係咩",
+    "冇喇，走啦",
+    "啊！",
+    "唔知",
+  ]);
+  const build = (seed: number, extra = {}) =>
+    buildLastWord(story, chart, { rng: createRandom(seed), ...extra });
+
+  it("picks different lines, in story order, with their scenes", () => {
+    const round = build(1, { lines: 6 });
+    expect(round).toHaveLength(6);
+    const at = round.map((l) => l.index);
+    expect(at).toEqual([...new Set(at)].sort((a, b) => a - b));
+    expect(round.map((l) => l.number)).toEqual([0, 1, 2, 3, 4, 5]);
+    for (const line of round) {
+      expect(line.original).toBe(story[line.index]!.text);
+      expect(line.context).toBe(contextStart(story, line.index));
+      expect(line.endings.length).toBeGreaterThan(0);
+    }
+    expect(build(1, { lines: 6 })).toEqual(round);
+  });
+
+  it("does not let a common particle crowd out the rest", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const texts = build(seed, { lines: 6 }).flatMap((l) => l.endings.map((e) => e.text));
+      expect(texts.filter((t) => t === "啊").length).toBeLessThanOrEqual(LAST_WORD.repeats);
+    }
+    // Once only common ones are left, they fill the round.
+    expect(build(1, { lines: 20 })).toHaveLength(20);
+    expect(build(1, { lines: 99 })).toHaveLength(35);
+  });
+
+  it("favors particles never named, and those missed last time", () => {
+    const known = { named: 5, missed: false };
+    const first = (history: Record<string, { named: number; missed: boolean }>) => {
+      let count = 0;
+      // Seeds far apart: the generator's first numbers are alike for seeds close together.
+      for (let seed = 0; seed < 200; seed++)
+        if (build(seed * 9_999_991, { lines: 1, history })[0]!.endings.some((e) => e.text === "咩"))
+          count++;
+      return count;
+    };
+    const rest = { 啊: known, 喇: known, 啦: known, 㗎: known };
+    const usual = first({ ...rest, 咩: known });
+    expect(first(rest)).toBeGreaterThan(usual * 1.5);
+    expect(first({ ...rest, 咩: { named: 5, missed: true } })).toBeGreaterThan(usual * 1.5);
+  });
+
+  it("is empty when no line ends in a particle", () => {
+    expect(buildLastWord(cuesOf(["唔知"]), chart, { rng: createRandom(1) })).toEqual([]);
+  });
+});
+
+describe("playing a round", () => {
+  const lineOf = (text: string, number = 0): LastWordLine => ({
+    number,
+    index: number,
+    context: number,
+    start: number,
+    end: number + 1,
+    original: text,
+    endings: findEndings(text, chart),
+  });
+
+  it("names a line on the first guess", () => {
+    const game = createLastWord([lineOf("唔得㗎喇"), lineOf("好啦", 1)], chart);
+    const heard: unknown[] = [];
+    game.events.on("named", (e) => heard.push(e));
+    expect(game.guess([["㗎", "喇"]])).toEqual({ result: "right", done: true });
+    expect(heard).toEqual([{ line: 0, blank: 0, first: true }]);
+    expect(game.blanks[0]!.result).toBe("first");
+    expect(game.next()?.original).toBe("好啦");
+    expect(game.guessesLeft).toBe(3);
+  });
+
+  it("asks for every ending of a line, and keeps the ones that are right", () => {
+    const game = createLastWord([lineOf("好啦，我明喇")], chart);
+    expect(game.guess([["啦"], []])).toEqual({ result: "incomplete", done: false });
+    expect(game.guessesLeft).toBe(3);
+    expect(game.guess([["啦"], ["啦"]])).toEqual({ result: "wrong", done: false });
+    expect(game.blanks.map((b) => b.result)).toEqual(["first", null]);
+    expect(game.guess([[], ["啦"]]).result).toBe("repeated");
+    expect(game.guess([[], ["喇"]])).toEqual({ result: "right", done: true });
+    expect(game.blanks.map((b) => b.result)).toEqual(["first", "later"]);
+  });
+
+  it("shows the answer after three guesses, or when the player gives up", () => {
+    const game = createLastWord([lineOf("走喇"), lineOf("走喇", 1)], chart);
+    expect(game.next()?.number).toBe(0); // not finished yet
+    game.guess([["啦"]]);
+    game.guess([["啊"]]);
+    expect(game.guess([["咩"]])).toEqual({ result: "wrong", done: true });
+    expect(game.blanks[0]!.result).toBe("missed");
+    expect(game.guess([["喇"]]).result).toBe("ignored");
+    game.next();
+    game.reveal();
+    expect(game.blanks[0]!.result).toBe("missed");
+    expect(game.next()).toBeNull();
+    expect(game.over).toBe(true);
+  });
+
+  it("sums up the round: what was named, the mix-ups, and the history", () => {
+    const lines = ["唔得㗎喇", "走喇", "好啦", "係啊"].map(lineOf);
+    const game = createLastWord(lines, chart, { history: { 啦: { named: 2, missed: true } } });
+    game.guess([["㗎", "啦"]]);
+    game.guess([["㗎", "喇"]]);
+    game.next();
+    game.guess([["啦"]]);
+    game.reveal();
+    game.next();
+    game.guess([["啦"]]);
+    game.next(); // 係啊 is left unfinished, so it does not count
+    const result = game.finish();
+    expect([result.first, result.later, result.missed]).toEqual([1, 1, 1]);
+    expect(result.lines).toHaveLength(3);
+    expect(result.heardAs).toEqual([{ said: "喇", heard: "啦", count: 2 }]);
+    expect(result.history).toEqual({
+      㗎: { named: 1, missed: false },
+      喇: { named: 0, missed: true },
+      啦: { named: 3, missed: false },
+    });
+  });
+});
+
+describe("a standard's particle chart", () => {
+  const base = {
+    apiVersion: API_VERSION,
+    id: "test",
+    name: "Test",
+    language: "any",
+    about: "For tests.",
+  } as const;
+
+  it("is loaded with the rest of the standard", async () => {
+    const standard = defineStandard({ ...base, load: async () => ({ particles: chart }) });
+    expect((await standardRules(standard)).particles).toBe(chart);
+    expect((await standardRules(defineStandard(base))).particles).toBeUndefined();
+  });
+
+  it("is checked, with problems in plain words", () => {
+    const define = (particles: unknown) => () =>
+      defineStandard({ ...base, particles: particles as ParticleChart });
+    expect(define(chart)).not.toThrow();
+    expect(define({ particles: [] })).toThrow(/must list its "particles"/);
+    expect(define({ particles: [{ text: "啦" }] })).toThrow(/a "syllable" and a "tone"/);
+    expect(define({ particles: [chart.particles[0], chart.particles[0]] })).toThrow(/twice/);
+    expect(define({ ...chart, compounds: ["定啦"] })).toThrow(/not made of its particles/);
+  });
+});
