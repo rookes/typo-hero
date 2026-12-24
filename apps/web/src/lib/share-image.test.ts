@@ -1,6 +1,7 @@
 import type { Level } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import type { Mark, Report, TypoCard } from "./results";
+import type { Mark, TypoCard } from "./cards";
+import type { Report } from "./results";
 import { shareLayout, siteOf, WIDTH, type Measure } from "./share-image";
 import { splotch } from "./splotch";
 
@@ -11,10 +12,13 @@ const card = (level: Level, mark: Mark) => ({ level, mark }) as TypoCard;
 
 const report = (rows: [string, Level, Mark[]][]): Report => ({
   level: 4,
+  highlights: [],
+  kinds: [],
+  setting: "Busy clip · Hard",
   kicker: "Daily climb #3",
   headline: "5/6",
   headlineLabel: "caught",
-  title: "Reached Cherry",
+  title: "Razor sharp",
   stats: [
     { label: "Caught", value: "5" },
     { label: "Missed", value: "1" },
@@ -60,7 +64,8 @@ describe("shareLayout", () => {
         "Typo Hero",
         "DAILY CLIMB #3",
         "5/6",
-        "Reached Cherry",
+        "Razor sharp",
+        "Busy clip · Hard · 1 false alarm",
         "1/2",
         "3/3",
       ]),

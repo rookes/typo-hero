@@ -97,7 +97,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("good moments: juice in the level's color", () => {
+describe("good moments: juice in the typo's color", () => {
   it("splats juice on the typo's word, which hops, and the stage glows", () => {
     emit("catch", { level: 3, rare: false });
     const splat = part("subtitle").querySelector<SVGSVGElement>('[data-effect="splat"]')!;
@@ -220,7 +220,7 @@ describe("modes with several lines", () => {
   });
 
   it("throws embers at the spike, keeps a few while hot, and stops at the end", () => {
-    events.emit("level-up", { level: 4, spike: true, hot: true, faster: true, lifeBack: false });
+    events.emit("stage", { stage: 4, of: 5, spike: true, hot: true, faster: true });
     expect(host.querySelector('canvas[data-effect="embers"]')).not.toBeNull();
     events.emit("run-end", {});
     detach();
@@ -229,7 +229,7 @@ describe("modes with several lines", () => {
 
   it("throws no embers with reduced motion", () => {
     reduceMotion(true);
-    events.emit("level-up", { level: 4, spike: true, hot: true, faster: false, lifeBack: false });
+    events.emit("stage", { stage: 4, of: 5, spike: true, hot: true, faster: false });
     expect(host.querySelector("canvas")).toBeNull();
   });
 });
@@ -271,7 +271,7 @@ describe("timing and manners", () => {
     emit("stop");
     emit("miss");
     emit("clip-end", { clip: 0 });
-    events.emit("level-up", { level: 4, spike: true, hot: false, faster: true, lifeBack: false });
+    events.emit("stage", { stage: 4, of: 5, spike: true, hot: false, faster: true });
     events.emit("page-clear", { page: 1 });
     const all = animationsOf(host);
     expect(all.length).toBeGreaterThan(20);

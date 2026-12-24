@@ -60,7 +60,7 @@ export function createPlay(options: PlayOptions) {
   let expectPlaying = false;
   let showing: PlayLine | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
-  /** The clip's pauses after the lines that read too fast, when it is paced for its level. */
+  /** The clip's pauses after the lines that read too fast, when it is paced for the player's difficulty. */
   const breaks = createBreaks();
 
   const state = (): PlayState => ({
@@ -143,7 +143,7 @@ export function createPlay(options: PlayOptions) {
     try {
       const clip = game.clip();
       await player.load(media, clip.start);
-      // The clip is paced for its level: played faster, or paused after the fast lines.
+      // The clip is paced for the player's difficulty: played faster, or paused after the fast lines.
       player.setRate?.(clip.rate);
       const at = breakTimes(clip.lines).map((t, i) => ({ at: t, seconds: clip.lines[i]!.pause }));
       breaks.set(at, clip.start);

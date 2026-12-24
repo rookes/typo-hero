@@ -16,7 +16,7 @@ export type GameEventMap = {
   /** Play stopped. `line` is the line being checked, if any. */
   stop: { line: PlayLine | null; at: number };
   resume: { line: PlayLine | null };
-  /** A typo was found. A rare find is at least one level above the session's. */
+  /** A typo was found. `level` is the level of its own rating; `rare`: at the very top. */
   catch: { line: PlayLine; edit: Edit; reaction: number; rare: boolean; level: Level };
   /** The player typed a fix for a typo they caught. */
   fix: { line: PlayLine; edit: Edit; correct: boolean };
@@ -39,17 +39,17 @@ export type GameEventMap = {
   // its number, which the screen puts on the line's element as `data-line`, and give ranges
   // of the characters it shows now.
 
-  /** A typo was found (Rush) or fixed (Hunt). `rare`: rated a level or more above the line's. */
+  /** A typo was found (Rush) or fixed (Hunt). `level` and `rare` are as for `catch`. */
   hit: { line: number; range: Range; level: Level; rare: boolean };
   /** A tap or edit on a correct part of a line. */
   "wrong-tap": { line: number; range: Range };
   /** A line left the screen with typos still in it; `ranges` shows where they were. */
   "line-missed": { line: number; ranges: Range[] };
   /**
-   * The run reached a new level. `spike`: the first level with several typos a line; `hot`:
-   * this level has them. `faster`: speech sped up. `lifeBack`: a lost life was returned.
+   * The run reached a new stage, number `stage` (from 1) of `of`. `hot`: its lines may hold
+   * several typos; `spike`: it is the first that does. `faster`: speech sped up.
    */
-  "level-up": { level: Level; spike: boolean; hot: boolean; faster: boolean; lifeBack: boolean };
+  stage: { stage: number; of: number; hot: boolean; spike: boolean; faster: boolean };
   /** Hunt's page has no typos left; `page` counts the pages cleared so far. */
   "page-clear": { page: number };
   /** A run or hunt ended. */

@@ -1,13 +1,14 @@
 /**
  * The share image: a small card with the result and a row of juice splotches per clip or
- * level, drawn on a canvas so it looks the same in every app it is pasted into (emoji
+ * fruit, drawn on a canvas so it looks the same in every app it is pasted into (emoji
  * squares do not). `shareLayout` places everything and is pure, so it can be tested;
  * `drawShare` paints it in the theme's colors and fonts, and `sendImage` shares, copies or
  * saves it.
  */
 import type { Level } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
-import type { Mark, Report } from "./results";
+import type { Mark } from "./cards";
+import type { Report } from "./results";
 import { splotch } from "./splotch";
 
 /** The card's width in CSS pixels; it is drawn at twice that for sharp screens. */
@@ -48,7 +49,7 @@ export interface PlacedMark {
   y: number;
   size: number;
   seed: number;
-  level: Level;
+  level: Level | null;
   mark: Mark;
 }
 
@@ -56,7 +57,8 @@ export interface PlacedMark {
 export interface ShareLayout {
   width: number;
   height: number;
-  level: Level;
+  /** The fruit whose color the band and badge take, or null for the theme's accent. */
+  level: Level | null;
   band: number;
   badge: PlacedMark;
   rule: number;
@@ -109,7 +111,7 @@ export function shareLayout(
     x: PAD - 8,
     y: top - 6,
     size: BADGE,
-    seed: 100 + report.level,
+    seed: 100 + (report.level ?? 0),
     level: report.level,
     mark: "caught",
   };
@@ -145,7 +147,7 @@ export function shareLayout(
     align: "left",
   });
 
-  // A row of splotches per clip or level, wrapping when there are many.
+  // A row of splotches per clip or fruit, wrapping when there are many.
   let y = top + BADGE - 4;
   const labelWidth =
     Math.max(0, ...report.rows.map((r) => measure(r.label, fonts.label(heading)))) + 14;
@@ -193,7 +195,12 @@ export function shareLayout(
     role: "muted",
     x: PAD,
     y: foot,
-    text: fit(report.note, fonts.small(body), right - PAD - siteWidth - 16, measure),
+    text: fit(
+      `${report.setting} · ${report.note}`,
+      fonts.small(body),
+      right - PAD - siteWidth - 16,
+      measure,
+    ),
     font: fonts.small(body),
     align: "left",
   });
@@ -248,12 +255,20 @@ function themeOf(doc: Document) {
     line: read("--th-line"),
     levels: ([1, 2, 3, 4, 5] as Level[]).map((l) => read(`--th-level-${l}`)),
     onLevels: ([1, 2, 3, 4, 5] as Level[]).map((l) => read(`--th-on-level-${l}`)),
+    accent: read("--th-accent"),
+    onAccent: read("--th-on-accent"),
     heading: family("--th-font-heading"),
     body: family("--th-font"),
   };
   probe.remove();
   return theme;
 }
+
+type ThemeColors = ReturnType<typeof themeOf>;
+const juiceOf = (theme: ThemeColors, level: Level | null) =>
+  level ? theme.levels[level - 1]! : theme.accent;
+const onJuiceOf = (theme: ThemeColors, level: Level | null) =>
+  level ? theme.onLevels[level - 1]! : theme.onAccent;
 
 /** The address the app is served from, such as "rookes.github.io/typo-hero". */
 export function siteOf(base: string, origin: string) {
@@ -284,10 +299,9 @@ export async function drawShare(
   canvas.height = layout.height * scale;
   ctx.scale(scale, scale);
 
-  const level = theme.levels[layout.level - 1]!;
   ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, layout.width, layout.height);
-  ctx.fillStyle = level;
+  ctx.fillStyle = juiceOf(theme, layout.level);
   ctx.fillRect(0, 0, layout.width, layout.band);
   ctx.fillStyle = "rgb(0 0 0 / 0.18)";
   ctx.fillRect(0, layout.band - 3, layout.width, 3);
@@ -309,7 +323,7 @@ export async function drawShare(
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle =
       t.role === "on-level"
-        ? theme.onLevels[layout.level - 1]!
+        ? onJuiceOf(theme, layout.level)
         : t.role === "muted"
           ? theme.muted
           : theme.text;
@@ -319,16 +333,12 @@ export async function drawShare(
 }
 
 /** One splotch: full when caught, half full when found, a dry dashed outline when missed. */
-function drawMark(
-  ctx: CanvasRenderingContext2D,
-  mark: PlacedMark,
-  theme: ReturnType<typeof themeOf>,
-) {
+function drawMark(ctx: CanvasRenderingContext2D, mark: PlacedMark, theme: ThemeColors) {
   const shape = splotch(mark.seed, mark.size);
   // The drops are filled but not outlined; a dry splotch has no drops.
   const path = new Path2D(shape.path);
   const body = new Path2D(shape.body);
-  const juice = theme.levels[mark.level - 1]!;
+  const juice = juiceOf(theme, mark.level);
   ctx.save();
   ctx.translate(mark.x, mark.y);
   ctx.lineWidth = Math.min(2.5, Math.max(1.25, mark.size / 22));

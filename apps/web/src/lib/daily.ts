@@ -1,10 +1,14 @@
 /**
- * The daily climb: one Rush from Mango to Plum a day, the same for everyone. Each day has a
- * number and a seed worked out from its date, so no server is needed. The first play of a
- * day counts, and its result is kept on the device; later plays that day are practice. Each
- * language has its own climb, from its own samples, and keeps its own results.
+ * The daily climb: one Rush a day, with the same lines and typos for everyone. The player's
+ * own difficulty sets only its pace. Each day has a number and a seed worked out from its
+ * date, so no server is needed. The first play of a day counts, and its result is kept on the
+ * device; later plays that day are practice. Each language has its own climb, from its own
+ * samples, and keeps its own results.
  */
-import type { Level } from "@typo-hero/core";
+import { climb } from "@typo-hero/core";
+
+/** The climb's own stages, from plain typos to hard ones, whatever the player's difficulty. */
+export const DAILY_STAGES = climb(1, 3.25, 0.4);
 
 /** A day of the daily climb. */
 export interface Day {
@@ -21,9 +25,8 @@ export interface Day {
 
 /** How a day's climb went, kept on the device. */
 export interface DayResult {
-  reached: Level;
-  cleared: boolean;
   caught: number;
+  /** Every typo in the climb, reached or not. */
   typos: number;
 }
 

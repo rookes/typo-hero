@@ -9,6 +9,9 @@ import {
   createPlanter,
   createReader,
   createRush,
+  climb,
+  DIFFICULTIES,
+  sectionsOf,
   NORMAL,
   breakTimes,
   tapAt,
@@ -17,7 +20,6 @@ import {
   type Cue,
   type Edit,
   type GameEventMap,
-  type Level,
   type PlannedLine,
 } from "../src/index";
 import { generic } from "./fixtures/generic";
@@ -41,14 +43,15 @@ const planned = (
   start: number,
   text: string,
   typos: Edit[] = [],
-  level: Level = 1,
+  section = 0,
 ): PlannedLine => ({
   track: "t",
   index,
   start,
   end: start + 2,
   original: text,
-  level,
+  section,
+  hot: false,
   rate: 1,
   pause: 0,
   typos,
@@ -63,7 +66,7 @@ function recorder() {
 }
 
 describe("reading load and pacing", () => {
-  // Letters a second: no load at 10, all 3.5 at 20; typos themselves span 1.5 to 3.5.
+  // Letters a second: no load at 10, all 3.5 at 20.
   const reader = createReader({ easy: 10, hard: 20 }, wordsOf);
   /** Lines of 30 letters, each on screen for `seconds`. */
   const stretch = (seconds: number, n = 4) =>
@@ -102,16 +105,14 @@ describe("reading load and pacing", () => {
     expect(createReader(undefined, wordsOf).load(40)).toBe(0); // a pack with no reading
   });
 
-  it("aims its pauses at the speed that leaves room for easy typos", () => {
-    // 15 letters a second: a load of 1.8. Mango wants none, so lines slow to 10 a second.
-    expect(reader.pace(stretch(2), 1)).toEqual({ rate: 1, aim: 10 });
-    // Persimmon allows 0.5 of load: 11.4 letters a second.
-    expect(reader.pace(stretch(2), 2).aim).toBeCloseTo(11.43, 2);
-    // Lychee allows 1.5, Cherry 2.5: higher levels allow faster lines before a pause.
-    expect(reader.pace(stretch(2), 3).aim).toBeCloseTo(14.29, 2);
-    expect(reader.pace(stretch(2), 4).aim).toBeCloseTo(17.14, 2);
-    // A stretch that is easy to read still has its fast lines paused at a low level.
-    expect(reader.pace(stretch(3), 1)).toEqual({ rate: 1, aim: 10 });
+  it("aims its pauses at the most load allowed", () => {
+    // 15 letters a second: a load of 1.8. Allowed none, lines slow to 10 a second.
+    expect(reader.pace(stretch(2), [0, 0])).toEqual({ rate: 1, aim: 10 });
+    // A load of 0.5 is 11.4 letters a second, and 2.5 is 17.1.
+    expect(reader.pace(stretch(2), [0, 0.5]).aim).toBeCloseTo(11.43, 2);
+    expect(reader.pace(stretch(2), [0, 2.5]).aim).toBeCloseTo(17.14, 2);
+    // A stretch that is easy to read still has its fast lines paused.
+    expect(reader.pace(stretch(3), [0, 0])).toEqual({ rate: 1, aim: 10 });
   });
 
   it("pauses only after lines read too fast, for one to three seconds", () => {
@@ -138,13 +139,12 @@ describe("reading load and pacing", () => {
     expect(long.pauseAfter(line(thirty, 2.4), aimed)).toBe(0);
   });
 
-  it("plays faster when the typos alone would have to be too hard", () => {
-    // 10 letters a second: no load, so Plum's typos would need 5. It wants 1.5 of load.
-    expect(reader.pace(stretch(3), 5)).toEqual({ rate: 1.25, aim: 0 });
-    expect(reader.pace(stretch(2.5), 5)).toEqual({ rate: 1.2, aim: 0 }); // 14.3 / 12
-    // Cherry wants 0.5: 11.4 letters a second.
-    expect(reader.pace(stretch(3), 4)).toEqual({ rate: 1.15, aim: 0 });
-    expect(reader.pace(stretch(2), 4).rate).toBe(1);
+  it("plays faster when there is less load than the range's least", () => {
+    // 10 letters a second: no load. A load of 1.5 is 14.3 a second, past the fastest rate.
+    expect(reader.pace(stretch(3), [1.5, 3.5])).toEqual({ rate: 1.25, aim: 0 });
+    expect(reader.pace(stretch(2.5), [1.5, 3.5])).toEqual({ rate: 1.2, aim: 0 }); // 14.3 / 12
+    expect(reader.pace(stretch(3), [0.5, 2.5])).toEqual({ rate: 1.15, aim: 0 });
+    expect(reader.pace(stretch(2), [0.5, 2.5]).rate).toBe(1);
   });
 
   it("pauses while each line is still on screen", () => {
@@ -230,10 +230,10 @@ describe("lines with several typos", () => {
 describe("Rush", () => {
   const lines = [
     planned(0, 0, "Warm up line."),
-    planned(1, 3, "the cot sat here", [], 1),
-    planned(2, 6, "A clean line.", [], 1),
-    planned(3, 9, "Another clean one.", [], 2),
-    planned(4, 12, "Last line now.", [], 2),
+    planned(1, 3, "the cot sat here"),
+    planned(2, 6, "A clean line."),
+    planned(3, 9, "Another clean one.", [], 1),
+    planned(4, 12, "Last line now.", [], 1),
   ];
   lines[1]!.typos = [edit(4, 7, "cot")];
   lines[1]!.original = "the cat sat here";
@@ -252,60 +252,105 @@ describe("Rush", () => {
     expect(types()).toContain("hit");
   });
 
-  it("costs a life for a wrong tap or a miss, and gives one back at a new level", () => {
-    const { events, seen } = recorder();
-    const rush = createRush(lines, { events, lives: 3 });
+  it("never ends early: mistakes end the streak and count against their section", () => {
+    const { events, types } = recorder();
+    const rush = createRush(lines, { events });
     rush.tick(3.1);
-    expect(rush.tap(0, 0)).toBe("wrong"); // the warm-up has no typo
+    for (let i = 0; i < 8; i++) expect(rush.tap(0, 0)).toBe(i ? "ignored" : "wrong");
     expect(rush.lines[0]!.state).toBe("false-alarm");
-    expect(rush.lives).toBe(2);
+    rush.tap(1, 5);
+    expect(rush.streak).toBe(1);
+    expect(rush.caught).toBe(1);
+    rush.tap(1, 0); // the line is done, so taps on it do nothing
     rush.tick(6.1);
-    rush.tick(9.1); // line 1 leaves with its typo: missed, then level 2 starts
-    expect(rush.lines[1]!.state).toBe("missed");
-    const up = seen.find((s) => s.type === "level-up")!.e as GameEventMap["level-up"];
-    expect(up).toMatchObject({ level: 2, lifeBack: true, spike: false });
-    expect(rush.lives).toBe(2); // lost two, got one back
-    expect(rush.level).toBe(2);
+    expect(rush.tap(2, 0)).toBe("wrong");
+    expect(rush.streak).toBe(0);
+    rush.tick(9.1);
+    rush.tick(12.1);
+    expect(rush.tick(16)).toBe(true); // the last typo leaves unfound
+    const result = rush.finish();
+    expect(result).toMatchObject({ complete: true, planted: 2, wrongTaps: 2, streak: 1 });
+    expect(result.typos.map((t) => t.outcome)).toEqual(["caught", "missed"]);
+    expect(result.sections).toEqual([
+      { typos: 1, caught: 1, wrongTaps: 2 },
+      { typos: 1, caught: 0, wrongTaps: 0 },
+    ]);
+    expect(types().filter((t) => t === "line-missed")).toHaveLength(1);
   });
 
-  it("plays each level at its own pace, and says when it gets faster", () => {
+  it("can be ended early: the typos not reached are counted apart", () => {
+    const rush = createRush(lines);
+    rush.tick(3.1);
+    expect(rush.finish()).toMatchObject({ complete: false, planted: 2 });
+    expect(rush.finish().typos).toHaveLength(1);
+  });
+
+  it("times each catch from its line appearing, with pauses and the media's speed", () => {
+    const fast = lines.map((l) => ({ ...l, rate: 2 }));
+    const rush = createRush(fast);
+    rush.tick(3);
+    rush.tick(4, 0); // 1 second of media, played in half
+    rush.tick(4, 1.5); // held at a pause for 1.5
+    rush.tap(1, 5);
+    expect(rush.finish().typos[0]!.reaction).toBeCloseTo(2);
+    // Pauses before the line appeared do not count.
+    const later = createRush(lines);
+    later.tick(2, 5);
+    later.tick(4, 5);
+    later.tap(1, 5);
+    expect(later.finish().typos[0]!.reaction).toBeCloseTo(1);
+  });
+
+  it("gives a typo's own fruit, whatever the stage, and calls the hardest rare", () => {
     const { events, seen } = recorder();
-    const paced = lines.map((l) => ({ ...l, ...(l.level === 2 && { rate: 1.2, pause: 0.5 }) }));
+    const two = [
+      planned(0, 0, "Warm up line."),
+      planned(1, 3, "the cat sat", [edit(4, 7, "cot", 2.2)]),
+      planned(2, 6, "the dog ran", [edit(4, 7, "dig", 5)]),
+    ];
+    const rush = createRush(two, { events });
+    rush.tick(3.1);
+    rush.tap(1, 5);
+    rush.tick(6.1);
+    rush.tap(2, 5);
+    const hits = seen.filter((s) => s.type === "hit").map((s) => s.e);
+    expect(hits).toMatchObject([
+      { level: 2, rare: false },
+      { level: 5, rare: true },
+    ]);
+  });
+
+  it("plays each section at its own pace, and says when it gets faster", () => {
+    const { events, seen } = recorder();
+    const paced = lines.map((l) => ({ ...l, ...(l.section === 1 && { rate: 1.2, pause: 0.5 }) }));
     const rush = createRush(paced, { events });
     expect(rush.rate).toBe(1);
     rush.tick(9.1);
     expect(rush.rate).toBe(1.2);
-    const up = seen.find((s) => s.type === "level-up")!.e as GameEventMap["level-up"];
-    expect(up.faster).toBe(true);
+    expect(seen.find((s) => s.type === "stage")!.e).toEqual({
+      stage: 2,
+      of: 2,
+      hot: false,
+      spike: false,
+      faster: true,
+    });
     // A pause after each line but the last, while the line is still on screen.
     expect(rush.breaks.map((b) => b.seconds)).toEqual([0, 0, 0, 0.5]);
     expect(rush.breaks[3]!.at).toBe(10.95);
   });
 
-  it("ends after the last line, with every typo in the result", () => {
-    const rush = createRush(lines);
-    expect(rush.tick(12.1)).toBe(false);
-    expect(rush.tick(16)).toBe(true);
-    const result = rush.finish();
-    expect(result.typos.map((t) => t.outcome)).toEqual(["missed", "missed"]);
-    expect(result.cleared).toBe(true); // lives left after two misses
-    expect(result.reached).toBe(2);
-  });
-
-  it("is over when the lives run out", () => {
-    const rush = createRush(lines, { lives: 1 });
-    rush.tick(0.1);
-    rush.tap(0, 0);
-    expect(rush.over).toBe(true);
-    expect(rush.finish().cleared).toBe(false);
-  });
-
-  it("marks the spike: the first level with several typos a line", () => {
+  it("marks where the frenzy starts: the first section with several typos a line", () => {
     const { events, seen } = recorder();
-    const climb = [planned(0, 0, "a b c", [], 3), planned(1, 3, "d e f", [], 4)];
-    createRush(climb, { events }).tick(3.1);
-    const up = seen.find((s) => s.type === "level-up")!.e as GameEventMap["level-up"];
-    expect(up).toMatchObject({ level: 4, spike: true, hot: true });
+    const run = [
+      planned(0, 0, "a b c"),
+      { ...planned(1, 3, "d e f", [], 1), hot: true },
+      { ...planned(2, 6, "g h i", [], 2), hot: true },
+    ];
+    createRush(run, { events }).tick(6.1);
+    expect(seen.filter((s) => s.type === "stage").map((s) => s.e)).toMatchObject([
+      { stage: 2, spike: true, hot: true },
+      { stage: 3, spike: false, hot: true },
+    ]);
   });
 });
 
@@ -327,7 +372,7 @@ describe("Rush, a word dropped at the edge of a line", () => {
     expect(rush.lines[1]!.shown).toBe("we went to");
     expect(rush.tap(2, 1)).toBe("hit"); // "park"
     expect(rush.lines[1]!.state).toBe("caught");
-    expect(rush.lines[2]!.state).toBe("showing"); // no life lost, and no false alarm
+    expect(rush.lines[2]!.state).toBe("showing"); // no false alarm
     const again = make();
     again.tick(6.1);
     expect(again.tap(1, 8)).toBe("hit"); // "to"
@@ -350,7 +395,7 @@ describe("Rush, a word dropped at the edge of a line", () => {
     expect(rush.lines[2]!.shown).toBe("park");
     expect(rush.tap(1, 8)).toBe("hit"); // "to", the line before
     expect(rush.lines[2]!.state).toBe("caught");
-    expect(rush.lives).toBe(3);
+    expect(rush.finish().wrongTaps).toBe(0);
   });
 
   it("is not reached from a line that is not showing, or past a word kept", () => {
@@ -372,15 +417,22 @@ describe("Rush, a word dropped at the edge of a line", () => {
 });
 
 describe("Hunt", () => {
-  const page = (level: Level) => [
-    planned(0, 0, "the cat sat here", [edit(4, 7, "cot")], level),
-    planned(1, 3, "A clean line.", [], level),
-    planned(2, 6, "Big red dog.", [edit(4, 8, "")], level), // "red " dropped
-  ];
+  /** The rating each page was asked for. */
+  let asked: number[] = [];
+  const page = ({ rating }: { rating: number }) => {
+    asked.push(rating);
+    return [
+      planned(0, 0, "the cat sat here", [edit(4, 7, "cot")]),
+      planned(1, 3, "A clean line."),
+      planned(2, 6, "Big red dog.", [edit(4, 8, "")]), // "red " dropped
+    ];
+  };
+  const stages = [{ rating: 2 }, { rating: 3 }];
 
   it("fixes, finds and judges wrong edits, against the clock", () => {
+    asked = [];
     const { events, types } = recorder();
-    const hunt = createHunt({ page }, { level: 2, seconds: 30, events });
+    const hunt = createHunt({ page }, { stages, seconds: 30, events });
     expect(hunt.page.lines[0]!.shown).toBe("the cot sat here");
     expect(hunt.submit(1, "A clean lime.").result).toBe("wrong");
     expect(hunt.time).toBe(26);
@@ -392,12 +444,14 @@ describe("Hunt", () => {
     expect(last).toEqual({ result: "found", cleared: true });
     expect(hunt.pages).toBe(1);
     expect(hunt.time).toBe(37);
-    expect(hunt.nextPage().level).toBe(3);
+    // Each page is a stage on, and the last stage repeats.
+    hunt.nextPage();
+    expect(asked).toEqual([2, 3]);
     expect(types()).toEqual(["wrong-tap", "hit", "page-clear"]);
   });
 
   it("counts typos left on the page as missed, and runs out of time", () => {
-    const hunt = createHunt({ page }, { level: 1, seconds: 5 });
+    const hunt = createHunt({ page }, { stages, seconds: 5 });
     expect(hunt.tick(2)).toBe(false);
     expect(hunt.tick(4)).toBe(true);
     const result = hunt.finish();
@@ -412,41 +466,41 @@ describe("planting runs and pages", () => {
     text: `this is subtitle line number ${i} with plenty of letters`,
   }));
 
-  it("climbs the levels, with a warm-up and at least two typos a level", async () => {
+  const sum = (lines: readonly PlannedLine[]) => lines.reduce((n, l) => n + l.typos.length, 0);
+
+  it("plays its sections in order, with a warm-up and at least two typos in each", async () => {
     const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 4 });
-    const run = planter.run({ level: 2, linesPerLevel: 5 });
-    expect(run).toHaveLength(20);
+    const run = planter.run(sectionsOf(climb(1.5, 4, 0), [0, 1]), { linesPerSection: 5 });
+    expect(run).toHaveLength(25);
     expect(run[0]!.typos).toEqual([]);
-    expect(run.map((l) => l.level)).toEqual([
-      2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5,
-    ]);
-    for (const lv of [2, 3, 4, 5])
-      expect(run.filter((l) => l.level === lv && l.typos.length).length).toBeGreaterThanOrEqual(2);
+    expect(run.map((l) => l.section)).toEqual(run.map((_, i) => Math.floor(i / 5)));
+    for (const s of [0, 1, 2, 3, 4])
+      expect(sum(run.filter((l) => l.section === s))).toBeGreaterThanOrEqual(2);
     // Lines in a row from one track, each typo a real change.
     for (let i = 1; i < run.length; i++) expect(run[i]!.index).toBe(run[i - 1]!.index + 1);
     for (const line of run)
       for (const e of line.typos) expect(applyEdit(line.original, e)).not.toBe(line.original);
-    // Several typos a line only from Cherry up.
-    expect(run.filter((l) => l.level < 4).every((l) => l.typos.length <= 1)).toBe(true);
+    // With no chance of extra typos, one a line at most, and no frenzy.
+    expect(run.every((l) => l.typos.length <= 1 && !l.hot)).toBe(true);
   });
 
-  it("holds at least three typos a level once it has seven lines to put them in", async () => {
+  it("holds at least three typos a section once it has seven lines to put them in", async () => {
     const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 5 });
-    // The warm-up leaves the first level seven lines, which is enough.
-    const run = planter.run({ level: 1, top: 3, linesPerLevel: 8 });
-    for (const lv of [1, 2, 3])
-      expect(
-        run.filter((l) => l.level === lv).reduce((sum, l) => sum + l.typos.length, 0),
-      ).toBeGreaterThanOrEqual(3);
+    // The warm-up leaves the first section seven lines, which is enough.
+    const thin = climb(1, 3, 0).map((stage) => ({ ...stage, crowd: 0 }));
+    const run = planter.run(sectionsOf(thin, [0, 1]));
+    for (const s of [0, 1, 2, 3, 4]) expect(sum(run.filter((l) => l.section === s))).toBe(3);
   });
 
-  it("puts several typos in some lines at high levels, never overlapping", async () => {
-    const planter = await createPlanter([{ id: "t", cues }], generic, {
-      seed: 8,
-      extraTypos: [0, 0, 0, 1, 1],
-    });
-    const run = planter.run({ level: 4, linesPerLevel: 10 });
-    const many = run.filter((l) => l.typos.length > 1);
+  it("crowds a stage's lines, with several typos in some, never overlapping", async () => {
+    const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 8 });
+    const calm = { rating: 2, crowd: 0.5, extra: 0 };
+    const wild = { rating: 2, crowd: 3, extra: 1 };
+    const run = planter.run(sectionsOf([calm, wild], [0, 1]), { linesPerSection: 20 });
+    const [first, last] = [0, 1].map((s) => run.filter((l) => l.section === s));
+    expect(sum(last!)).toBeGreaterThan(2 * sum(first!));
+    expect(first!.every((l) => !l.hot) && last!.every((l) => l.hot)).toBe(true);
+    const many = last!.filter((l) => l.typos.length > 1);
     expect(many.length).toBeGreaterThan(0);
     for (const line of many) {
       const typos = line.typos.map((e) => ({ edit: e, on: true }));
@@ -454,14 +508,42 @@ describe("planting runs and pages", () => {
     }
   });
 
+  it("plants the same typos, with the same ratings, at every pace", async () => {
+    const paced = { ...generic, reading: { easy: 10, hard: 30 } };
+    const at = async (load: readonly [number, number]) => {
+      const planter = await createPlanter([{ id: "t", cues }], paced, { seed: 6 });
+      return planter.run(sectionsOf(climb(1, 3.5, 0.3), load));
+    };
+    const [slow, fast] = [await at([0, 0]), await at([3, 3.5])];
+    expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
+    expect(slow.some((l) => l.pause > 0)).toBe(true);
+    expect(fast.every((l) => l.rate > 1 && l.pause === 0)).toBe(true);
+  });
+
+  it("keeps one pace through a run at one difficulty, but not through a trial", async () => {
+    const paced = { ...generic, reading: { easy: 10, hard: 30 } };
+    // Lines that get faster and faster.
+    const rushed = cues.map((c, i) => ({ ...c, end: c.start + 3 - i * 0.03 }));
+    const planter = await createPlanter([{ id: "t", cues: rushed }], paced, { seed: 6 });
+    const hard = DIFFICULTIES[3];
+    const run = planter.run(sectionsOf(hard.stages, hard.load));
+    expect(new Set(run.map((l) => l.rate)).size).toBe(1);
+    const even = await createPlanter([{ id: "t", cues }], paced, { seed: 6 });
+    const mixed = even.run([
+      { rating: 1, crowd: 1, extra: 0, load: [0, 0] },
+      { rating: 1, crowd: 1, extra: 0, load: [3, 3.5] },
+    ]);
+    expect(new Set(mixed.map((l) => l.rate)).size).toBe(2);
+  });
+
   it("makes pages with three to four typos, one a line, and repeats with a seed", async () => {
     const a = await createPlanter([{ id: "t", cues }], generic, { seed: 3 });
     const b = await createPlanter([{ id: "t", cues }], generic, { seed: 3 });
-    const page = a.page(2);
+    const page = a.page({ rating: 2 });
     expect(page).toHaveLength(7);
     const count = page.filter((l) => l.typos.length).length;
     expect(count >= 3 && count <= 4).toBe(true);
     expect(page.every((l) => l.typos.length <= 1)).toBe(true);
-    expect(b.page(2)).toEqual(page);
+    expect(b.page({ rating: 2 })).toEqual(page);
   });
 });

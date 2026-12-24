@@ -2,14 +2,7 @@
  * Session stats. There are no points: the results show plain counts, the share of typos
  * caught, and the time taken.
  */
-import type { Level, LogEntry, Summary } from "./api/session";
-
-/**
- * A rare find is a catch at least one level harder than the session's level. At the top
- * level, Plum, it is a catch rated 4.8 or more.
- */
-export const isRareFind = (difficulty: number, level: Level): boolean =>
-  difficulty >= Math.min(level + 1, 4.8);
+import type { LogEntry, Summary } from "./api/session";
 
 /**
  * Totals for the results screen, from a session's log. `seconds` is the time spent playing

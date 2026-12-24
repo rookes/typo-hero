@@ -1,9 +1,11 @@
 /**
  * Preview the typos a language pack plants in a subtitle file.
  *
- *   npm run typos -- <file.srt> [--pack english] [--standard <id>] [--level 1-5]
+ *   npm run typos -- <file.srt> [--pack english] [--standard <id>] [--difficulty normal]
  *                    [--count 20] [--seed 1] [--rule <id>] [--explain] [--list-rules]
  *
+ * --difficulty is the player's (easy, normal, hard or expert): it paces the lines, and its
+ * middle stage says how hard the typos are. The heading gives the clip's own rating.
  * --rule shows every suggestion one rule makes for each line; --explain shows how each
  * difficulty was worked out; --standard plays by a standard, such as english-us.
  */
@@ -14,6 +16,7 @@ import {
   candidates,
   createRandom,
   createReader,
+  DIFFICULTIES,
   fitScript,
   formatOf,
   mixFor,
@@ -21,9 +24,10 @@ import {
   parseSubtitles,
   pick,
   prepareTrack,
+  rateMaterial,
+  stageAt,
   type Edit,
   type GamePack,
-  type Level,
   type Standard,
   withLoad,
 } from "@typo-hero/core";
@@ -48,7 +52,7 @@ const { values, positionals } = parseArgs({
   options: {
     pack: { type: "string", default: "english" },
     standard: { type: "string" },
-    level: { type: "string", default: "3" },
+    difficulty: { type: "string", default: "normal" },
     count: { type: "string", default: "20" },
     seed: { type: "string", default: "1" },
     rule: { type: "string" },
@@ -83,7 +87,12 @@ const cues = fitScript(
 );
 const ctx = prepareTrack(setup, cues);
 const rng = createRandom(Number(values.seed));
-const level = Number(values.level);
+const difficulty = DIFFICULTIES.find((d) => d.id === values.difficulty);
+if (!difficulty) {
+  const ids = DIFFICULTIES.map((d) => d.id).join(", ");
+  throw new Error(`No difficulty called "${values.difficulty}". Difficulties: ${ids}.`);
+}
+const target = stageAt(difficulty.stages, 0.5).rating;
 const rules = values.rule ? pack.rules.filter((r) => r.id === values.rule) : undefined;
 if (values.rule && !rules?.length) throw new Error(`The pack has no rule "${values.rule}".`);
 
@@ -97,15 +106,18 @@ const explain = (e: Edit) =>
   e.difficultyParts.map((p) => `${p.why} ${p.amount >= 0 ? "+" : ""}${p.amount}`).join(", ");
 
 const by = standard ? `, ${standard.name}` : "";
-console.log(`${pack.name} pack${by}, level ${level}, ${cues.length} lines, showing ${count}.\n`);
+const clip = rateMaterial(setup, cues);
+const parts = clip.parts.map((p) => `${p.why} ${p.amount}`).join(", ");
+console.log(`${pack.name} pack${by}, ${difficulty.id}, ${cues.length} lines, showing ${count}.`);
+console.log(`The clip itself rates ${clip.rating} of 5: ${parts}.\n`);
 const reader = createReader(pack.reading, setup.words);
 for (const i of [...chosen].sort((a, b) => a - b)) {
   const cue = cues[i]!;
   // Paced as a clip of the eight lines around it would be, as the game paces it.
-  const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), level as Level);
-  const load = reader.loadAt(cues, i, pacing);
+  const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), difficulty.load);
+  const load = reader.loadAt(cues, i);
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});
-  const picked = pick(all, { mix: mixFor(pack, level), target: level, load, rng });
+  const picked = pick(all, { mix: mixFor(pack, target), target, rng });
   const shown = rules ? all : picked ? [withLoad(picked, load)] : [];
   const pause = reader.pauseAfter(cue, pacing);
   const paced = pause ? `, pause ${pause}s` : pacing.rate > 1 ? `, ${pacing.rate}×` : "";

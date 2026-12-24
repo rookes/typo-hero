@@ -99,7 +99,7 @@ test("a typo is caught and fixed with the keyboard, and the results show it", as
 
   await page.getByRole("button", { name: "End the game" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
-  await expect(page.getByText("You played Mango")).toBeVisible();
+  await expect(page.getByText(/ clip · Easy$/)).toBeVisible();
   await expect(page.locator(".stat.good dd")).toHaveText("1");
   await expect(page.locator(".card.caught")).toHaveCount(1);
   await expect(page.locator("img.share-image")).toHaveAttribute("alt", /\n● Clip 1\n/);
@@ -121,7 +121,7 @@ test("a wrong spot keeps the line open, and a false alarm plays on", async ({ pa
   await expect(subtitle(page)).toHaveAttribute("contenteditable", "plaintext-only");
   await expect.poll(() => lineText(page)).toBe(typo.shown);
 
-  // Now find it properly; the catch is still counted (a "rare find" if rated above the level).
+  // Now find it properly; the catch is still counted (a "rare find" at the very top).
   await retype(page, typo.text);
   await page.keyboard.press("Enter");
   await expect(said(page)).toHaveText(/^(Caught it|Rare find)! And fixed\.$/);
@@ -164,8 +164,8 @@ test("tapping a letter stops play with that letter chosen", async ({ page }) => 
   await expectAccessible(page);
 });
 
-test("at Mango, a clip pauses after a fast line, keeping the line on screen", async ({ page }) => {
-  // Each story line is 9 words in 2.6 seconds, which Mango slows to 2.5 words a second: a
+test("on Easy, a clip pauses after a fast line, keeping the line on screen", async ({ page }) => {
+  // Each story line is 9 words in 2.6 seconds, which Easy slows to 2.5 words a second: a
   // pause of a second after the line.
   await startOwnGame(page);
   const shownFor = await subtitle(page).evaluate(
@@ -210,13 +210,14 @@ test("the setup screen remembers the last choices, and passes the accessibility 
   page,
 }) => {
   await openSetup(page);
-  await page.getByRole("radio", { name: "Cherry" }).check({ force: true });
+  await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "10", exact: true }).check({ force: true });
-  await expect(page.locator("html")).toHaveAttribute("data-level", "4");
+  // Fruit is for typos, so the page takes no fruit's color here.
+  await expect(page.locator("html")).not.toHaveAttribute("data-level");
   await expectAccessible(page);
   await page.reload();
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Cherry" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Hard", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "10", exact: true })).toBeChecked();
 });
 

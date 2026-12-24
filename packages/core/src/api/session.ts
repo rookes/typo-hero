@@ -5,7 +5,7 @@
 import type { Range } from "../edits";
 import type { Edit } from "./game-pack";
 
-/** Difficulty levels run from 1 (Mango, easiest) to 5 (Plum, hardest). */
+/** The five levels a typo's rating falls in, from 1 (Mango, easiest) to 5 (Plum, hardest). */
 export type Level = 1 | 2 | 3 | 4 | 5;
 
 /** One subtitle line in a session, with its typo if it has one. */
@@ -40,7 +40,8 @@ export interface SessionClip {
 /** A built session: everything needed to play it, and to replay it from its seed. */
 export interface Session {
   seed: number;
-  level: Level;
+  /** The id of the difficulty it was built for (see `Difficulty`). */
+  difficulty: string;
   pack: string;
   /** The id of the standard the session was played by, or null for none. */
   standard: string | null;
@@ -66,7 +67,7 @@ export interface PlayLine extends SessionLine {
   fixed: boolean | null;
   /** What the player typed when they caught it, if anything. */
   typed: string | null;
-  /** A catch at least one level above the session's. */
+  /** A catch rated at the very top (see `isRareFind`). */
   rare: boolean;
   /** True once the line has been seen again after jumping back, which earns no speed credit. */
   replayed: boolean;

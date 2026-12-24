@@ -213,8 +213,9 @@ describe("defining and loading the layers", () => {
       /needs a "role"/,
     );
     expect(() => defineGamePack({ ...generic, needs: [""] })).toThrow(/"needs" must be a list/);
-    const notes = ["a", "b", "c", "d"] as unknown as [string, string, string, string, string];
-    expect(() => defineGamePack({ ...generic, levelNotes: notes })).toThrow(/five sentences/);
+    expect(() => defineGamePack({ ...generic, material: { variety: [0.8, 0.6] } })).toThrow(
+      /"material.variety" must be two shares/,
+    );
     const mix = (level: object) => [level, level, level, level, level] as never;
     expect(() => defineGamePack({ ...generic, levelMix: [{ swap: 1 }] as never })).toThrow(
       /five mixes/,

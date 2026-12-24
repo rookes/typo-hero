@@ -1,0 +1,105 @@
+/**
+ * How hard a clip is to read, before any typo is planted: a rating from 1 to 5 worked out
+ * from its subtitles, so it works for a player's own files. See DESIGN.md, Difficulty.
+ *
+ * Three things make a clip harder: faster reading, more variety (a show that repeats its
+ * words reads easily) and rarer words. The language supplies the words and how rare each is;
+ * the game pack may set what counts as easy and hard (`GamePack.material`).
+ */
+import type { DifficultyAmount } from "./api/game-pack";
+import { fitScript } from "./engine";
+import type { PackSetup } from "./load";
+import { createReader, NORMAL } from "./reading";
+import type { Cue } from "./subtitles";
+import { chars, clamp, isLetter } from "./text";
+
+/** What counts as easy and hard, unless the pack says otherwise. */
+export const MATERIAL = {
+  variety: [0.6, 0.76],
+  rareWords: [0.05, 0.3],
+} as const;
+
+/** The most each part adds. The reading load adds up to the pack's own `reading.most`. */
+const MOST_VARIETY = 1.5;
+const MOST_RARE = 0.75;
+/** Variety is the share of different words in this many in a row. */
+const WINDOW = 100;
+/** A word at least this rare (see `rarityMeasure`) counts as a rare word. */
+const RARE_WORD = 0.1;
+
+/** A clip's rating, and the parts that add up to it. */
+export interface MaterialRating {
+  /** From 1 (gentle) to 5 (intense), in tenths. */
+  rating: number;
+  parts: DifficultyAmount[];
+}
+
+/** Rate a clip's lines as they are written, at normal speed. */
+export function rateMaterial(setup: PackSetup, lines: readonly Cue[]): MaterialRating {
+  const cues = fitScript(setup, lines);
+  const reader = createReader(setup.pack.reading, setup.words);
+  const words = cues.flatMap((cue) => wordsIn(cue.text, setup));
+  const ranges = { ...MATERIAL, ...setup.pack.material };
+
+  const load = mean(cues.map((_, k) => reader.loadAt(cues, k, NORMAL)));
+  const variety = varietyOf(words);
+  // Without word frequencies, every word would seem rare, so none counts.
+  const isRare = (word: string) => {
+    const rarity = setup.measures.encode("rarity", word);
+    return typeof rarity === "number" && rarity >= RARE_WORD;
+  };
+  const known = setup.lexicon.frequencies().size > 0;
+  const rareWords = known ? mean(words.map((word) => (isRare(word) ? 1 : 0))) : 0;
+
+  const parts: DifficultyAmount[] = [
+    { why: "base", amount: 1 },
+    { why: "reading load", amount: tenths(load) },
+    {
+      why: "variety",
+      // Too few words to tell: neither easy nor hard.
+      amount: tenths(MOST_VARIETY * (variety === null ? 0.5 : share(variety, ranges.variety))),
+    },
+    { why: "rare words", amount: tenths(MOST_RARE * share(rareWords, ranges.rareWords)) },
+  ];
+  const total = parts.reduce((sum, part) => sum + part.amount, 0);
+  return { rating: tenths(clamp(total, 1, 5)), parts };
+}
+
+const tenths = (x: number) => Math.round(x * 10) / 10;
+const mean = (list: readonly number[]) =>
+  list.length ? list.reduce((sum, x) => sum + x, 0) / list.length : 0;
+
+/** Where a value sits in a range, from 0 at its easy end to 1 at its hard end. */
+const share = (x: number, [easy, hard]: readonly [number, number]) =>
+  clamp((x - easy) / (hard - easy), 0, 1);
+
+/** A text's words, without the punctuation around them, in lower case. */
+function wordsIn(text: string, setup: PackSetup): string[] {
+  const c = chars(text);
+  return setup.words(text).flatMap(({ from, to }) => {
+    while (from < to && !isLetter(c[from]!)) from++;
+    while (to > from && !isLetter(c[to - 1]!)) to--;
+    return to > from ? [c.slice(from, to).join("").toLowerCase()] : [];
+  });
+}
+
+/**
+ * The share of different words among every `WINDOW` in a row, averaged over the text. A
+ * moving window makes texts of any length comparable; null when there are too few words.
+ */
+function varietyOf(words: readonly string[]): number | null {
+  if (words.length < WINDOW) return null;
+  const seen = new Map<string, number>();
+  let sum = 0;
+  words.forEach((word, i) => {
+    seen.set(word, (seen.get(word) ?? 0) + 1);
+    const gone = words[i - WINDOW];
+    if (gone !== undefined) {
+      const left = seen.get(gone)! - 1;
+      if (left) seen.set(gone, left);
+      else seen.delete(gone);
+    }
+    if (i >= WINDOW - 1) sum += seen.size / WINDOW;
+  });
+  return sum / (words.length - WINDOW + 1);
+}

@@ -5,4 +5,4 @@
  * The app refuses plug-ins written for a different version, so a change to an interface
  * never breaks an old plug-in silently.
  */
-export const API_VERSION = 1 as const;
+export const API_VERSION = 2 as const;

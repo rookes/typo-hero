@@ -18,6 +18,7 @@
   import { SubtitleLine } from "../lib/play/line";
   import { showsPicture, type Prepared } from "../lib/prepare";
   import { theme } from "../lib/theme";
+  import { followCatches } from "../lib/tint";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
@@ -103,10 +104,12 @@
     play = controller;
     const detachTheme = theme.attach(controller.game.events, stage);
     const quiet = announce(controller.game.events);
+    const untint = followCatches(controller.game.events, document.documentElement);
     void controller.start();
     return () => {
       quiet();
       detachTheme();
+      untint();
       controller.destroy();
     };
   });

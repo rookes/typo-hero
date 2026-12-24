@@ -1,105 +1,35 @@
 /**
  * What the results screen shows, worked out from a finished game in any mode: the headline,
- * a few counts, a row of splotches per clip or level with a card per typo, the share text,
- * and for Clips the full log for export.
+ * a few counts, the highlights, a row of splotches per clip or fruit with a card per typo, the
+ * share text, and for Clips the full log for export.
  */
 import {
-  changeOf,
-  chars,
-  type Change,
-  type Edit,
+  accuracyOf,
   type Game,
   type GamePack,
   type HuntResult,
   type Level,
-  type PlayLine,
+  type MaterialRating,
   type RushResult,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
-import { levelName } from "./levels";
+import { cardOf, type Mark, type TypoCard } from "./cards";
+import { clipName, difficultyName } from "./difficulty";
+import { highlightsOf, kindsOf, verdictOf, type Highlight, type KindScore } from "./highlights";
+import { LEVELS, levelName } from "./levels";
 
-/** A line split around its typo, as it should read. `gap` marks a typo that added text. */
-export interface MarkedLine {
-  before: string;
-  typo: string;
-  after: string;
-  gap: boolean;
-}
-
-/** The original line with the characters the typo changed picked out. */
-export function markTypo(line: Pick<PlayLine, "original" | "edit">): MarkedLine {
-  const c = chars(line.original);
-  if (!line.edit) return { before: line.original, typo: "", after: "", gap: false };
-  const { start, end } = line.edit;
-  return {
-    before: c.slice(0, start).join(""),
-    typo: c.slice(start, end).join(""),
-    after: c.slice(end).join(""),
-    gap: start === end,
-  };
-}
-
-/**
- * The line as the player saw it, with the typo's new characters picked out. `gap` marks a
- * typo that dropped text: nothing is there to pick out, only the place it was.
- */
-export function markShown(line: Pick<PlayLine, "original" | "edit">): MarkedLine {
-  const c = chars(line.original);
-  if (!line.edit) return { before: line.original, typo: "", after: "", gap: false };
-  const { start, end, replacement } = line.edit;
-  return {
-    before: c.slice(0, start).join(""),
-    typo: replacement,
-    after: c.slice(end).join(""),
-    gap: replacement === "",
-  };
-}
-
-/** A typo's change in words, such as "their → there" or "+the before c". */
-export function changeText(original: string, edit: Change): string {
-  const { was, now, next } = changeOf(original, edit);
-  if (!was)
-    return next ? m.results_change_added({ now, next }) : m.results_change_added_end({ now });
-  if (!now) return m.results_change_dropped({ was });
-  return m.results_change({ was, now });
-}
-
-/** A typo's difficulty as the nearest level's fruit. */
-export const levelOf = (difficulty: number): Level =>
-  Math.min(5, Math.max(1, Math.round(difficulty))) as Level;
-
-/** How a typo went: caught (in Hunt, fixed), found but not fixed, or missed. */
-export type Mark = "caught" | "found" | "missed";
-
-/** One typo on the results screen: a splotch in its row and a card in the list. */
-export interface TypoCard {
-  /** The level whose color its splotch takes. */
-  level: Level;
-  mark: Mark;
-  /** The line as it should read, with the typo's characters picked out. */
-  line: MarkedLine;
-  /** The line as the player saw it, with the typo planted. */
-  shown: MarkedLine;
-  kind: string;
-  change: string;
-  /** The typo's own rating, and the level nearest it. */
-  rating: number;
-  fruit: Level;
-  /** What the player typed, when it was not the fix. */
-  typed: string | null;
-}
-
-/** A row of splotches: one clip (Clips) or one level (the other modes). */
+/** A row of splotches: one clip (Clips), or one fruit (the other modes). */
 export interface ReportRow {
   label: string;
-  level: Level;
+  /** The fruit all its typos share, if they do. */
+  level: Level | null;
   cards: TypoCard[];
 }
 
 /** Everything the results screen shows, for any mode. */
 export interface Report {
-  /** The level whose color the screen takes. */
-  level: Level;
+  /** The hardest fruit caught, whose color the screen takes; null with no catch. */
+  level: Level | null;
   /** A small line above the headline, such as "Rush" or "Daily climb #12". */
   kicker: string;
   /** The big number, and what it counts. */
@@ -107,6 +37,10 @@ export interface Report {
   headlineLabel: string;
   title: string;
   stats: { label: string; value: string; tone?: "good" | "bad" }[];
+  highlights: Highlight[];
+  kinds: KindScore[];
+  /** What was played, such as "Moderate clip · Hard". */
+  setting: string;
   rows: ReportRow[];
   /** Mistakes in one line, such as "2 false alarms". */
   note: string;
@@ -141,23 +75,30 @@ export function clock(seconds: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** A typo's card. */
-function cardOf(
-  pack: GamePack,
-  typo: { original: string; edit: Edit; level: Level; mark: Mark; typed?: string | null },
-): TypoCard {
+/** What was played: how hard the clip is, and the difficulty the player chose. */
+export interface Setting {
+  clip: Pick<MaterialRating, "rating">;
+  difficulty: { id: string };
+}
+const settingText = ({ clip, difficulty }: Setting) =>
+  m.results_setting({ clip: clipName(clip), difficulty: difficultyName(difficulty.id) });
+
+/** The parts of a report that come from its typos alone, the same in every mode. */
+function fromCards(cards: TypoCard[]) {
+  const caught = cards.filter((c) => c.mark === "caught");
   return {
-    level: typo.level,
-    mark: typo.mark,
-    line: markTypo({ original: typo.original, edit: typo.edit }),
-    shown: markShown({ original: typo.original, edit: typo.edit }),
-    kind: pack.kinds.find((k) => k.id === typo.edit.kind)?.label ?? typo.edit.kind,
-    change: changeText(typo.original, typo.edit),
-    rating: typo.edit.difficulty,
-    fruit: levelOf(typo.edit.difficulty),
-    typed: typo.typed ?? null,
+    level: caught.length ? (Math.max(...caught.map((c) => c.level)) as Level) : null,
+    highlights: highlightsOf(cards),
+    kinds: kindsOf(cards),
   };
 }
+
+const averageOf = (cards: TypoCard[]): string => {
+  const times = cards.flatMap((c) => (c.reaction === null ? [] : [c.reaction]));
+  if (!times.length) return "–";
+  return m.seconds({ value: numberOf(times.reduce((a, b) => a + b, 0) / times.length, 1) });
+};
+const shareText = (share: number | null) => (share === null ? "–" : percentOf(share));
 
 /** The share text: a heading, the rows of marks, then the mistakes. */
 function shareOf(head: string[], rows: ReportRow[], foot: string[]): string {
@@ -165,34 +106,31 @@ function shareOf(head: string[], rows: ReportRow[], foot: string[]): string {
   return [`${m.app_name()} · ${head[0]}`, ...head.slice(1), ...lines, ...foot].join("\n");
 }
 
-/** Group typos into one row per level, in level order. */
-function byLevel(cards: TypoCard[]): ReportRow[] {
-  return ([1, 2, 3, 4, 5] as Level[])
-    .map((level) => ({
-      label: levelName(level),
-      level,
-      cards: cards.filter((c) => c.level === level),
-    }))
-    .filter((r) => r.cards.length);
+/** Group typos into one row per fruit, easiest first. */
+function byFruit(cards: TypoCard[]): ReportRow[] {
+  return LEVELS.map((level) => ({
+    label: levelName(level),
+    level,
+    cards: cards.filter((c) => c.level === level),
+  })).filter((r) => r.cards.length);
 }
 
 const caughtOf = (cards: TypoCard[]) => cards.filter((c) => c.mark === "caught").length;
 
 /** The results of a finished game of Clips. */
-export function clipsReport(game: Game, pack: GamePack): Report {
+export function clipsReport(game: Game, pack: GamePack, setting: Setting): Report {
   const summary = game.finish();
-  const level = game.session.level;
   const rows: ReportRow[] = game.clips
     .map((clip, i) => ({
       label: m.results_clip({ number: i + 1 }),
-      level,
+      level: null,
       cards: clip.lines
         .filter((l) => l.played && l.edit && l.outcome)
         .map((l) =>
           cardOf(pack, {
             original: l.original,
             edit: l.edit!,
-            level,
+            reaction: l.outcome === "caught" ? l.reaction : null,
             mark: l.outcome === "caught" ? "caught" : "missed",
             typed: l.fixed === false ? l.typed : null,
           }),
@@ -205,12 +143,20 @@ export function clipsReport(game: Game, pack: GamePack): Report {
     m.results_false_alarm_one,
     m.results_false_alarms_n,
   );
+  const accuracy = accuracyOf({
+    typos: typos.length,
+    caught: summary.caught,
+    wrongTaps: summary.falseAlarms + summary.wrongSpots,
+  });
+  const title = verdictOf(accuracy);
+  const caughtText = m.share_caught({ caught: caughtOf(typos), total: typos.length });
   return {
-    level,
+    ...fromCards(typos),
+    setting: settingText(setting),
     kicker: m.mode_clips(),
-    headline: summary.percent === null ? "–" : percentOf(summary.percent),
+    headline: shareText(summary.percent),
     headlineLabel: summary.percent === null ? m.results_no_typos() : m.results_caught_share(),
-    title: m.results_played({ fruit: levelName(level) }),
+    title,
     stats: [
       { label: m.results_caught(), value: String(summary.caught), tone: "good" },
       { label: m.results_missed(), value: String(summary.missed), tone: "bad" },
@@ -225,11 +171,11 @@ export function clipsReport(game: Game, pack: GamePack): Report {
     ],
     rows,
     note: falseAlarms,
-    share: shareOf(
-      [levelName(level), m.share_caught({ caught: caughtOf(typos), total: typos.length })],
-      rows,
-      [falseAlarms, m.results_seed({ seed: game.session.seed })],
-    ),
+    share: shareOf([m.mode_clips(), `${title} · ${caughtText}`], rows, [
+      settingText(setting),
+      falseAlarms,
+      m.results_seed({ seed: game.session.seed }),
+    ]),
     details: [
       { label: m.results_wrong_spots(), value: summary.wrongSpots },
       { label: m.results_idle(), value: summary.idleStops },
@@ -255,49 +201,51 @@ export function clipsReport(game: Game, pack: GamePack): Report {
 export function rushReport(
   result: RushResult,
   pack: GamePack,
+  setting: Setting,
   daily: { number: number; practice: boolean } | null,
 ): Report {
   const cards = result.typos.map((t) =>
     cardOf(pack, { ...t, mark: t.outcome === "caught" ? "caught" : "missed" }),
   );
-  const rows = byLevel(cards);
+  const rows = byFruit(cards);
   const caught = caughtOf(cards);
-  const title =
-    result.cleared && result.reached === 5
-      ? m.results_through_plum()
-      : m.results_reached({ fruit: levelName(result.reached) });
+  // Everyone's daily climb holds the same typos, so all of them count, reached or not.
+  const total = daily ? result.planted : cards.length;
+  const accuracy = accuracyOf({ typos: total, caught, wrongTaps: result.wrongTaps });
+  const title = verdictOf(accuracy);
   const kicker = daily
     ? daily.practice
       ? m.daily_practice_title({ number: daily.number })
       : m.daily_title({ number: daily.number })
     : m.mode_rush();
   const falseAlarms = plural(result.wrongTaps, m.results_false_alarm_one, m.results_false_alarms_n);
+  const note = [falseAlarms, ...(result.complete ? [] : [m.results_ended_early()])].join(" · ");
   const speed = result.seconds > 0 ? result.characters / result.seconds : 0;
   return {
-    level: result.reached,
+    ...fromCards(cards),
+    setting: settingText(setting),
     kicker,
-    headline: `${caught}/${cards.length}`,
+    headline: `${caught}/${total}`,
     headlineLabel: m.results_caught_share(),
     title,
     stats: [
-      { label: m.results_caught(), value: String(caught), tone: "good" },
-      { label: m.results_missed(), value: String(cards.length - caught), tone: "bad" },
+      { label: m.results_accuracy(), value: shareText(accuracy), tone: "good" },
       { label: m.results_streak(), value: String(result.streak) },
+      { label: m.results_reaction(), value: averageOf(cards) },
       { label: m.results_speed(), value: numberOf(speed) },
     ],
     rows,
-    note: falseAlarms,
-    share: shareOf(
-      [kicker, `${title} · ${m.share_caught({ caught, total: cards.length })}`],
-      rows,
-      [falseAlarms],
-    ),
+    note,
+    share: shareOf([kicker, `${title} · ${m.share_caught({ caught, total })}`], rows, [
+      settingText(setting),
+      note,
+    ]),
     details: [],
   };
 }
 
 /** The results of a Hunt. */
-export function huntReport(result: HuntResult, pack: GamePack): Report {
+export function huntReport(result: HuntResult, pack: GamePack, setting: Setting): Report {
   const cards = result.typos.map((t) =>
     cardOf(pack, {
       ...t,
@@ -305,15 +253,21 @@ export function huntReport(result: HuntResult, pack: GamePack): Report {
       typed: t.outcome === "found" ? (t.typed ?? null) : null,
     }),
   );
-  const rows = byLevel(cards);
+  const rows = byFruit(cards);
   const pages = plural(result.pages, m.results_page_one, m.results_pages_n);
   const wrong = plural(result.wrongEdits, m.results_wrong_edit_one, m.results_wrong_edits_n);
+  const accuracy = accuracyOf({
+    typos: cards.length,
+    caught: result.fixed,
+    wrongTaps: result.wrongEdits,
+  });
   return {
-    level: result.reached,
+    ...fromCards(cards),
+    setting: settingText(setting),
     kicker: m.mode_hunt(),
     headline: String(result.pages),
     headlineLabel: result.pages === 1 ? m.results_page_cleared() : m.results_pages_cleared(),
-    title: m.results_reached({ fruit: levelName(result.reached) }),
+    title: verdictOf(accuracy),
     stats: [
       { label: m.results_found(), value: String(result.found), tone: "good" },
       { label: m.results_fixed(), value: String(result.fixed), tone: "good" },
@@ -324,7 +278,7 @@ export function huntReport(result: HuntResult, pack: GamePack): Report {
     share: shareOf(
       [m.mode_hunt(), `${pages} · ${m.share_fixed({ fixed: result.fixed, total: cards.length })}`],
       rows,
-      [wrong],
+      [settingText(setting), wrong],
     ),
     details: [],
   };
@@ -339,7 +293,7 @@ export function exportLog(game: Game, source: { id: string; title: string }) {
     source,
     session: {
       seed: game.session.seed,
-      level: game.session.level,
+      difficulty: game.session.difficulty,
       pack: game.session.pack,
       standard: game.session.standard,
     },

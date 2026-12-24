@@ -1,5 +1,6 @@
 import {
   API_VERSION,
+  DIFFICULTIES,
   defineGamePack,
   defineLanguage,
   defineLibrary,
@@ -9,6 +10,11 @@ import english from "@typo-hero/pack-english";
 import { describe, expect, it } from "vitest";
 import {
   chosenPack,
+  prepare,
+  prepareDaily,
+  prepareTrial,
+  rateSource,
+  type Source,
   defaultStandardFor,
   languagePacks,
   librariesFor,
@@ -91,5 +97,54 @@ describe("the standard to start on", () => {
     expect(startingStandard(cantonese, null, list)).toBeNull();
     // A choice that has gone starts over on the default.
     expect(startingStandard(cantonese, "gone", list)).toBe(main);
+  });
+});
+
+describe("getting a game ready", () => {
+  // Sixty lines of ten words, spoken at about three words a second.
+  const words = "the old house stood by the river where nobody went after dark".split(" ");
+  const time = (s: number) => new Date(s * 1000).toISOString().slice(11, 23).replace(".", ",");
+  const srt = Array.from({ length: 60 }, (_, i) => {
+    const text = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+      .map((k) => words[(i * 5 + k) % words.length])
+      .join(" ");
+    return `${i + 1}\n${time(i * 4)} --> ${time(i * 4 + 3.2)}\n${text}.\n`;
+  }).join("\n");
+  const source: Source = {
+    id: "story",
+    title: "A story",
+    language: "en",
+    media: { kind: "none" },
+    subtitles: async () => srt,
+    format: "srt",
+  };
+  const day = { language: "english", key: "2026-12-20", number: 2, seed: 77, practice: false };
+  const [easy, , , expert] = DIFFICULTIES;
+
+  it("plants the same daily climb at every difficulty, paced for each", async () => {
+    const lines = async (difficulty: (typeof DIFFICULTIES)[number]) => {
+      const game = await prepareDaily([source], day, difficulty);
+      return game.mode === "rush" ? game.rush.lines : [];
+    };
+    const [slow, fast] = [await lines(easy), await lines(expert)];
+    expect(slow).toHaveLength(40);
+    expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
+    expect(slow.some((l) => l.pause > 0)).toBe(true);
+    expect(fast.every((l) => l.rate > 1)).toBe(true);
+  });
+
+  it("builds a trial with a section for each difficulty", async () => {
+    const game = await prepareTrial(source);
+    if (game.mode !== "trial") throw new Error("not a trial");
+    expect(game.rush.sections).toBe(DIFFICULTIES.length);
+    expect(new Set(game.rush.lines.map((l) => l.rate)).size).toBeGreaterThan(1);
+  });
+
+  it("rates the clip the same before and during a game", async () => {
+    const before = await rateSource(source);
+    const choices = { mode: "rush", difficulty: easy, clips: 5, standard: null, seed: 1 } as const;
+    expect((await prepare(source, choices)).clip).toEqual(before);
+    expect(before.rating).toBeGreaterThanOrEqual(1);
+    expect(before.rating).toBeLessThanOrEqual(5);
   });
 });

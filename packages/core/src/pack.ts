@@ -95,8 +95,6 @@ export function defineGamePack(pack: GamePack): GamePack {
   if (!Array.isArray(pack.rules) || !pack.rules.length) fail(`needs at least one rule.`);
   if (pack.needs != null && !(Array.isArray(pack.needs) && pack.needs.every(isText)))
     fail(`"needs" must be a list of measure ids or roles, such as ["sound"].`);
-  if (pack.levelNotes != null && !(pack.levelNotes.length === 5 && pack.levelNotes.every(isText)))
-    fail(`"levelNotes" must be five sentences, one per level, easiest first.`);
   const kindIds = new Set(pack.kinds.map((k) => k?.id));
   if (pack.levelMix != null) {
     const mix = pack.levelMix;
@@ -125,28 +123,13 @@ export function defineGamePack(pack: GamePack): GamePack {
   }
   if (pack.reading != null) {
     const r = pack.reading;
-    const {
-      unit = "letters",
-      most = 3.5,
-      maxRate = 1.25,
-      minPause = 2,
-      maxPause = 3,
-      typos = [1.5, 3.5],
-    } = r;
+    const { unit = "letters", most = 3.5, maxRate = 1.25, minPause = 2, maxPause = 3 } = r;
     const positive = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x > 0;
     if (unit !== "letters" && unit !== "words")
       fail(`"reading.unit" must be "letters" or "words".`);
     if (!positive(r.easy) || !positive(r.hard) || r.hard <= r.easy)
       fail(`"reading.easy" and "reading.hard" must be speeds above 0, with "hard" the faster.`);
     if (!positive(most) || most > 4) fail(`"reading.most" must be a number above 0, at most 4.`);
-    if (!(
-      Array.isArray(typos) &&
-      typos.length === 2 &&
-      typos[0] >= 1 &&
-      typos[1] <= 5 &&
-      typos[0] < typos[1]
-    ))
-      fail(`"reading.typos" must be two ratings from 1 to 5, easiest first, such as [1.5, 3.5].`);
     if (!Number.isFinite(maxRate) || maxRate < 1 || maxRate > 4)
       fail(`"reading.maxRate" must be a number from 1 to 4.`);
     if (!Number.isFinite(maxPause) || maxPause < 0 || maxPause > 10)
@@ -163,6 +146,13 @@ export function defineGamePack(pack: GamePack): GamePack {
         if (!(Number.isFinite(weight) && weight >= 0 && weight <= 10))
           fail(`"reading.weights.${script}" must be a number from 0 to 10.`);
       }
+    }
+  }
+  if (pack.material != null) {
+    for (const [key, range] of Object.entries(pack.material)) {
+      const [easy, hard] = Array.isArray(range) ? range : [];
+      if (!(range?.length === 2 && easy >= 0 && hard <= 1 && easy < hard))
+        fail(`"material.${key}" must be two shares from 0 to 1, easy first, such as [0.6, 0.76].`);
     }
   }
   if (pack.density != null) {

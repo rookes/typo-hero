@@ -2,8 +2,9 @@
  * Building a session: random clips from a set of tracks, with typos planted in some lines.
  */
 import type { GamePack } from "./api/game-pack";
-import type { Level, Session, SessionClip } from "./api/session";
+import type { Session, SessionClip } from "./api/session";
 import type { Standard } from "./api/standard";
+import { type Difficulty, stageAt } from "./difficulty";
 import { applyEdit } from "./edits";
 import { fitScript, plantTypo, prepareTrack } from "./engine";
 import { loadPack } from "./load";
@@ -19,7 +20,8 @@ export interface TrackCues {
 }
 
 export interface SessionOptions {
-  level: Level;
+  /** The clips climb through its stages, and are paced to its load. */
+  difficulty: Difficulty;
   /** How many clips to play. Default 5. */
   clips?: number;
   /** Clip lengths are drawn between these, in seconds. Default 20 to 60. */
@@ -95,7 +97,7 @@ export async function buildSession(
   pack: GamePack,
   options: SessionOptions,
 ): Promise<Session> {
-  const { level, clips = 5, typoRate = 0.25, kinds = null } = options;
+  const { difficulty, clips = 5, typoRate = 0.25, kinds = null } = options;
   const minSeconds = options.minSeconds ?? 20;
   const maxSeconds = Math.max(minSeconds, options.maxSeconds ?? 60);
   const seed = options.seed ?? newSeed();
@@ -103,7 +105,7 @@ export async function buildSession(
   const standard = options.standard ?? null;
   const session: Session = {
     seed,
-    level,
+    difficulty: difficulty.id,
     pack: pack.id,
     standard: standard?.id ?? null,
     clips: [],
@@ -131,16 +133,19 @@ export async function buildSession(
     chosen.push(clip!);
   }
 
-  session.clips = chosen.map(({ track, from, to }): SessionClip => {
+  session.clips = chosen.map(({ track, from, to }, i): SessionClip => {
     const ctx = contexts.get(track)!;
     const cues = track.cues.slice(from, to + 1);
-    // The whole clip plays one way; each line's load comes from it and its neighbours.
-    const pacing = reader.pace(cues, level);
+    // The clips share out the difficulty's stages; a game of one clip plays the middle one.
+    const { rating } = stageAt(difficulty.stages, clips > 1 ? i / (clips - 1) : 0.5);
+    // The whole clip plays one way. A typo's rating counts its line at normal speed, so
+    // pacing changes neither the typos nor their ratings.
+    const pacing = reader.pace(cues, difficulty.load);
     const plant = (cue: Cue, k: number) =>
       plantTypo(cue, ctx, {
         kinds,
-        target: level,
-        load: reader.loadAt(track.cues, from + k, pacing),
+        target: rating,
+        load: reader.loadAt(track.cues, from + k),
         rng,
       });
     const edits = cues.map((cue, k) => (rng() < typoRate ? plant(cue, k) : null));

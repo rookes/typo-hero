@@ -51,9 +51,9 @@ describe("the levels' mix of kinds", () => {
     end: i * 3 + 2.5,
     text: ["你而家係噉樣㗎啦", "佢好鍾意食嘢啊", "我哋一齊去睇戲"][i % 3]!,
   }));
-  const kindsAt = async (level: 1 | 5) => {
+  const kindsAt = async (rating: 1 | 5) => {
     const session = await buildSession([{ id: "t", cues }], cantonese, {
-      level,
+      difficulty: { id: "test", load: [0, 0], stages: [{ rating, crowd: 1, extra: 0 }] },
       clips: 10,
       typoRate: 1,
       seed: 4,

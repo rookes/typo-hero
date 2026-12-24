@@ -30,13 +30,17 @@ describe("pauses after lines", () => {
     breaks.rest(1.5, done);
     expect(breaks.resting).toBe(true);
     vi.advanceTimersByTime(1400);
+    expect(breaks.rested()).toBeCloseTo(1.4);
     expect(done).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(done).toHaveBeenCalledOnce();
     expect(breaks.resting).toBe(false);
+    expect(breaks.rested()).toBeCloseTo(1.5);
     breaks.rest(1, done);
+    vi.advanceTimersByTime(500);
     breaks.cancel();
     vi.advanceTimersByTime(2000);
+    expect(breaks.rested()).toBeCloseTo(2); // a pause cut short counts what it took
     expect(done).toHaveBeenCalledOnce();
   });
 });

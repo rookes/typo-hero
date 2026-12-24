@@ -1,6 +1,7 @@
 <!--
   The app: one screen at a time. It opens on the title screen, then goes through setup, play
-  (in the chosen mode) and results. The daily climb starts straight from the title screen.
+  (in the chosen mode) and results. The daily climb starts straight from the title screen. The
+  first of either in a language stops at the trial, to find the player's difficulty.
   The gallery (#/gallery) shows every control and effect, for reviews.
 -->
 <script lang="ts">
@@ -11,11 +12,13 @@
     librariesFor,
     prepare,
     prepareDaily,
+    prepareTrial,
     trackSource,
     type Choices,
     type Prepared,
     type Source,
   } from "./lib/prepare";
+  import { difficultyOf } from "./lib/difficulty";
   import { clipsReport, huntReport, rushReport, type Report } from "./lib/results";
   import { loadSettings, saveSettings } from "./lib/settings";
   import { m } from "./paraglide/messages.js";
@@ -26,9 +29,16 @@
   import Rush from "./screens/Rush.svelte";
   import Setup from "./screens/Setup.svelte";
   import Title from "./screens/Title.svelte";
-  import type { HuntResult, RushResult } from "@typo-hero/core";
+  import Trial from "./screens/Trial.svelte";
+  import {
+    DIFFICULTIES,
+    suggestDifficulty,
+    type HuntResult,
+    type RushResult,
+    type SectionScore,
+  } from "@typo-hero/core";
 
-  type Screen = "title" | "setup" | "play" | "results";
+  type Screen = "title" | "trial" | "setup" | "play" | "results";
 
   let route = $state(location.hash);
   let screen = $state<Screen>("title");
@@ -47,6 +57,10 @@
 
   $effect(() => saveSettings(settings));
 
+  /** How the last trial went, and where the player goes after it. */
+  let trialScores = $state.raw<readonly SectionScore[] | null>(null);
+  let afterTrial: () => void = () => show("setup");
+
   /** The language chosen on the title screen. */
   const pack = $derived(chosenPack(settings.language));
   const language = $derived(pack?.language.id ?? "");
@@ -56,15 +70,22 @@
     if (language) document.documentElement.dataset.language = language;
   });
 
-  // The page takes the level's color: the one being chosen, or the one played. Rush and Hunt
-  // change it as their level rises.
+  /** The player's difficulty in this language, or null before they have one. */
+  const difficulty = $derived(difficultyOf(settings.difficulties[language]));
+  function setDifficulty(id: string) {
+    if (!language) return;
+    settings = { ...settings, difficulties: { ...settings.difficulties, [language]: id } };
+  }
+
+  // The page takes a fruit's color: the last caught, which the play screens set, or on the
+  // results the hardest caught. Elsewhere it has the theme's own.
   $effect(() => {
     const root = document.documentElement;
     if (route === "#/gallery") return;
-    if (screen === "title") delete root.dataset.level;
-    else if (screen === "setup") root.dataset.level = String(settings.level);
-    else if (screen === "results" && report) root.dataset.level = String(report.level);
-    else if (prepared) root.dataset.level = String(prepared.choices.level);
+    if (screen === "results" && report?.level) root.dataset.level = String(report.level);
+    else delete root.dataset.level;
+    // A new game of the same mode starts afresh too.
+    void prepared;
   });
 
   const go = (hash: string) => (location.hash = hash);
@@ -98,9 +119,16 @@
 
   /** Today's climb. Played already today, it is practice. */
   async function daily() {
+    if (!difficulty) return findDifficulty(() => void daily());
+    const chosen = difficulty;
+    await open(async () => prepareDaily(await samples(), dayOf(language), chosen));
+  }
+
+  /** Build a game with no media of the player's own, and play it, or say why it cannot. */
+  async function open(build: () => Promise<Prepared>) {
     problem = null;
     try {
-      const ready = await prepareDaily(await samples(), dayOf(language));
+      const ready = await build();
       release?.();
       release = undefined;
       prepared = ready;
@@ -108,6 +136,30 @@
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
     }
+  }
+
+  /** Offer the trial, then go on to what the player came for. */
+  function findDifficulty(then: () => void) {
+    problem = null;
+    trialScores = null;
+    afterTrial = then;
+    show("trial");
+  }
+
+  /** The trial plays the language's first sample, so everyone is measured on the same story. */
+  const trial = () =>
+    open(async () => {
+      const [first] = await samples();
+      if (!first) throw new Error(m.setup_samples_failed());
+      return prepareTrial(first);
+    });
+
+  /** The trial ended: keep the difficulty it suggests, unless it ended before any typo. */
+  function trialDone({ sections }: RushResult) {
+    trialScores = sections.some((s) => s.typos) ? sections : null;
+    if (trialScores) setDifficulty(suggestDifficulty(sections, DIFFICULTIES).id);
+    prepared = null;
+    show("trial");
   }
 
   /** The same mode and choices again, with a new seed; the daily climb again, as practice. */
@@ -120,21 +172,20 @@
 
   /** A game ended: show the results, and keep its media for offline play if it can be. */
   function finished(result?: RushResult | HuntResult) {
-    if (!prepared) return;
-    if (prepared.mode === "clips") report = clipsReport(prepared.game, prepared.pack);
+    if (!prepared || prepared.mode === "trial") return;
+    const setting = { clip: prepared.clip, difficulty: prepared.choices.difficulty };
+    if (prepared.mode === "clips") report = clipsReport(prepared.game, prepared.pack, setting);
     else if (prepared.mode === "rush") {
       const run = result as RushResult;
-      report = rushReport(run, prepared.pack, prepared.daily);
+      report = rushReport(run, prepared.pack, setting, prepared.daily);
       if (prepared.daily) {
         const caught = run.typos.filter((t) => t.outcome === "caught").length;
         saveDay(prepared.daily, {
-          reached: run.reached,
-          cleared: run.cleared,
           caught,
-          typos: run.typos.length,
+          typos: run.planted,
         });
       }
-    } else report = huntReport(result as HuntResult, prepared.pack);
+    } else report = huntReport(result as HuntResult, prepared.pack, setting);
     show("results");
     void keepMedia(prepared.source.media);
   }
@@ -161,11 +212,27 @@
 {#if route === "#/gallery"}
   <Gallery onback={() => go("")} />
 {:else if screen === "setup"}
-  <Setup bind:settings onback={() => show("title")} onstart={start} />
+  <Setup
+    bind:settings
+    onback={() => show("title")}
+    onstart={start}
+    ontrial={() => findDifficulty(() => show("setup"))}
+  />
+{:else if screen === "trial"}
+  <Trial
+    bind:difficulty={() => difficulty?.id ?? "", setDifficulty}
+    scores={trialScores}
+    onstart={trial}
+    oncontinue={() => afterTrial()}
+    onback={() => show("title")}
+    {problem}
+  />
 {:else if screen === "play" && prepared}
   {#key prepared}
     {#if prepared.mode === "clips"}
       <Play {prepared} ondone={() => finished()} onback={toSetup} />
+    {:else if prepared.mode === "trial"}
+      <Rush {prepared} ondone={trialDone} onback={() => show("trial")} />
     {:else if prepared.mode === "rush"}
       <Rush {prepared} ondone={finished} onback={toSetup} />
     {:else}
@@ -177,7 +244,7 @@
 {:else}
   <Title
     bind:language={() => language, (id) => (settings = { ...settings, language: id })}
-    onplay={() => show("setup")}
+    onplay={() => (difficulty ? show("setup") : findDifficulty(() => show("setup")))}
     ondaily={daily}
     {problem}
   />

@@ -88,7 +88,7 @@ describe("plug-in interfaces", () => {
   });
 
   it("definers explain what is wrong", () => {
-    expect(() => defineLibrary({ ...library, apiVersion: 9 as 1 })).toThrow(/interface version 9/);
+    expect(() => defineLibrary({ ...library, apiVersion: 9 as 2 })).toThrow(/interface version 9/);
     expect(() => defineLibrary({ ...library, language: "" })).toThrow(/needs a "language"/);
     expect(() =>
       definePlayer({ apiVersion: API_VERSION, id: "p", canPlay: () => true } as never),

@@ -2,9 +2,9 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). **In progress** is the Cantonese pack, the real test of the language interfaces: the core reads languages written in characters, and the pack's language layer, CantoCaptions standard and game pack are built. Now coming: its place in the app (a language choice, YouTube and the Doraemon samples), then the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Four modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Next is the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
-**The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Difficulty).
+**The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Typo ratings).
 
 ## Overview
 
@@ -44,7 +44,7 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
 - **Theme:** a style sheet that sets every design token, and a function that listens to game events. The screens mark the parts a theme may decorate (`data-part`).
 
-**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. Rush and Hunt, which show several lines, announce hits, wrong taps, missed lines and level-ups by line number; each line on screen is marked `data-line`. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
+**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. Rush and Hunt, which show several lines, announce hits, wrong taps and missed lines by line number, and Rush each new stage; each line on screen is marked `data-line`. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
 
 ## Content libraries
 
@@ -62,37 +62,36 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 A session is a run of clips picked at random from a track, each of whole lines within set lengths. The builder asks the typo engine for a typo in each line at the typo rate. A clip that drew fewer than its minimum (three with seven lines or more, else one) gets more.
 
-**Pacing.** Each clip is paced as a whole, by its reading load (see Difficulty). When the load leaves too much room for typos at the level (above the pack's typo range, 1.5 to 3.5 by default), the clip plays faster, up to 1.25 times, pitch kept, where the player can. Otherwise each line read faster than the level leaves room for is followed by a pause, and the rest play on, so low levels pause most. A pause lasts as long as the line needs, from 1 to 3 seconds; a line needing under half a second is left alone.
+**Pacing.** Each clip, and each whole Rush, is paced once, to keep its reading load inside the player's difficulty (see Difficulty). When the load is under the least the difficulty asks for, it plays faster, up to 1.25 times, pitch kept, where the player can. Otherwise each line read faster than the most it allows is followed by a pause, and the rest play on, so Easy pauses most. A pause lasts as long as the line needs, from 1 to 3 seconds; a line needing under half a second is left alone. Nothing changes the pace during play. Pacing never changes which typos are planted.
 
-**Level.** Every session has one level from 1 to 5, stored with its results. Players see levels as fruits: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. The picker gives each a short phrase for its feel ("Taking it easy"), since reading speed shapes a level too. The level's color tints the game.
-
-**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files), the level, the clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
 **Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
 ## Modes
 
-Four modes, each a core state machine with its own screen, share the engine, the theme's events and the results.
+Each mode is a core state machine with its own screen. All share the engine, the theme's events and the results.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** a stretch of a story plays without stopping, its lines taking turns in two fixed slots, so none moves under the pointer. The player taps a typo, or the gap where a word is missing, before its line leaves. Three lives sit on their own plate: a miss or a wrong tap costs one, its fruit dropping away with a shake and a "−1". The level rises every eight lines, each level-up giving a life back (a "+1") and pacing anew. Each level has three typos or more.
-- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click over a line's text edits it at the nearest word; clicking its time plays from there; Space pauses. Fixes and cleared pages earn time; wrong edits cost it. Each page is a level harder. A video shows above the page.
-- **Daily climb:** Rush from Mango to Plum on the chosen language's samples, the same for everyone that day: its seed hashes the date (FNV-1a, hand-written), so no server is needed. The first play counts; later ones are practice, kept per language.
+- **Rush:** a stretch of a story plays to its end, whatever happens. Nobody can fail: the aim is to hit as many typos as possible, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. The screen shows typos caught and the streak; a miss or a wrong tap ends the streak. A run has five stages of eight lines, each with harder and more typos than the last.
+- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click over a line's text edits it at the nearest word; clicking its time plays from there. Fixes and cleared pages earn time; wrong edits cost it. Each page is a stage on. A video shows above the page.
+- **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same lines and typos that day; their difficulty only sets the pace. Its seed hashes the date (FNV-1a, hand-written), so no server is needed. Each language's first play counts; later ones are practice.
+- **Trial:** a short Rush that suggests a difficulty (see Difficulty).
 
-**Several typos a line.** From Cherry, a line with a typo may get a second (25%, and 40% at Plum) or a third, at least a whole word apart. The pack's `density` sets the letters each typo needs. The level-up into Cherry is a **difficulty spike**: a banner, a shake, and embers (a hand-written canvas) that drift while the level stays that hard.
+**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a banner, a shake, and drifting embers (a hand-written canvas). The pack's `density` sets the letters each typo needs.
 
 **Later:** rank titles for streaks of daily climbs, and history across days.
 
 ## Typo engine
 
-The typo engine decides what mistakes to plant. Every typo is one **edit** to the original line: a start, an end, the replacement text, a kind, a difficulty from 1 to 5, a note, and the rule that made it. One shape covers changed, added and dropped text. The original line is kept, so the answer is always known.
+The typo engine decides what mistakes to plant. Every typo is one **edit** to the original line: a start, an end, the replacement text, a kind, a difficulty from 1 to 5, a note, and the rule that made it. The original line is kept, so the answer is always known.
 
 For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
 2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar, unless the standard counts it as the same writing (colour to color).
-3. **Rates** each edit by adding up its difficulty parts (see Difficulty).
-4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring difficulties near the level. The game pack's level mix, if it has one, sets each level's share of each kind (see Language packs). An edit the standard counts as the same line is set aside, and the pick is made again.
+3. **Rates** each edit by adding up its difficulty parts (see Typo ratings).
+4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating (see Language packs). An edit the standard counts as the same line is set aside, and the pick is made again.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap. Text added as a copy of the text beside it ("我我", "the the") counts on either copy. In Rush, a word dropped at a line's edge can also be tapped on the nearest word of the line beside it.
 
@@ -106,7 +105,7 @@ A rule describes one mistake in plain terms, so anyone can add one. Each rule is
 - **when:** optional extra conditions, such as "never split a dictionary word".
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
 - **weight:** how often it is chosen.
-- **difficulty** (optional): a rating of its own, replacing its kind's (see Difficulty).
+- **difficulty** (optional): a rating of its own, replacing its kind's (see Typo ratings).
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
 A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
@@ -121,19 +120,35 @@ The syllable sound search is hand-written: no library takes pack-defined costs.
 
 ## Difficulty
 
-Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: those of its kind (or its rule's own), the pack's `adjust` list, and its reading load. Difficulty belongs to the game pack; the language and standards supply the facts it reads.
+Three things are hard in their own way, and each has one owner.
+
+|                       | What it says                                | Where it lives                                                 |
+| --------------------- | ------------------------------------------- | -------------------------------------------------------------- |
+| **Typo rating**       | how hard one typo is to spot, as a fruit    | the game pack (see Typo ratings)                               |
+| **Clip rating**       | how hard a clip is to read, before any typo | worked out in the core from its subtitles                      |
+| **Player difficulty** | what this player asked for                  | data in the core; its names and the player's choice in the app |
+
+**Clip rating.** From 1 to 5, never set by hand, so it works for the player's own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` can move those two ranges. In Cantonese, Peppa Pig rates about 2.5, Doraemon 3.0 and Attack on Titan 4.1. Neither speed nor stroke counts separate the first two; repetition does.
+
+**Player difficulty.** Easy, Normal, Hard or Expert. Each is data: the reading load it allows (`load`), and its **stages**, each with the typo rating to aim at, how crowded its lines are, and the chance of several in one. A mode only plays the stages it is given. Loads are measured by each pack's own speeds, so one ladder suits every language.
+
+**The trial.** The first Play or Daily climb in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, wrong taps counted against) with every easier one is suggested. The player can skip it, or change the difficulty at any time; it never changes by itself.
+
+## Typo ratings
+
+Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: those of its kind (or its rule's own), the pack's `adjust` list, and its reading load. Ratings belong to the game pack; the language and standards supply the facts they read. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. Fruit means nothing else.
 
 A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot, with **settings**. A factor **reads** a number from the typo (a distance, a length), then **rates** it with its settings, so tools re-rate typos instantly. The core's factors work in any language:
 
 - **stillAWord**, **muchRarer**: is the result a word, and a much rarer one?
 - **looksAlike**, **soundsAlike**: how close it is by sight or sound.
 - **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
-- **commonWord**, **familiarForm**: how common the word is in these subtitles; how common the form written is.
-- **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits; how long and fast its line is. The reading load replaces the last two.
+- **commonWord**, **familiarForm**: how common the word, and the form written, are.
+- **acrossLineBreak**, **longLine**, **fastLine**: where the typo sits; how long and fast its line is (the reading load replaces these two).
 
 A pack may add its own with `defineFactor`, each described in one sentence.
 
-**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (letters a second, with English letters at half in Cantonese, or words for English) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its line and its neighbours, as they play, so a plain slip in fast speech can rate 5. The engine aims each typo at the level minus that load, so any level can use any kind. Hunt has no load: its clock is the pressure.
+**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (letters a second, with English letters at half in Cantonese, or words for English) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its line and its neighbours at normal speed, so its fruit is the same for every player. Hunt has no load: its clock is the pressure.
 
 **Later:** the play lab's ratings tool joins the app.
 
@@ -143,7 +158,7 @@ A language pack teaches the engine which mistakes are realistic in one language,
 
 1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
-3. **Game pack:** the choices: kinds of typo, rules, ratings, each level's mix of kinds, and the measures it needs.
+3. **Game pack:** the choices: kinds of typo, rules, ratings, the mix of kinds at each rating, and the measures it needs.
 
 One package may ship all three. Dependencies run one way: game pack, standards, language, core.
 
@@ -156,7 +171,7 @@ One package may ship all three. Dependencies run one way: game pack, standards, 
 
 Each kind rates its typos from factors: "bust" for "but" is hard, "bdt" easy. Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from the CMU Pronouncing Dictionary. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; OpenCC converts Simplified lines. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words, house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家), 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, most of all familiar forms (咁); Mango's mix leaves them out.
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese, frequencies from the CantoCaptions subtitles; OpenCC converts Simplified lines. Its kinds: same-sound characters (系 for 係), misheard words, lookalikes, dropped and added words, house style and English slips. Ratings were set on the Doraemon subtitles, then eased for learners. Its CantoCaptions standard, built from the project's conventions, prefers Hong Kong forms (説), its word choices (而家, not 宜家), 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, most of all familiar forms (咁); the mix for Mango leaves them out.
 
 ## Measures
 
@@ -247,7 +262,9 @@ There are no points, because point values were arbitrary and meant nothing to pl
 
 **Time per line.** Time spent is split among the lines. Each line gets the time while it is on screen or stopped on, plus any gap after it, so the parts add up to the total.
 
-A **rare find** is a catch at least one level harder than the session's level (4.8 or more at Plum).
+**Accuracy** in Rush is caught ÷ (typos + wrong taps), so tapping everything does not pay. **Reaction** is the time a typo's line was on screen before its catch, pauses included.
+
+A **rare find** is a catch rated the full 5.
 
 Every event is logged with its typo's kind, difficulty, rule and the reaction time. These logs are how difficulty ratings will be tuned.
 
@@ -255,11 +272,13 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 ## Results
 
-Every mode ends on the same results screen. It leads with the headline in the level's color: the percent caught, the level reached, or the pages cleared. A few counts follow (caught, false alarms, time, time per character).
+Every mode ends on the same results screen. It leads with the headline (typos caught, or pages cleared) and a verdict in words, colored by the hardest fruit caught. A few counts follow: accuracy, longest streak, average reaction, reading speed.
 
-**The typos.** A row of juice splotches per clip (Clips) or per level (Rush, Hunt), one per typo in the order played: full of the level's color when caught, half full when found but not fixed, a dry dashed outline when missed. Each splotch's shape comes from its place in the order, so it looks the same everywhere. Under them, one card per typo, in the same order, shows the line as it should read with the typo's words marked; opened up, it shows the line as the player saw it above that. A splotch and its card light each other up under the pointer, and choosing one selects both and scrolls the card into view. The cards scroll inside their own box. Details, on request, add each typo's kind, change, rating and what the player typed.
+**Highlights.** A few cards pick out what is worth telling: the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo, naming the sharpest and the blind spot. A line gives the clip's rating and the player's difficulty.
 
-**Share.** A small image: the mode, the headline on a big splotch, the title and counts, the rows of splotches, the mistakes and the app's address. Phones share it through the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn on a canvas in the theme's light colors and fonts, by hand: the browser's canvas does it all, and emoji squares look different in every app. **Copy as text** gives the same rows as plain marks (● caught, ◐ found, ○ missed); the text is also the image's description.
+**The typos.** A row of juice splotches per clip (Clips) or per fruit (Rush, Hunt), one per typo in the order played: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Each splotch's shape comes from its place in the order. Under them, one card per typo shows the line as it should read; opened up, it adds the line as the player saw it. A splotch and its card light each other up, and choosing one selects both. Details, on request, add each typo's kind, change, rating and what the player typed.
+
+**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn by hand on a canvas in the theme's light colors and fonts, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 
 Clips also shows wrong spots, stops with no edit and correct fixes under Details, with the seed and **Export JSON** for the full log.
 
@@ -271,9 +290,9 @@ Typo Hero should feel like a game, not a website: uncluttered screens, one main 
 
 **Themes.** A theme sets design tokens (colors, fonts, shape, depth, motion), decorates the parts screens mark (`data-part`), and plays feedback for game events.
 
-**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by the level's fruit. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. `#/gallery` shows every control and effect.
+**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by the fruit last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a level-up, a rumble for a spike, a chime for a clear page, a soft note for a title fruit. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a chime for a clear page, a soft note for a title fruit. A speaker button turns sound off (`data-sound="off"`).
 
 **Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
 
@@ -305,7 +324,7 @@ App text is kept apart from language packs. Language packs describe the subtitle
 
 **Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 
-**Settings.** Choices such as the language, the mode, the level and the number of clips are remembered on the device in local storage. The stored settings carry a version number, so a later release can update old settings instead of losing them.
+**Settings.** Choices such as the language, the mode, each language's difficulty and the number of clips are remembered on the device in local storage (which does a cookie's job on a site with no server). The stored settings carry a version number, so a later release can update old settings instead of losing them.
 
 ## Quality
 

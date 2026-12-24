@@ -2,7 +2,7 @@
  * The player's choices, remembered on the device between visits. The stored settings carry
  * a version number, so a later release can update old settings instead of losing them.
  */
-import type { Level } from "@typo-hero/core";
+import { difficultyOf } from "./difficulty";
 
 export const CLIP_CHOICES = [3, 5, 10] as const;
 
@@ -11,10 +11,14 @@ export const MODES = ["clips", "rush", "hunt"] as const;
 export type Mode = (typeof MODES)[number];
 
 export interface Settings {
-  version: 2;
+  version: 3;
   mode: Mode;
-  level: Level;
   clips: number;
+  /**
+   * The player's difficulty (by its id) in each language (by the language's id). A language
+   * with no entry has not been played yet, so the app offers the trial.
+   */
+  difficulties: Record<string, string>;
   /**
    * The chosen standard for each language (by the language's id), or null for none. A
    * language with no entry starts on its default standard.
@@ -27,7 +31,13 @@ export interface Settings {
   language?: string;
 }
 
-export const DEFAULTS: Settings = { version: 2, mode: "rush", level: 1, clips: 5, standards: {} };
+export const DEFAULTS: Settings = {
+  version: 3,
+  mode: "rush",
+  clips: 5,
+  difficulties: {},
+  standards: {},
+};
 
 const KEY = "typo-hero:settings";
 
@@ -42,8 +52,6 @@ function deviceStore(): Store | null {
   }
 }
 
-const isLevel = (x: unknown): x is Level => x === 1 || x === 2 || x === 3 || x === 4 || x === 5;
-
 /** Turn whatever was stored into current settings, keeping every value that still makes sense. */
 export function upgrade(stored: unknown): Settings {
   if (!stored || typeof stored !== "object") return { ...DEFAULTS };
@@ -55,11 +63,17 @@ export function upgrade(stored: unknown): Settings {
   if (old.standards && typeof old.standards === "object")
     for (const [language, id] of Object.entries(old.standards))
       if (typeof id === "string" || (id === null && !first)) standards[language] = id;
+  // Before version 3 the player chose a level, by fruit, which is not a difficulty now: the
+  // trial finds theirs.
+  const difficulties: Record<string, string> = {};
+  if (old.difficulties && typeof old.difficulties === "object")
+    for (const [language, id] of Object.entries(old.difficulties))
+      if (typeof id === "string" && difficultyOf(id)) difficulties[language] = id;
   return {
-    version: 2,
+    version: 3,
     mode: !first && MODES.includes(old.mode as never) ? (old.mode as Mode) : DEFAULTS.mode,
-    level: isLevel(old.level) ? old.level : DEFAULTS.level,
     clips: CLIP_CHOICES.includes(old.clips as never) ? (old.clips as number) : DEFAULTS.clips,
+    difficulties,
     standards,
     ...(typeof old.language === "string" && { language: old.language }),
   };

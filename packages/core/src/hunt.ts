@@ -3,16 +3,15 @@
  *
  * A page of lines holds two to four typos, one per line, and the player edits lines to fix
  * them against a clock. A fix earns time and a cleared page more; an edit to a correct part
- * of a line costs time. Each new page is one level harder. The app calls `tick` with the
+ * of a line costs time. Each new page is a stage harder. The app calls `tick` with the
  * seconds since the last frame, and `submit` with an edited line.
  */
 import { createGameEvents, type GameEvents } from "./api/events";
-import type { Level } from "./api/session";
+import { isRareFind, levelOf, type Stage } from "./difficulty";
 import { changedRange, checkFix, judgeEdit, type Range, type SameLine } from "./edits";
 import { compose, restoredZone } from "./marks";
 import type { PlannedLine, Planter } from "./plan";
 import type { RunTypo } from "./rush";
-import { isRareFind } from "./stats";
 
 /** A line on the page. */
 export interface HuntLine extends PlannedLine {
@@ -31,15 +30,12 @@ export interface HuntLine extends PlannedLine {
 export interface HuntPage {
   /** Pages cleared before this one, so 0 for the first. */
   number: number;
-  level: Level;
   lines: HuntLine[];
 }
 
 export interface HuntOptions {
-  /** The first page's level. Each cleared page adds one, up to `top`. */
-  level: Level;
-  /** Default 5. */
-  top?: Level;
+  /** What each page's typos are like: a stage a page, then the last one again. */
+  stages: readonly Pick<Stage, "rating">[];
   /** Seconds on the clock at the start (default 45), and the most it can hold (default 90). */
   seconds?: number;
   most?: number;
@@ -55,8 +51,6 @@ export interface HuntOptions {
 }
 
 export interface HuntResult {
-  startLevel: Level;
-  reached: Level;
   pages: number;
   found: number;
   fixed: number;
@@ -76,7 +70,7 @@ export type Hunt = ReturnType<typeof createHunt>;
 export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions) {
   const events = options.events ?? createGameEvents();
   const same = options.same ?? checkFix;
-  const { level: startLevel, top = 5, most = 90, pageSize = 7 } = options;
+  const { stages, most = 90, pageSize = 7 } = options;
   const { perFix = 3, perPage = 8, perWrong = 4 } = options;
 
   let time = options.seconds ?? 45;
@@ -87,16 +81,14 @@ export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions)
   let over = false;
   const done: RunTypo[] = [];
 
-  const levelNow = () => Math.min(top, startLevel + pages) as Level;
-
   function newPage(): HuntPage {
-    const level = levelNow();
-    const lines = planter.page(level, pageSize).map((p, number): HuntLine => {
+    const stage = stages[Math.min(pages, stages.length - 1)]!;
+    const lines = planter.page(stage, pageSize).map((p, number): HuntLine => {
       if (!p.typos.length) return { ...p, number, shown: p.original, zone: null, result: null };
       const { text, zones } = compose(p.original, [{ edit: p.typos[0]!, on: true }]);
       return { ...p, number, shown: text, zone: zones[0]!, result: null };
     });
-    return { number: pages, level, lines };
+    return { number: pages, lines };
   }
 
   let page = newPage();
@@ -106,7 +98,6 @@ export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions)
     done.push({
       original: line.original,
       edit: line.typos[0]!,
-      level: page.level,
       outcome,
       ...(typed !== undefined && { typed }),
     });
@@ -172,8 +163,13 @@ export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions)
         fixed++;
         time += perFix;
         const range = restoredZone(line.original, edit.start, edit.end - edit.start);
-        const rare = isRareFind(edit.difficulty, page.level);
-        events.emit("hit", { line: number, range, level: page.level, rare });
+        const { difficulty } = edit;
+        events.emit("hit", {
+          line: number,
+          range,
+          level: levelOf(difficulty),
+          rare: isRareFind(difficulty),
+        });
       }
       const cleared = typoLines().every((l) => l.result);
       if (cleared) {
@@ -184,7 +180,7 @@ export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions)
       return verdict(line.result, cleared);
     },
 
-    /** Move on to a new page, one level harder. */
+    /** Move on to a new page, a stage harder. */
     nextPage(): HuntPage {
       page = newPage();
       return page;
@@ -198,8 +194,6 @@ export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions)
         events.emit("run-end", {});
       }
       return {
-        startLevel,
-        reached: page.level,
         pages,
         found,
         fixed,

@@ -1,6 +1,7 @@
 import {
   applyEdit,
   buildSession,
+  DIFFICULTIES,
   candidates,
   checkRule,
   createRandom,
@@ -299,7 +300,7 @@ describe("the English pack", () => {
     }));
     const started = Date.now();
     const session = await buildSession([{ id: "t", cues }], english, {
-      level: 3,
+      difficulty: DIFFICULTIES[1],
       clips: 10,
       typoRate: 0.5,
       seed: 4,

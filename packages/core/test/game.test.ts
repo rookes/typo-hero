@@ -43,10 +43,10 @@ const line = (
  * Two clips. Clip 0: a clean line, a typo ("want" for "went"), a clean line.
  * Clip 1: one line with a hard typo.
  */
-function setup(level: Session["level"] = 3) {
+function setup() {
   const session: Session = {
     seed: 1,
-    level,
+    difficulty: "normal",
     pack: "test",
     standard: null,
     clips: [
@@ -66,7 +66,7 @@ function setup(level: Session["level"] = 3) {
         start: 20,
         end: 22,
         rate: 1,
-        lines: [line(9, 20, 22, "Their dog.", typo(0, 5, "There", 4.5))],
+        lines: [line(9, 20, 22, "Their dog.", typo(0, 5, "There", 5))],
       },
     ],
   };
@@ -253,8 +253,8 @@ describe("the game", () => {
     expect(lines.reduce((s, l) => s + l.time, 0)).toBeCloseTo(game.spent);
   });
 
-  it("a catch well above the level is a rare find", () => {
-    const { game, heard, playTo, seek } = setup(3);
+  it("a catch rated at the very top is a rare find", () => {
+    const { game, heard, playTo, seek } = setup();
     game.startClip();
     playTo(10.3);
     game.nextClip();

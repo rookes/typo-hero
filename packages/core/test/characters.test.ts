@@ -229,7 +229,7 @@ describe("line sizes set by the game pack", () => {
 
   it("leave short lines alone by default", async () => {
     const planter = await createPlanter([{ id: "t", cues: lines }], pack, { seed: 1 });
-    expect(planter.page(3, 3).every((l) => !l.typos.length)).toBe(true);
+    expect(planter.page({ rating: 3 }, 3).every((l) => !l.typos.length)).toBe(true);
   });
 
   it("let a pack for a dense script plant in short lines", async () => {
@@ -238,7 +238,7 @@ describe("line sizes set by the game pack", () => {
       density: { fewestLetters: 3, fewestToTopUp: 3, lettersPerTypo: 4 },
     });
     const planter = await createPlanter([{ id: "t", cues: lines }], dense, { seed: 1 });
-    expect(planter.page(3, 3).filter((l) => l.typos.length).length).toBeGreaterThan(0);
+    expect(planter.page({ rating: 3 }, 3).filter((l) => l.typos.length).length).toBeGreaterThan(0);
     expect(planter.words("食飯啦")).toEqual([
       { from: 0, to: 2 },
       { from: 2, to: 3 },

@@ -3,6 +3,8 @@ import {
   applyEdit,
   buildSession,
   createRandom,
+  DIFFICULTIES,
+  type Difficulty,
   pick,
   pickClip,
   summarize,
@@ -68,10 +70,17 @@ describe("picking typos", () => {
   });
 });
 
+/** A difficulty that aims every clip at one rating. */
+const aimed = (rating: number, load: Difficulty["load"] = [0, 0]): Difficulty => ({
+  id: "test",
+  load,
+  stages: [{ rating, crowd: 1, extra: 0 }],
+});
+
 describe("sessions", () => {
   const tracks = [{ id: "ep01", cues: lines(60) }];
   const options = {
-    level: 3,
+    difficulty: DIFFICULTIES[1],
     clips: 4,
     minSeconds: 20,
     maxSeconds: 20,
@@ -82,7 +91,7 @@ describe("sessions", () => {
   it("stay inside the track, repeat with a seed, and follow the typo rate", async () => {
     const s = await buildSession(tracks, generic, options);
     expect(s.clips).toHaveLength(4);
-    expect(s.level).toBe(3);
+    expect(s.difficulty).toBe("normal");
     expect(s.pack).toBe("generic");
     for (const clip of s.clips) {
       expect(clip.track).toBe("ep01");
@@ -104,11 +113,11 @@ describe("sessions", () => {
     expect(every.clips.every((c) => c.lines.every((l) => l.edit !== null))).toBe(true);
   });
 
-  it("are paced by their reading load, which every typo's rating includes", async () => {
+  it("are paced to the difficulty's load; ratings count the lines at normal speed", async () => {
     // "line number 7" is 11 letters in 2.5 seconds: 4.4 a second, a load of 2.1.
     const paced = { ...generic, reading: { easy: 2, hard: 6, maxPause: 4 } };
-    const easy = await buildSession(tracks, paced, { ...options, level: 1 });
-    // Mango wants no load: each line pauses until it reads at 2 letters a second, except
+    const easy = await buildSession(tracks, paced, { ...options, difficulty: DIFFICULTIES[0] });
+    // Easy allows no load: each line pauses until it reads at 2 letters a second, except
     // the last, where the clip ends.
     for (const clip of easy.clips) {
       expect(clip.rate).toBe(1);
@@ -118,8 +127,12 @@ describe("sessions", () => {
         expect(line.pause).toBeLessThanOrEqual(4);
       }
     }
-    // Cherry has room for the load as it is, and adds it to every typo.
-    const hard = await buildSession(tracks, paced, { ...options, level: 4, typoRate: 1 });
+    // A load of up to 2.5 leaves the lines as they are.
+    const hard = await buildSession(tracks, paced, {
+      ...options,
+      difficulty: aimed(2, [0, 2.5]),
+      typoRate: 1,
+    });
     for (const clip of hard.clips) {
       expect(clip.rate).toBe(1);
       expect(clip.lines.every((l) => l.pause === 0)).toBe(true);
@@ -130,9 +143,32 @@ describe("sessions", () => {
         expect(edit!.difficulty).toBeGreaterThanOrEqual(1 + load);
       }
     }
+    // The same typo rates the same in a clip that pauses.
+    const slow = await buildSession(tracks, paced, {
+      ...options,
+      difficulty: aimed(2),
+      typoRate: 1,
+    });
+    const edits = (s: typeof hard) => s.clips.map((c) => c.lines.map((l) => l.edit));
+    expect(edits(slow)).toEqual(edits(hard));
   });
 
-  it("follow the level's mix of kinds, set on the pack and not on its kinds", async () => {
+  it("climb through the difficulty's stages, clip by clip", async () => {
+    const stages = [1, 5].map((rating) => ({ rating, crowd: 1, extra: 0 }));
+    const s = await buildSession(tracks, generic, {
+      ...options,
+      difficulty: { id: "test", load: [0, 0], stages },
+      typoRate: 1,
+      clips: 2,
+    });
+    const mean = (i: number) => {
+      const list = s.clips[i]!.lines.map((l) => l.edit!.difficulty);
+      return list.reduce((a, b) => a + b, 0) / list.length;
+    };
+    expect(mean(1)).toBeGreaterThan(mean(0));
+  });
+
+  it("follow the mix of kinds for the rating aimed at, set on the pack and not on its kinds", async () => {
     const mixed = {
       ...generic,
       levelMix: [
@@ -143,14 +179,23 @@ describe("sessions", () => {
         { swap: 50, omit: 50 },
       ] as const,
     };
-    const kindsAt = async (level: 1 | 2) => {
-      const s = await buildSession(tracks, mixed, { ...options, level, typoRate: 1, clips: 6 });
+    const kindsAt = async (rating: number) => {
+      const s = await buildSession(tracks, mixed, {
+        ...options,
+        difficulty: aimed(rating),
+        typoRate: 1,
+        clips: 6,
+      });
       return new Set(s.clips.flatMap((c) => c.lines.map((l) => l.edit!.kind)));
     };
     expect(await kindsAt(1)).toEqual(new Set(["swap"]));
     expect(await kindsAt(2)).toEqual(new Set(["omit"]));
     // The player's own choice of kinds still narrows it.
-    const only = await buildSession(tracks, mixed, { ...options, level: 3, kinds: ["omit"] });
+    const only = await buildSession(tracks, mixed, {
+      ...options,
+      difficulty: aimed(3),
+      kinds: ["omit"],
+    });
     expect(
       new Set(only.clips.flatMap((c) => c.lines.flatMap((l) => (l.edit ? [l.edit.kind] : [])))),
     ).toEqual(new Set(["omit"]));
@@ -165,7 +210,7 @@ describe("sessions", () => {
 
   it("have clip lengths that vary within the chosen range", async () => {
     const s = await buildSession([{ id: "ep", cues: lines(400) }], generic, {
-      level: 2,
+      difficulty: DIFFICULTIES[0],
       clips: 12,
       minSeconds: 15,
       maxSeconds: 90,

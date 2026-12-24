@@ -247,7 +247,7 @@ export interface Rule {
 
 /** A game pack. Create one with `defineGamePack`. */
 export interface GamePack {
-  apiVersion: 1;
+  apiVersion: 2;
   /** A short id, such as "english". */
   id: string;
   /** The name shown to players, such as "English". */
@@ -270,26 +270,27 @@ export interface GamePack {
    */
   needs?: string[];
   /**
-   * One short sentence per level, easiest first, on the typos it holds, such as "Clear
-   * slips, like swapped or doubled letters." The setup screen shows it under the level
-   * picker. Default: the app's general notes.
-   */
-  levelNotes?: readonly [string, string, string, string, string];
-  /**
-   * For each level, easiest first, how likely each kind is among the typos planted there,
-   * such as `{ spelling: 60, dropped: 25, capitals: 15 }`. This sits on the level, not on the
-   * kinds: a kind says how hard its typos are, and the level says how much of each it holds.
-   * The kind of each typo is chosen by these shares, then its difficulty picks among that
-   * kind's typos. Default: no mix, and kinds are chosen by how well their typos fit the level.
+   * For each level of rating, easiest first, how likely each kind is among the typos aimed
+   * at it, such as `{ spelling: 60, dropped: 25, capitals: 15 }`. This sits on the level, not
+   * on the kinds: a kind says how hard its typos are, and the level says how much of each it
+   * holds. The kind of each typo is chosen by these shares, then its rating picks among that
+   * kind's typos. Default: no mix, and kinds are chosen by how well their typos fit the
+   * rating aimed at.
    */
   levelMix?: readonly [KindMix, KindMix, KindMix, KindMix, KindMix];
   /**
    * How hard the reading itself is: a typo is harder to find when there is more to read,
-   * faster. Each typo's rating gains a reading load from how fast its lines must be read,
-   * and clips are paced (paused after the lines read too fast, or played faster) to suit the level.
+   * faster. Each typo's rating gains a reading load from how fast its lines are read at
+   * normal speed, and clips are paced (paused after the lines read too fast, or played
+   * faster) to suit the player's difficulty.
    * Default: no reading load, and every clip plays at normal speed.
    */
   reading?: Reading;
+  /**
+   * What makes a clip's text easy or hard to read in this language, for rating clips before
+   * any typo is planted (see `rateMaterial`). Each range has a default.
+   */
+  material?: Material;
   /**
    * How many typos fit in a line, for the modes that play a stretch of lines (Rush, Hunt,
    * the daily climb). Counts are letters and digits, so set them for your script: a line of
@@ -306,8 +307,19 @@ export interface Density {
   lettersPerExtraTypo?: number;
   /** Lines with fewer letters than this never get a typo. Default 6. */
   fewestLetters?: number;
-  /** Lines with fewer letters than this are passed over when a level needs more typos. Default 10. */
+  /** Lines with fewer letters than this are passed over when a stage needs more typos. Default 10. */
   fewestToTopUp?: number;
+}
+
+/** What counts as easy and hard text, as ranges from easy to hard. See `GamePack.material`. */
+export interface Material {
+  /**
+   * Variety: the share of different words in every hundred. Text that repeats its words
+   * reads easily. Default [0.6, 0.76].
+   */
+  variety?: readonly [easy: number, hard: number];
+  /** The share of words that are rare in the dictionary. Default [0.05, 0.3]. */
+  rareWords?: readonly [easy: number, hard: number];
 }
 
 /** How reading speed adds to a typo's difficulty. See `GamePack.reading`. */
@@ -329,11 +341,6 @@ export interface Reading {
   hard: number;
   /** The most the reading load adds to a typo's difficulty. Default 3.5. */
   most?: number;
-  /**
-   * The ratings the pack's typos themselves span, easiest and hardest, before the load.
-   * A clip is paced so that each level's typos fall in this range. Default [1.5, 3.5].
-   */
-  typos?: readonly [number, number];
   /** The fastest the media may play, as a multiple of normal speed. Default 1.25. */
   maxRate?: number;
   /**

@@ -1,8 +1,8 @@
 /**
- * Embers for the difficulty spike: a burst that flies out from the middle of the stage when
- * a run reaches the first level with several typos a line, then a few that drift up while
- * the level stays that hard. They are drawn on a canvas behind everything, in the level's
- * color, and never take the pointer.
+ * Embers for the frenzy: a burst that flies out from the middle of the stage when
+ * a run reaches its first stage with several typos a line, then a few that drift up while
+ * the stages stay that hard. They are drawn on a canvas behind everything, in the color of
+ * the last fruit caught, and never take the pointer.
  *
  * Hand-written: particle libraries are many times larger than these few lines.
  */

@@ -12,6 +12,7 @@ import {
   type HuntResult,
   type HuntVerdict,
   type Level,
+  levelOf,
   type PlayerPlugin,
 } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
@@ -23,7 +24,11 @@ const restoredMarks = (line: HuntLine): Marks =>
   compose(
     line.original,
     line.typos.map((edit) => ({ edit, on: false })),
-  ).zones.map((zone) => ({ ...zone, kind: "found" as const }));
+  ).zones.map((zone, i) => ({
+    ...zone,
+    kind: "found" as const,
+    level: levelOf(line.typos[i]!.difficulty),
+  }));
 
 /** How long a cleared page stays before the next. */
 const CLEARED_MS = 750;
@@ -44,11 +49,10 @@ export interface HuntState {
   /** Seconds left, and the share of a full clock they fill. */
   time: number;
   share: number;
-  level: Level;
   page: number;
   rows: HuntRow[];
-  /** Each typo on the page, in order: still hidden, found, or fixed. */
-  slots: ("hidden" | "found" | "fixed")[];
+  /** Each typo on the page, in order: its fruit, and whether it is hidden, found or fixed. */
+  slots: { level: Level; state: "hidden" | "found" | "fixed" }[];
   /** The line the narration is reading, if any. */
   reading: number | null;
   listening: boolean;
@@ -106,7 +110,6 @@ export function createHuntPlay(options: HuntPlayOptions) {
       error,
       time: hunt.time,
       share: Math.min(1, hunt.time / FULL),
-      level: page.level,
       page: page.number,
       rows: page.lines.map((l) => ({
         number: l.number,
@@ -115,7 +118,12 @@ export function createHuntPlay(options: HuntPlayOptions) {
         result: l.result,
         marks: l.result === "fixed" ? restoredMarks(l) : [],
       })),
-      slots: page.lines.filter((l) => l.typos.length).map((l) => l.result ?? "hidden"),
+      slots: page.lines.flatMap((l) =>
+        l.typos.map(({ difficulty }) => ({
+          level: levelOf(difficulty),
+          state: l.result ?? ("hidden" as const),
+        })),
+      ),
       reading,
       listening,
       cleared: hunt.cleared,

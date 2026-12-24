@@ -1,5 +1,5 @@
 /**
- * Pauses after lines: a paced clip, or a paced level of a Rush, stops the media for a moment
+ * Pauses after lines: a paced clip or Rush stops the media for a moment
  * after each line, the line kept on screen, so there is less to read each second. The core
  * says when and for how long (`breakTimes`); this keeps track of which pause comes next and
  * times it.
@@ -19,10 +19,18 @@ export function createBreaks() {
   let next = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let resting = false;
+  /** Seconds rested in the pauses so far, and when the one under way began. */
+  let total = 0;
+  let since = 0;
+
+  function stop() {
+    if (resting) total += (performance.now() - since) / 1000;
+    resting = false;
+  }
 
   function cancel() {
     clearTimeout(timer);
-    resting = false;
+    stop();
   }
 
   return {
@@ -30,6 +38,9 @@ export function createBreaks() {
     get resting() {
       return resting;
     },
+
+    /** Seconds rested so far, the pause under way included. */
+    rested: () => total + (resting ? (performance.now() - since) / 1000 : 0),
 
     /** Use these pauses, from media time `t` on. Any pause under way ends. */
     set(breaks: readonly Break[], t: number) {
@@ -57,8 +68,9 @@ export function createBreaks() {
     rest(seconds: number, done: () => void) {
       cancel();
       resting = true;
+      since = performance.now();
       timer = setTimeout(() => {
-        resting = false;
+        stop();
         done();
       }, seconds * 1000);
     },

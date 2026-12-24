@@ -6,14 +6,14 @@ A theme decides how Typo Hero looks: its colors, fonts, shapes and motion, and t
 
 A theme is one object made with `defineTheme`. It has an `id`, a `name`, a style sheet (`css`) and an `attach` function. A theme imports only `@typo-hero/core`, plus any fonts or libraries it needs.
 
-To see a theme at work, open the app at `#/gallery`. The gallery shows every control in light and dark, at every level, and plays each feedback effect on a sample stage.
+To see a theme at work, open the app at `#/gallery`. The gallery shows every control in light and dark, in every fruit color, and plays each feedback effect on a sample stage.
 
 ## Design tokens
 
 The style sheet must set every token in `THEME_TOKENS` on `:root`. `defineTheme` names any that are missing. The screens use only these tokens, so setting them restyles the whole app. Each token's meaning is written beside `THEME_TOKENS` in `packages/core/src/api/theme.ts`. In short:
 
 - **Colors** for the page and panels, text, borders and the focus ring, the main button (`accent`), right and wrong (`good`, `bad`), and the fruit icons' leaves. Use CSS `light-dark()` so each works in both schemes.
-- **A fill color for each level**, Mango to Plum (`level-1` to `level-5`), and the text color on each (`on-level-1` to `on-level-5`). The app shows the chosen level's color on its main buttons and highlights.
+- **A fill color for each fruit**, Mango to Plum (`level-1` to `level-5`), and the text color on each (`on-level-1` to `on-level-5`). A fruit says how hard a typo is to spot, and nothing else. In a game, the main buttons and highlights take the color of the typo last caught.
 - **Fonts** for text, headings and subtitles. End each list in a system font, so scripts your fonts lack, such as Chinese, still show. The subtitle line carries its language's `lang`, so the browser picks the right one.
 - **Shape and depth:** corner radius, border width, a shadow for raised panels, how far buttons stand up (`depth`) and how far they rise under the pointer (`lift`).
 - **Motion:** the length of small movements and their easing. Under `prefers-reduced-motion: reduce`, set `lift` to `0px`.
@@ -24,9 +24,9 @@ Keep text readable: at least 4.5:1 for text against what is behind it, and 3:1 f
 
 The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the title screen's five fruits (`title-fruit`, with `data-level`), the stage, the media area, the subtitle line, the controls and the progress dots. In a subtitle, each character is a `data-i` span, and each word's characters sit in a `data-word` span, so a word can hop as one. A word marked `data-mark="found"` had a typo the player caught and now reads as it should; `data-mark="missed"` marks one they missed. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`.
 
-The page carries `data-level` while a level is chosen, and a line from another level carries its own. The page carries `data-sound="off"` when the player has turned sound off.
+The page carries `data-level` during a game, set to the fruit of the typo last caught, and each found word carries its typo's own. The page carries `data-sound="off"` when the player has turned sound off.
 
-A theme's style sheet may add backdrops, glows and plates to these parts, set the subtitle type, and style marked words. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, a dark stage lit by the level's fruit, bold subtitles on a dark plate, a juice splotch under each found word and a slate wavy line under each missed one.
+A theme's style sheet may add backdrops, glows and plates to these parts, set the subtitle type, and style marked words. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, a dark stage lit by the last fruit caught, bold subtitles on a dark plate, a juice splotch under each found word and a slate wavy line under each missed one.
 
 ## Feedback
 
@@ -40,9 +40,9 @@ A theme's style sheet may add backdrops, glows and plates to these parts, set th
 - With reduced motion, move nothing; color changes are fine.
 - The stop function must cancel running effects and remove everything added.
 - Make good and bad plainly different, and aim at the text: the events say which characters the typo or the wrong spot covers (`hitZone` turns a typo into characters), and each character is a `data-i` span.
-- In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `level-up` says when a run gets harder, and `spike` marks the first level with several typos a line. `page-clear` says Hunt's page is done.
+- In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `stage` says when a run gets harder: `hot` marks a stage with several typos a line, and `spike` the first of them. `page-clear` says Hunt's page is done.
 
-Plain uses the browser's own animations (`element.animate`), draws with SVG and makes its sounds with Web Audio. Good moments are juicy, in the level's fruit color: a catch splats juice on the typo's words with a pop, the words hop and the stage glows; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the level stays that hard.
+Plain uses the browser's own animations (`element.animate`), draws with SVG and makes its sounds with Web Audio. Good moments are juicy, in the typo's fruit color: a catch splats juice on the typo's words with a pop, the words hop and the stage glows; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the stages stay that hard.
 
 ## Testing
 
