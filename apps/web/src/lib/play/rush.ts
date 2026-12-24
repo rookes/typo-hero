@@ -78,7 +78,7 @@ export function createRushPlay(options: RushPlayOptions) {
   const held = new Map<number, { slot: Slot; until: number }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   /** Pauses after the lines that read too fast for the player's difficulty. */
-  const breaks = createBreaks();
+  const breaks = createBreaks(() => player.time());
 
   const later = (fn: () => void, ms: number) => {
     const timer = setTimeout(() => {
@@ -159,16 +159,23 @@ export function createRushPlay(options: RushPlayOptions) {
     if (loading || paused || ending || closed) return;
     let t = player.time();
     if (breaks.resting) {
-      // The media is held, but time passes for the player.
-      rush.tick(t, breaks.rested());
+      // The media is held, but time passes for the player. The line stays, even when the
+      // media ran on into the next one before it stopped.
+      rush.tick(breaks.resting.at, breaks.rested());
       return;
     }
-    if (expectPlaying && !player.playing()) {
+    // Waiting for the media to start, or start again: nothing moves until it does.
+    if (!expectPlaying) return;
+    if (!player.playing()) {
       // The media ended, or the device paused it.
       const last = rush.lines.at(-1);
       if (last && t >= last.end - 0.25) t = Infinity;
       else return pause(true);
     }
+    // A pause after the line comes before anything the next one brings.
+    const rest = breaks.due(t);
+    const asked = t;
+    if (rest) t = rest.at;
     const rate = rush.rate;
     const over = rush.tick(t, breaks.rested());
     if (rush.rate !== rate) player.setRate?.(rush.rate);
@@ -177,12 +184,10 @@ export function createRushPlay(options: RushPlayOptions) {
       current = rush.current;
       changed();
     }
-    // A pause after the line, while it is still on screen; then play on.
-    const rest = breaks.due(t);
     if (rest) {
       expectPlaying = false;
       player.pause();
-      breaks.rest(rest, () => {
+      breaks.rest(rest, asked, () => {
         if (!paused && !ending && !closed) void playMedia();
       });
     }

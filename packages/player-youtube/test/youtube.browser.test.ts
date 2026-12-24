@@ -84,6 +84,17 @@ describe("the YouTube player", () => {
     expect(player.time()).toBe(held);
   });
 
+  it("goes on from where it stopped after a pause, without jumping ahead", async () => {
+    await player.load(video("abc"), 5);
+    await player.play();
+    await pause(400);
+    player.pause();
+    const held = player.time();
+    await pause(900);
+    await player.play();
+    expect(player.time() - held).toBeLessThan(0.3);
+  });
+
   it("seeks while paused without starting to play", async () => {
     await player.load(video("abc"), 0);
     await player.play();

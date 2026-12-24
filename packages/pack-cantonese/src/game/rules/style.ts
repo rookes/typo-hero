@@ -1,5 +1,5 @@
 /**
- * House style: a word written in a form the chosen standard does not use, such as 宜家 for
+ * Standardization: a word written in a form the chosen standard does not use, such as 宜家 for
  * 而家, 說 for 説, or 啦 for the particle 喇 under a standard that gives each tone its own
  * character. The standard lists a word's other forms; the engine keeps only those that are
  * mistakes under it. With no standard, every form counts, so this kind plants nothing.
@@ -12,7 +12,7 @@ const commonness = (form: string, freq: (ch: string) => number) =>
 
 export const otherCharacter: Rule = defineRule({
   id: "other-character",
-  kind: "house-style",
+  kind: "standardization",
   about: "Writes a character in a form the standard does not use, such as 說 for 説.",
   where: R.eachChar({ is: { han: true } }),
   change: (t, line, ctx) =>
@@ -22,7 +22,7 @@ export const otherCharacter: Rule = defineRule({
       .map((form) => ({
         replacement: form,
         note: `${t.text} written as ${form}`,
-        weight: 0.2 + commonness(form, line.lexicon.freq),
+        weight: 0.05 + commonness(form, line.lexicon.freq),
         asWritten: true,
       })),
   // With no standard, both are right.
@@ -31,7 +31,7 @@ export const otherCharacter: Rule = defineRule({
 
 export const otherWord: Rule = defineRule({
   id: "other-word",
-  kind: "house-style",
+  kind: "standardization",
   about: "Writes a word in a form the standard does not use, such as 宜家 for 而家.",
   where: R.spans({ min: 2, max: 4, every: { han: true } }),
   // Forms that differ only in a character's variant come from the rule above.
@@ -43,7 +43,7 @@ export const otherWord: Rule = defineRule({
       .map((form) => ({
         replacement: form,
         note: `${t.text} written as ${form}`,
-        weight: 0.2 + commonness(form, line.lexicon.freq),
+        weight: 0.05 + commonness(form, line.lexicon.freq),
         asWritten: true,
       })),
   never: ["我哋而家去"],
@@ -52,7 +52,7 @@ export const otherWord: Rule = defineRule({
 export const styleRules = [otherWord, otherCharacter];
 
 /**
- * How hard a house-style slip is to spot. These slips are right in everyday writing and wrong
+ * How hard a standardization slip is to spot. These slips are right in everyday writing and wrong
  * only by the house style, so they are hard to begin with: a lookalike form (說 for 説) is the
  * hardest, and so is one readers see all the time (咁 for 噉).
  */

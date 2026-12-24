@@ -22,6 +22,8 @@ import { rateEdit, runRule } from "./rules";
 import { scriptOf } from "./standards";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
+import type { LineVariety } from "./variety";
+import type { ReadingLoad, ReadingShares } from "./reading";
 
 /** Letters and digits per second. */
 export function readingSpeed(cue: Cue): number {
@@ -243,8 +245,10 @@ export interface PickOptions {
    * picked. Default: the target's mix in plantTypo, and otherwise kinds are chosen by fit.
    */
   mix?: KindMix | null;
-  /** The rating to aim for, before any reading load. */
+  /** The rating to aim for, before any reading is counted. */
   target?: number | null;
+  /** What was planted before this line, to keep a run varied (see `createVariety`). */
+  variety?: LineVariety | null;
   rng: Rng;
 }
 
@@ -254,7 +258,7 @@ export interface PickOptions {
  */
 export function pick(
   cands: readonly Edit[],
-  { kinds = null, mix = null, target = null, rng }: PickOptions,
+  { kinds = null, mix = null, target = null, variety = null, rng }: PickOptions,
 ): Edit | null {
   const allowed = kinds ? cands.filter((c) => kinds.includes(c.kind)) : cands;
   const byKind = new Map<string, Edit[]>();
@@ -263,28 +267,39 @@ export function pick(
     if (group) group.push(c);
     else byKind.set(c.kind, [c]);
   }
-  // With a mix, each kind has its share. Without one, a kind whose best candidate is
-  // implausible or off-target is chosen less often.
+  const fresh = new Map(allowed.map((c) => [c, variety?.edit(c) ?? 1]));
+  // With a mix, each kind has its share, made up over the run, unless all it offers are
+  // repeats. Without one, a kind whose best candidate is implausible or off-target is chosen
+  // less often.
   const group = weightedPick(
     [...byKind.values()],
     mix
-      ? (g) => mix[g[0]!.kind] ?? 0
-      : (g) => Math.max(...g.map((c) => Math.min(1, c.weight) * fit(c.difficulty, target))),
+      ? (g) => {
+          const { kind } = g[0]!;
+          const share = (mix[kind] ?? 0) * (variety?.kind(kind, mix) ?? 1);
+          return share * Math.max(...g.map((c) => fresh.get(c)!));
+        }
+      : (g) =>
+          Math.max(
+            ...g.map((c) => Math.min(1, c.weight) * fit(c.difficulty, target) * fresh.get(c)!),
+          ),
     rng,
   );
-  return group ? weightedPick(group, (c) => c.weight * fit(c.difficulty, target), rng) : null;
+  return group
+    ? weightedPick(group, (c) => c.weight * fit(c.difficulty, target) * fresh.get(c)!, rng)
+    : null;
 }
 
 /**
- * Plant one typo in a line, or return null if no rule applies. `load` is the line's reading
- * load (see `createReader`), which is added to the typo's rating. A picked change that turns out
+ * Plant one typo in a line, or return null if no rule applies. With `reading`, how hard its
+ * line is to read counts toward the typo's rating (see `withReading`). A picked change that turns out
  * not to be a typo is set aside and the pick made again, which gives each real typo the same
  * chance as picking among real typos only.
  */
 export function plantTypo(
   cue: Cue,
   ctx: TrackContext,
-  { load = 0, ...options }: PickOptions & { load?: number },
+  { reading = null, ...options }: PickOptions & { reading?: ReadingLoad | null },
 ): Edit | null {
   const { line, edits, read } = suggestions(cue, ctx, options.rng, {});
   // Each level of rating has its own mix of kinds.
@@ -298,18 +313,36 @@ export function plantTypo(
   for (;;) {
     const edit = pick(left, { ...options, mix });
     if (!edit) return null;
-    if (isTypo(read.get(edit)!, line, ctx)) return withLoad(edit, load);
+    if (isTypo(read.get(edit)!, line, ctx)) return withReading(edit, reading, ctx.pack.reading);
     left = left.filter((e) => e !== edit);
   }
 }
 
-/** An edit with the reading load of its line added to its difficulty, as one more part. */
-export function withLoad(edit: Edit, load: number): Edit {
-  if (!load) return edit;
+/** How much a typo's own rating counts beside its reading, unless the pack says otherwise. */
+export const TYPO_SHARE = 0.4;
+
+/**
+ * An edit rated as it is met in play, where most of the difficulty is in the reading: its own
+ * rating counts for a share of what it is above 1, and the reading load and the clip's reading
+ * level are added, each as one more part. With no reading it is unchanged.
+ */
+export function withReading(
+  edit: Edit,
+  reading: ReadingLoad | null,
+  { typoShare = TYPO_SHARE }: ReadingShares = {},
+): Edit {
+  if (!reading) return edit;
+  const tenths = (x: number) => Math.round(x * 10) / 10;
+  const less = tenths((edit.difficulty - 1) * (typoShare - 1));
   return {
     ...edit,
-    difficulty: Math.round(clamp(edit.difficulty + load, 1, 5) * 10) / 10,
-    difficultyParts: [...edit.difficultyParts, { why: "reading load", amount: load }],
+    difficulty: tenths(clamp(edit.difficulty + less + reading.speed + reading.level, 1, 5)),
+    difficultyParts: [
+      ...edit.difficultyParts,
+      { why: "the reading counts for more", amount: less },
+      { why: "reading load", amount: reading.speed },
+      { why: "reading level", amount: reading.level },
+    ],
   };
 }
 

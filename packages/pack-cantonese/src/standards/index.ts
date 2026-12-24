@@ -22,8 +22,8 @@ export const cantoCaptions: Standard = defineStandard({
   // Written by hand, from how the project's subtitles write it: 噉 for "like this" (噉樣,
   // 好好噉), where everyday writing often has 咁. Readers meet 咁 all the time, so it is only
   // a mistake by this style, and one of the hardest to spot.
+  // Everyday writing takes the two for one word, so the dictionary does too.
   prefer: ["噉"],
-  variants: [["噉", "咁"]],
   load: async () => (await import("../../data/standards.json")).default,
 });
 

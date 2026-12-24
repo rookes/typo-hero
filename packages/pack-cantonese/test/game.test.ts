@@ -10,6 +10,7 @@ import {
   type Standard,
 } from "@typo-hero/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { WRITTEN } from "../src/game/written";
 import cantonese, { cantoCaptions, standards } from "../src/index";
 
 let setup: Awaited<ReturnType<typeof loadPack>>;
@@ -45,7 +46,7 @@ describe("the Cantonese pack", () => {
   });
 
   it("never leaves out the particle that ends a sentence", () => {
-    const lines = ["佢嚟咗喇", "你食咗飯未啊", "係我嘅", "佢走咗喇，我知㗎"];
+    const lines = ["佢嚟咗喇", "你食咗飯未啊", "係我嘅", "佢走咗喇，我知㗎", "都只係跳舞𠸏"];
     for (const text of lines)
       for (const line of shown(text)) {
         const ends = (t: string) => t.split("，").map((clause) => clause.at(-1));
@@ -78,6 +79,32 @@ describe("the Cantonese pack", () => {
   });
 });
 
+describe("written Chinese", () => {
+  it("lists each spoken word once with forms that differ from it", () => {
+    const seen = new Set(WRITTEN.map((pair) => pair.join(" ")));
+    expect(seen.size).toBe(WRITTEN.length);
+    for (const [spoken, written] of WRITTEN) {
+      expect(written).toBeTruthy();
+      expect(written).not.toBe(spoken);
+    }
+  });
+
+  it("takes the place of whole words only", () => {
+    expect(shown("佢哋關係好好", "written-word")).toEqual(["他們關係好好"]);
+    expect(shown("噉，三個鐘之後見")).toEqual(
+      expect.arrayContaining(["那，三個鐘之後見", "噉，三小時之後見"]),
+    );
+    // 噉 is 那 only where it opens a clause, and a clock time is no length of time.
+    expect(shown("係噉講").filter((line) => line.includes("那"))).toEqual([]);
+    expect(shown("聽日三點鐘", "written-hours")).toEqual([]);
+  });
+
+  it("counts whether or not a standard is on, since it is not what was said", () => {
+    for (const standard of [null, cantoCaptions])
+      expect(shown("我哋一齊去", "written-word", standard)).toContain("我哋一起去");
+  });
+});
+
 describe("the levels' mix of kinds", () => {
   const cues = Array.from({ length: 80 }, (_, i) => ({
     start: i * 3,
@@ -95,15 +122,20 @@ describe("the levels' mix of kinds", () => {
     return new Set(session.clips.flatMap((c) => c.lines.map((l) => l.edit?.kind)));
   };
 
-  it("keeps house style out of Mango, and brings it in later", async () => {
-    expect((await kindsAt(1)).has("house-style")).toBe(false);
-    expect((await kindsAt(5)).has("house-style")).toBe(true);
+  it("holds every kind the lines allow, at the easiest rating as at the hardest", async () => {
+    const all = ["added", "lookalike", "misheard", "same-sound", "standardization", "written"];
+    for (const rating of [1, 5] as const) {
+      const kinds = await kindsAt(rating);
+      for (const kind of all) expect(kinds, `${kind} at ${rating}`).toContain(kind);
+    }
   });
 
-  it("is set on the levels, not on the kinds", () => {
-    for (const kind of cantonese.kinds) expect(Object.keys(kind)).not.toContain("fromLevel");
-    expect(cantonese.levelMix).toHaveLength(5);
-    expect(cantonese.levelMix![0]["house-style"]).toBe(0);
+  it("gives every kind a share at every level, and none more than a quarter", () => {
+    for (const mix of cantonese.levelMix!)
+      for (const { id } of cantonese.kinds) {
+        expect(mix[id], id).toBeGreaterThan(0);
+        expect(mix[id], id).toBeLessThanOrEqual(25);
+      }
   });
 });
 
@@ -135,7 +167,7 @@ describe("the CantoCaptions standard", () => {
     expect(view().rejects("说话")).toBe(true);
   });
 
-  it("is what the house-style kind plants", () => {
+  it("is what the standardization kind plants", () => {
     expect(shown("我哋而家去", "other-word", cantoCaptions)).toContain("我哋宜家去");
     expect(shown("佢講小説", "other-character", cantoCaptions)).toContain("佢講小說");
     expect(shown("好啦", "other-character", cantoCaptions)).toContain("好喇");
@@ -146,7 +178,17 @@ describe("the CantoCaptions standard", () => {
   it("counts 咁 for 噉 a mistake only by its style, since readers meet 咁 all the time", () => {
     expect(view().rejects("咁")).toBe(true);
     expect(view().corrects("咁", "噉")).toBe(true);
-    // Planted as house style, never as a same-sound slip, and only under the standard.
+    // Planted as standardization, never as another kind, and only under the standard.
+    const kinds = (text: string, standard: Standard | null) =>
+      candidates(
+        { text, start: 0, end: 3 },
+        prepareTrack(standard ? styled : setup, []),
+        createRandom(1),
+      )
+        .filter((e) => applyEdit(text, e) === text.replace("噉", "咁"))
+        .map((e) => e.kind);
+    expect(kinds("我覺得係噉樣做", cantoCaptions)).toEqual(["standardization"]);
+    expect(kinds("我覺得係噉樣做", null)).toEqual([]);
     expect(shown("係噉樣", "other-character", cantoCaptions)).toContain("係咁樣");
     expect(shown("係噉樣", "mixup", cantoCaptions)).not.toContain("係咁樣");
     expect(shown("係噉樣", "mixup")).not.toContain("係咁樣");
@@ -158,7 +200,7 @@ describe("the CantoCaptions standard", () => {
   it("rates a slip between forms readers see all the time among the hardest", () => {
     const rating = (text: string, was: string, now: string) =>
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, []), createRandom(1), {
-        rules: cantonese.rules.filter((r) => r.kind === "house-style"),
+        rules: cantonese.rules.filter((r) => r.kind === "standardization"),
       }).find((e) => applyEdit(text, e) === text.replace(was, now))!.difficulty;
     // 咁 is everywhere. The middle of a line is where a typo hides best.
     expect(rating("我覺得應該係噉樣做先啱", "噉", "咁")).toBeGreaterThanOrEqual(3.5);

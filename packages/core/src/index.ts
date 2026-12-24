@@ -83,7 +83,8 @@ export {
   prepareTrack,
   rateChange,
   readingSpeed,
-  withLoad,
+  TYPO_SHARE,
+  withReading,
   type PickOptions,
   type TrackContext,
 } from "./engine";
@@ -105,7 +106,8 @@ export {
   type SectionScore,
   type Stage,
 } from "./difficulty";
-export { MATERIAL, rateMaterial, type MaterialRating } from "./material";
+export { LEVEL_SHARE, MATERIAL, rateMaterial, readingLevel, type MaterialRating } from "./material";
+export { createVariety, type LineVariety, type Variety } from "./variety";
 export { createRandom, newSeed, weightedPick, type Rng } from "./random";
 export { buildSession, pickClip, shuffle, type SessionOptions, type TrackCues } from "./session";
 export {
@@ -120,6 +122,8 @@ export {
   SLACK,
   type Pacing,
   type Reader,
+  type ReadingLoad,
+  type ReadingShares,
   type TimedText,
 } from "./reading";
 export {

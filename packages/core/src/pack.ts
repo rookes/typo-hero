@@ -130,6 +130,9 @@ export function defineGamePack(pack: GamePack): GamePack {
     if (!positive(r.easy) || !positive(r.hard) || r.hard <= r.easy)
       fail(`"reading.easy" and "reading.hard" must be speeds above 0, with "hard" the faster.`);
     if (!positive(most) || most > 4) fail(`"reading.most" must be a number above 0, at most 4.`);
+    for (const key of ["typoShare", "levelShare"] as const)
+      if (r[key] != null && !(r[key] >= 0 && r[key] <= 1))
+        fail(`"reading.${key}" must be a share from 0 to 1.`);
     if (!Number.isFinite(maxRate) || maxRate < 1 || maxRate > 4)
       fail(`"reading.maxRate" must be a number from 1 to 4.`);
     if (!Number.isFinite(maxPause) || maxPause < 0 || maxPause > 10)

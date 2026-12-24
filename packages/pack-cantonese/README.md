@@ -16,12 +16,13 @@ It has three layers.
 
 **Game pack** (the main entry), the typos:
 
-- **Same-sound characters:** 系 for 係, 左 for 咗, or any common character with the same sound.
+- **Same-sound characters:** 系 for 係, 左 for 咗, 比 for 畀, or any common character with the same sound.
 - **Misheard words:** a word written as one that sounds close (一路 as 一道).
 - **Lookalike characters:** 已 for 己.
 - **Dropped words:** a particle, 咗, 都, 嘅 or a measure word left out.
 - **Added words:** a marker or adverb added (去咗, 我都去), or a word typed twice.
-- **House style:** forms the chosen standard does not use. With no standard, it plants nothing.
+- **Written Chinese:** the standard Chinese word for a spoken one (一齊 as 一起, 有啲 as 有點, 三個鐘 as 三小時). The pairs are in `src/game/written.ts`.
+- **Standardization:** forms the chosen standard does not use (噉 as 咁). With no standard, it plants nothing.
 - **English slips** in English words.
 
 The ratings were first set by previewing typos on the CantoCaptions Doraemon subtitles, with `npm run typos -- <file.srt> --pack cantonese [--standard cantocaptions]`.

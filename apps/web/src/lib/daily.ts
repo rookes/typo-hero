@@ -8,7 +8,7 @@
 import { climb } from "@typo-hero/core";
 
 /** The climb's own stages, from plain typos to hard ones, whatever the player's difficulty. */
-export const DAILY_STAGES = climb(1, 3.25, 0.4);
+export const DAILY_STAGES = climb(1.25, 3.75, 0.4);
 
 /** A day of the daily climb. */
 export interface Day {

@@ -25,11 +25,12 @@ import {
   pick,
   prepareTrack,
   rateMaterial,
+  readingLevel,
   stageAt,
   type Edit,
   type GamePack,
   type Standard,
-  withLoad,
+  withReading,
 } from "@typo-hero/core";
 
 /**
@@ -110,15 +111,17 @@ const clip = rateMaterial(setup, cues);
 const parts = clip.parts.map((p) => `${p.why} ${p.amount}`).join(", ");
 console.log(`${pack.name} pack${by}, ${difficulty.id}, ${cues.length} lines, showing ${count}.`);
 console.log(`The clip itself rates ${clip.rating} of 5: ${parts}.\n`);
+const level = readingLevel(setup, cues);
 const reader = createReader(pack.reading, setup.words);
 for (const i of [...chosen].sort((a, b) => a - b)) {
   const cue = cues[i]!;
   // Paced as a clip of the eight lines around it would be, as the game paces it.
   const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), difficulty.pace);
   const load = reader.loadAt(cues, i);
+  const reading = pack.reading ? { speed: load, level } : null;
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});
   const picked = pick(all, { mix: mixFor(pack, target), target, rng });
-  const shown = rules ? all : picked ? [withLoad(picked, load)] : [];
+  const shown = rules ? all : picked ? [withReading(picked, reading, pack.reading)] : [];
   const pause = reader.pauseAfter(cue, pacing);
   const paced = pause ? `, pause ${pause}s` : pacing.rate > 1 ? `, ${pacing.rate}×` : "";
   console.log(`#${i + 1}  ${one(cue.text)}   (reading load ${load}${paced})`);

@@ -14,12 +14,14 @@ import {
   R,
   rateChange,
   setupPack,
+  withReading,
   type DifficultyPart,
+  type Edit,
   type Factor,
   type GamePack,
   type Rule,
 } from "../src/index";
-import { anyLanguage } from "./fixtures/generic";
+import { anyLanguage, generic } from "./fixtures/generic";
 
 const drop: Rule = {
   id: "drop",
@@ -283,5 +285,42 @@ describe("edit distance with costs", () => {
     expect(editDistance(ch("buut"), ch("but"), costs)).toBe(2);
     expect(editDistance(ch("the"), ch("teh"), costs)).toBe(0.1);
     expect(editDistance(ch("ab"), ch(""), costs)).toBe(4);
+  });
+});
+
+describe("ratings in play", () => {
+  const edit = (difficulty: number): Edit => ({
+    start: 0,
+    end: 1,
+    replacement: "x",
+    kind: "a",
+    rule: "a",
+    note: "",
+    weight: 1,
+    features: {},
+    difficulty,
+    difficultyParts: [{ why: "base", amount: difficulty }],
+    factorValues: {},
+  });
+
+  it("come mostly from the reading: the typo itself adds up to 1.6", () => {
+    const gentle = { speed: 0, level: 0 };
+    expect([1, 3, 5].map((d) => withReading(edit(d), gentle).difficulty)).toEqual([1, 1.8, 2.6]);
+    const fast = withReading(edit(3), { speed: 2, level: 0.7 });
+    expect(fast.difficulty).toBe(4.5);
+    // The parts still add up to the rating, so it can be explained.
+    expect(fast.difficultyParts.reduce((sum, p) => sum + p.amount, 0)).toBeCloseTo(4.5);
+    expect(withReading(edit(5), { speed: 3.5, level: 1 }).difficulty).toBe(5);
+  });
+
+  it("are the typo's own where nothing says how hard the reading is, as in Hunt", () => {
+    expect(withReading(edit(4), null)).toEqual(edit(4));
+  });
+
+  it("can be tuned by the pack, within reason", () => {
+    expect(withReading(edit(3), { speed: 1, level: 0 }, { typoShare: 1 }).difficulty).toBe(4);
+    expect(() =>
+      defineGamePack({ ...generic, reading: { easy: 3, hard: 6, typoShare: 2 } }),
+    ).toThrow(/typoShare/);
   });
 });

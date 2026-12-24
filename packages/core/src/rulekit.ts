@@ -247,6 +247,13 @@ export const inWord =
     return !!token && !token.tags.has("punctuation") && token.end - token.start >= minLength;
   };
 
+/**
+ * Only targets that start and end where words do, so 係 is found on its own and not inside
+ * 關係. The target may cover several words. Meant for languages written without spaces.
+ */
+export const wholeWords = (): When => (t, line) =>
+  line.tokenAt(t.start)?.start === t.start && line.tokenAt(t.end - 1)?.end === t.end;
+
 /** Every condition must pass. */
 export const all =
   (...conditions: When[]): When =>

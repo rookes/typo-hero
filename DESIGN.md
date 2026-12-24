@@ -62,7 +62,7 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 A session is a run of clips picked at random from a track, each of whole lines within set lengths. The builder asks the typo engine for a typo in each line at the typo rate. A clip that drew fewer than its minimum (three with seven lines or more, else one) gets more.
 
-**Pacing.** Each clip, and each whole Rush, is paced once, to the player's reading speed (see Difficulty). A line that goes by faster is followed by a pause that gives the time it is short of, from 1 to 6 seconds; a line short of under half a second is left alone. A clip that runs well under the speed (below about three quarters of it) plays faster, up to 1.25 times, pitch kept, where the player can. Nothing changes the pace during play. Pacing never changes which typos are planted.
+**Pacing.** Each clip, and each whole Rush, is paced once, to the player's reading speed (see Difficulty). A line that goes by faster is followed by a pause that gives the time it is short of, from 1 to 6 seconds; a line short of under half a second is left alone. A clip that runs well under the speed (below about three quarters of it) plays faster, up to 1.25 times, pitch kept, where the player can. Nothing changes the pace during play, or which typos are planted. Media runs on a little after it is told to pause, so each pause is measured and the next asked for that much sooner; meanwhile the line stays on screen.
 
 **Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, the reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
@@ -84,18 +84,20 @@ Each mode is a core state machine with its own screen. All share the engine, the
 
 ## Typo engine
 
-The typo engine decides what mistakes to plant. Every typo is one **edit** to the original line: a start, an end, the replacement text, a kind, a difficulty from 1 to 5, a note, and the rule that made it. The original line is kept, so the answer is always known.
+The typo engine decides what mistakes to plant. Every typo is one **edit** to the original line: a start, an end, the replacement text, a kind, a difficulty from 1 to 5, a note, and the rule that made it.
 
 For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
-2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar, unless the standard counts it as the same writing (colour to color).
+2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar.
 3. **Rates** each edit by adding up its difficulty parts (see Typo ratings).
-4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating (see Language packs). An edit the standard counts as the same line is set aside, and the pick is made again.
+4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating. An edit the standard counts as the same line is set aside, and the pick is made again.
 
-The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap. Text added as a copy of the text beside it ("我我", "the the") counts on either copy. In Rush, a word dropped at a line's edge can also be tapped on the nearest word of the line beside it.
+**Variety.** A run remembers its last 40 typos. The same change is not planted twice while there is anything else to plant, a word already changed is seldom changed again, and a kind that has had more than its share waits while one that has had less goes first.
 
-**Tuning:** `npm run typos -- <file.srt> --pack english` prints sample typos for any subtitle file. `--explain` shows how each difficulty was worked out, and `--rule` tries one rule.
+The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap. Text added as a copy of the text beside it ("我我", "the the") counts on either copy. In Rush, a word dropped at a line's edge also counts on the nearest word of the line beside it.
+
+**Tuning:** `npm run typos -- <file.srt> --pack english` prints sample typos for any subtitle file. `--explain` shows how each was rated, and `--rule` tries one rule.
 
 ## Rules
 
@@ -130,15 +132,15 @@ Three things are hard in their own way, and each has one owner.
 
 **Clip rating.** From 1 to 5, never set by hand, so it works for the player's own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. In Cantonese, Peppa Pig rates about 2.4, Doraemon 3.2 and Attack on Titan 4.1.
 
-**Player difficulty.** Easy, Normal, Hard or Expert. Above all it sets the **reading speed**: Easy gives about twice the time of ordinary speech. Each is data: its `pace`, and its **stages**, each with the typo rating to aim at and how crowded its lines are. A mode only plays the stages it is given. A pace is a place on the pack's own scale (0 its easy speed, 1 its hard one), so one ladder suits every language.
+**Player difficulty.** Easy, Normal, Hard or Expert. It sets the **reading speed**: Easy gives about twice the time of ordinary speech. The typos are nearly the same at each, as varied on Easy as on Expert. Each is data: its `pace`, and its **stages**, each with the typo rating to aim at and how crowded its lines are. A pace is a place on the pack's own scale (0 its easy speed, 1 its hard one), so one ladder suits every language.
 
 **Reading speed** can also be set by itself (not in Hunt), in steps, shown in the language's own units (2 characters a second). Choosing a difficulty resets it.
 
-**The trial.** The first play in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, less wrong taps) with every easier one is suggested. The player can skip it. The difficulty never changes by itself.
+**The trial.** The first play in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, less wrong taps) with every easier one is suggested. It can be skipped, and the difficulty never changes by itself.
 
 ## Typo ratings
 
-Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own), the pack's `adjust` list, and its reading load. Ratings belong to the game pack; the other layers supply the facts. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. A run's stages are fruits too; the player's difficulty never is.
+Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own) and the pack's `adjust` list, then its reading. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. A run's stages are fruits too; the player's difficulty never is.
 
 A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot. A factor **reads** a number from the typo (a distance, a length), then **rates** it with its **settings**. The core's factors work in any language:
 
@@ -146,12 +148,12 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **looksAlike**, **soundsAlike**: how close it is by sight or sound.
 - **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
 - **commonWord**, **familiarForm**, **rarerText**: how common the word and the form written are; is the new text rarer than the old?
-- **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest? The start is much easier to spot, the end slightly, as are a Chinese line's second and third characters.
+- **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest? The start is much easier to spot, the end slightly.
 - **acrossLineBreak**, **longLine**, **fastLine**: where it sits; how long and fast its line is.
 
 A pack may add its own with `defineFactor`.
 
-**Reading load.** A typo is harder to find when there is more to read, faster. A pack's `reading` turns reading speed (words a second, or characters in Cantonese) into difficulty: nothing at its easy speed, up to 3.5 at its hard one. Each typo adds the load of its lines at normal speed, so its fruit is the same for every player. Hunt has no load.
+**Reading** makes up most of a rating. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Hunt, which has a clock instead, uses the typo's own rating. A pack's `reading` tunes all of this.
 
 **Later:** the ratings tool joins the app.
 
@@ -163,7 +165,7 @@ A language pack teaches the engine which mistakes are realistic in one language,
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
 3. **Game pack:** the choices: kinds of typo, rules, ratings and the mix of kinds at each rating.
 
-One package may ship all three. Dependencies run one way: game pack, standards, language, core.
+Dependencies run one way: game pack, standards, language, core.
 
 **English pack.** The reference pack (see `docs/write-a-language-pack.md`). Kinds:
 
@@ -172,9 +174,14 @@ One package may ship all three. Dependencies run one way: game pack, standards, 
 - **Dropped:** a short word left out. **Added:** a short word typed twice.
 - **Capitals:** a word's capital dropped (i, monday).
 
-"Bust" for "but" rates hard, "bdt" easy. Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from CMU's. It ships American and British standards.
+Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from CMU's. It ships American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified lines. Frequencies are counted in the best-kept CantoCaptions subtitles (graded `strict`); forms their standard rejects (俾) are counted in the rest. Its kinds: same-sound characters (系 for 係), mishearings, lookalikes, dropped and added words, house style and English slips. A swap to a far rarer character (噉 to 禁) is never planted, nor is a sentence's last particle dropped, since speakers are vague about them. Ratings are eased for learners. Its CantoCaptions standard prefers Hong Kong forms (説), 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇). These slips are right in everyday writing, so they rate hard, and Mango leaves them out.
+**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified lines. Frequencies are counted in the best-kept CantoCaptions subtitles. Its kinds: same-sound characters (係 as 系, 畀 as 比), mishearings, lookalikes, dropped and added words, English slips, and two of its own:
+
+- **Written Chinese:** the formal word in place of the one spoken (一齊 as 一起, 冇 as 無, an opening 噉 as 那), the commonest slip in subtitles people make. The pairs are a list written for the pack.
+- **Standardization:** a form the standard rejects (噉 as 咁). Without a standard there are none.
+
+Every level holds every kind, in nearly equal shares. A swap to a far rarer character (噉 to 禁) is never planted, nor is a sentence's last particle dropped. The CantoCaptions standard prefers Hong Kong forms (説), 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇).
 
 ## Measures
 
