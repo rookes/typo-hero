@@ -170,6 +170,31 @@ export {
   type RunTypo,
 } from "./rush";
 export {
+  compareEnding,
+  contextStart,
+  findEndings,
+  matchParticles,
+  particlesProblem,
+  readEnding,
+  type Ending,
+  type EndingClues,
+  type ParticleClue,
+} from "./particles";
+export {
+  buildLastWord,
+  createLastWord,
+  LAST_WORD,
+  type Blank,
+  type HeardAs,
+  type LastWord,
+  type LastWordGuess,
+  type LastWordLine,
+  type LastWordOptions,
+  type LastWordResult,
+  type LastWordRoundOptions,
+  type ParticleHistory,
+} from "./last-word";
+export {
   createHunt,
   type Hunt,
   type HuntLine,

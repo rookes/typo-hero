@@ -1,0 +1,242 @@
+/**
+ * Sentence-final particles: finding them in a line, matching what a player types to them,
+ * and comparing a guess with what was said. It works from a standard's particle chart, and
+ * knows nothing about any one language. See DESIGN.md, Last Word.
+ */
+import type { Particle, ParticleChart } from "./api/standard";
+import { CLAUSE_BREAKS } from "./parse";
+import type { Cue } from "./subtitles";
+import { chars, isSpace } from "./text";
+
+/** The particles that close a clause, and where they are in the line, in characters. */
+export interface Ending {
+  from: number;
+  to: number;
+  text: string;
+  particles: string[];
+}
+
+const sizes = new WeakMap<ParticleChart, { longest: number; byText: Map<string, Particle> }>();
+/** The chart's particles by how they are written, worked out once. */
+function indexOf(chart: ParticleChart) {
+  let found = sizes.get(chart);
+  if (!found) {
+    const byText = new Map(chart.particles.map((p) => [p.text, p]));
+    const longest = Math.max(0, ...chart.particles.map((p) => chars(p.text).length));
+    sizes.set(chart, (found = { byText, longest }));
+  }
+  return found;
+}
+
+/** What is wrong with a chart, in plain words, or null when it is fine or left out. */
+export function particlesProblem(chart: ParticleChart | undefined): string | null {
+  if (chart == null) return null;
+  if (!Array.isArray(chart.particles) || !chart.particles.length)
+    return `must list its "particles".`;
+  const seen = new Set<string>();
+  for (const p of chart.particles) {
+    if (!p?.text || !p.syllable || !p.tone)
+      return `needs a "text", a "syllable" and a "tone" for each particle, such as { text: "喇", syllable: "laa", tone: "3" }.`;
+    if (seen.has(p.text)) return `lists "${p.text}" twice.`;
+    seen.add(p.text);
+  }
+  for (const compound of chart.compounds ?? [])
+    if (!readEnding(compound, chart))
+      return `has the compound "${compound}", which is not made of its particles.`;
+  return null;
+}
+
+/** Split a run of particles into each one ("㗎喇" into 㗎 and 喇), or null if it is not one. */
+export function readEnding(text: string, chart: ParticleChart): string[] | null {
+  const { byText, longest } = indexOf(chart);
+  const c = chars(text);
+  const out: string[] = [];
+  for (let i = 0; i < c.length;) {
+    let n = Math.min(longest, c.length - i);
+    while (n > 0 && !byText.has(c.slice(i, i + n).join(""))) n--;
+    if (!n) return null;
+    out.push(c.slice(i, i + n).join(""));
+    i += n;
+  }
+  return out.length ? out : null;
+}
+
+/**
+ * Every ending in a line: the particles that close each of its clauses. A clause of nothing
+ * but particles is an interjection ("啊！"), so it has none. `breaks` matches the characters
+ * that end a clause: pass the language's `clauseBreaks`.
+ */
+export function findEndings(
+  text: string,
+  chart: ParticleChart,
+  breaks: RegExp = CLAUSE_BREAKS,
+): Ending[] {
+  const { byText, longest } = indexOf(chart);
+  const compounds = [...(chart.compounds ?? [])].map(chars).sort((a, b) => b.length - a.length);
+  const c = chars(text);
+  const out: Ending[] = [];
+
+  /** The particles that end at `to`, in a clause that starts at `from`. */
+  const lastAt = (from: number, to: number, followed: boolean): string[] | null => {
+    for (const compound of compounds) {
+      const at = to - compound.length;
+      if (at >= from && compound.every((ch, i) => c[at + i] === ch))
+        return readEnding(compound.join(""), chart);
+    }
+    for (let n = Math.min(longest, to - from); n > 0; n--) {
+      const p = byText.get(c.slice(to - n, to).join(""));
+      if (p && !p.onlyInCompounds && !(followed && p.alwaysLast)) return [p.text];
+    }
+    return null;
+  };
+
+  const readClause = (from: number, end: number) => {
+    let to = end;
+    while (from < to && isSpace(c[from])) from++;
+    while (to > from && isSpace(c[to - 1])) to--;
+    let at = to;
+    const particles: string[] = [];
+    while (at > from) {
+      const found = lastAt(from, at, particles.length > 0);
+      if (!found) break;
+      particles.unshift(...found);
+      at -= chars(found.join("")).length;
+    }
+    if (particles.length && at > from)
+      out.push({ from: at, to, text: c.slice(at, to).join(""), particles });
+  };
+
+  let from = 0;
+  for (let i = 0; i <= c.length; i++) {
+    if (i < c.length && !breaks.test(c[i]!)) continue;
+    readClause(from, i);
+    from = i + 1;
+  }
+  return out;
+}
+
+/** The most particles one typed reading can stand for. */
+const MOST_CHAINED = 4;
+
+/**
+ * The particles a player may mean by what they typed, likeliest first. "laa" gives every
+ * tone of it, "laa3" only one, "3" a whole tone, and "gaa3laa3" two particles together. The
+ * particle itself works too, for players with an input method.
+ */
+export function matchParticles(typed: string, chart: ParticleChart): string[][] {
+  const find = (t: string, room: number): { particles: string[]; rank: number }[] => {
+    if (!t || !room) return [];
+    const out: { particles: string[]; rank: number }[] = [];
+    for (const p of chart.particles) {
+      const spellings = [p.text, p.syllable + p.tone, ...(p.also ?? [])];
+      // Whole, then whole but for its tone, then only begun.
+      let rank = Infinity;
+      for (const s of spellings) {
+        if (s === t) rank = 0;
+        else if (s === t + p.tone) rank = Math.min(rank, 1);
+        else if (s.startsWith(t)) rank = Math.min(rank, 2);
+      }
+      if (t === p.tone) rank = Math.min(rank, 2);
+      if (rank < Infinity) out.push({ particles: [p.text], rank });
+      const wholes = new Set(spellings.filter((s) => s !== t && t.startsWith(s)));
+      for (const whole of wholes)
+        for (const rest of find(t.slice(whole.length), room - 1))
+          out.push({ particles: [p.text, ...rest.particles], rank: rest.rank });
+    }
+    return out;
+  };
+  const found = find(typed.toLowerCase().replace(/\s+/g, ""), MOST_CHAINED);
+  found.sort((a, b) => a.rank - b.rank);
+  const seen = new Set<string>();
+  return found
+    .map((f) => f.particles)
+    .filter((p) => !seen.has(p.join(" ")) && seen.add(p.join(" ")));
+}
+
+/** How one particle of a guess compares with what was said. */
+export interface ParticleClue {
+  text: string;
+  /** Right, or right only in its syllable or its tone, or neither. */
+  clue: "right" | "syllable" | "tone" | "neither";
+  /** The particle that was said in its place, or null when the guess has one too many. */
+  said: string | null;
+}
+
+export interface EndingClues {
+  right: boolean;
+  particles: ParticleClue[];
+  /** Whether more or fewer particles were said than guessed. */
+  count: "more" | "fewer" | "same";
+}
+
+const WORTH = { right: 9, syllable: 4, tone: 2, neither: 1 } as const;
+
+/**
+ * Compare a guess with the ending that was said. When their lengths differ, the guess is
+ * lined up with the ending wherever it fits best, keeping its order.
+ */
+export function compareEnding(
+  guess: readonly string[],
+  said: readonly string[],
+  chart: ParticleChart,
+): EndingClues {
+  const { byText } = indexOf(chart);
+  const clueFor = (g: string, s: string): ParticleClue["clue"] => {
+    if (g === s) return "right";
+    const [a, b] = [byText.get(g), byText.get(s)];
+    if (a && b && a.syllable === b.syllable) return "syllable";
+    return a && b && a.tone === b.tone ? "tone" : "neither";
+  };
+  const lineUp = (g: number, s: number): { worth: number; clues: ParticleClue[] } => {
+    if (g === guess.length) return { worth: 0, clues: [] };
+    const text = guess[g]!;
+    // With more particles left than places, this one may be the extra.
+    let best = { worth: -1, clues: [] as ParticleClue[] };
+    if (guess.length - g > said.length - s) {
+      const rest = lineUp(g + 1, s);
+      best = {
+        worth: rest.worth,
+        clues: [{ text, clue: "neither", said: null }, ...rest.clues],
+      };
+    }
+    for (let at = s; at < said.length; at++) {
+      const clue = clueFor(text, said[at]!);
+      const rest = lineUp(g + 1, at + 1);
+      const worth = WORTH[clue] + rest.worth;
+      if (worth > best.worth)
+        best = { worth, clues: [{ text, clue, said: said[at]! }, ...rest.clues] };
+    }
+    return best;
+  };
+  const { clues } = lineUp(0, 0);
+  const count = guess.length < said.length ? "more" : guess.length > said.length ? "fewer" : "same";
+  return {
+    right: count === "same" && clues.every((p) => p.clue === "right"),
+    particles: clues,
+    count,
+  };
+}
+
+/** What counts as the scene that leads up to a line. */
+const SCENE = {
+  /** The most earlier lines. */
+  lines: 3,
+  /** The most seconds from the first of them to the line's end. */
+  seconds: 12,
+  /** A silence this long, in seconds, starts a new scene. */
+  gap: 2,
+};
+
+/** The position of the first line of the scene that leads up to line `index`. */
+export function contextStart(cues: readonly Cue[], index: number): number {
+  const line = cues[index];
+  if (!line) return index;
+  let from = index;
+  while (from > 0 && index - from < SCENE.lines) {
+    const before = cues[from - 1]!;
+    if (cues[from]!.start - before.end > SCENE.gap) break;
+    if (line.end - before.start > SCENE.seconds) break;
+    from--;
+  }
+  return from;
+}

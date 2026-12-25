@@ -5,12 +5,14 @@
  * CantoCaptions standard, and adds the particle grid to the dictionary.
  */
 import { readFileSync } from "node:fs";
-import { chars, isHan } from "@typo-hero/core";
+import { chars, isHan, type ParticleChart } from "@typo-hero/core";
 import { parse as parseToml } from "smol-toml";
 
 export interface Conventions {
   /** The rows of the particle grid: one syllable's characters, one for each tone used. */
   particles: string[][];
+  /** The same grid with its readings, and the compounds made of it, for the standard. */
+  chart: ParticleChart;
   /** Each form the conventions select, with the forms they write it instead of. */
   choices: Map<string, Set<string>>;
 }
@@ -41,6 +43,56 @@ const formsIn = (cell: string) =>
     .split("、")
     .map((f) => f.trim())
     .filter(Boolean);
+
+/**
+ * The question word 咩 ("what") is written like the particle, so 做咩啊 looks as if it ends in
+ * two particles. The particle 咩 always comes last, which tells them apart. The README's
+ * tables do not say so.
+ */
+const ALWAYS_LAST = new Set(["咩"]);
+
+/**
+ * How else a syllable of the grid may be typed. The README's own compounds write a short a for
+ * a syllable that ends in aa (ga3 for gaa3), and many speakers do not tell l from n.
+ */
+function typedAs(syllable: string): string[] {
+  const short = syllable.replace(/aa$/, "a");
+  const all = [syllable, short].flatMap((s) => [s, s.replace(/^l/, "n")]);
+  return [...new Set(all)].filter((s) => s !== syllable);
+}
+
+/** The particle chart: the grid with its readings, and the compounds made only of it. */
+function readChart(readme: string): ParticleChart {
+  const grid = table(readme, "Simple Sentence-final Particles").flatMap(([syllable, ...tones]) =>
+    tones.flatMap((cell, i) =>
+      hanOf(cell).map((text) => ({ text, syllable: syllable!, tone: String(i + 1) })),
+    ),
+  );
+  const inGrid = new Set(grid.map((p) => p.text));
+  const compounds = table(readme, "Compound Sentence-final Particles")
+    .map(([reading, text]) => ({ text: text!, readings: reading!.split(" ") }))
+    .filter(({ text }) => chars(text).every((ch) => inGrid.has(ch)));
+  // A character the README also lists as an affix (下 in 睇下) is a particle only in a compound.
+  const affixes = new Set(table(readme, "Affixes").map(([, text]) => text));
+
+  const particles = grid.map(({ text, syllable, tone }) => {
+    const also = new Set(typedAs(syllable).map((s) => s + tone));
+    // A compound may read a particle its own way: 嘅 is ga3 in 嘅呢.
+    for (const c of compounds)
+      chars(c.text).forEach((ch, i) => {
+        if (ch === text && c.readings[i] !== syllable + tone) also.add(c.readings[i]!);
+      });
+    return {
+      text,
+      syllable,
+      tone,
+      ...(also.size && { also: [...also] }),
+      ...(affixes.has(text) && { onlyInCompounds: true }),
+      ...(ALWAYS_LAST.has(text) && { alwaysLast: true }),
+    };
+  });
+  return { particles, compounds: compounds.map((c) => c.text) };
+}
 
 export function readConventions(readmeFile: string, rulesFile: string): Conventions {
   const readme = readFileSync(readmeFile, "utf8");
@@ -91,5 +143,5 @@ export function readConventions(readmeFile: string, rulesFile: string): Conventi
     for (const other of others) if (choices.has(other)) others.delete(other);
     if (!others.size) choices.delete(selected);
   }
-  return { particles, choices };
+  return { particles, chart: readChart(readme), choices };
 }
