@@ -36,6 +36,8 @@ export function definePlayer<Host>(player: PlayerPlugin<Host>): PlayerPlugin<Hos
   for (const key of ["canPlay", "create"] as const)
     if (typeof player[key] !== "function")
       throw new DefinitionError(`${label} needs a "${key}" function.`);
+  if (player.link != null && typeof player.link !== "function")
+    throw new DefinitionError(`${label}'s "link" must be a function.`);
   return player;
 }
 

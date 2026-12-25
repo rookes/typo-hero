@@ -97,6 +97,8 @@ export function createHunt(planter: Pick<Planter, "page">, options: HuntOptions)
   function record(line: HuntLine, outcome: RunTypo["outcome"], typed?: string) {
     done.push({
       original: line.original,
+      start: line.start,
+      end: line.end,
       edit: line.typos[0]!,
       outcome,
       ...(typed !== undefined && { typed }),

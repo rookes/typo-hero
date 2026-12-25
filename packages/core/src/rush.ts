@@ -41,8 +41,10 @@ export interface RushLine extends PlannedLine {
 
 /** One typo, as the results show it. */
 export interface RunTypo {
-  /** The original line, and the typo's edit to it. */
+  /** The original line, when it is said, and the typo's edit to it. */
   original: string;
+  start: number;
+  end: number;
   edit: Edit;
   /** Caught; found but not fixed (Hunt); or missed. */
   outcome: "caught" | "found" | "missed";
@@ -171,6 +173,8 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
       typos: played.flatMap((l) =>
         l.marks.map((m) => ({
           original: l.original,
+          start: l.start,
+          end: l.end,
           edit: m.edit,
           outcome: m.hit ? ("caught" as const) : ("missed" as const),
           ...(m.reaction !== null && { reaction: m.reaction }),

@@ -7,9 +7,18 @@ import { difficultyOf, PACES } from "./difficulty";
 
 export const CLIP_CHOICES = [3, 5, 10] as const;
 
-/** The ways to play from the setup screen. The daily climb starts from the title screen. */
-export const MODES = ["clips", "rush", "hunt"] as const;
+/**
+ * The ways to play from the setup screen, though Last Word needs a standard with a particle
+ * chart (see `modesFor`). The daily climb starts from the title screen.
+ */
+export const MODES = ["clips", "rush", "hunt", "last-word"] as const;
 export type Mode = (typeof MODES)[number];
+
+/** The modes to offer, and the one to start on: the player's own, or the default. */
+export function modesFor(hasParticles: boolean, saved: Mode): { offered: Mode[]; mode: Mode } {
+  const offered = MODES.filter((mode) => mode !== "last-word" || hasParticles);
+  return { offered, mode: offered.includes(saved) ? saved : DEFAULTS.mode };
+}
 
 export interface Settings {
   version: 3;
@@ -54,10 +63,10 @@ export function withDifficulty(settings: Settings, language: string, id: string)
 
 const KEY = "typo-hero:settings";
 
-type Store = Pick<Storage, "getItem" | "setItem">;
+export type Store = Pick<Storage, "getItem" | "setItem">;
 
 /** Local storage, or nothing where the browser refuses it (some private modes). */
-function deviceStore(): Store | null {
+export function deviceStore(): Store | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {

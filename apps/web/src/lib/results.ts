@@ -5,25 +5,51 @@
  */
 import {
   accuracyOf,
+  chars,
   type Game,
   type GamePack,
   type HuntResult,
+  type LastWordResult,
   type Level,
   type MaterialRating,
+  type ParticleChart,
+  type ParticleHistory,
   type RushResult,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
-import { cardOf, type Mark, type TypoCard } from "./cards";
+import { cardOf, type Mark, type MarkedLine, type ResultCard, type TypoCard } from "./cards";
 import { clipName, difficultyName } from "./difficulty";
 import { highlightsOf, kindsOf, verdictOf, type Highlight, type KindScore } from "./highlights";
 import { LEVELS, levelName } from "./levels";
+import { isNamed } from "./particles";
+import { markOf } from "./play/last-word";
 
 /** A row of splotches: one clip (Clips), or one fruit (the other modes). */
 export interface ReportRow {
   label: string;
   /** The fruit all its typos share, if they do. */
   level: Level | null;
-  cards: TypoCard[];
+  cards: ResultCard[];
+}
+
+/** What the results call things, where a mode has its own words. */
+export interface ReportWords {
+  /** The heading above the splotches. */
+  heading: string;
+  /** What each mark means. */
+  marks: Record<Mark, string>;
+  /** The two versions of a line: as the player saw or heard it, and as it should read. */
+  shown: string;
+  line: string;
+}
+
+/** The particles of a round of Last Word: the chart, and what the round added to it. */
+export interface ParticleReport {
+  chart: ParticleChart;
+  history: ParticleHistory;
+  /** Named on a first guess for the first time in this round. */
+  fresh: string[];
+  heardAs: LastWordResult["heardAs"];
 }
 
 /** Everything the results screen shows, for any mode. */
@@ -45,6 +71,9 @@ export interface Report {
   /** Mistakes in one line, such as "2 false alarms". */
   note: string;
   share: string;
+  words: ReportWords;
+  /** Last Word's particles. */
+  particles?: ParticleReport;
   /** Extra counts for Details, with zeros left out. */
   details: { label: string; value: string }[];
 }
@@ -55,7 +84,7 @@ export interface Report {
  * image carries the colors.
  */
 export const MARKS: Record<Mark, string> = { caught: "●", found: "◐", missed: "○" };
-const symbol = (card: Pick<TypoCard, "mark">) => MARKS[card.mark];
+const symbol = (card: Pick<ResultCard, "mark">) => MARKS[card.mark];
 
 const plural = (n: number, one: () => string, many: (p: { count: number }) => string) =>
   n === 1 ? one() : many({ count: n });
@@ -88,6 +117,7 @@ function fromCards(cards: TypoCard[]) {
   const caught = cards.filter((c) => c.mark === "caught");
   return {
     level: caught.length ? (Math.max(...caught.map((c) => c.level)) as Level) : null,
+    words: typoWords(),
     highlights: highlightsOf(cards),
     kinds: kindsOf(cards),
   };
@@ -106,6 +136,18 @@ function shareOf(head: string[], rows: ReportRow[], foot: string[]): string {
   return [`${m.app_name()} · ${head[0]}`, ...head.slice(1), ...lines, ...foot].join("\n");
 }
 
+/** What the modes that plant typos call things. */
+const typoWords = (): ReportWords => ({
+  heading: m.results_typos_heading(),
+  marks: {
+    caught: m.results_status_caught(),
+    found: m.results_status_found(),
+    missed: m.results_status_missed(),
+  },
+  shown: m.results_as_shown(),
+  line: m.results_should_read(),
+});
+
 /** Group typos into one row per fruit, easiest first. */
 function byFruit(cards: TypoCard[]): ReportRow[] {
   return LEVELS.map((level) => ({
@@ -115,12 +157,12 @@ function byFruit(cards: TypoCard[]): ReportRow[] {
   })).filter((r) => r.cards.length);
 }
 
-const caughtOf = (cards: TypoCard[]) => cards.filter((c) => c.mark === "caught").length;
+const caughtOf = (cards: ResultCard[]) => cards.filter((c) => c.mark === "caught").length;
 
 /** The results of a finished game of Clips. */
 export function clipsReport(game: Game, pack: GamePack, setting: Setting): Report {
   const summary = game.finish();
-  const rows: ReportRow[] = game.clips
+  const rows = game.clips
     .map((clip, i) => ({
       label: m.results_clip({ number: i + 1 }),
       level: null,
@@ -129,6 +171,8 @@ export function clipsReport(game: Game, pack: GamePack, setting: Setting): Repor
         .map((l) =>
           cardOf(pack, {
             original: l.original,
+            start: l.start,
+            end: l.end,
             edit: l.edit!,
             reaction: l.outcome === "caught" ? l.reaction : null,
             mark: l.outcome === "caught" ? "caught" : "missed",
@@ -280,6 +324,103 @@ export function huntReport(result: HuntResult, pack: GamePack, setting: Setting)
       rows,
       [settingText(setting), wrong],
     ),
+    details: [],
+  };
+}
+
+/** A line with one of its endings picked out, reading `text` there. */
+function markEnding(original: string, ending: { from: number; to: number }, text: string) {
+  const c = chars(original);
+  const line: MarkedLine = {
+    before: c.slice(0, ending.from).join(""),
+    typo: text,
+    after: c.slice(ending.to).join(""),
+    gap: text === "",
+  };
+  return line;
+}
+
+/** A few words on how a round went, from the share named on the first guess. */
+function earVerdict(share: number | null): string {
+  if (share === null) return m.results_none_played();
+  if (share >= 1) return m.ear_perfect();
+  if (share >= 0.7) return m.ear_good();
+  if (share >= 0.4) return m.ear_fair();
+  return m.ear_low();
+}
+
+/** The results of a round of Last Word. Its endings have no fruit, so nothing is colored by one. */
+export function lastWordReport(
+  result: LastWordResult,
+  chart: ParticleChart,
+  before: ParticleHistory,
+  source: { title: string },
+): Report {
+  const readings = new Map(chart.particles.map((p) => [p.text, p.syllable + p.tone]));
+  const read = (particles: readonly string[]) =>
+    particles.map((p) => readings.get(p) ?? p).join(" ");
+  const words: ReportWords = {
+    heading: m.last_word_endings(),
+    marks: {
+      caught: m.last_word_first(),
+      found: m.last_word_later(),
+      missed: m.last_word_missed(),
+    },
+    shown: m.last_word_heard(),
+    line: m.last_word_said(),
+  };
+  const cards = result.lines.flatMap(({ line, blanks }) =>
+    blanks.map((blank): ResultCard => {
+      const { ending, guesses } = blank;
+      const said = `${ending.text} ${read(ending.particles)}`;
+      const heard = guesses[0]?.particles ?? [];
+      const mark = markOf(blank);
+      return {
+        level: null,
+        mark,
+        line: markEnding(line.original, ending, ending.text),
+        shown: markEnding(line.original, ending, heard.join("")),
+        change:
+          mark === "caught" || !heard.length
+            ? said
+            : m.results_change({ was: `${heard.join("")} ${read(heard)}`, now: said }),
+        kind: words.marks[mark],
+        rating: null,
+        at: { start: line.start, end: line.end },
+      };
+    }),
+  );
+  const total = cards.length;
+  const title = earVerdict(total ? result.first / total : null);
+  const fresh = chart.particles
+    .map((p) => p.text)
+    .filter((text) => isNamed(result.history, text) && !isNamed(before, text));
+  const rows = [{ label: m.last_word_endings(), level: null, cards }];
+  const named = chart.particles.filter((p) => isNamed(result.history, p.text)).length;
+  const note = m.last_word_chart_count({ named, total: chart.particles.length });
+  return {
+    level: null,
+    highlights: [],
+    kinds: [],
+    setting: source.title,
+    kicker: m.mode_last_word(),
+    headline: `${result.first}/${total}`,
+    headlineLabel: m.last_word_headline(),
+    title,
+    stats: [
+      { label: words.marks.caught, value: String(result.first), tone: "good" },
+      { label: words.marks.found, value: String(result.later) },
+      { label: words.marks.missed, value: String(result.missed), tone: "bad" },
+      { label: m.last_word_new(), value: String(fresh.length), tone: "good" },
+    ],
+    rows,
+    note,
+    share: shareOf([m.mode_last_word(), `${title} · ${result.first}/${total}`], rows, [
+      source.title,
+      note,
+    ]),
+    words,
+    particles: { chart, history: result.history, fresh, heardAs: result.heardAs },
     details: [],
   };
 }

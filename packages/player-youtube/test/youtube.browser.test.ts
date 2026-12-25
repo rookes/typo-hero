@@ -123,6 +123,11 @@ describe("the YouTube player", () => {
     expect(fake.players.at(-1)!.rate).toBe(1.25);
   });
 
+  it("links to a moment of a video, and to nothing else", () => {
+    expect(youtubePlayer.link!(video("abc"), 83.6)).toBe("https://youtu.be/abc?t=83");
+    expect(youtubePlayer.link!({ kind: "none" }, 5)).toBeNull();
+  });
+
   it("says plainly when a video cannot be played", async () => {
     await expect(player.load(video("missing"), 0)).rejects.toThrow(/removed or made private/);
   });

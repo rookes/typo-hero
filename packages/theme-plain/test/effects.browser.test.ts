@@ -219,6 +219,19 @@ describe("modes with several lines", () => {
     expect(part("subtitle").querySelectorAll('[data-effect="splat"]').length).toBe(1);
   });
 
+  it("splats a named ending in the theme's own color, and only shakes a misheard one", () => {
+    const blank = document.createElement("button");
+    blank.dataset.blank = "0";
+    part("subtitle").append(blank);
+    events.emit("misheard", { line: 7, blank: 0 });
+    expect(blank.getAnimations().some(moves)).toBe(true);
+    expect(part("subtitle").querySelector('[data-effect="splat"]')).toBeNull();
+    events.emit("named", { line: 7, blank: 0, first: true });
+    expect(part("subtitle").querySelector('[data-effect="splat"]')).not.toBeNull();
+    // Particles have no difficulty, so no fruit.
+    expect(colorsUsed()).not.toMatch(/th-level/);
+  });
+
   it("throws embers at the spike, keeps a few while hot, and stops at the end", () => {
     events.emit("stage", { stage: 4, of: 5, spike: true, hot: true, faster: true });
     expect(host.querySelector('canvas[data-effect="embers"]')).not.toBeNull();

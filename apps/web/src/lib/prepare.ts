@@ -3,25 +3,36 @@
  * files), turned into a built session and a running game.
  */
 import {
+  buildLastWord,
   buildSession,
   createGame,
   createHunt,
+  createLastWord,
   createPlanter,
+  createRandom,
   createRush,
   DIFFICULTIES,
+  findEndings,
+  fitScript,
   formatOf,
   loadPack,
+  newSeed,
   parseSubtitles,
   rateMaterial,
   sectionsOf,
+  standardRules,
   trialSections,
   type ContentLibrary,
+  type Cue,
   type Difficulty,
   type Game,
   type GamePack,
   type Hunt,
+  type LastWord,
   type MaterialRating,
   type MediaRef,
+  type ParticleChart,
+  type ParticleHistory,
   type PlannedLine,
   type Rush,
   type Standard,
@@ -32,6 +43,7 @@ import {
 import { m } from "../paraglide/messages.js";
 import { libraries, packs, standards } from "../plugins";
 import { DAILY_STAGES, type Day } from "./daily";
+import { loadParticles } from "./particles";
 import type { Mode } from "./settings";
 
 /** Something to play: one track of media and subtitles. */
@@ -202,7 +214,16 @@ export type Prepared =
   | (Common & { mode: "clips"; game: Game })
   | (Common & { mode: "rush"; rush: Rush; daily: Day | null })
   | (Common & { mode: "trial"; rush: Rush })
-  | (Common & { mode: "hunt"; hunt: Hunt });
+  | (Common & { mode: "hunt"; hunt: Hunt })
+  | (Common & {
+      mode: "last-word";
+      round: LastWord;
+      chart: ParticleChart;
+      /** Every line of the story, for the scenes that lead up to the round's lines. */
+      cues: readonly Cue[];
+      /** How the player had done with each particle before this round. */
+      history: ParticleHistory;
+    });
 
 /** A source's pack, standard and subtitle lines, or a problem in plain words. */
 async function open(source: Source, standardId: string | null) {
@@ -225,6 +246,21 @@ export async function rateSource(source: Source): Promise<MaterialRating> {
   return rateMaterial(await loadPack(pack), cues);
 }
 
+/** A standard's particle chart, or null when it has none. */
+export const chartOf = async (standard: Standard | null): Promise<ParticleChart | null> =>
+  (await standardRules(standard)).particles ?? null;
+
+/** The particles a source's lines end in, each once, in the chart's order. */
+export async function particlesIn(source: Source, chart: ParticleChart): Promise<string[]> {
+  const { pack, cues } = await open(source, null);
+  const found = new Set(
+    cues.flatMap((cue) =>
+      findEndings(cue.text, chart, pack.language.clauseBreaks).flatMap((e) => e.particles),
+    ),
+  );
+  return chart.particles.map((p) => p.text).filter((text) => found.has(text));
+}
+
 /** Build a game from a source in the chosen mode. */
 export async function prepare(source: Source, choices: Choices): Promise<Prepared> {
   const { pack, standard, cues } = await open(source, choices.standard);
@@ -239,6 +275,29 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   };
   const clip = rateMaterial(await setup(), cues);
   const { difficulty } = choices;
+
+  if (choices.mode === "last-word") {
+    const { standard: view, ...loaded } = await setup();
+    const chart = view.particles;
+    if (!chart) throw new Error(m.error_no_chart());
+    if (source.media.kind === "none") throw new Error(m.error_needs_sound());
+    // As in the other modes, a script the standard refuses plays in the dictionary's script.
+    const lines = fitScript({ ...loaded, standard: view }, cues);
+    const history = loadParticles(view.id!);
+    const played = { ...choices, seed: choices.seed ?? newSeed() };
+    const breaks = pack.language.clauseBreaks;
+    const planned = buildLastWord(lines, chart, {
+      rng: createRandom(played.seed),
+      history,
+      ...(breaks && { breaks }),
+    });
+    if (!planned.length) throw new Error(m.error_no_endings());
+    const round = createLastWord(planned, chart, { history });
+    const { words } = loaded;
+    await fonts;
+    const common = { source, pack, choices: played, words, clip };
+    return { mode: "last-word", round, chart, cues: lines, history, ...common };
+  }
 
   if (choices.mode === "clips") {
     const session = await buildSession(tracks, pack, {

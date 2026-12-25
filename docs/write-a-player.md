@@ -18,6 +18,8 @@ The game never touches the player. The app reads the player's time on every fram
 - `destroy()` stops playback and removes everything the player added to its host.
 - `setRate(rate)` is optional. It plays faster or slower from now on, keeping the pitch, and the rate holds across `load`. Harder difficulties use it to speed up slow speech; a player without it plays at normal speed.
 
+The plug-in itself may also offer `link(media, seconds)`: a web address that opens the media at that time. The app puts it in a report about a line, so whoever reads the report can hear it. The YouTube player gives a `youtu.be` address; a player of files on one device leaves it out.
+
 Report problems by rejecting with an `Error` whose message the player could read, such as "The media could not be played: the file was not found". The app shows it as it is.
 
 ## Controls and input
