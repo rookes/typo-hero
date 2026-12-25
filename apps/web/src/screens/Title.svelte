@@ -1,20 +1,21 @@
 <!--
   The title screen: the first thing the player sees. The title, one line on what the game
-  is, the language to play in (when there is more than one), and three choices: Play, today's
-  daily climb, or How to play; and the settings. When a new version has downloaded, it offers to switch to it
+  is, the language to play in (when there is more than one), and the choices: Play, today's
+  dailies, or How to play; and the settings. When a new version has downloaded, it offers to switch to it
   here, where no game can be cut short.
 -->
 <script lang="ts">
   import CircleHelp from "@lucide/svelte/icons/circle-question-mark";
+  import Ear from "@lucide/svelte/icons/ear";
   import Mountain from "@lucide/svelte/icons/mountain";
   import Play from "@lucide/svelte/icons/play";
   import Gear from "@lucide/svelte/icons/settings";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { dayOf, loadDays } from "../lib/daily";
+  import { dayOf, dayTitle, loadDays, type Daily } from "../lib/daily";
   import { LEVELS } from "../lib/levels";
-  import { languagePacks } from "../lib/prepare";
+  import { chosenPack, hasParticleDaily, languagePacks } from "../lib/prepare";
   import { offline, takeUpdate } from "../lib/offline.svelte";
   import { theme } from "../lib/theme";
   import Button from "../lib/ui/Button.svelte";
@@ -28,10 +29,10 @@
     /** The chosen language's id. */
     language: string;
     onplay: () => void;
-    /** Start today's daily climb. */
-    ondaily: () => Promise<void>;
+    /** Start one of today's dailies. */
+    ondaily: (daily: Daily) => Promise<void>;
     onsettings: () => void;
-    /** Why the daily climb could not start, if it could not. */
+    /** Why a daily could not start, if it could not. */
     problem?: string | null;
   }
   let { language = $bindable(), onplay, ondaily, onsettings, problem = null }: Props = $props();
@@ -43,13 +44,36 @@
   let busy = $state(false);
 
   const languages = languagePacks();
-  const day = $derived(dayOf(language));
-  const today = $derived(loadDays(language)[day.key]);
 
-  async function daily() {
+  // The final particle daily is for languages whose own house style has a particle chart.
+  let particles = $state(false);
+  $effect(() => {
+    const pack = chosenPack(language);
+    let left = false;
+    particles = false;
+    if (pack)
+      hasParticleDaily(pack)
+        .then((has) => {
+          if (!left) particles = has;
+        })
+        // Its data could not be loaded, so there is no daily to offer.
+        .catch(() => undefined);
+    return () => (left = true);
+  });
+  const dailies = $derived(
+    (particles ? (["climb", "particles"] as const) : (["climb"] as const)).map((daily) => {
+      // The title says nothing of practice: a day already played shows its result instead.
+      const day = { ...dayOf(daily, language), practice: false };
+      return { daily, title: dayTitle(day), result: loadDays(daily, language)[day.key] };
+    }),
+  );
+  const ICONS = { climb: Mountain, particles: Ear };
+  const DONE = { climb: m.title_daily_done, particles: m.title_particle_daily_done };
+
+  async function start(daily: Daily) {
     busy = true;
     try {
-      await ondaily();
+      await ondaily(daily);
     } finally {
       busy = false;
     }
@@ -83,14 +107,24 @@
     </div>
     <div class="actions">
       <Button size="xl" icon={Play} onclick={onplay}>{m.title_play()}</Button>
-      <Button variant="secondary" size="lg" icon={Mountain} onclick={daily} disabled={busy}>
-        {m.daily_title({ number: day.number })}
-      </Button>
-      {#if today}
-        <p class="today">
-          {m.title_daily_done({ caught: today.caught, total: today.typos })}
-        </p>
-      {/if}
+      <div class="dailies">
+        {#each dailies as { daily, title, result } (daily)}
+          <div class="daily">
+            <Button
+              variant="secondary"
+              size="lg"
+              icon={ICONS[daily]}
+              onclick={() => start(daily)}
+              disabled={busy}
+            >
+              {title}
+            </Button>
+            {#if result}
+              <p class="today">{DONE[daily]({ caught: result.caught, total: result.typos })}</p>
+            {/if}
+          </div>
+        {/each}
+      </div>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       <Button variant="quiet" size="lg" icon={CircleHelp} onclick={() => how.open()}>
         {m.title_how()}
@@ -139,6 +173,13 @@
   h1 {
     margin: 0 0 0.25rem;
   }
+  /* On a narrow screen the title sits under the corner's buttons, so it keeps clear of them. */
+  @media (max-width: 52rem) {
+    .center {
+      gap: 1rem;
+      padding-top: 3.25rem;
+    }
+  }
   .tagline {
     max-width: 22rem;
     margin: 0;
@@ -174,6 +215,19 @@
     display: grid;
     justify-items: center;
     gap: 0.75rem;
+  }
+  /* Side by side where there is room, so both are in view on a short window. */
+  .dailies {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .daily {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
   }
   .today,
   .problem {

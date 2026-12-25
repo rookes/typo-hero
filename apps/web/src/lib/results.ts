@@ -18,6 +18,7 @@ import {
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import { cardOf, type Mark, type MarkedLine, type ResultCard, type TypoCard } from "./cards";
+import { dayTitle, type Day } from "./daily";
 import { clipName, difficultyName } from "./difficulty";
 import { highlightsOf, kindsOf, verdictOf, type Highlight, type KindScore } from "./highlights";
 import { LEVELS, levelName } from "./levels";
@@ -241,12 +242,14 @@ export function clipsReport(game: Game, pack: GamePack, setting: Setting): Repor
   };
 }
 
+type NamedDay = Pick<Day, "daily" | "number" | "practice">;
+
 /** The results of a Rush or a daily climb. */
 export function rushReport(
   result: RushResult,
   pack: GamePack,
   setting: Setting,
-  daily: { number: number; practice: boolean } | null,
+  daily: NamedDay | null,
 ): Report {
   const cards = result.typos.map((t) =>
     cardOf(pack, { ...t, mark: t.outcome === "caught" ? "caught" : "missed" }),
@@ -257,11 +260,7 @@ export function rushReport(
   const total = daily ? result.planted : cards.length;
   const accuracy = accuracyOf({ typos: total, caught, wrongTaps: result.wrongTaps });
   const title = verdictOf(accuracy);
-  const kicker = daily
-    ? daily.practice
-      ? m.daily_practice_title({ number: daily.number })
-      : m.daily_title({ number: daily.number })
-    : m.mode_rush();
+  const kicker = daily ? dayTitle(daily) : m.mode_rush();
   const falseAlarms = plural(result.wrongTaps, m.results_false_alarm_one, m.results_false_alarms_n);
   const note = [falseAlarms, ...(result.complete ? [] : [m.results_ended_early()])].join(" · ");
   const speed = result.seconds > 0 ? result.characters / result.seconds : 0;
@@ -349,12 +348,16 @@ function earVerdict(share: number | null): string {
   return m.ear_low();
 }
 
-/** The results of a round of Last Word. Its endings have no fruit, so nothing is colored by one. */
+/**
+ * The results of a round of Last Word, or of the final particle daily, given with how many
+ * endings it holds. Its endings have no fruit, so nothing is colored by one.
+ */
 export function lastWordReport(
   result: LastWordResult,
   chart: ParticleChart,
   before: ParticleHistory,
   source: { title: string },
+  daily: (NamedDay & { endings: number }) | null = null,
 ): Report {
   const readings = new Map(chart.particles.map((p) => [p.text, p.syllable + p.tone]));
   const read = (particles: readonly string[]) =>
@@ -390,7 +393,11 @@ export function lastWordReport(
       };
     }),
   );
-  const total = cards.length;
+  // Everyone's daily holds the same endings, so all of them count, reached or not.
+  const total = daily?.endings ?? cards.length;
+  const early = total > cards.length;
+  const setting = [source.title, ...(early ? [m.results_ended_early()] : [])].join(" · ");
+  const kicker = daily ? dayTitle(daily) : m.mode_last_word();
   const title = earVerdict(total ? result.first / total : null);
   const fresh = chart.particles
     .map((p) => p.text)
@@ -402,8 +409,8 @@ export function lastWordReport(
     level: null,
     highlights: [],
     kinds: [],
-    setting: source.title,
-    kicker: m.mode_last_word(),
+    setting,
+    kicker,
     headline: `${result.first}/${total}`,
     headlineLabel: m.last_word_headline(),
     title,
@@ -415,10 +422,7 @@ export function lastWordReport(
     ],
     rows,
     note,
-    share: shareOf([m.mode_last_word(), `${title} · ${result.first}/${total}`], rows, [
-      source.title,
-      note,
-    ]),
+    share: shareOf([kicker, `${title} · ${result.first}/${total}`], rows, [setting, note]),
     words,
     particles: { chart, history: result.history, fresh, heardAs: result.heardAs },
     details: [],

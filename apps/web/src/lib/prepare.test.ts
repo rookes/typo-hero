@@ -7,15 +7,17 @@ import {
   defineStandard,
 } from "@typo-hero/core";
 import english from "@typo-hero/pack-english";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   chosenPack,
   prepare,
   prepareDaily,
+  prepareParticleDaily,
   prepareTrial,
   rateSource,
   type Source,
   defaultStandardFor,
+  hasParticleDaily,
   languagePacks,
   librariesFor,
   needsConnection,
@@ -118,7 +120,14 @@ describe("getting a game ready", () => {
     subtitles: async () => srt,
     format: "srt",
   };
-  const day = { language: "english", key: "2026-12-20", number: 2, seed: 77, practice: false };
+  const day = {
+    daily: "climb",
+    language: "english",
+    key: "2026-12-20",
+    number: 2,
+    seed: 77,
+    practice: false,
+  } as const;
   const [easy, , , expert] = DIFFICULTIES;
 
   it("plants the same daily climb at every difficulty, paced for each", async () => {
@@ -131,6 +140,67 @@ describe("getting a game ready", () => {
     expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
     expect(slow.some((l) => l.pause > 0)).toBe(true);
     expect(fast.every((l) => l.rate > 1)).toBe(true);
+  });
+
+  it("gives everyone the same final particle daily, whatever they have named", async () => {
+    const endings = ["啦", "喇", "㗎", "呀", "啊", "嘅", "咩", "囉", "喎", "吖", "呢", "㗎喇"];
+    const said = Array.from(
+      { length: 60 },
+      (_, i) =>
+        `${i + 1}\n${time(i * 3)} --> ${time(i * 3 + 2)}\n${"一二三四五"[i % 5]}佢返屋企${endings[i % endings.length]}\n`,
+    ).join("\n");
+    const story = (id: string): Source => ({
+      ...source,
+      id,
+      title: id,
+      language: "yue-Hant-HK",
+      media: { kind: "hosted", site: "youtube", id },
+      subtitles: async () => said,
+    });
+    const stories = ["a", "b", "c", "d"].map(story);
+    const daily = (seed: number, number = 1) =>
+      prepareParticleDaily(stories, {
+        ...day,
+        daily: "particles",
+        language: "cantonese",
+        seed,
+        number,
+      });
+    const round = async (seed: number) => {
+      const game = await daily(seed);
+      if (game.mode !== "last-word") throw new Error("not a round of Last Word");
+      return { game, plan: [game.source.id, ...game.round.lines.map((l) => l.index)] };
+    };
+    const first = await round(77);
+    expect(first.game.round.lines).toHaveLength(10);
+    expect(first.game.daily?.daily).toBe("particles");
+
+    const named = Object.fromEntries(
+      endings.slice(0, 8).map((p) => [p, { named: 5, missed: false }]),
+    );
+    const stored = JSON.stringify({
+      version: 1,
+      standards: { [first.game.choices.standard!]: named },
+    });
+    vi.stubGlobal("localStorage", { getItem: () => stored, setItem: () => undefined });
+    try {
+      const second = await round(77);
+      expect(second.plan).toEqual(first.plan);
+      // The history is still there, for the round to add to.
+      expect(second.game.history).toEqual(named);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect((await round(123456789)).plan).not.toEqual(first.plan);
+
+    // The stories take turns.
+    const turns = [1, 2, 3, 4, 5, 0].map(async (number) => (await daily(77, number)).source.id);
+    expect(await Promise.all(turns)).toEqual(["a", "b", "c", "d", "a", "d"]);
+  });
+
+  it("offers the final particle daily where the house style has a particle chart", async () => {
+    expect(await hasParticleDaily(chosenPack("cantonese")!)).toBe(true);
+    expect(await hasParticleDaily(chosenPack("english")!)).toBe(false);
   });
 
   it("builds a trial with a section for each difficulty", async () => {

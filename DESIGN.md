@@ -85,19 +85,21 @@ Each mode is a core state machine with its own screen. All share the theme's eve
 
 ## Last Word
 
-Last Word trains the ear for sentence-final particles. No typo is planted, and there is no clock, difficulty or reading speed. It is offered only under a standard with a particle chart (see Standards), and own files need sound.
+Last Word trains the ear for sentence-final particles. No typo is planted, and there is no clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards), and sound.
 
-**A line.** The scene leading up to a line plays, up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay the scene, the line alone or the line slowly, and reach further back, as often as they like.
+**A line.** The scene before a line plays, up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay or slow it, and reach further back, at will.
 
-**Endings.** An ending is the particles that close a clause, at the line's end or before a comma. It may hold several (㗎喇), and the blank does not say how many. A clause of nothing but particles (啊！) is an interjection, so it gets no blank.
+**Endings.** An ending is the particles that close a clause, at the line's end or before a comma. It may hold several (㗎喇), and the blank does not say how many. A clause of only particles (啊！) is an interjection, so it gets no blank.
 
-**Answering.** Typing a reading lists the particles that match: `laa` gives every tone, `laa3` gives 喇. A chart of syllables and tones does the same by tapping. There are three guesses. A wrong one keeps the blanks that are right and gives clues for the others: right syllable, right tone, and one more or fewer. Then the line plays again, filled in.
+**Answering.** Typing a reading lists the matches: `laa` gives every tone, `laa3` gives 喇. A chart does it by tapping. Three guesses. A wrong one gives clues for the blanks still wrong: right syllable, right tone, and one more or fewer. Then the line plays again, filled in.
 
-**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle first, favoring those never named or missed last time, and no ending comes up more than twice while others remain.
+**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle first, favoring those never named or missed last time, and no ending comes up a third time while others remain.
 
-**The chart** is the collection: a particle's cell fills once it is named on a first guess. It is kept on the device. The results show the round's lines and which particles were heard as others.
+**The final particle daily** is one round a day, from the title screen. The stories take turns and the date picks the lines, not the player's history, so everyone gets the same. It counts as the daily climb does. Practice does not fill the chart.
 
-Particles have no difficulty, so they wear one neutral color, never a fruit.
+**The chart** is the collection: a particle's cell fills once it is named on a first guess. It is kept on the device. The results show which particles were heard as others.
+
+Particles have no difficulty, so they never wear a fruit's color.
 
 ## Typo engine
 
