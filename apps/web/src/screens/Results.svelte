@@ -417,7 +417,7 @@
 
   <div class="actions">
     <Button size="lg" icon={RotateCcw} onclick={again} disabled={busy}>{againLabel}</Button>
-    {#if prepared.mode === "rush" && prepared.daily}
+    {#if "daily" in prepared && prepared.daily}
       <Button variant="secondary" size="lg" icon={Home} onclick={onhome}>{m.results_home()}</Button>
     {:else}
       <Button variant="secondary" size="lg" icon={Plus} onclick={onnew}>

@@ -147,6 +147,86 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   expect(errors).toEqual([]);
 });
 
+test("the final particle daily is the same for everyone, and a second play is practice", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const button = (on: Page) => on.getByRole("button", { name: /^Final particle daily #\d+$/ });
+  const begin = async (on: Page) => {
+    await button(on).click();
+    await expect(line(on)).toBeVisible({ timeout: 20_000 });
+    const tap = on.getByRole("button", { name: "Tap to start" });
+    await expect(tap.or(on.getByRole("button", { name: "Stop", exact: true }))).toBeVisible({
+      timeout: 15_000,
+    });
+    if (await tap.isVisible()) await tap.click();
+    return line(on).innerText();
+  };
+  // English has no particle chart, so no such daily.
+  await page.goto("./");
+  await expect(page.getByRole("button", { name: /^Daily climb/ })).toBeVisible();
+  await expect(button(page)).toHaveCount(0);
+  await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
+  await expect(button(page)).toBeInViewport({ ratio: 1 });
+  // The title keeps clear of the buttons in the corner.
+  const title = (await page.locator(".wordmark").boundingBox())!;
+  const corner = (await page.getByRole("button", { name: "Settings" }).boundingBox())!;
+  expect(
+    title.y >= corner.y + corner.height || title.x + title.width <= corner.x,
+    "the title is clear of the corner",
+  ).toBe(true);
+  await expectAccessible(page);
+  const first = await begin(page);
+
+  // Someone new, with no difficulty and other particles named: straight to the same line.
+  const known = Object.fromEntries(
+    chart.particles.slice(0, 40).map((p) => [p.text, { named: 9, missed: false }]),
+  );
+  const origin = new URL(page.url()).origin;
+  const value = JSON.stringify({ version: 1, standards: { cantocaptions: known } });
+  const other = await browser.newContext({
+    baseURL: page.url(),
+    storageState: {
+      cookies: [],
+      origins: [{ origin, localStorage: [{ name: "typo-hero:particles", value }] }],
+    },
+  });
+  const someone = await other.newPage();
+  await someone.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: fakeYouTube }),
+  );
+  await someone.goto("./");
+  await someone.getByRole("radio", { name: "Cantonese" }).check({ force: true });
+  expect(await begin(someone)).toBe(first);
+  await other.close();
+
+  // One line named, and the round ended: every ending of the day counts.
+  await answer(page, await answers(page));
+  await expect(heardAloud(page)).toContainText("Right!");
+  await page.getByRole("button", { name: "End the round" }).click();
+  await expect(page.locator("img.share-image")).toHaveAttribute(
+    "alt",
+    /^Typo Hero · Final particle daily #\d+\n/,
+  );
+  await expect(page.getByRole("button", { name: "Practice this round" })).toBeVisible();
+  const named = page.getByText(/^\d+ of 52 particles named$/).first();
+  const chartBefore = await named.innerText();
+  await page.getByRole("button", { name: "Home" }).click();
+  const today = page.getByText(/^Today: [1-9] of \d{2} on the first guess\.$/);
+  await expect(today).toBeVisible();
+  const kept = await today.innerText();
+
+  // The same round again is practice: it changes neither the day's result nor the chart.
+  expect(await begin(page)).toBe(first);
+  await page.getByRole("button", { name: "Show me" }).click();
+  await page.getByRole("button", { name: "End the round" }).click();
+  await expect(page.getByText(/^Final particle daily #\d+ · practice$/).first()).toBeVisible();
+  await expect(named).toHaveText(chartBefore);
+  await page.getByRole("button", { name: "Home" }).click();
+  await expect(page.getByText(kept)).toBeVisible();
+});
+
 test("a whole scene, a clue and Check fit on a laptop's screen", async ({ page, isMobile }) => {
   test.skip(isMobile, "a phone scrolls");
   await start(page);

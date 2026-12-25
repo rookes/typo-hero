@@ -148,7 +148,7 @@ describe("rushReport and huntReport", () => {
     report.stats.find((s) => s.label === label)!.value;
 
   it("group a run's typos by their own fruit, and name the daily climb", () => {
-    const report = rushReport(run, pack, setting, { number: 12, practice: false });
+    const report = rushReport(run, pack, setting, { daily: "climb", number: 12, practice: false });
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Daily climb #12",
       "Getting your eye in · 2 of 3 caught",
@@ -167,7 +167,7 @@ describe("rushReport and huntReport", () => {
 
   it("count a daily climb's every typo, though not those a Rush ended before", () => {
     const early = { ...run, complete: false, planted: 20 };
-    const daily = rushReport(early, pack, setting, { number: 12, practice: false });
+    const daily = rushReport(early, pack, setting, { daily: "climb", number: 12, practice: false });
     expect(daily.headline).toBe("2/20");
     expect(daily.note).toBe("1 false alarm · ended early");
     expect(rushReport(early, pack, setting, null).headline).toBe("2/3");
@@ -258,6 +258,17 @@ describe("lastWordReport", () => {
     expect(cards[2]!.at).toEqual({ start: 6, end: 8 });
     expect(report.particles!.fresh).toEqual(["啊"]);
     expect(report.particles!.heardAs).toEqual([{ said: "喇", heard: "啦", count: 1 }]);
+  });
+
+  it("names the final particle daily, and counts every ending in it, reached or not", () => {
+    const round = createLastWord(lines, chart);
+    round.guess([["啦"], ["喇"]]);
+    const day = { daily: "particles", number: 3, practice: false, endings: 3 } as const;
+    const report = lastWordReport(round.finish(), chart, {}, { title: "A story" }, day);
+    expect(report.kicker).toBe("Final particle daily #3");
+    expect(report.headline).toBe("2/3");
+    expect(report.setting).toBe("A story · ended early");
+    expect(report.share).toMatch(/^Typo Hero · Final particle daily #3\n/);
   });
 
   it("says so when the round ended before any line", () => {

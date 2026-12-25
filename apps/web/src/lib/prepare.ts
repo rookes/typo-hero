@@ -223,6 +223,7 @@ export type Prepared =
       cues: readonly Cue[];
       /** How the player had done with each particle before this round. */
       history: ParticleHistory;
+      daily: Day | null;
     });
 
 /** A source's pack, standard and subtitle lines, or a problem in plain words. */
@@ -263,6 +264,7 @@ export async function particlesIn(source: Source, chart: ParticleChart): Promise
 
 /** Build a game from a source in the chosen mode. */
 export async function prepare(source: Source, choices: Choices): Promise<Prepared> {
+  if (choices.mode === "last-word") return lastWordRound(source, choices, null);
   const { pack, standard, cues } = await open(source, choices.standard);
   const fonts = loadFonts(cues.map((c) => c.text).join("\n"));
   const tracks = [{ id: source.id, cues }];
@@ -275,29 +277,6 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   };
   const clip = rateMaterial(await setup(), cues);
   const { difficulty } = choices;
-
-  if (choices.mode === "last-word") {
-    const { standard: view, ...loaded } = await setup();
-    const chart = view.particles;
-    if (!chart) throw new Error(m.error_no_chart());
-    if (source.media.kind === "none") throw new Error(m.error_needs_sound());
-    // As in the other modes, a script the standard refuses plays in the dictionary's script.
-    const lines = fitScript({ ...loaded, standard: view }, cues);
-    const history = loadParticles(view.id!);
-    const played = { ...choices, seed: choices.seed ?? newSeed() };
-    const breaks = pack.language.clauseBreaks;
-    const planned = buildLastWord(lines, chart, {
-      rng: createRandom(played.seed),
-      history,
-      ...(breaks && { breaks }),
-    });
-    if (!planned.length) throw new Error(m.error_no_endings());
-    const round = createLastWord(planned, chart, { history });
-    const { words } = loaded;
-    await fonts;
-    const common = { source, pack, choices: played, words, clip };
-    return { mode: "last-word", round, chart, cues: lines, history, ...common };
-  }
 
   if (choices.mode === "clips") {
     const session = await buildSession(tracks, pack, {
@@ -324,6 +303,40 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   }
   const hunt = createHunt(planter, { stages: difficulty.stages, same: await same() });
   return { mode: "hunt", hunt, source, pack, choices: played, words, clip };
+}
+
+/**
+ * A round of Last Word on a source. A daily's round is chosen without the player's history, so
+ * it is the same for everyone; the history is still there to add to.
+ */
+async function lastWordRound(
+  source: Source,
+  choices: Choices,
+  daily: Day | null,
+): Promise<Prepared> {
+  const { pack, standard, cues } = await open(source, choices.standard);
+  const fonts = loadFonts(cues.map((c) => c.text).join("\n"));
+  const setup = await loadPack(pack, { standard });
+  const { standard: view, words } = setup;
+  const chart = view.particles;
+  if (!chart) throw new Error(m.error_no_chart());
+  if (source.media.kind === "none") throw new Error(m.error_needs_sound());
+  // As in the other modes, a script the standard refuses plays in the dictionary's script.
+  const lines = fitScript(setup, cues);
+  const history = loadParticles(view.id!);
+  const played = { ...choices, seed: choices.seed ?? newSeed() };
+  const breaks = pack.language.clauseBreaks;
+  const planned = buildLastWord(lines, chart, {
+    rng: createRandom(played.seed),
+    ...(!daily && { history }),
+    ...(breaks && { breaks }),
+  });
+  if (!planned.length) throw new Error(m.error_no_endings());
+  const round = createLastWord(planned, chart, { history });
+  await fonts;
+  const clip = rateMaterial(setup, cues);
+  const common = { source, pack, choices: played, words, clip };
+  return { mode: "last-word", round, chart, cues: lines, history, daily, ...common };
 }
 
 /** Lines for each difficulty in the trial: about a minute and a half in all. */
@@ -405,4 +418,33 @@ export async function prepareDaily(
   const { cues } = tracks.find((t) => t.id === source.id)!;
   const clip = rateMaterial(planter.setup, cues);
   return { mode: "rush", rush, daily: day, source, pack, choices, words, clip };
+}
+
+/** True when a language has a final particle daily: its default house style has a chart. */
+export const hasParticleDaily = async (pack: GamePack): Promise<boolean> =>
+  !!(await chartOf(defaultStandardFor(pack)));
+
+/**
+ * The final particle daily: a round of Last Word on a sample story. The stories take turns, a
+ * day each, and the day's seed picks the lines. Like the climb, it uses the language's default
+ * house style.
+ */
+export async function prepareParticleDaily(
+  sources: readonly Source[],
+  day: Day,
+): Promise<Prepared> {
+  // A clock set before the first day has a number below 1.
+  const turn = (day.number - 1) % sources.length;
+  const source = sources.at(turn);
+  const pack = source && packFor(source.language);
+  if (!pack) throw new Error(m.error_no_endings());
+  const choices: Choices = {
+    mode: "last-word",
+    // Last Word has no difficulty; the easiest only fills its place.
+    difficulty: DIFFICULTIES[0],
+    clips: 0,
+    standard: defaultStandardFor(pack)?.id ?? null,
+    seed: day.seed,
+  };
+  return lastWordRound(source, choices, day);
 }

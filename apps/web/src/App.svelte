@@ -1,6 +1,6 @@
 <!--
   The app: one screen at a time. It opens on the title screen, then goes through setup, play
-  (in the chosen mode) and results. The daily climb starts straight from the title screen. The
+  (in the chosen mode) and results. The dailies start straight from the title screen. The
   first of either in a language stops at the trial, to find the player's difficulty.
   The gallery (#/gallery) shows every control and effect, for reviews.
 -->
@@ -12,6 +12,7 @@
     librariesFor,
     prepare,
     prepareDaily,
+    prepareParticleDaily,
     prepareTrial,
     trackSource,
     type Choices,
@@ -118,7 +119,7 @@
     show("play");
   }
 
-  /** The chosen language's samples, for the daily climb. */
+  /** The chosen language's samples, for the dailies. */
   async function samples(): Promise<Source[]> {
     if (!pack) return [];
     const lists = await Promise.all(
@@ -133,8 +134,15 @@
   async function daily() {
     if (!difficulty) return findDifficulty(() => void daily());
     const chosen = withPace(difficulty, settings.paces[language]);
-    await open(async () => prepareDaily(await samples(), dayOf(language), chosen));
+    await open(async () => prepareDaily(await samples(), dayOf("climb", language), chosen));
   }
+
+  /** Today's final particle daily, which has no difficulty. Played already today, it is practice. */
+  const particleDaily = () =>
+    open(async () => prepareParticleDaily(await samples(), dayOf("particles", language)));
+
+  /** The daily being played, if it is one. */
+  const today = $derived(prepared && "daily" in prepared ? prepared.daily : null);
 
   /** Build a game with no media of the player's own, and play it, or say why it cannot. */
   async function open(build: () => Promise<Prepared>) {
@@ -175,10 +183,10 @@
     show("trial");
   }
 
-  /** The same mode and choices again, with a new seed; the daily climb again, as practice. */
+  /** The same mode and choices again, with a new seed; a daily again, as practice. */
   async function again() {
     if (!prepared) return;
-    if (prepared.mode === "rush" && prepared.daily) return daily();
+    if (today) return today.daily === "climb" ? daily() : particleDaily();
     const { seed: _, ...choices } = prepared.choices;
     await start(prepared.source, choices, release);
   }
@@ -201,8 +209,13 @@
     } else if (prepared.mode === "hunt")
       report = huntReport(result as HuntResult, prepared.pack, setting);
     else {
-      const round = result as LastWordResult;
-      report = lastWordReport(round, prepared.chart, prepared.history, prepared.source);
+      const { daily, chart, history, source } = prepared;
+      const played = result as LastWordResult;
+      // The answers are known by a daily's second play, so it adds nothing to the chart.
+      const round = daily?.practice ? { ...played, history } : played;
+      const endings = prepared.round.lines.reduce((sum, line) => sum + line.endings.length, 0);
+      report = lastWordReport(round, chart, history, source, daily && { ...daily, endings });
+      if (daily) saveDay(daily, { caught: round.first, typos: endings });
       if (prepared.choices.standard) saveParticles(prepared.choices.standard, round.history);
     }
     show("results");
@@ -224,7 +237,11 @@
   }
 
   const againLabel = $derived(
-    prepared?.mode === "rush" && prepared.daily ? m.daily_practice() : m.results_again(),
+    today?.daily === "climb"
+      ? m.daily_practice()
+      : today
+        ? m.particle_daily_practice()
+        : m.results_again(),
   );
 </script>
 
@@ -285,7 +302,7 @@
       difficulty || settings.mode === "last-word"
         ? show("setup")
         : findDifficulty(() => show("setup"))}
-    ondaily={daily}
+    ondaily={(kind) => (kind === "climb" ? daily() : particleDaily())}
     onsettings={() => openSettings("title")}
     {problem}
   />

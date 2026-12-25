@@ -30,6 +30,7 @@
     type LastWordPlay,
     type LastWordState,
   } from "../lib/play/last-word";
+  import { dayTitle } from "../lib/daily";
   import { showsPicture, type Prepared } from "../lib/prepare";
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
@@ -256,7 +257,7 @@
 <svelte:window {onkeydown} />
 
 <main class="last-word" data-part="screen">
-  <h1 class="sr-only">{m.mode_last_word()}</h1>
+  <h1 class="sr-only">{prepared.daily ? dayTitle(prepared.daily) : m.mode_last_word()}</h1>
   <header class="hud">
     <span
       class="progress"

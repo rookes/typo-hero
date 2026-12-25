@@ -13,6 +13,7 @@
   import { DIFFICULTIES, difficultyName } from "../lib/difficulty";
   import { levelName, stageLevel } from "../lib/levels";
   import { createRushPlay, type RushPlay, type RushState } from "../lib/play/rush";
+  import { dayTitle } from "../lib/daily";
   import { showsPicture, type Prepared } from "../lib/prepare";
   import { changeText } from "../lib/cards";
   import { theme } from "../lib/theme";
@@ -65,9 +66,7 @@
       ? m.trial_name()
       : !prepared.daily
         ? m.mode_rush()
-        : prepared.daily.practice
-          ? m.daily_practice_title({ number: prepared.daily.number })
-          : m.daily_title({ number: prepared.daily.number }),
+        : dayTitle(prepared.daily),
   );
   const lang = $derived(prepared.pack.language.code);
 
