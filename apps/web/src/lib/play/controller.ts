@@ -53,6 +53,8 @@ export function createPlay(options: PlayOptions) {
 
   let frame = 0;
   let loading = false;
+  /** The clip was asked to play, and does not play yet. */
+  let starting = false;
   let needsTap = false;
   let error: string | null = null;
   let closed = false;
@@ -67,7 +69,7 @@ export function createPlay(options: PlayOptions) {
     mode: game.mode,
     clip: game.clipIndex,
     clips: game.clips.length,
-    loading,
+    loading: loading || starting,
     needsTap,
     editing: line.editing,
     error,
@@ -159,9 +161,15 @@ export function createPlay(options: PlayOptions) {
     await begin();
   }
 
-  /** Start the loaded clip playing. */
+  /** Start the loaded clip, and say that it is loading: a video from a website can take a while. */
   async function begin() {
-    if (!(await playMedia()) || closed) return;
+    starting = true;
+    needsTap = false;
+    changed();
+    const plays = await playMedia();
+    starting = false;
+    if (closed) return;
+    if (!plays) return changed();
     game.startClip();
     runLoop();
     changed();

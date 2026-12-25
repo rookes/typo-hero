@@ -54,6 +54,7 @@
   let play: LastWordPlay | undefined;
   let view = $state.raw<LastWordState>({
     loading: true,
+    starting: false,
     needsTap: false,
     error: null,
     line: null,
@@ -329,7 +330,7 @@
           {m.play_tap()}
         </Button>
       </div>
-    {:else if view.loading}
+    {:else if view.loading || view.starting}
       <div class="overlay quiet" role="status" aria-label={m.play_loading()}>
         <span class="spinner" aria-hidden="true"></span>
       </div>
@@ -648,7 +649,15 @@
     border: 5px solid var(--th-line);
     border-top-color: var(--th-accent);
     border-radius: 50%;
-    animation: turn 900ms linear infinite;
+    /* Shown only when there is a wait to speak of. */
+    animation:
+      turn 900ms linear infinite,
+      appear 1ms 350ms backwards;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
   }
   @keyframes turn {
     to {

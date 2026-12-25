@@ -13,7 +13,7 @@ A player plug-in is one object made with `definePlayer`. It has an `id`, a `canP
 The game never touches the player. The app reads the player's time on every frame and hands it to the game, and calls the player when the person stops, resumes or jumps. So a player only has to keep good time.
 
 - `load(media, start)` gets the media ready and moves to `start` seconds, without playing. The app calls it at the start of every clip, often with the same media, so loading the same media again should only seek.
-- `play()`, `pause()` and `seek(seconds)` behave like a media element. `seek` resolves once the new time is showing.
+- `play()`, `pause()` and `seek(seconds)` behave like a media element. `seek` resolves once the new time is showing. `play` resolves once the media plays, however long it loads; the app shows a spinner meanwhile. It rejects when the media will not play, as when the browser wants a tap first, and the app then asks for one and calls `play` again.
 - `time()` returns the current time in seconds, and `playing()` says whether time is moving. Both are called on every frame, so keep them cheap.
 - `destroy()` stops playback and removes everything the player added to its host.
 - `setRate(rate)` is optional. It plays faster or slower from now on, keeping the pitch, and the rate holds across `load`. Harder difficulties use it to speed up slow speech; a player without it plays at normal speed.

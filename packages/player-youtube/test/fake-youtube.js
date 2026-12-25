@@ -8,6 +8,12 @@
     players: [],
     /** Set to keep playVideo from starting, as a browser's autoplay rules can. */
     refusePlay: false,
+    /** Set to keep playVideo from doing anything at all. */
+    ignorePlay: false,
+    /** How long a cued video takes to load once asked to play, in milliseconds. */
+    slowStart: 30,
+    /** How many times a video was cued. */
+    cues: 0,
     /** Set to an error code to make the next playVideo report it, and not play. */
     failNextPlay: 0,
   });
@@ -44,6 +50,8 @@
     // Like YouTube, it answers at once, saying "cued", but finishes later and reports it with
     // events. A play before then is refused with error 2.
     cueVideoById({ videoId, startSeconds = 0 }) {
+      fake.cues++;
+      clearTimeout(this.starting);
       this.video = videoId;
       this.at = startSeconds;
       this.since = performance.now();
@@ -69,11 +77,24 @@
         setTimeout(() => this.options.events?.onError?.({ data: code, target: this }), 5);
         return;
       }
-      if (fake.refusePlay) return;
+      if (fake.ignorePlay || this.state === 1) return;
+      clearTimeout(this.starting);
+      if (this.state === 2) {
+        this.set(3);
+        this.starting = setTimeout(() => this.set(1), 30);
+        return;
+      }
+      // A cued video says "buffering", then "unstarted" for as long as it loads. It says just
+      // the same when the browser refuses it, apart from the event for that.
+      this.set(-1);
       this.set(3);
-      setTimeout(() => this.state === 3 && this.set(1), 30);
+      this.set(-1);
+      if (fake.refusePlay)
+        this.starting = setTimeout(() => this.options.events?.onAutoplayBlocked?.(), 20);
+      else this.starting = setTimeout(() => this.set(1), fake.slowStart);
     }
     pauseVideo() {
+      clearTimeout(this.starting);
       this.set(2);
     }
     seekTo(seconds) {
@@ -100,6 +121,7 @@
       return this.frame;
     }
     destroy() {
+      clearTimeout(this.starting);
       this.state = -1;
       this.frame.remove();
       fake.players = fake.players.filter((p) => p !== this);

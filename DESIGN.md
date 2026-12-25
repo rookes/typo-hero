@@ -248,10 +248,10 @@ A game pack can plant the forms a standard rejects (`formsOf`).
 
 ## Player
 
-The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. There are three:
+The app draws the subtitles itself, so it can change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. There are three:
 
 - **Media** plays audio and video from a URL, including the player's own files. It uses the browser's own media element without its controls, since the app draws them. A track's clips share one loaded file, so moving to the next clip only seeks.
-- **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It needs a connection.
+- **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It needs a connection. A video can take many seconds to start, so the app shows it loading, and asks for a tap only when the browser refused to play.
 - **Timer** plays subtitles with no media. Its time is a clock that starts, stops and seeks like media.
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.

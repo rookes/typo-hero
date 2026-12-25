@@ -10,6 +10,7 @@ import type { MediaRef } from "./library";
 export interface Player {
   /** Load media and move to `start` seconds, ready to play. */
   load(media: MediaRef, start: number): Promise<void>;
+  /** Resolves once the media plays; rejects when it will not, or the browser wants a tap. */
   play(): Promise<void>;
   pause(): void;
   /** Move to a time in seconds. Resolves once the new time is showing. */

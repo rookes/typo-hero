@@ -79,11 +79,16 @@ export function createStretcher(player: Player, onMove: () => void) {
       cancelAnimationFrame(frame);
       clearTimeout(guard);
       current = null;
-      player.pause();
+      if (player.playing()) player.pause();
       player.setRate?.(stretch.rate ?? 1);
-      await player.seek(stretch.from);
-      if (mine !== turn) return false;
-      await player.play();
+      try {
+        await player.seek(stretch.from);
+        if (mine !== turn) return false;
+        await player.play();
+      } catch (problem) {
+        // An older stretch that failed says nothing about the one that took its place.
+        if (mine === turn) throw problem;
+      }
       if (mine !== turn) return false;
       current = stretch;
       alive = performance.now();
