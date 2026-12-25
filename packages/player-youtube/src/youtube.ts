@@ -40,6 +40,8 @@ export interface PlayerOptions {
     onReady?: (event: { target: YouTubePlayer }) => void;
     onStateChange?: (event: { data: number; target: YouTubePlayer }) => void;
     onError?: (event: { data: number; target: YouTubePlayer }) => void;
+    /** The browser refused to play without a tap. */
+    onAutoplayBlocked?: () => void;
   };
 }
 

@@ -67,6 +67,8 @@ export function createRushPlay(options: RushPlayOptions) {
 
   let frame = 0;
   let loading = true;
+  /** The media was asked to play from the start, or by a tap, and does not play yet. */
+  let starting = false;
   let needsTap = false;
   let paused = false;
   let error: string | null = null;
@@ -131,7 +133,7 @@ export function createRushPlay(options: RushPlayOptions) {
       if (slot) slots[n % 2] = slot;
     }
     return {
-      loading,
+      loading: loading || starting,
       needsTap,
       paused,
       error,
@@ -206,6 +208,18 @@ export function createRushPlay(options: RushPlayOptions) {
     }
   }
 
+  /** Start the media, and say that it is loading: a video from a website can take a while. */
+  async function begin() {
+    starting = true;
+    needsTap = false;
+    changed();
+    const plays = await playMedia();
+    starting = false;
+    if (closed || ending) return;
+    if (plays) loop();
+    changed();
+  }
+
   function end() {
     if (ending) return;
     ending = true;
@@ -217,7 +231,7 @@ export function createRushPlay(options: RushPlayOptions) {
   }
 
   function pause(on: boolean) {
-    if (loading || ending || paused === on) return;
+    if (loading || starting || ending || paused === on) return;
     paused = on;
     // The player's own pause replaces a pause after a line; playing on resumes it.
     breaks.cancel();
@@ -248,15 +262,11 @@ export function createRushPlay(options: RushPlayOptions) {
       player.setRate?.(rush.rate);
       breaks.set(rush.breaks, first?.start ?? 0);
       loading = false;
-      changed();
-      if (await playMedia()) loop();
+      await begin();
     },
 
     /** The browser wanted a tap before playing sound. */
-    async tapToStart() {
-      if (await playMedia()) loop();
-      changed();
-    },
+    tapToStart: begin,
 
     /** A tap on character `index` of line `number`. */
     tap(number: number, index: number) {

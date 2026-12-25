@@ -83,6 +83,8 @@ export function createHuntPlay(options: HuntPlayOptions) {
   let frame = 0;
   let last = 0;
   let loading = true;
+  /** The media was asked to play from the start, or by a tap, and does not play yet. */
+  let starting = false;
   let needsTap = false;
   let error: string | null = null;
   let listening = true;
@@ -105,7 +107,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
   const state = (): HuntState => {
     const page = hunt.page;
     return {
-      loading,
+      loading: loading || starting,
       needsTap,
       error,
       time: hunt.time,
@@ -157,7 +159,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
       const at = lines.findLast((l) => t >= l.start - 0.05);
       const until = at ? (lines[at.number + 1]?.start ?? at.end + 0.5) : 0;
       line = at && t < until ? at.number : null;
-    } else if (listening && !needsTap && first && !restarting) {
+    } else if (listening && !needsTap && !starting && first && !restarting) {
       // The media ended by itself, or the device paused it: start the page again.
       restart(first.start, true);
     }
@@ -179,6 +181,16 @@ export function createHuntPlay(options: HuntPlayOptions) {
       changed();
       return false;
     }
+  }
+
+  /** Start the media, and say that it is loading: a video from a website can take a while. */
+  async function begin() {
+    starting = true;
+    needsTap = false;
+    changed();
+    await playMedia();
+    starting = false;
+    if (!closed) changed();
   }
 
   async function hear(number: number) {
@@ -216,15 +228,11 @@ export function createHuntPlay(options: HuntPlayOptions) {
       }
       if (closed) return;
       loading = false;
-      changed();
-      await playMedia();
-      loop();
+      await begin();
+      if (!closed && !over) loop();
     },
 
-    async tapToStart() {
-      await playMedia();
-      changed();
-    },
+    tapToStart: begin,
 
     /** The player left line `number` reading `text`. */
     submit(number: number, text: string): HuntVerdict {

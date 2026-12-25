@@ -92,7 +92,7 @@ describe("playing Last Word", () => {
       onState: (s) => seen.push(s),
       onDone: done,
     });
-    return { play, heard, seen, done };
+    return { play, player, heard, seen, done };
   }
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
@@ -173,6 +173,33 @@ describe("playing Last Word", () => {
     expect(before.guesses).toHaveLength(0);
     expect(after).not.toBe(before);
     expect(after.guesses[0]!.clues.particles[0]!.clue).toBe("syllable");
+    play.destroy();
+  });
+
+  it("says it is starting while slow media loads, and asks for a tap only when refused", async () => {
+    const { play, player } = begin();
+    const plays = player.play;
+    player.play = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      return plays();
+    };
+    void play.start();
+    await wait(4);
+    expect(play.state).toMatchObject({ starting: true, needsTap: false, playing: false });
+    // Asking again while it loads leaves one stretch playing, and nothing starting.
+    void play.hear("line");
+    await wait(5.5);
+    expect(play.state).toMatchObject({ starting: false, needsTap: false, playing: true });
+    await wait(4);
+
+    player.play = () => Promise.reject(new Error("Tap to play."));
+    void play.hear("line");
+    await wait(0.1);
+    expect(play.state).toMatchObject({ starting: false, needsTap: true });
+    player.play = plays;
+    void play.hear("scene");
+    await wait(0.1);
+    expect(play.state).toMatchObject({ starting: false, needsTap: false, playing: true });
     play.destroy();
   });
 

@@ -16,9 +16,9 @@ export const SITE = "youtube";
 /** How long to wait for YouTube before giving up, in milliseconds. */
 const WAIT = {
   load: 15_000,
-  /** How long a play may sit idle before the browser is taken to be refusing it. */
+  /** How long a play may bring no sign of life. */
   play: 3_000,
-  /** How long a play may buffer, which is slow rather than refused. */
+  /** How long a video may take to load once asked to play, which can be many seconds. */
   buffering: 20_000,
   seek: 4_000,
 };
@@ -50,6 +50,10 @@ function create(host: HTMLElement): Player {
   let rate = 1;
   let state: number = State.unstarted;
   let failure: Error | null = null;
+  /** True when the browser refused the latest play. */
+  let blocked = false;
+  /** The time the video is cued at, or null before cueing finishes. */
+  let cuedAt: number | null = null;
   let closed = false;
   /** YouTube's last reported time, and when it changed, to count on from. */
   let report = { time: 0, at: 0 };
@@ -129,8 +133,11 @@ function create(host: HTMLElement): Player {
               },
               onStateChange: (event) => {
                 state = event.data;
-                if (state === State.playing) quiet(made);
+                if (state !== State.playing) return;
+                quiet(made);
+                begun(made);
               },
+              onAutoplayBlocked: () => (blocked = true),
               onError: (event) => {
                 failure = failed(event.data);
                 reject(failure);
@@ -143,15 +150,25 @@ function create(host: HTMLElement): Player {
     return ready;
   }
 
-  function cue(player: YouTubePlayer, id: string, start: number) {
+  /** The video plays for the first time, perhaps long after it was asked to. */
+  function begun(player: YouTubePlayer) {
+    if (started) return;
+    started = true;
+    report = { time: player.getCurrentTime(), at: performance.now() };
+  }
+
+  async function cue(player: YouTubePlayer, id: string, start: number) {
     failure = null;
     // YouTube answers the API at once but finishes cueing later, and reports it with an
     // event. Playing before then is refused, so only the event counts.
     state = State.unstarted;
     started = false;
+    cuedAt = null;
     pending = Math.max(0, start);
     given = pending;
     player.cueVideoById({ videoId: id, startSeconds: pending });
+    await until(() => state === State.cued, WAIT.load);
+    cuedAt = pending;
   }
 
   async function seek(seconds: number) {
@@ -159,10 +176,10 @@ function create(host: HTMLElement): Player {
     if (!player || !video) throw new Error("Load a video before playing or seeking it.");
     const to = Math.max(0, seconds);
     if (!started) {
+      // Already there. Cueing it again would throw away what has loaded so far.
+      if (cuedAt === to && !failure) return;
       // Seeking a cued video would start it playing, so cue it again from the new time.
-      cue(player, video, to);
-      await until(() => state === State.cued, WAIT.load);
-      return;
+      return cue(player, video, to);
     }
     const wasPlaying = player.getPlayerState() === State.playing;
     player.seekTo(to, true);
@@ -178,8 +195,7 @@ function create(host: HTMLElement): Player {
       const player = await ensure();
       if (video !== media.id) {
         video = media.id;
-        cue(player, media.id, start);
-        await until(() => state === State.cued, WAIT.load);
+        await cue(player, media.id, start);
       } else await seek(start);
       player.setPlaybackRate(rate);
     },
@@ -189,17 +205,23 @@ function create(host: HTMLElement): Player {
       if (player.getPlayerState() === State.playing) return;
       // An error from an earlier attempt must not stop this one.
       failure = null;
+      blocked = false;
       player.playVideo();
-      await until(
-        () => player.getPlayerState() === State.playing,
-        WAIT.play,
-        "YouTube did not start the video. Tap to play.",
-        () => player.getPlayerState() === State.buffering,
-      );
-      if (!started) {
-        started = true;
-        report = { time: player.getCurrentTime(), at: performance.now() };
+      const playing = () => player.getPlayerState() === State.playing;
+      // While it loads a video YouTube says "unstarted", not only "buffering". That looks the
+      // same as a refusal by the browser, which has an event of its own.
+      const loading = [State.buffering, State.unstarted] as number[];
+      const slow = () => loading.includes(player.getPlayerState());
+      const problem = "YouTube did not start the video. Tap to play.";
+      try {
+        await until(() => playing() || blocked, WAIT.play, problem, slow);
+      } catch (error) {
+        // Given up on, so it must not start by itself later.
+        if (!closed) player.pauseVideo();
+        throw error;
       }
+      if (!playing()) throw new Error(problem);
+      begun(player);
       player.setPlaybackRate(rate);
     },
     pause() {

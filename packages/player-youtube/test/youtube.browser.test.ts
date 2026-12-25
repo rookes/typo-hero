@@ -13,7 +13,14 @@ interface FakePlayer {
 }
 const fake = (
   window as unknown as {
-    fakeYouTube: { players: FakePlayer[]; refusePlay: boolean; failNextPlay: number };
+    fakeYouTube: {
+      players: FakePlayer[];
+      refusePlay: boolean;
+      ignorePlay: boolean;
+      slowStart: number;
+      cues: number;
+      failNextPlay: number;
+    };
   }
 ).fakeYouTube;
 
@@ -25,6 +32,8 @@ let player: Player;
 
 beforeEach(() => {
   fake.refusePlay = false;
+  fake.ignorePlay = false;
+  fake.slowStart = 30;
   fake.failNextPlay = 0;
   host = document.createElement("div");
   Object.assign(host.style, { position: "relative", width: "320px", height: "180px" });
@@ -134,9 +143,44 @@ describe("the YouTube player", () => {
 
   it("fails to play within a few seconds when YouTube will not start, so the app asks for a tap", async () => {
     await player.load(video("abc"), 0);
-    fake.refusePlay = true;
+    fake.ignorePlay = true;
     await expect(player.play()).rejects.toThrow(/Tap to play/);
   }, 6_000);
+
+  it("asks for a tap at once when the browser refuses to play, and then plays", async () => {
+    await player.load(video("abc"), 12);
+    fake.refusePlay = true;
+    const asked = performance.now();
+    await expect(player.play()).rejects.toThrow(/Tap to play/);
+    expect(performance.now() - asked).toBeLessThan(1000);
+    fake.refusePlay = false;
+    await player.play();
+    expect(player.playing()).toBe(true);
+    expect(player.time()).toBeGreaterThanOrEqual(12);
+  });
+
+  it("waits for a video that is slow to load, which YouTube calls unstarted", async () => {
+    await player.load(video("abc"), 12);
+    fake.slowStart = 3_600;
+    await player.play();
+    expect(player.playing()).toBe(true);
+    expect(player.time()).toBeLessThan(13);
+  }, 6_000);
+
+  it("keeps what has loaded when asked to play from the same place again", async () => {
+    await player.load(video("abc"), 12);
+    fake.slowStart = 400;
+    const first = player.play();
+    await pause(200);
+    const cues = fake.cues;
+    await player.seek(12);
+    const again = performance.now();
+    await player.play();
+    await first;
+    expect(fake.cues).toBe(cues);
+    expect(performance.now() - again).toBeLessThan(700);
+    expect(player.playing()).toBe(true);
+  });
 
   it("plays straight after loading, though YouTube says cued before it is", async () => {
     // YouTube answers "cued" at once and finishes cueing later; a play in between is refused.

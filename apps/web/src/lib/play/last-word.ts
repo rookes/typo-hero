@@ -25,6 +25,8 @@ export type Heard = "scene" | "line" | "slow";
 
 export interface LastWordState {
   loading: boolean;
+  /** Something was asked for, and does not play yet. */
+  starting: boolean;
   needsTap: boolean;
   error: string | null;
   line: LastWordLine | null;
@@ -73,6 +75,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
   const player = plugin.create(options.mediaHost);
 
   let loading = true;
+  let starting = false;
   let needsTap = false;
   let error: string | null = null;
   let closed = false;
@@ -100,6 +103,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     const line = round.line;
     return {
       loading,
+      starting,
       needsTap,
       error,
       line,
@@ -123,13 +127,17 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     const line = round.line;
     if (!line || over || closed || loading) return;
     const start = what === "scene" ? cues[from]!.start : line.start;
+    starting = true;
+    needsTap = false;
+    changed();
     try {
-      await stretcher.play({ from: start, to: line.end, rate: what === "slow" ? SLOW : 1 });
-      needsTap = false;
+      // False when something else was asked for meanwhile, which is then what is starting.
+      if (!(await stretcher.play({ from: start, to: line.end, rate: what === "slow" ? SLOW : 1 })))
+        return;
     } catch {
-      if (closed) return;
       needsTap = true;
     }
+    starting = false;
     if (!closed) changed();
   }
 
