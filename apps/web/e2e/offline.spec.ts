@@ -50,7 +50,7 @@ test("the app starts and plays offline once it has been opened", async ({ page, 
   await page.getByRole("button", { name: "End the game" }).click();
 
   // The player's own files play offline too: they never left the device.
-  await page.getByRole("button", { name: "Change settings" }).click();
+  await page.getByRole("button", { name: "New game" }).click();
   await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
   await page.getByLabel(/^Subtitles/).setInputFiles(story);
   await page.getByRole("button", { name: "Start" }).click();

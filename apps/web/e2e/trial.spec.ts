@@ -22,7 +22,7 @@ test("a first visit offers the trial, or a choice that later visits remember", a
   await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Hard", exact: true })).toBeChecked();
   // The trial is still there for the asking.
-  await page.getByRole("button", { name: "Find it with a trial" }).click();
+  await page.getByRole("button", { name: "Take the trial" }).click();
   await expect(heading(page)).toBeVisible();
 });
 

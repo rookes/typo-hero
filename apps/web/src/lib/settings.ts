@@ -61,6 +61,19 @@ export function withDifficulty(settings: Settings, language: string, id: string)
   return { ...settings, paces, difficulties: { ...settings.difficulties, [language]: id } };
 }
 
+/** The settings with a reading speed set by hand in a language. */
+export const withReadingSpeed = (settings: Settings, language: string, pace: Pace): Settings => ({
+  ...settings,
+  paces: { ...settings.paces, [language]: pace },
+});
+
+/** The settings with a standard (by its id) chosen in a language, or null for none. */
+export const withStandard = (
+  settings: Settings,
+  language: string,
+  id: string | null,
+): Settings => ({ ...settings, standards: { ...settings.standards, [language]: id } });
+
 const KEY = "typo-hero:settings";
 
 export type Store = Pick<Storage, "getItem" | "setItem">;

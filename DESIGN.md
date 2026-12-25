@@ -147,13 +147,13 @@ Three things are hard in their own way, and each has one owner.
 | **Clip rating**       | how hard a clip is to read, before any typo | worked out in the core from its subtitles                      |
 | **Player difficulty** | what this player asked for                  | data in the core; its names and the player's choice in the app |
 
-**Clip rating.** From 1 to 5, never set by hand, so it works for the player's own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. In Cantonese, Peppa Pig rates about 2.4, Doraemon 3.2 and Attack on Titan 4.1.
+**Clip rating.** From 1 to 5, never set by hand, so it works for own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. In Cantonese, Peppa Pig rates about 2.4, Doraemon 3.2 and Attack on Titan 4.1.
 
-**Player difficulty.** Easy, Normal, Hard or Expert. It sets the **reading speed**: Easy gives about twice the time of ordinary speech. The typos are nearly the same at each, as varied on Easy as on Expert. Each is data: its `pace`, and its **stages**, each with the typo rating to aim at and how crowded its lines are. A pace is a place on the pack's own scale (0 its easy speed, 1 its hard one), so one ladder suits every language.
+**Player difficulty.** Easy, Normal, Hard or Expert. It sets the **reading speed**: Easy gives about twice the time of ordinary speech. The typos are nearly the same at each, and as varied. Each is data: its `pace`, and its **stages**, each with the typo rating to aim at and how crowded its lines are. A pace is a place on the pack's own scale (0 its easy speed, 1 its hard one), so one ladder suits every language.
 
 **Reading speed** can also be set by itself (not in Hunt), in steps, shown in the language's own units (2 characters a second). Choosing a difficulty resets it.
 
-**The trial.** The first play in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, less wrong taps) with every easier one is suggested. It can be skipped, and the difficulty never changes by itself.
+**The trial.** The first play in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, less wrong taps) with every easier one is suggested. It can be skipped, or taken again from Settings, and the difficulty never changes by itself.
 
 ## Typo ratings
 
@@ -354,7 +354,9 @@ App text is kept apart from language packs. Language packs describe the subtitle
 
 **Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 
-**Settings.** Choices such as the language, the mode, each language's difficulty and the number of clips are remembered on the device in local storage (which does a cookie's job on a site with no server). The stored settings carry a version number, so a later release can update old settings instead of losing them.
+**Settings screen.** It opens from the title and setup screens, and goes back to where it was opened. It holds what lasts from game to game: the language, that language's difficulty, reading speed and house style, the trial, to take at any time, and sound. Each change is kept at once. Setup shows the difficulty and the house style too, for the game at hand; they are the same settings, not copies.
+
+**Saving.** Choices such as the language, the mode, each language's difficulty and the number of clips are remembered on the device in local storage (which does a cookie's job on a site with no server). The stored settings carry a version number, so a later release can update old settings instead of losing them.
 
 ## Quality
 

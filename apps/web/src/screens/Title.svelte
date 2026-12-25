@@ -1,13 +1,14 @@
 <!--
   The title screen: the first thing the player sees. The title, one line on what the game
   is, the language to play in (when there is more than one), and three choices: Play, today's
-  daily climb, or How to play. When a new version has downloaded, it offers to switch to it
+  daily climb, or How to play; and the settings. When a new version has downloaded, it offers to switch to it
   here, where no game can be cut short.
 -->
 <script lang="ts">
   import CircleHelp from "@lucide/svelte/icons/circle-question-mark";
   import Mountain from "@lucide/svelte/icons/mountain";
   import Play from "@lucide/svelte/icons/play";
+  import Gear from "@lucide/svelte/icons/settings";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
@@ -29,10 +30,11 @@
     onplay: () => void;
     /** Start today's daily climb. */
     ondaily: () => Promise<void>;
+    onsettings: () => void;
     /** Why the daily climb could not start, if it could not. */
     problem?: string | null;
   }
-  let { language = $bindable(), onplay, ondaily, problem = null }: Props = $props();
+  let { language = $bindable(), onplay, ondaily, onsettings, problem = null }: Props = $props();
   let how: HowToPlay;
   let screen: HTMLElement;
 
@@ -55,7 +57,11 @@
 </script>
 
 <main class="title-screen" data-part="screen" bind:this={screen}>
-  <div class="corner"><SoundToggle /></div>
+  <!-- In the corner, so it is in view on the shortest window. -->
+  <div class="corner">
+    <Button variant="secondary" icon={Gear} onclick={onsettings}>{m.settings_title()}</Button>
+    <SoundToggle />
+  </div>
   <div class="center">
     <h1 data-part="title" aria-label={m.app_name()}><Wordmark /></h1>
     <p class="tagline">{m.title_tagline()}</p>
@@ -119,6 +125,9 @@
     top: 1rem;
     right: 1rem;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
   .center {
     display: grid;

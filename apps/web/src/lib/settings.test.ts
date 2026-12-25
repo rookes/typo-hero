@@ -6,6 +6,8 @@ import {
   saveSettings,
   upgrade,
   withDifficulty,
+  withReadingSpeed,
+  withStandard,
 } from "./settings";
 
 /** A stand-in for local storage. */
@@ -128,6 +130,16 @@ describe("settings", () => {
     );
     expect(chosen.difficulties).toEqual({ english: "hard" });
     expect(chosen.paces).toEqual({ cantonese: 1 });
+  });
+
+  it("change one language's reading speed or house style, and leave the others", () => {
+    const start = { ...DEFAULTS, paces: { cantonese: 1 }, standards: { cantonese: null } } as const;
+    expect(withReadingSpeed(start, "english", 0.5).paces).toEqual({ cantonese: 1, english: 0.5 });
+    expect(withStandard(start, "english", "en-GB").standards).toEqual({
+      cantonese: null,
+      english: "en-GB",
+    });
+    expect(withStandard(start, "english", null).standards.english).toBeNull();
   });
 
   it("carry on quietly when storage refuses them", () => {
