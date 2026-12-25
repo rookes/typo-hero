@@ -7,7 +7,7 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import FileUp from "@lucide/svelte/icons/file-up";
-  import Target from "@lucide/svelte/icons/target";
+  import Gear from "@lucide/svelte/icons/settings";
   import Wifi from "@lucide/svelte/icons/wifi";
   import Play from "@lucide/svelte/icons/play";
   import {
@@ -28,7 +28,6 @@
     packFor,
     particlesIn,
     rateSource,
-    standardsFor,
     startingStandard,
     trackSource,
     warmUp,
@@ -37,19 +36,13 @@
   } from "../lib/prepare";
   import { difficultyOf, withPace } from "../lib/difficulty";
   import { isNamed, loadParticles } from "../lib/particles";
-  import {
-    CLIP_CHOICES,
-    modesFor,
-    withDifficulty,
-    type Mode,
-    type Settings,
-  } from "../lib/settings";
+  import { CLIP_CHOICES, modesFor, type Mode, type Settings } from "../lib/settings";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
   import ClipRating from "../lib/ui/ClipRating.svelte";
-  import DifficultyPicker from "../lib/ui/DifficultyPicker.svelte";
-  import PacePicker from "../lib/ui/PacePicker.svelte";
+  import DifficultySettings from "../lib/ui/DifficultySettings.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
+  import StylePicker from "../lib/ui/StylePicker.svelte";
 
   interface Props {
     settings: Settings;
@@ -58,8 +51,10 @@
     onstart: (source: Source, choices: Choices, release?: () => void) => Promise<void>;
     /** Play the trial, to find a difficulty. */
     ontrial: () => void;
+    /** Open the settings screen. */
+    onsettings: () => void;
   }
-  let { settings = $bindable(), onback, onstart, ontrial }: Props = $props();
+  let { settings = $bindable(), onback, onstart, ontrial, onsettings }: Props = $props();
 
   const OWN = "own";
   let tracks = $state<{ key: string; library: ContentLibrary; track: Track }[]>([]);
@@ -110,24 +105,18 @@
       ? ownPack
       : packFor(tracks.find((t) => t.key === chosen)?.library.language ?? ""),
   );
-  const styles = $derived(pack ? standardsFor(pack) : []);
-  const NONE = "";
-  let style = $state(NONE);
-  // Show the style last chosen for this language, or its default until one is chosen.
-  $effect(() => {
-    if (!pack) return;
-    style = startingStandard(pack, settings.standards[pack.language.id])?.id ?? NONE;
-  });
+  /** The style last chosen for this language, or its default until one is chosen. */
+  const standard = $derived(pack && startingStandard(pack, settings.standards[pack.language.id]));
+  const style = $derived(standard?.id ?? null);
 
   // Load the pack while the player chooses, so the game is ready soon after Start.
   $effect(() => {
-    if (pack) warmUp(pack, style || null);
+    if (pack) warmUp(pack, style);
   });
 
   // Last Word is offered under a house style with a particle chart.
   let chart = $state.raw<ParticleChart | null>(null);
   $effect(() => {
-    const standard = styles.find((s) => s.id === style) ?? null;
     let left = false;
     chartOf(standard)
       .catch(() => null)
@@ -144,7 +133,7 @@
   let unnamed = $state<Record<string, number>>({});
   $effect(() => {
     const using = chart;
-    if (!byEar || !using) return;
+    if (!byEar || !using || !style) return;
     const history = loadParticles(style);
     let left = false;
     void (async () => {
@@ -199,18 +188,11 @@
 
   /** The player's difficulty in this language: chosen, or found by the trial. */
   const difficulty = $derived(settings.difficulties[ownPack?.language.id ?? ""] ?? "");
-  function setDifficulty(id: string) {
-    if (ownPack) settings = withDifficulty(settings, ownPack.language.id, id);
-  }
   /** What will be played: the difficulty, at the reading speed set by hand if there is one. */
   const playing = $derived.by(() => {
     const found = difficultyOf(difficulty);
     return found && withPace(found, settings.paces[ownPack?.language.id ?? ""]);
   });
-  function setPace(pace: number) {
-    if (!ownPack) return;
-    settings = { ...settings, paces: { ...settings.paces, [ownPack.language.id]: pace } };
-  }
 
   const remember = (key: keyof Settings, value: unknown) =>
     (settings = { ...settings, [key]: value });
@@ -246,11 +228,6 @@
       if (!item) return;
       source = trackSource(item.library, item.track);
     }
-    if (pack)
-      settings = {
-        ...settings,
-        standards: { ...settings.standards, [pack.language.id]: style || null },
-      };
     // Last Word has no difficulty; the easiest only fills its place.
     const setting = playing ?? (byEar ? DIFFICULTIES[0] : null);
     if (!setting) return;
@@ -263,7 +240,7 @@
           mode,
           difficulty: setting,
           clips: settings.clips,
-          standard: style || null,
+          standard: style,
           ...(Number.isFinite(number) && { seed: number }),
         },
         release,
@@ -282,6 +259,8 @@
   <header>
     <Button variant="quiet" icon={ArrowLeft} label={m.setup_back()} onclick={onback} />
     <h1>{m.setup_title()}</h1>
+    <span class="grow"></span>
+    <Button variant="quiet" icon={Gear} label={m.settings_title()} onclick={onsettings} />
   </header>
 
   <form onsubmit={start} aria-busy={busy}>
@@ -358,15 +337,9 @@
       {/if}
     </fieldset>
 
-    {#if !byEar}
-      <div class="difficulty">
-        <DifficultyPicker bind:value={() => difficulty, setDifficulty} />
-        <Button variant="quiet" icon={Target} onclick={ontrial}>{m.trial_offer()}</Button>
-        <!-- Hunt goes by its own clock, not by how fast lines are read. -->
-        {#if ownPack?.reading && playing && mode !== "hunt"}
-          <PacePicker pack={ownPack} bind:value={() => playing.pace, setPace} />
-        {/if}
-      </div>
+    {#if !byEar && ownPack}
+      <!-- Hunt goes by its own clock, not by how fast lines are read. -->
+      <DifficultySettings bind:settings pack={ownPack} {ontrial} speed={mode !== "hunt"} />
     {/if}
 
     <div class="row">
@@ -378,17 +351,7 @@
           options={CLIP_CHOICES.map((n) => ({ value: n, label: String(n) }))}
         />
       {/if}
-      {#if styles.length}
-        <Segmented
-          label={m.setup_style()}
-          name="style"
-          bind:value={style}
-          options={[
-            { value: NONE, label: m.setup_style_none() },
-            ...styles.map((s) => ({ value: s.id, label: s.name })),
-          ]}
-        />
-      {/if}
+      {#if pack}<StylePicker bind:settings {pack} />{/if}
     </div>
 
     <details class="more">
@@ -428,6 +391,9 @@
     align-items: center;
     gap: 0.5rem;
     margin-bottom: 1rem;
+  }
+  .grow {
+    flex: 1;
   }
   h1 {
     margin: 0;
@@ -587,12 +553,6 @@
     font-size: 0.9375rem;
   }
 
-  .difficulty {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1.5rem;
-  }
   .row {
     display: flex;
     flex-wrap: wrap;

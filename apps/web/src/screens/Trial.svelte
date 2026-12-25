@@ -53,7 +53,7 @@
 
 <main class="trial" data-part="screen">
   <header>
-    <Button variant="quiet" icon={ArrowLeft} label={m.setup_back()} onclick={onback} />
+    <Button variant="quiet" icon={ArrowLeft} label={m.settings_back()} onclick={onback} />
   </header>
   <div class="center">
     {#if scores && suggested}

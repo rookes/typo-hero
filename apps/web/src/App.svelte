@@ -29,6 +29,7 @@
   import Play from "./screens/Play.svelte";
   import Results from "./screens/Results.svelte";
   import Rush from "./screens/Rush.svelte";
+  import Settings from "./screens/Settings.svelte";
   import Setup from "./screens/Setup.svelte";
   import Title from "./screens/Title.svelte";
   import Trial from "./screens/Trial.svelte";
@@ -41,7 +42,7 @@
     type SectionScore,
   } from "@typo-hero/core";
 
-  type Screen = "title" | "trial" | "setup" | "play" | "results";
+  type Screen = "title" | "settings" | "trial" | "setup" | "play" | "results";
 
   let route = $state(location.hash);
   let screen = $state<Screen>("title");
@@ -60,9 +61,16 @@
 
   $effect(() => saveSettings(settings));
 
-  /** How the last trial went, and where the player goes after it. */
+  /** How the last trial went, where the player goes after it, and where Back leads. */
   let trialScores = $state.raw<readonly SectionScore[] | null>(null);
   let afterTrial: () => void = () => show("setup");
+  let beforeTrial: Screen = "title";
+  /** The screen the settings were opened from, to go back to. */
+  let settingsFrom = $state<"title" | "setup">("title");
+  function openSettings(from: "title" | "setup") {
+    settingsFrom = from;
+    show("settings");
+  }
 
   /** The language chosen on the title screen. */
   const pack = $derived(chosenPack(settings.language));
@@ -142,8 +150,9 @@
     }
   }
 
-  /** Offer the trial, then go on to what the player came for. */
+  /** Offer the trial, then go on to what the player came for. Back leads where they were. */
   function findDifficulty(then: () => void) {
+    beforeTrial = screen;
     problem = null;
     trialScores = null;
     afterTrial = then;
@@ -221,20 +230,35 @@
 
 {#if route === "#/gallery"}
   <Gallery onback={() => go("")} />
-{:else if screen === "setup"}
-  <Setup
-    bind:settings
-    onback={() => show("title")}
-    onstart={start}
-    ontrial={() => findDifficulty(() => show("setup"))}
-  />
+{:else if screen === "setup" || screen === "settings"}
+  {#if screen === "settings"}
+    <Settings
+      bind:settings
+      onback={() => show(settingsFrom)}
+      ontrial={() => findDifficulty(() => show("settings"))}
+    />
+  {/if}
+  {#if screen === "setup" || settingsFrom === "setup"}
+    <!-- Setup stays behind the settings, so the story or files chosen there are not lost. -->
+    <div hidden={screen !== "setup"}>
+      {#key language}
+        <Setup
+          bind:settings
+          onback={() => show("title")}
+          onstart={start}
+          ontrial={() => findDifficulty(() => show("setup"))}
+          onsettings={() => openSettings("setup")}
+        />
+      {/key}
+    </div>
+  {/if}
 {:else if screen === "trial"}
   <Trial
     bind:difficulty={() => difficulty?.id ?? "", setDifficulty}
     scores={trialScores}
     onstart={trial}
     oncontinue={() => afterTrial()}
-    onback={() => show("title")}
+    onback={() => show(beforeTrial)}
     {problem}
   />
 {:else if screen === "play" && prepared}
@@ -252,7 +276,7 @@
     {/if}
   {/key}
 {:else if screen === "results" && prepared && report}
-  <Results {report} {prepared} {againLabel} onagain={again} onsettings={toSetup} onhome={toTitle} />
+  <Results {report} {prepared} {againLabel} onagain={again} onnew={toSetup} onhome={toTitle} />
 {:else}
   <Title
     bind:language={() => language, (id) => (settings = { ...settings, language: id })}
@@ -262,6 +286,7 @@
         ? show("setup")
         : findDifficulty(() => show("setup"))}
     ondaily={daily}
+    onsettings={() => openSettings("title")}
     {problem}
   />
 {/if}

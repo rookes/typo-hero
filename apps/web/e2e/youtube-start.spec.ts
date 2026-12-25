@@ -36,16 +36,37 @@ const state = (page: Page) =>
     return fakeYouTube?.players.at(-1)?.state;
   });
 
+/** True once the app has asked for the video to play, and it is loading. */
+const asked = (page: Page) =>
+  page.evaluate(() => {
+    const { fakeYouTube } = window as unknown as {
+      fakeYouTube?: { players: { state: number; starting?: unknown }[] };
+    };
+    const player = fakeYouTube?.players.at(-1);
+    return player?.starting !== undefined && player.state === -1;
+  });
+/** The video has loaded, and plays. */
+const arrive = (page: Page) =>
+  page.evaluate(() =>
+    (
+      window as unknown as { fakeYouTube: { players: { set(state: number): void }[] } }
+    ).fakeYouTube.players
+      .at(-1)!
+      .set(1),
+  );
+
 for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
   test(`${mode} waits for a slow video, without asking for a tap`, async ({ page }) => {
-    await start(page, mode, { slowStart: 4_500 });
-    await expect.poll(() => state(page), { timeout: 15_000 }).toBe(-1);
+    // It loads until the test says so, however busy the computer is.
+    await start(page, mode, { slowStart: 60_000 });
+    await expect.poll(() => asked(page), { timeout: 15_000 }).toBe(true);
     // Longer than a play with no sign of life is given.
     await page.waitForTimeout(3_500);
     await expect(loading(page)).toBeVisible();
     await expect(tap(page)).toHaveCount(0);
-    await expect.poll(() => state(page)).toBe(1);
+    await arrive(page);
     await expect(loading(page)).toHaveCount(0);
+    expect(await state(page)).toBe(1);
   });
 
   test(`${mode} starts on a tap when the browser wants one`, async ({ page }) => {
@@ -54,14 +75,15 @@ for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
     await page.evaluate(() => {
       Object.assign((window as unknown as { fakeYouTube: object }).fakeYouTube, {
         refusePlay: false,
-        slowStart: 1_000,
+        slowStart: 60_000,
       });
     });
     await tap(page).click();
     // The tap answers at once, while the video loads.
     await expect(tap(page)).toHaveCount(0);
     await expect(loading(page)).toBeVisible();
-    await expect.poll(() => state(page)).toBe(1);
+    await arrive(page);
     await expect(loading(page)).toHaveCount(0);
+    expect(await state(page)).toBe(1);
   });
 }

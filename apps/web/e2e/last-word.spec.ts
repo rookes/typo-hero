@@ -141,7 +141,7 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await expect(page.locator("iframe[data-fake-youtube]")).toBeVisible();
 
   // The chart is remembered: setup counts fewer particles as new.
-  await page.getByRole("button", { name: "Change settings" }).click();
+  await page.getByRole("button", { name: "New game" }).click();
   await expect(page.getByRole("radio", { name: "Last Word" })).toBeChecked();
   await expect(page.getByText(/particles? new to you/).first()).toBeVisible();
   expect(errors).toEqual([]);

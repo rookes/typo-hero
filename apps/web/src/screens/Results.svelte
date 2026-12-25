@@ -14,7 +14,7 @@
   import Home from "@lucide/svelte/icons/house";
   import ImageIcon from "@lucide/svelte/icons/image";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import Settings from "@lucide/svelte/icons/settings-2";
+  import Plus from "@lucide/svelte/icons/plus";
   import Share from "@lucide/svelte/icons/share-2";
   import { onDestroy, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
@@ -38,10 +38,10 @@
     /** The words on the main button: "Play again", or "Practice this climb". */
     againLabel: string;
     onagain: () => Promise<void>;
-    onsettings: () => void;
+    onnew: () => void;
     onhome: () => void;
   }
-  let { report, prepared, againLabel, onagain, onsettings, onhome }: Props = $props();
+  let { report, prepared, againLabel, onagain, onnew, onhome }: Props = $props();
 
   let busy = $state(false);
   let lit = $state<number | null>(null);
@@ -420,8 +420,8 @@
     {#if prepared.mode === "rush" && prepared.daily}
       <Button variant="secondary" size="lg" icon={Home} onclick={onhome}>{m.results_home()}</Button>
     {:else}
-      <Button variant="secondary" size="lg" icon={Settings} onclick={onsettings}>
-        {m.results_settings()}
+      <Button variant="secondary" size="lg" icon={Plus} onclick={onnew}>
+        {m.results_new()}
       </Button>
     {/if}
   </div>
