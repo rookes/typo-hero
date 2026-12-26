@@ -26,6 +26,8 @@ function pretend({ slow, overrun }: { slow: number; overrun: number }) {
   const time = () => (since === null ? at : at + now() - since);
   /** Where the media stopped each time. */
   const stops: number[] = [];
+  /** Where it was told to go. */
+  const seeks: number[] = [];
   const player: Player = {
     async load(_media, start) {
       at = start;
@@ -43,13 +45,15 @@ function pretend({ slow, overrun }: { slow: number; overrun: number }) {
       }, overrun * 1000);
     },
     async seek(t) {
+      seeks.push(t);
       at = t;
+      if (since !== null) since = now();
     },
     time,
     playing: () => since !== null,
     destroy: () => undefined,
   };
-  return { player, stops };
+  return { player, stops, seeks };
 }
 
 describe("a Rush paused after each line", () => {
@@ -111,5 +115,78 @@ describe("a Rush paused after each line", () => {
   it("leaves media that stops at once alone", async () => {
     const held = await play({ slow: 0, overrun: 0 }, 14);
     for (const { line, stop } of held) expect(lines[line]!.end - stop).toBeLessThan(0.08);
+  });
+});
+
+describe("a Rush made of scenes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 16));
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** Three lines, a silence of 40 seconds, then the second scene's three. */
+  const scenes = lines.map((l, i) => ({
+    ...l,
+    ...(i > 2 && { section: 1, start: l.start + 40, end: l.end + 40 }),
+    pause: 0,
+  }));
+
+  function start() {
+    const { player, seeks } = pretend({ slow: 0, overrun: 0 });
+    const plugin = { apiVersion: 2, id: "p", canPlay: () => true, create: () => player } as const;
+    const states: RushState[] = [];
+    const rush = createRush(scenes);
+    const onDone = vi.fn();
+    const run = createRushPlay({
+      prepared: { mode: "rush", rush, source: { media: { kind: "none" } } } as unknown as Extract<
+        Prepared,
+        { mode: "rush" }
+      >,
+      players: [plugin as PlayerPlugin<HTMLElement>],
+      mediaHost: null as unknown as HTMLElement,
+      onState: (s) => states.push(s),
+      onDone,
+    });
+    void run.start();
+    return { rush, run, seeks, states, onDone };
+  }
+
+  it("skips the silence between them once, dark until the next scene plays", async () => {
+    const { rush, run, seeks, states, onDone } = start();
+    await vi.advanceTimersByTimeAsync(5_600);
+    expect(states.at(-1)!.skipping).toBe(true);
+    // The last lines stay up through the skip.
+    expect(
+      states
+        .at(-1)!
+        .slots.map((s) => s?.number)
+        .sort(),
+    ).toEqual([1, 2]);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(states.at(-1)!.skipping).toBe(false);
+    expect(seeks).toEqual([rush.skips[0]!.to]);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(onDone.mock.calls[0]![0]).toMatchObject({ complete: true });
+    run.destroy();
+  });
+
+  it("can be paused in the middle of a skip, and plays on from the next scene", async () => {
+    const { rush, run, seeks, states } = start();
+    await vi.advanceTimersByTimeAsync(5_600);
+    run.pause();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(rush.current).toBe(2);
+    expect(seeks).toHaveLength(1);
+    run.resume();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(states.at(-1)).toMatchObject({ paused: false, skipping: false });
+    expect(rush.current).toBe(3);
+    run.destroy();
   });
 });
