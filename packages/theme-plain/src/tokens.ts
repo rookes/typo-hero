@@ -6,7 +6,7 @@
  * two never clash. The fruit colors are the same in light and dark; they are fills, with
  * dark text on them.
  */
-import type { ThemeToken } from "@typo-hero/core";
+import type { ThemeToken, ToneToken } from "@typo-hero/core";
 
 /** A color for each scheme. */
 export interface Pair {
@@ -39,6 +39,22 @@ export const levels = {
 } satisfies Partial<Record<ThemeToken, string>>;
 
 export const onLevel = "#15121c";
+
+/**
+ * Neon for Last Word, a color for each tone: tungsten white, lime, green, cyan, blue and
+ * magenta. They are only ever seen at night, and none is near a fruit's color.
+ */
+export const tones = {
+  "--th-tone-1": "#fdf6e3",
+  "--th-tone-2": "#d4ff3a",
+  "--th-tone-3": "#22e88c",
+  "--th-tone-4": "#3fe0ff",
+  "--th-tone-5": "#5f8dff",
+  "--th-tone-6": "#ff66ff",
+} satisfies Record<ToneToken, string>;
+
+/** At night the main button is an unlit white tube until a sign gives it a color. */
+export const night = { "--th-accent": "#ece6ff", "--th-on-accent": "#15121c" };
 
 const shadow = "light-dark(rgb(60 30 90 / 0.28), rgb(0 0 0 / 0.6))";
 
@@ -77,6 +93,12 @@ export function tokenCss(): string {
     ":root {",
     "  color-scheme: light dark;",
     ...lines,
+    ...Object.entries(tones).map(([token, color]) => `  ${token}: ${color};`),
+    "}",
+    // Last Word is always at night: the dark scheme, with an accent of its own.
+    ':root[data-scene="last-word"] {',
+    "  color-scheme: dark;",
+    ...Object.entries(night).map(([token, color]) => `  ${token}: ${color};`),
     "}",
     "@media (prefers-reduced-motion: reduce) {",
     "  :root { --th-lift: 0px; --th-ease: ease-out; }",

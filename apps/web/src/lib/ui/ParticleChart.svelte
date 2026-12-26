@@ -1,12 +1,15 @@
 <!--
   The chart of particles: a row for each syllable, a column for each tone. In play its cells
   are keys that pick a particle (`onpick`). On the results it is the player's collection: the
-  particles they have named are filled in, and those new this round are marked.
+  particles they have named are lit, and those new this round are marked. The head of each
+  column shows its tone's color and pitch.
 -->
 <script lang="ts">
   import type { ParticleChart, ParticleHistory } from "@typo-hero/core";
   import { m } from "../../paraglide/messages.js";
   import { isNamed } from "../particles";
+  import { CONTOUR, contourPath, toneNumber, tonesOf } from "../tones";
+  import Sign from "./Sign.svelte";
 
   interface Props {
     chart: ParticleChart;
@@ -18,7 +21,7 @@
   }
   let { chart, lang, onpick, history, fresh = [] }: Props = $props();
 
-  const tones = $derived([...new Set(chart.particles.map((p) => p.tone))].sort());
+  const tones = $derived(tonesOf(chart));
   const rows = $derived(
     [...new Set(chart.particles.map((p) => p.syllable))].map((syllable) => ({
       syllable,
@@ -37,10 +40,16 @@
       <tr>
         <th scope="col"><span class="sr-only">{m.last_word_syllable()}</span></th>
         {#each tones as tone (tone)}
-          <th scope="col">
+          {@const pitch = chart.contours?.[tone]}
+          <th scope="col" class="tone" data-tone={toneNumber(chart, tone)}>
             <span aria-hidden="true">{tone}</span><span class="sr-only">
               {m.last_word_tone({ tone })}
             </span>
+            {#if pitch}
+              <svg viewBox="0 0 {CONTOUR.width} {CONTOUR.height}" aria-hidden="true">
+                <path d={contourPath(pitch)} />
+              </svg>
+            {/if}
           </th>
         {/each}
       </tr>
@@ -57,7 +66,7 @@
                   aria-label={`${p.text} ${p.syllable}${p.tone}`}
                   onclick={() => onpick(p.text)}
                 >
-                  <span {lang}>{p.text}</span>
+                  <Sign particles={[p.text]} {chart} {lang} />
                 </button>
               {:else if p}
                 {@const named = !!history && isNamed(history, p.text)}
@@ -66,8 +75,9 @@
                   class:named
                   class:fresh={fresh.includes(p.text)}
                   title={`${p.syllable}${p.tone}`}
+                  data-tone={named ? toneNumber(chart, p.tone) : undefined}
                 >
-                  <span {lang}>{p.text}</span>
+                  <Sign particles={[p.text]} lit={named ? "on" : "off"} {chart} {lang} />
                   {#if named}
                     <span class="sr-only">
                       {fresh.includes(p.text) ? m.last_word_fresh() : m.last_word_named()}
@@ -109,6 +119,21 @@
     font: 700 0.9375rem var(--th-font-heading);
     text-align: center;
   }
+  .tone {
+    color: var(--level);
+  }
+  th svg {
+    display: block;
+    width: 1.5rem;
+    height: 0.7rem;
+    margin: 0.1rem auto 0;
+  }
+  th path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
   td {
     padding: 0;
     text-align: center;
@@ -143,22 +168,18 @@
   button:active {
     transform: scale(0.92);
   }
-  /* Not named yet: an empty place in the collection. */
+  /* Not named yet: a dark sign. */
   .cell {
-    min-height: 40px;
-    border: 2px dashed var(--th-line);
-    color: var(--th-muted);
+    border: 2px dashed color-mix(in oklab, var(--th-line) 60%, transparent);
   }
   .cell.named {
-    border: 2px solid color-mix(in oklab, var(--th-accent) 58%, black);
-    background: var(--th-accent);
-    color: var(--th-on-accent);
+    border: 2px solid color-mix(in oklab, var(--level) 70%, transparent);
+    background: color-mix(in oklab, var(--level) 14%, transparent);
   }
   .cell.fresh {
     animation: pop 480ms 300ms var(--th-ease) backwards;
-    box-shadow:
-      0 0 0 2px var(--th-surface),
-      0 0 0 5px var(--th-focus);
+    border-color: var(--level);
+    box-shadow: 0 0 0.75rem color-mix(in oklab, var(--level) 65%, transparent);
   }
   @keyframes pop {
     from {

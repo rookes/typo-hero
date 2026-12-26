@@ -5,6 +5,7 @@
  * words with a pop, the words hop and the stage's glow flares; a rare find splats several
  * fruits and glints; a correct fix pops a check mark over the fixed letters. Mistakes are
  * cold and dry, in slate and never in fruit colors: a scribble, a head-shake, a grey sag.
+ * In Last Word nothing splats: a named particle's sign flickers on like neon, in its tone's color.
  * A found word keeps its splotch through the style sheet (`data-mark`), so the splash here
  * fades once the app has marked it.
  *
@@ -313,6 +314,37 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       );
   }
 
+  /** Light spills out from behind a sign as it comes on. */
+  function shine(line: HTMLElement, sign: HTMLElement, color: string) {
+    const { layer, local } = layerOver(line, 60, true, 700);
+    layer.dataset.effect = "shine";
+    const box = sign.getBoundingClientRect();
+    const [cx, cy] = local(box.left + box.width / 2, box.top + box.height / 2);
+    layer.append(
+      svg(
+        "ellipse",
+        { cx, cy, rx: box.width / 2 + 22, ry: box.height / 2 + 14 },
+        { fill: color, filter: "blur(16px)", opacity: "0.75" },
+      ),
+    );
+  }
+
+  /** A sign flickers twice, as a starter does, then stays lit. */
+  function flicker(sign: HTMLElement) {
+    if (still()) return;
+    play(
+      sign,
+      [
+        { opacity: 0.25, easing: "steps(1, end)" },
+        { opacity: 1, offset: 0.2, easing: "steps(1, end)" },
+        { opacity: 0.3, offset: 0.36, easing: "steps(1, end)" },
+        { opacity: 1, offset: 0.55 },
+        { opacity: 1 },
+      ],
+      { duration: 360, easing: "linear" },
+    );
+  }
+
   /** Four-pointed glints that twinkle along the line's top and bottom edges. */
   function glints(line: HTMLElement) {
     const pad = 48;
@@ -608,7 +640,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     // ---- Last Word: the blanks at the ends of a line ----
 
     named({ line: n, blank, first }) {
-      if (first) sounds.play("catch", streak++);
+      if (first) sounds.play("neon", streak++);
       else {
         streak = 0;
         sounds.play("stamp");
@@ -616,12 +648,13 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       const line = lineNumber(n);
       const slot = line?.querySelector<HTMLElement>(`[data-blank="${blank}"]`);
       if (!line || !slot) return;
-      // Juice in the theme's own color: a particle has no fruit.
+      // The sign's color is its tone's: a particle has no fruit.
       if (first) {
-        splat(line, [slot], [0], false);
+        const tone = slot.dataset.tone;
+        shine(line, slot, tone ? `var(--th-tone-${tone})` : "var(--th-accent)");
+        flicker(slot);
         flare();
-      }
-      hop([slot], false);
+      } else hop([slot], false);
     },
 
     misheard({ line: n, blank }) {

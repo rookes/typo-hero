@@ -46,6 +46,29 @@ body {
   --on-level: var(--th-on-level-5);
 }
 
+/* In Last Word, a tone's color: the page's (the sign lit last), or an element's own. */
+[data-tone="1"] {
+  --level: var(--th-tone-1, var(--th-accent));
+}
+[data-tone="2"] {
+  --level: var(--th-tone-2, var(--th-accent));
+}
+[data-tone="3"] {
+  --level: var(--th-tone-3, var(--th-accent));
+}
+[data-tone="4"] {
+  --level: var(--th-tone-4, var(--th-accent));
+}
+[data-tone="5"] {
+  --level: var(--th-tone-5, var(--th-accent));
+}
+[data-tone="6"] {
+  --level: var(--th-tone-6, var(--th-accent));
+}
+[data-tone] {
+  --on-level: var(--th-on-accent);
+}
+
 :focus-visible {
   outline: 3px solid var(--th-focus);
   outline-offset: 3px;

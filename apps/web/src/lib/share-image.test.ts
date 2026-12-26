@@ -38,6 +38,22 @@ const lay = (r: Report) =>
   shareLayout(r, { measure, site: "example.org/typo-hero", heading: "H", body: "B" });
 
 describe("shareLayout", () => {
+  it("colors an ending's sign by its place, never by its tone, so it gives nothing away", () => {
+    const of = (tone: number) => {
+      const r = report([["Endings", 1, Array<Mark>(8).fill("caught")]]);
+      const cards = r.rows[0]!.cards.map((c) => ({ ...c, level: null, tone }));
+      const particles = {} as Report["particles"];
+      return lay({ ...r, level: null, tone, particles, rows: [{ ...r.rows[0]!, cards }] });
+    };
+    expect(of(2).marks.map((m) => m.tone)).toEqual([1, 2, 3, 4, 5, 6, 1, 2]);
+    expect(of(5)).toEqual(of(2));
+  });
+
+  it("keeps the splotch when nothing was caught in the other modes", () => {
+    const layout = lay({ ...report([["Mango", 1, ["missed"]]]), level: null });
+    expect(layout.badge.tone).toBeUndefined();
+  });
+
   it("puts one splotch per typo, in order, inside the card and clear of the labels", () => {
     const layout = lay(
       report([

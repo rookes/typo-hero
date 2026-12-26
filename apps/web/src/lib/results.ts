@@ -24,6 +24,7 @@ import { highlightsOf, kindsOf, verdictOf, type Highlight, type KindScore } from
 import { LEVELS, levelName } from "./levels";
 import { isNamed } from "./particles";
 import { markOf } from "./play/last-word";
+import { lastTone } from "./tones";
 
 /** A row of splotches: one clip (Clips), or one fruit (the other modes). */
 export interface ReportRow {
@@ -57,6 +58,8 @@ export interface ParticleReport {
 export interface Report {
   /** The hardest fruit caught, whose color the screen takes; null with no catch. */
   level: Level | null;
+  /** In Last Word, the tone of the last ending named at once, whose color the screen takes. */
+  tone?: number | null;
   /** A small line above the headline, such as "Rush" or "Daily climb #12". */
   kicker: string;
   /** The big number, and what it counts. */
@@ -380,6 +383,7 @@ export function lastWordReport(
       const mark = markOf(blank);
       return {
         level: null,
+        tone: lastTone(chart, ending.particles),
         mark,
         line: markEnding(line.original, ending, ending.text),
         shown: markEnding(line.original, ending, heard.join("")),
@@ -407,6 +411,7 @@ export function lastWordReport(
   const note = m.last_word_chart_count({ named, total: chart.particles.length });
   return {
     level: null,
+    tone: cards.findLast((c) => c.mark === "caught")?.tone ?? null,
     highlights: [],
     kinds: [],
     setting,

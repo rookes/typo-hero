@@ -87,19 +87,27 @@ Each mode is a core state machine with its own screen. All share the theme's eve
 
 Last Word trains the ear for sentence-final particles. It has no typos, clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards), and sound.
 
-**A line.** Its scene plays, from up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay or slow it, and reach further back, at will.
+**A line.** Its scene plays, from up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay it, slow it or reach further back.
 
 **Endings.** An ending is the particles that close a clause, at the line's end or before a comma: perhaps several (㗎喇), which the blank does not say. A clause of only particles (啊！) is an interjection, so it gets no blank.
 
-**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone typed on any syllable narrows that one. A chart does it by tapping. Three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer. Then the line plays again, filled in.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone on any syllable narrows it. A chart does it by tapping. Three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer. Then the line plays again, filled in.
 
-**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle, favoring those never named or missed last time, and no ending comes up a third time while others remain.
+**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain.
 
-**The final particle daily** is one round a day, from the title screen. The stories take turns and the date picks the lines, so everyone gets the same. It counts as the daily climb does. Practice does not fill the chart.
+**The final particle daily** is one round a day. The stories take turns and the date picks the lines, so everyone gets the same. It counts as the daily climb does, and practice does not fill the chart.
 
-**The chart** is the collection: a particle's cell fills once it is named on a first guess. It stays on the device. The results show which particles were heard as others.
+**The chart** is the collection: a sign lights once its particle is named on a first guess. It stays on the device. The results show which particles were heard as others.
 
-Particles have no difficulty, so they never wear a fruit's color.
+## Neon
+
+Last Word is a street at night, and each particle a neon sign. Particles have no difficulty, so they wear no fruit's color: **a sign's color is its tone**, over a tube bent to the way the tone's pitch moves, so color never says it alone.
+
+- **Nothing gives the answer away.** A blank is dark. Color shows only on what the player typed, and on lines already finished.
+- **A clue lights the half that was right:** the character for the syllable, the tube for the tone.
+- **Named at once, a sign flickers on** with a hum and stays lit; named later it is dim; missed, it stays dark. The finished lines hang along the top.
+- **The page takes the color** of the sign lit last, as it takes a fruit's in the other modes. It is night whatever the device's scheme.
+- **The share image's colors mean nothing,** since everyone's daily has the same answers.
 
 ## Typo engine
 
@@ -240,7 +248,7 @@ With no standard, written-only forms count as the same, spoken ones as different
 - add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same;
-- give a **particle chart**, for Last Word: each particle's syllable and tone, and how common endings are.
+- give a **particle chart**, for Last Word: each particle's syllable and tone, the tones' pitch, and how common endings are.
 
 A game pack can plant the forms a standard rejects (`formsOf`).
 
@@ -316,13 +324,13 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 ## Look and feel
 
-Typo Hero should feel like a game, not a website: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
+Typo Hero should feel like a game: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
 
 **Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. The backdrop's dots drift slowly; tapping a fruit plays a soft note and, for a while, tints the page in its color and speeds the dots up. Play goes to setup; Daily climb starts today's climb.
 
-**Themes.** A theme sets design tokens (colors, fonts, shape, depth, motion), decorates the parts screens mark (`data-part`), and plays feedback for game events.
+**Themes.** A theme sets design tokens, decorates the parts screens mark (`data-part`), and plays feedback for game events.
 
-**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. `#/gallery` shows every control and effect.
+**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
 
 **Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a chime for a clear page. A speaker button turns sound off (`data-sound="off"`).
 

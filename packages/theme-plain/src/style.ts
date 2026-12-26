@@ -74,6 +74,13 @@ ${[1, 2, 3, 4, 5]
   )
   .join("\n")}
 
+${[1, 2, 3, 4, 5, 6]
+  .map(
+    (n) =>
+      `[data-tone="${n}"] { --th-plain-juice: var(--th-tone-${n}); --th-plain-on-juice: #15121c; }`,
+  )
+  .join("\n")}
+
 /* On the title screen the dots drift, and a tapped fruit tints them and the page. */
 @property --th-plain-heat {
   syntax: "<number>";
@@ -203,6 +210,35 @@ ${[1, 2, 3, 4, 5]
     transparent 60%
   );
   pointer-events: none;
+}
+
+/*
+ * Last Word is a street at night. Each particle is a neon sign in its tone's color, and the
+ * haze over the street takes the color of the sign lit last.
+ */
+[data-scene="last-word"] [data-part="screen"] {
+  background-color: #0f0c1a;
+  background-image:
+    radial-gradient(60rem 26rem at 50% -8rem, color-mix(in oklab, var(--th-plain-juice) 26%, transparent), transparent 70%),
+    radial-gradient(30rem 40rem at -10rem 70%, color-mix(in oklab, var(--th-tone-6) 13%, transparent), transparent 70%),
+    radial-gradient(30rem 40rem at calc(100% + 10rem) 60%, color-mix(in oklab, var(--th-tone-4) 13%, transparent), transparent 70%);
+  background-size: auto;
+  background-position: 0 0;
+}
+/* The plate is as dark as the night, so it gets an edge. */
+[data-scene="last-word"] [data-part="subtitle"] {
+  background: #17131f;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.12);
+}
+[data-part="sign"][data-lit="on"] [data-tone] {
+  color: color-mix(in oklab, var(--th-plain-juice) 72%, white);
+  text-shadow:
+    0 0 0.06em var(--th-plain-juice),
+    0 0 0.3em var(--th-plain-juice),
+    0 0 0.8em color-mix(in oklab, var(--th-plain-juice) 60%, transparent);
+}
+[data-part="sign"][data-lit="on"] [data-tone] svg {
+  filter: drop-shadow(0 0 0.16em var(--th-plain-juice));
 }
 
 @media (prefers-reduced-motion: reduce) {

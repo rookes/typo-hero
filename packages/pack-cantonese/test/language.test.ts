@@ -216,6 +216,16 @@ describe("the CantoCaptions particle chart", () => {
     expect(endings("啊！")).toEqual([]);
   });
 
+  it("says how the pitch of every tone moves", async () => {
+    const chart = (await standardRules(cantoCaptions)).particles!;
+    for (const { tone } of chart.particles) expect(chart.contours![tone], tone).toHaveLength(2);
+    // Tone 2 rises to the top, tone 4 falls, and tone 1 stays above tones 3 and 6.
+    expect(chart.contours).toMatchObject({ "2": [2, 5], "4": [2, 1] });
+    const level = (t: string) => chart.contours![t]![0]!;
+    expect(level("1")).toBeGreaterThan(level("3"));
+    expect(level("3")).toBeGreaterThan(level("6"));
+  });
+
   it("offers characters for typed Jyutping, however it is commonly written", () => {
     expect(typed("laa3")).toEqual(["喇"]);
     // The commonest first.

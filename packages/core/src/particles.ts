@@ -43,6 +43,9 @@ export function particlesProblem(chart: ParticleChart | undefined): string | nul
   for (const compound of chart.compounds ?? [])
     if (!readEnding(compound, chart))
       return `has the compound "${compound}", which is not made of its particles.`;
+  for (const [tone, pitch] of Object.entries(chart.contours ?? {}))
+    if (!Array.isArray(pitch) || pitch.length < 2 || pitch.some((p) => !(p >= 1 && p <= 5)))
+      return `gives tone "${tone}" a pitch that is not two or more numbers from 1 to 5.`;
   return null;
 }
 

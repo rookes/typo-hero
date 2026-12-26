@@ -97,6 +97,12 @@
     if (route === "#/gallery") return;
     if (screen === "results" && report?.level) root.dataset.level = String(report.level);
     else delete root.dataset.level;
+    if (screen === "results" && report?.tone) root.dataset.tone = String(report.tone);
+    else delete root.dataset.tone;
+    // Last Word and its results are a place of their own, which the theme dresses.
+    const shown = screen === "play" || screen === "results";
+    if (shown && prepared?.mode === "last-word") root.dataset.scene = "last-word";
+    else delete root.dataset.scene;
     // A new game of the same mode starts afresh too.
     void prepared;
   });

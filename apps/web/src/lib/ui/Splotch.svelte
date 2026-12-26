@@ -1,23 +1,31 @@
 <!--
   One typo's juice splotch, in its fruit's color: full when caught, half full when found but
-  not fixed, and a dry outline when missed. The same shape is drawn in the share image.
+  not fixed, and a dry outline when missed. An ending has no fruit, so its mark is a neon sign
+  in its tone's color. The same shapes are drawn in the share image.
   Decorative: whatever holds it says what it means.
 -->
 <script lang="ts">
   import type { Level } from "@typo-hero/core";
   import type { Mark } from "../cards";
-  import { splotch } from "../splotch";
+  import { hungSign, splotch } from "../splotch";
 
-  let { seed, level, mark }: { seed: number; level: Level | null; mark: Mark } = $props();
+  interface Props {
+    seed: number;
+    level: Level | null;
+    tone?: number | null;
+    mark: Mark;
+  }
+  let { seed, level, tone = null, mark }: Props = $props();
   const id = $props.id();
-  const shape = $derived(splotch(seed));
+  const shape = $derived(level ? splotch(seed) : hungSign());
 </script>
 
 <svg
-  class={["splotch", mark]}
+  class={["splotch", mark, !level && "neon"]}
+  data-tone={tone}
   viewBox="0 0 32 32"
   aria-hidden="true"
-  style:--juice={level ? `var(--th-level-${level})` : "var(--th-accent)"}
+  style:--juice={level ? `var(--th-level-${level})` : "var(--level)"}
 >
   {#if mark === "found"}
     <clipPath id="half-{id}"><rect width="16" height="32" /></clipPath>
@@ -47,6 +55,9 @@
     width: 100%;
     height: 100%;
     overflow: visible;
+  }
+  .neon.caught {
+    filter: drop-shadow(0 0 2px var(--juice));
   }
   .fill {
     fill: var(--juice);

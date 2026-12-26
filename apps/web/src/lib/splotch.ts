@@ -39,6 +39,27 @@ export interface Splotch {
 }
 
 /**
+ * The mark for an ending in Last Word, which has no fruit: a small neon sign hung from two
+ * hooks, in a square `size` wide. `wide` makes room for text on it.
+ */
+export function hungSign(size = 32, wide = false): Splotch {
+  const u = size / 32;
+  const f = (v: number) => (v * u).toFixed(2);
+  const [x, y, w, h, r] = wide ? [2.5, 7, 27, 20, 4] : [8, 7, 16, 21, 4.5];
+  const arc = (dx: number, dy: number) => `a${f(r)},${f(r)} 0 0 1 ${f(dx)},${f(dy)}`;
+  const body = [
+    `M${f(x + r)},${f(y)}h${f(w - 2 * r)}${arc(r, r)}v${f(h - 2 * r)}${arc(-r, r)}`,
+    `h${f(2 * r - w)}${arc(-r, -r)}v${f(2 * r - h)}${arc(r, -r)}Z`,
+  ].join("");
+  const hook = (at: number) => `M${f(at)},${f(3)}h${f(2)}v${f(4)}h${f(-2)}Z`;
+  return {
+    path: body + hook(12) + hook(18),
+    body,
+    shine: { x: (x + 4.5) * u, y: 12 * u, r: (wide ? 1.2 : 2) * u },
+  };
+}
+
+/**
  * The splotch for a number, in a square `size` wide. The body is a ragged round blob with
  * one or two splash arms; one or two drops land beside it, on the side the arms reach.
  */

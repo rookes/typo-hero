@@ -29,8 +29,16 @@
   import LineText from "../lib/ui/LineText.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
+  import Sign from "../lib/ui/Sign.svelte";
 
   let { onback }: { onback: () => void } = $props();
+
+  // A sign for each tone, for the look of Last Word.
+  const contours = { 1: [5, 5], 2: [2, 5], 3: [3, 3], 4: [2, 1], 5: [2, 3], 6: [2, 2] };
+  const signs = {
+    contours,
+    particles: [..."啦𠸎喇嗱哩嚹"].map((text, i) => ({ text, syllable: "laa", tone: `${i + 1}` })),
+  };
 
   let scheme = $state<"auto" | "light" | "dark">("auto");
   let level = $state<Level>(3);
@@ -171,6 +179,19 @@
   </section>
 
   <section>
+    <h2>{m.gallery_signs()}</h2>
+    <div class="night">
+      {#each ["on", "dim", "off"] as const as lit (lit)}
+        <div class="row">
+          {#each signs.particles as { text } (text)}
+            <Sign particles={[text]} chart={signs} lang="yue-Hant-HK" {lit} />
+          {/each}
+        </div>
+      {/each}
+    </div>
+  </section>
+
+  <section>
     <h2>{m.gallery_stage()}</h2>
     <p class="intro">{m.gallery_stage_hint()}</p>
     <div class="stage" data-part="stage" bind:this={stage}>
@@ -254,6 +275,13 @@
   .row.top {
     align-items: start;
     gap: 2rem;
+  }
+  .night {
+    padding: 1.25rem 1.5rem 0.25rem;
+    border-radius: var(--th-radius);
+    background: var(--th-bg);
+    color-scheme: dark;
+    font-size: 2rem;
   }
   .effects {
     gap: 0.6rem;

@@ -219,17 +219,31 @@ describe("modes with several lines", () => {
     expect(part("subtitle").querySelectorAll('[data-effect="splat"]').length).toBe(1);
   });
 
-  it("splats a named ending in the theme's own color, and only shakes a misheard one", () => {
+  it("lights a named ending's sign in its tone's color, and only shakes a misheard one", () => {
     const blank = document.createElement("button");
     blank.dataset.blank = "0";
+    blank.dataset.tone = "4";
     part("subtitle").append(blank);
     events.emit("misheard", { line: 7, blank: 0 });
     expect(blank.getAnimations().some(moves)).toBe(true);
-    expect(part("subtitle").querySelector('[data-effect="splat"]')).toBeNull();
+    const shine = () => part("subtitle").querySelector<SVGElement>('[data-effect="shine"]');
+    expect(shine()).toBeNull();
+    // Named on a later guess, it hops but does not light up.
+    events.emit("named", { line: 7, blank: 0, first: false });
+    expect(shine()).toBeNull();
     events.emit("named", { line: 7, blank: 0, first: true });
-    expect(part("subtitle").querySelector('[data-effect="splat"]')).not.toBeNull();
-    // Particles have no difficulty, so no fruit.
+    expect(shine()!.style.pointerEvents).toBe("none");
+    expect(colorsUsed()).toContain("--th-tone-4");
+    // Particles have no difficulty, so no fruit and no juice.
     expect(colorsUsed()).not.toMatch(/th-level/);
+    expect(part("subtitle").querySelector('[data-effect="splat"]')).toBeNull();
+    // It flickers no more than twice, within the time a movement may take.
+    const flicker = blank.getAnimations().find((a) => changes(a).has("opacity"))!;
+    expect(flicker.effect!.getComputedTiming().endTime).toBeLessThanOrEqual(MOTION);
+    const dark = (flicker.effect as KeyframeEffect)
+      .getKeyframes()
+      .filter((k) => Number(k.opacity) < 0.5);
+    expect(dark.length).toBeLessThanOrEqual(2);
   });
 
   it("throws embers at the spike, keeps a few while hot, and stops at the end", () => {

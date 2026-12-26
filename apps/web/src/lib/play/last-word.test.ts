@@ -151,7 +151,7 @@ describe("playing Last Word", () => {
     play.guess([["啦"]]);
     await wait(4);
     expect(heard).toHaveLength(2);
-    expect(play.state).toMatchObject({ done: true, marks: ["caught"] });
+    expect(play.state).toMatchObject({ done: true, marks: ["caught"], ends: [["啦"]] });
     play.next();
     await wait(10);
     expect(heard.at(-1)!.from).toBe(8);

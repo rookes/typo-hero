@@ -51,6 +51,16 @@ const formsIn = (cell: string) =>
  */
 const ALWAYS_LAST = new Set(["咩"]);
 
+/** How the pitch of each Jyutping tone moves, in Chao's tone numbers: 5 is high, 1 is low. */
+const CONTOURS = {
+  "1": [5, 5],
+  "2": [2, 5],
+  "3": [3, 3],
+  "4": [2, 1],
+  "5": [2, 3],
+  "6": [2, 2],
+};
+
 /**
  * How else a syllable of the grid may be typed. The README's own compounds write a short a for
  * a syllable that ends in aa (ga3 for gaa3), and many speakers do not tell l from n.
@@ -91,7 +101,7 @@ function readChart(readme: string): ParticleChart {
       ...(ALWAYS_LAST.has(text) && { alwaysLast: true }),
     };
   });
-  return { particles, compounds: compounds.map((c) => c.text) };
+  return { particles, compounds: compounds.map((c) => c.text), contours: CONTOURS };
 }
 
 export function readConventions(readmeFile: string, rulesFile: string): Conventions {

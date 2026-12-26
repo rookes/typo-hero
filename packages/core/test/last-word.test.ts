@@ -314,5 +314,7 @@ describe("a standard's particle chart", () => {
     expect(define({ particles: [{ text: "啦" }] })).toThrow(/a "syllable" and a "tone"/);
     expect(define({ particles: [chart.particles[0], chart.particles[0]] })).toThrow(/twice/);
     expect(define({ ...chart, compounds: ["定啦"] })).toThrow(/not made of its particles/);
+    expect(define({ ...chart, contours: { "1": [7, 5] } })).toThrow(/tone "1" a pitch/);
+    expect(define({ ...chart, contours: { "1": [5, 5] } })).not.toThrow();
   });
 });

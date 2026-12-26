@@ -5,11 +5,11 @@
  * `drawShare` paints it in the theme's colors and fonts, and `sendImage` shares, copies or
  * saves it.
  */
-import type { Level } from "@typo-hero/core";
+import { TONE_TOKENS, type Level } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import type { Mark } from "./cards";
 import type { Report } from "./results";
-import { splotch } from "./splotch";
+import { hungSign, splotch } from "./splotch";
 
 /** The card's width in CSS pixels; it is drawn at twice that for sharp screens. */
 export const WIDTH = 480;
@@ -18,6 +18,8 @@ const BAND = 52;
 const BADGE = 104;
 const MARK = 32;
 const STEP = 34;
+/** Signs are narrower than splotches, so a round of them fits on one row. */
+const SIGN_STEP = 28;
 const ROW_GAP = 2;
 const COUNT = 44;
 /** The headline's largest size, shrunk until it fits inside the badge. */
@@ -50,6 +52,8 @@ export interface PlacedMark {
   size: number;
   seed: number;
   level: Level | null;
+  /** A neon color for a mark with no fruit. It says nothing: see `shareLayout`. */
+  tone?: number;
   mark: Mark;
 }
 
@@ -57,7 +61,7 @@ export interface PlacedMark {
 export interface ShareLayout {
   width: number;
   height: number;
-  /** The fruit whose color the band and badge take, or null for the theme's accent. */
+  /** The fruit whose color the band takes, or null for the badge's neon, or the accent. */
   level: Level | null;
   band: number;
   badge: PlacedMark;
@@ -69,8 +73,12 @@ export interface ShareLayout {
 /** Measures a text's width in a font. */
 export type Measure = (text: string, font: string) => number;
 
+/** The neon color of the band and the badge. */
+const NEON = 6;
+
 /**
- * Lay out the share card for a report. `site` is the address printed at the foot, and
+ * Lay out the share card for a report. The signs of Last Word take the neon colors in turn,
+ * not their tones': a shared daily must not give its answers away. `site` is the address printed at the foot, and
  * `heading` and `body` are the theme's font families.
  */
 export function shareLayout(
@@ -82,6 +90,8 @@ export function shareLayout(
     body,
   }: { measure: Measure; site: string; heading: string; body: string },
 ): ShareLayout {
+  const neon = !!report.particles;
+  const step = neon ? SIGN_STEP : STEP;
   const texts: ShareLayout["texts"] = [];
   const marks: PlacedMark[] = [];
   const right = WIDTH - PAD;
@@ -113,6 +123,7 @@ export function shareLayout(
     size: BADGE,
     seed: 100 + (report.level ?? 0),
     level: report.level,
+    ...(neon && { tone: NEON }),
     mark: "caught",
   };
   let size = HEADLINE;
@@ -152,7 +163,7 @@ export function shareLayout(
   const labelWidth =
     Math.max(0, ...report.rows.map((r) => measure(r.label, fonts.label(heading)))) + 14;
   const first = PAD + labelWidth;
-  const perLine = Math.max(1, Math.floor((right - COUNT - first + STEP - MARK) / STEP));
+  const perLine = Math.max(1, Math.floor((right - COUNT - first + step - MARK) / step));
   let i = 0;
   for (const row of report.rows) {
     const lines = Math.max(1, Math.ceil(row.cards.length / perLine));
@@ -176,13 +187,15 @@ export function shareLayout(
     });
     row.cards.forEach((card, k) => {
       marks.push({
-        x: first + (k % perLine) * STEP,
+        x: first + (k % perLine) * step,
         y: y + Math.floor(k / perLine) * STEP,
         size: MARK,
-        seed: i++,
+        seed: i,
         level: card.level,
+        ...(neon && { tone: (i % TONE_TOKENS.length) + 1 }),
         mark: card.mark,
       });
+      i++;
     });
     y += lines * STEP + ROW_GAP;
   }
@@ -233,10 +246,10 @@ function fit(text: string, font: string, room: number, measure: Measure): string
   return `${cut.trimEnd()}…`;
 }
 
-/** The theme's colors and fonts, read from the page in the light scheme. */
-function themeOf(doc: Document) {
+/** The theme's colors and fonts, read from the page in one scheme. */
+function themeOf(doc: Document, scheme: "light" | "dark") {
   const probe = doc.createElement("span");
-  probe.style.colorScheme = "light";
+  probe.style.colorScheme = scheme;
   probe.hidden = true;
   doc.body.append(probe);
   const read = (token: string) => {
@@ -255,6 +268,7 @@ function themeOf(doc: Document) {
     line: read("--th-line"),
     levels: ([1, 2, 3, 4, 5] as Level[]).map((l) => read(`--th-level-${l}`)),
     onLevels: ([1, 2, 3, 4, 5] as Level[]).map((l) => read(`--th-on-level-${l}`)),
+    tones: TONE_TOKENS.map((token) => read(`${token}, var(--th-accent)`)),
     accent: read("--th-accent"),
     onAccent: read("--th-on-accent"),
     heading: family("--th-font-heading"),
@@ -265,8 +279,8 @@ function themeOf(doc: Document) {
 }
 
 type ThemeColors = ReturnType<typeof themeOf>;
-const juiceOf = (theme: ThemeColors, level: Level | null) =>
-  level ? theme.levels[level - 1]! : theme.accent;
+const juiceOf = (theme: ThemeColors, level: Level | null, tone = 0) =>
+  level ? theme.levels[level - 1]! : (theme.tones[tone - 1] ?? theme.accent);
 const onJuiceOf = (theme: ThemeColors, level: Level | null) =>
   level ? theme.onLevels[level - 1]! : theme.onAccent;
 
@@ -280,7 +294,8 @@ export async function drawShare(
   report: Report,
   doc: Document = document,
 ): Promise<HTMLCanvasElement> {
-  const theme = themeOf(doc);
+  // Neon shows at night.
+  const theme = themeOf(doc, report.particles ? "dark" : "light");
   await Promise.all(
     [fonts.brand(theme.heading), fonts.kicker(theme.heading), fonts.line(theme.body)].map((f) =>
       doc.fonts.load(f).catch(() => []),
@@ -301,7 +316,7 @@ export async function drawShare(
 
   ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, layout.width, layout.height);
-  ctx.fillStyle = juiceOf(theme, layout.level);
+  ctx.fillStyle = juiceOf(theme, layout.level, layout.badge.tone);
   ctx.fillRect(0, 0, layout.width, layout.band);
   ctx.fillStyle = "rgb(0 0 0 / 0.18)";
   ctx.fillRect(0, layout.band - 3, layout.width, 3);
@@ -334,13 +349,17 @@ export async function drawShare(
 
 /** One splotch: full when caught, half full when found, a dry dashed outline when missed. */
 function drawMark(ctx: CanvasRenderingContext2D, mark: PlacedMark, theme: ThemeColors) {
-  const shape = splotch(mark.seed, mark.size);
+  const shape = mark.tone ? hungSign(mark.size, mark.size > MARK) : splotch(mark.seed, mark.size);
   // The drops are filled but not outlined; a dry splotch has no drops.
   const path = new Path2D(shape.path);
   const body = new Path2D(shape.body);
-  const juice = juiceOf(theme, mark.level);
+  const juice = juiceOf(theme, mark.level, mark.tone);
   ctx.save();
   ctx.translate(mark.x, mark.y);
+  if (mark.tone && mark.mark === "caught") {
+    ctx.shadowColor = juice;
+    ctx.shadowBlur = mark.size / 2;
+  }
   ctx.lineWidth = Math.min(2.5, Math.max(1.25, mark.size / 22));
   ctx.lineJoin = "round";
   if (mark.mark === "missed") {
@@ -365,6 +384,7 @@ function drawMark(ctx: CanvasRenderingContext2D, mark: PlacedMark, theme: ThemeC
     ctx.fillStyle = juice;
     ctx.fill(path);
     if (mark.mark === "found") ctx.restore();
+    ctx.shadowBlur = 0;
     // A darker edge: the juice's own color under a little black.
     ctx.strokeStyle = juice;
     ctx.stroke(body);

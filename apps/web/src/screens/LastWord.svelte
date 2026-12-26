@@ -39,8 +39,9 @@
   import Button from "../lib/ui/Button.svelte";
   import ParticleChart from "../lib/ui/ParticleChart.svelte";
   import ReportNote from "../lib/ui/ReportNote.svelte";
+  import Sign from "../lib/ui/Sign.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
-  import Splotch from "../lib/ui/Splotch.svelte";
+  import { lastTone } from "../lib/tones";
 
   interface Props {
     prepared: Extract<Prepared, { mode: "last-word" }>;
@@ -70,6 +71,7 @@
     speaking: null,
     playing: false,
     marks: [],
+    ends: [],
     total: 0,
   });
   /** The particles chosen for each blank, and the blank being filled. */
@@ -90,6 +92,22 @@
   const readings = $derived(new Map(chart.particles.map((p) => [p.text, p.syllable + p.tone])));
   const read = (particles: readonly string[]) => particles.map((p) => readings.get(p)).join(" ");
   const ready = $derived(view.blanks.every((b, i) => b.result || picks[i]?.length));
+
+  const LIT = { caught: "on", found: "dim", missed: "off" } as const;
+  /** Which half of a sign a clue lights. */
+  const HALF = { right: "both", syllable: "syllable", tone: "tone", neither: "both" } as const;
+  /** The sign's color: that of its last particle, picked or said. */
+  const toneOf = (blank: Blank, i: number) =>
+    blank.result === "missed"
+      ? undefined
+      : (lastTone(chart, blank.result ? blank.ending.particles : (picks[i] ?? [])) ?? undefined);
+
+  // The page takes the color of what was picked or lit last. An answer only shown lights nothing.
+  $effect(() => {
+    const tones = view.blanks.map(toneOf);
+    const tone = tones[active] ?? tones.findLast((t) => t);
+    if (tone) document.documentElement.dataset.tone = String(tone);
+  });
 
   /** The line in pieces: its text, and its blanks in their places. */
   const pieces = $derived.by(() => {
@@ -284,8 +302,13 @@
     >
       {#each { length: view.total } as _, i (i)}
         {@const mark = view.marks[i]}
-        <span class="step" class:now={view.line?.number === i}>
-          {#if mark}<Splotch seed={i} level={null} {mark} />{/if}
+        <span
+          class={["step", mark]}
+          class:now={!mark && view.line?.number === i}
+          data-tone={mark && mark !== "missed" ? lastTone(chart, view.ends[i]!) : undefined}
+          {lang}
+        >
+          {mark ? view.ends[i]!.slice(-2).join("") : ""}
         </span>
       {/each}
     </span>
@@ -325,12 +348,18 @@
                 class={["blank", blank.result && markOf(blank)]}
                 class:active={!view.done && active === piece.blank}
                 data-blank={piece.blank}
+                data-tone={toneOf(blank, piece.blank)}
                 disabled={!!blank.result}
                 aria-label={blankName(blank, piece.blank)}
                 aria-pressed={blank.result ? undefined : active === piece.blank}
                 onclick={() => choose(piece.blank)}
               >
-                {blank.result ? blank.ending.text : (picks[piece.blank] ?? []).join("")}
+                <Sign
+                  particles={blank.result ? blank.ending.particles : (picks[piece.blank] ?? [])}
+                  lit={blank.result ? LIT[markOf(blank)] : "dim"}
+                  {chart}
+                  {lang}
+                />
               </button>
             {:else}{piece.text}{/if}{/each}
         </p>
@@ -344,7 +373,9 @@
           <Flag size={18} aria-hidden="true" />
         </button>
       </div>
-      <div class="reported"><ReportNote {reported} early={!view.done} /></div>
+      <div class="reported" class:none={!reported}>
+        <ReportNote {reported} early={!view.done} />
+      </div>
     {/if}
 
     {#if view.error}
@@ -402,7 +433,7 @@
       <ul class="told">
         {#each view.blanks as blank, i (i)}
           <li class={markOf(blank)}>
-            <b {lang}>{blank.ending.text}</b>
+            <Sign particles={blank.ending.particles} lit={LIT[markOf(blank)]} {chart} {lang} />
             <span class="reading">{read(blank.ending.particles)}</span>
             {#if blank.result !== "first" && blank.guesses[0]}
               {@const heard = blank.guesses[0].particles}
@@ -427,7 +458,13 @@
           <ul class="clues">
             {#each last.clues.particles as clue, k (k)}
               <li class={clue.clue}>
-                <b {lang}>{clue.text}</b>
+                <Sign
+                  particles={[clue.text]}
+                  lit={clue.clue === "neither" ? "off" : "dim"}
+                  half={HALF[clue.clue]}
+                  {chart}
+                  {lang}
+                />
                 <span>{read([clue.text])}: {CLUES[clue.clue]()}</span>
               </li>
             {/each}
@@ -476,7 +513,7 @@
                 class:on={cursor === i}
                 onclick={() => pick(choice)}
               >
-                <b {lang}>{choice.join("")}</b>
+                <Sign particles={choice} {chart} {lang} />
                 <span>{read(choice)}</span>
               </button>
             </li>
@@ -513,12 +550,16 @@
 <style>
   .last-word {
     display: grid;
+    /* As wide as the screen and no wider, however many signs hang along the top. */
+    grid-template-columns: minmax(0, 1fr);
+    /* Light from a sign may reach past the edge, which must not make the page scroll. */
+    overflow-x: clip;
     align-content: start;
     gap: 0.5rem;
     min-height: 100dvh;
     padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 1.5rem;
   }
-  .last-word > * {
+  .last-word > :not(:global(.sr-only)) {
     width: 100%;
     max-width: 44rem;
     margin-inline: auto;
@@ -528,37 +569,59 @@
     align-items: center;
     gap: 0.5rem;
   }
+  .hud > :global(.btn) {
+    flex: none;
+  }
   .grow {
     flex: 1;
   }
 
-  /* One place for each line: a dot to come, a splotch once it is done. */
+  /* The street so far: a dot for each line to come, and a small sign once it is done. */
   .progress {
     display: flex;
+    align-items: center;
     min-width: 0;
-    gap: 0.1rem;
+    min-height: 3rem;
+    gap: 0.2rem;
   }
   .step {
-    position: relative;
-    flex: 0 1 1.5rem;
-    width: 1.5rem;
+    display: grid;
+    flex: 0 1 1.6rem;
+    place-content: center;
+    width: 1.6rem;
     min-width: 0;
-    aspect-ratio: 1;
+    font: 700 0.9375rem/1.05 var(--th-font-subtitle);
+    /* Signs hang downwards, a character under a character. */
+    writing-mode: vertical-rl;
   }
-  .step:not(:has(:global(svg)))::before {
+  .step:empty::before {
     content: "";
-    position: absolute;
-    inset: 0;
     width: 0.5rem;
     height: 0.5rem;
-    margin: auto;
     border-radius: 50%;
     background: var(--th-line);
   }
-  .step.now:not(:has(:global(svg)))::before {
+  .step.now::before {
     width: 0.9rem;
     height: 0.9rem;
-    background: var(--th-accent);
+    background: var(--level);
+  }
+  .step:is(.caught, .found, .missed) {
+    padding: 0.2rem 0;
+    border: 1.5px solid var(--level);
+    border-radius: 0.35rem;
+    color: var(--level);
+  }
+  .step.caught {
+    background: color-mix(in oklab, var(--level) 18%, transparent);
+    box-shadow: 0 0 0.6rem color-mix(in oklab, var(--level) 45%, transparent);
+  }
+  .step.found {
+    border-color: color-mix(in oklab, var(--level) 45%, transparent);
+  }
+  .step.missed {
+    border: 1.5px dashed var(--th-line);
+    color: var(--th-muted);
   }
 
   .stage {
@@ -625,9 +688,13 @@
   .reported {
     text-align: center;
   }
+  /* Still there for screen readers to watch, but with no gap of its own. */
+  .reported.none {
+    margin-top: -0.5rem;
+  }
   .line {
     margin: 0;
-    padding: 0.35em 2.75rem;
+    padding: 0.2em 2.75rem;
     font-size: clamp(1.5rem, 6vw, 2.125rem);
     line-height: 1.6;
     text-align: center;
@@ -648,7 +715,7 @@
   .blank {
     display: inline-block;
     min-width: 2em;
-    min-height: 1.4em;
+    min-height: 1.65em;
     margin: 0 0.12em;
     padding: 0 0.25em;
     border: 2px dashed #9fb2d8;
@@ -669,13 +736,15 @@
     opacity: 1;
   }
   .blank.caught {
-    border: 2px solid transparent;
-    background: var(--th-accent);
-    color: var(--th-on-accent);
+    border: 2px solid var(--level);
+    background: color-mix(in oklab, var(--level) 14%, transparent);
+    box-shadow:
+      0 0 0.5em color-mix(in oklab, var(--level) 55%, transparent),
+      inset 0 0 0.4em color-mix(in oklab, var(--level) 35%, transparent);
   }
   .blank.found {
-    border: 2px solid #ffffff;
-    color: #ffffff;
+    border: 2px solid color-mix(in oklab, var(--level) 55%, transparent);
+    background: none;
   }
   .blank.missed {
     border: 2px dashed #9fb2d8;
@@ -790,12 +859,12 @@
       transform var(--th-motion) var(--th-ease),
       box-shadow var(--th-motion) var(--th-ease);
   }
-  .choice b {
-    font: 700 1.75rem/1.2 var(--th-font-subtitle);
+  .choice :global(.sign) {
+    font-size: 1.75rem;
   }
   .choice.on {
-    border-color: var(--th-accent);
-    box-shadow: 0 var(--th-depth) 0 var(--th-accent);
+    border-color: var(--th-text);
+    box-shadow: 0 var(--th-depth) 0 var(--th-text);
   }
   @media (hover: hover) {
     .choice:hover {
@@ -821,21 +890,21 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.1rem 0.5rem;
-    padding: 0.3rem 0.9rem;
+    padding: 0.15rem 0.9rem;
     border: var(--th-border) dashed var(--th-line);
     border-radius: var(--th-radius);
     background: var(--th-surface);
   }
-  .clues b,
-  .told b {
-    font: 700 1.5rem/1.3 var(--th-font-subtitle);
+  .clues :global(.sign),
+  .told > li > :global(.sign) {
+    font-size: 1.5rem;
   }
   .clues .right,
   .clues .syllable,
   .clues .tone,
   .told .caught,
   .told .found {
-    border: var(--th-border) solid var(--th-accent);
+    border-style: solid;
   }
   .clues .count {
     align-items: center;
