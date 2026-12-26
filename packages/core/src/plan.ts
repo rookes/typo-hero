@@ -24,6 +24,7 @@ import { readingLevel } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed } from "./random";
 import { createReader, NORMAL, type Pacing, type ReadingLoad } from "./reading";
+import { sceneRuns } from "./scenes";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
@@ -237,6 +238,28 @@ export async function createPlanter(
   }
 
   /**
+   * The lines for a run, by their positions in a random track: a scene for each section where
+   * a track has them, or else lines in a row.
+   */
+  function scenesFor(sections: number, lines: number): { track: TrackCues; at: number[] } | null {
+    const dull = (cue: Cue) => letters(cue.text) < density.fewestToTopUp;
+    const staged = usable
+      .map((track) => ({ track, runs: sceneRuns(track.cues, { scenes: sections, lines, dull }) }))
+      .filter(({ runs }) => runs.length);
+    const inARow = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => from + i);
+    if (staged.length) {
+      const { track, runs } = staged[Math.floor(rng() * staged.length)]!;
+      const run = runs[Math.floor(rng() * runs.length)]!;
+      return { track, at: run.flatMap((from) => inARow(from, lines)) };
+    }
+    const track = trackFor(sections * lines);
+    if (!track) return null;
+    const count = Math.min(sections * lines, track.cues.length);
+    return { track, at: inARow(Math.floor(rng() * (track.cues.length - count + 1)), count) };
+  }
+
+  /**
    * How each section plays. Sections with the same pace are paced together, so a run at one
    * difficulty plays the same from start to end.
    */
@@ -254,19 +277,21 @@ export async function createPlanter(
     setup,
 
     /**
-     * A run of lines from one track, `linesPerSection` in each section. The first line is a
-     * warm-up with no typo. A short track gives a shorter run. The same seed plants the same
-     * typos whatever the sections' paces, which only say how it plays.
+     * A run of lines from one track, `linesPerSection` in each section. Each section is a
+     * scene of its own (see `sceneRuns`), in story order; a track without enough scenes gives
+     * one stretch of lines in a row, and a short track a shorter run. The first line is a
+     * warm-up with no typo. The same seed plants the same typos whatever the sections' paces,
+     * which only say how it plays.
      */
     run(
       sections: readonly Section[],
       { linesPerSection = 8, minTypos }: RunOptions = {},
     ): PlannedLine[] {
-      const track = trackFor(sections.length * linesPerSection);
-      if (!track) return [];
-      const count = Math.min(sections.length * linesPerSection, track.cues.length);
-      const from = Math.floor(rng() * (track.cues.length - count + 1));
-      const cues = track.cues.slice(from, from + count);
+      const chosen = scenesFor(sections.length, linesPerSection);
+      if (!chosen) return [];
+      const { track, at } = chosen;
+      const count = at.length;
+      const cues = at.map((k) => track.cues[k]!);
       const pacing = pacings(
         sections,
         sections.map((_, s) => cues.slice(s * linesPerSection, (s + 1) * linesPerSection)),
@@ -274,21 +299,21 @@ export async function createPlanter(
       const lines = cues.map((_, i) => {
         const section = Math.floor(i / linesPerSection);
         const hot = sections[section]!.extra > 0;
-        return bare(track, from + i, { section, hot, pacing: pacing[section]! });
+        return bare(track, at[i]!, { section, hot, pacing: pacing[section]! });
       });
       const variety = createVariety(setup.words);
       const put = (i: number, force: boolean) =>
         plant(lines[i]!, track, sections[lines[i]!.section]!, variety, {
           force,
-          reading: readingAt(track, from + i),
+          reading: readingAt(track, at[i]!),
         });
       for (let i = 1; i < count; i++) lines[i] = put(i, false);
       // A section that drew too few typos gets more, on lines long enough to take one.
       sections.forEach((_, section) => {
-        const at = lines.flatMap((l, i) => (l.section === section && i > 0 ? [i] : []));
-        const wanted = minTypos ?? fewestTypos(at.length, 2);
-        let have = at.reduce((sum, i) => sum + lines[i]!.typos.length, 0);
-        const open = at.filter(
+        const mine = lines.flatMap((l, i) => (l.section === section && i > 0 ? [i] : []));
+        const wanted = minTypos ?? fewestTypos(mine.length, 2);
+        let have = mine.reduce((sum, i) => sum + lines[i]!.typos.length, 0);
+        const open = mine.filter(
           (i) => !lines[i]!.typos.length && letters(lines[i]!.original) >= density.fewestToTopUp,
         );
         for (const i of shuffle(open, rng)) {

@@ -70,16 +70,18 @@ A session is a run of clips picked at random from a track, each of whole lines w
 
 ## Modes
 
-Each mode is a core state machine with its own screen. All share the theme's events and the results.
+Each mode is a core state machine with its own screen.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** a stretch of a story plays to its end, and nobody can fail: the aim is to hit as many typos as possible, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. A run climbs through five stages of eight lines, each harder than the last and colored by a fruit, Mango to Plum.
-- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it at the nearest word; a click on its time plays from there. Fixes and cleared pages earn time; wrong edits cost it. Each page is a stage on. A video shows above the page.
-- **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same lines and typos that day; their difficulty only sets the pace. Its seed hashes the date (FNV-1a, hand-written), so no server is needed. Each language's first play counts; later ones are practice.
+- **Rush:** five scenes of a story play in order, and nobody can fail: the aim is to hit many typos, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Its five stages are each harder than the last and colored by a fruit, Mango to Plum.
+- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes and cleared pages earn time; wrong edits cost it. Each page is a stage on.
+- **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same typos; their difficulty only sets the pace. Its seed hashes the date (FNV-1a, hand-written), so no server is needed. Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
-- **Last Word:** name the particles that end a line, by ear (see Last Word).
+- **Last Word:** name the particles that end a line, by ear.
 
-**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a banner, a shake, and drifting embers (a hand-written canvas). The pack's `density` sets the letters each typo needs.
+**Scenes.** Each stage is a scene: eight lines, with no silence over three seconds and no line too short for a typo. A run skips ahead to the next while the picture dips to dark. A story with too few plays one stretch.
+
+**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a shake and drifting embers (a hand-written canvas).
 
 **Later:** rank titles for streaks of daily climbs, and history across days.
 

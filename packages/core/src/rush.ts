@@ -16,6 +16,7 @@ import { GRACE } from "./game";
 import { compose, overlap, tapAt, type PlacedTypo, type WordFinder, wordsOf } from "./marks";
 import type { PlannedLine } from "./plan";
 import { breakTimes } from "./reading";
+import { skipsBetween } from "./scenes";
 import { chars, isLetter } from "./text";
 
 /** How a line ended up. */
@@ -91,6 +92,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     const marks = p.typos.map((edit) => ({ edit, on: true, hit: false, reaction: null }));
     return { ...p, number, marks, ...shownOf(p.original, marks), state: "waiting" };
   });
+  const skips = skipsBetween(lines);
   const sectionCount = (lines.at(-1)?.section ?? 0) + 1;
   const scores: SectionScore[] = Array.from({ length: sectionCount }, () => ({
     typos: 0,
@@ -198,7 +200,11 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     const range = line.zones[k]!;
     mark.on = false;
     mark.hit = true;
-    const shownFor = (clock.at - line.start) / line.rate;
+    // Media skipped while the line was up took the player no time.
+    const skipped = skips
+      .filter((s) => s.at >= line.start && s.to <= clock.at)
+      .reduce((sum, s) => sum + s.to - s.at, 0);
+    const shownFor = (clock.at - line.start - skipped) / line.rate;
     const held = clock.held - (heldAt.get(line.number) ?? 0);
     mark.reaction = Math.max(0, shownFor + held);
     Object.assign(line, shownOf(line.original, line.marks));
@@ -267,6 +273,8 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     },
     /** When to pause after each line, in media seconds, and for how long (see `breakTimes`). */
     breaks: breakTimes(lines).map((at, i) => ({ at, seconds: lines[i]!.pause })),
+    /** The stretches between scenes for the app to skip, in media seconds (see `skipsBetween`). */
+    skips,
     get streak() {
       return streak;
     },

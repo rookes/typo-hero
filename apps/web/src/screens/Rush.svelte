@@ -40,6 +40,7 @@
     loading: true,
     needsTap: false,
     paused: false,
+    skipping: false,
     error: null,
     caught: 0,
     streak: 0,
@@ -212,7 +213,7 @@
 
   <div class="stage" class:hot data-part="stage" bind:this={stage}>
     <div class="media" class:video data-part="media">
-      <div class="host" bind:this={mediaHost}></div>
+      <div class="host" class:skipping={view.skipping} bind:this={mediaHost}></div>
       {#if !video}
         <div class="card" aria-hidden="true">
           <p class="story">{source.title}</p>
@@ -374,6 +375,11 @@
   .host {
     position: absolute;
     inset: 0;
+    transition: opacity 220ms;
+  }
+  /* Between two scenes the picture dips to dark, so the jump does not show. */
+  .host.skipping {
+    opacity: 0;
   }
   .media:not(.video) .host {
     visibility: hidden;

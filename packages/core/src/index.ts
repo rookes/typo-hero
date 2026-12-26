@@ -133,6 +133,7 @@ export {
   type ReadingShares,
   type TimedText,
 } from "./reading";
+export { SCENE, sceneRuns, skipsBetween, type SceneOptions, type Skip } from "./scenes";
 export {
   createPlanter,
   DENSITY,

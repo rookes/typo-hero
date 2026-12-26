@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible } from "./helpers";
+import { expectAccessible, playUntil } from "./helpers";
 
 /**
  * Cantonese: the language choice on the title screen, and the Doraemon samples, which play
@@ -105,6 +105,46 @@ test("Hunt plays a Cantonese sample, and shows its video", async ({ page }) => {
   expect(box!.width).toBeGreaterThanOrEqual(200);
   await expectAccessible(page);
 });
+
+test(
+  "the daily climb skips the silences between its scenes, behind a dark picture",
+  { tag: "@once" },
+  async ({ page }) => {
+    // A fixed day, so the climb is always the same one.
+    await page.clock.install({ time: new Date("2026-12-27T12:00:00") });
+    await chooseCantonese(page);
+    await page.getByRole("button", { name: /^Daily climb #\d+$/ }).click();
+    const tap = page.getByRole("button", { name: "Tap to start" });
+    await playUntil(page, tap);
+    // Note each jump the game makes from here on, and whether the picture was dark.
+    await page.evaluate(() => {
+      type Player = { seekTo(to: number): void; now(): number };
+      const { fakeYouTube } = window as unknown as { fakeYouTube: { players: Player[] } };
+      const player = fakeYouTube.players.at(-1)!;
+      const jumps: { by: number; dark: boolean }[] = [];
+      const seekTo = player.seekTo.bind(player);
+      player.seekTo = (to) => {
+        const dark = !!document.querySelector(".host.skipping");
+        jumps.push({ by: to - player.now(), dark });
+        seekTo(to);
+      };
+      Object.assign(window, { jumps });
+    });
+    await tap.click();
+    await playUntil(page, page.locator(".tier").filter({ hasText: "Plum" }));
+    const jumps = await page.evaluate(
+      () => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps,
+    );
+    expect(jumps.length).toBeGreaterThan(0);
+    expect(jumps.length).toBeLessThanOrEqual(4); // at most one between each two stages
+    for (const { by, dark } of jumps) {
+      expect(by).toBeGreaterThan(0);
+      expect(dark).toBe(true);
+    }
+    // The next scene shows once it plays.
+    await expect(page.locator(".host.skipping")).toHaveCount(0);
+  },
+);
 
 test("each language keeps its own daily climb", { tag: "@once" }, async ({ page }) => {
   await chooseCantonese(page);

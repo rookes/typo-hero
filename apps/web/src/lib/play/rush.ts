@@ -6,7 +6,7 @@
  *
  * Plain TypeScript, outside Svelte, because it needs exact control of timing.
  */
-import { compose, levelOf, type PlayerPlugin, type RushResult } from "@typo-hero/core";
+import { compose, levelOf, type PlayerPlugin, type RushResult, type Skip } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import { showsPicture, type Prepared } from "../prepare";
 import { createBreaks } from "./breaks";
@@ -16,6 +16,8 @@ import type { Marks } from "./words";
 const FEEDBACK_MS = 260;
 /** Playback starts this long before the first line, so it does not appear with a jump. */
 const LEAD_IN = 0.6;
+/** How long the picture takes to go dark before a skip to the next scene. */
+const CUT_MS = 220;
 
 /** A line in one of the two slots, ready to draw. */
 export interface Slot {
@@ -33,6 +35,8 @@ export interface RushState {
   /** Ready to start on a press: a video has loaded, or the browser wants a tap before sound. */
   needsTap: boolean;
   paused: boolean;
+  /** Between two scenes: the picture is dark until the next one plays. */
+  skipping: boolean;
   error: string | null;
   /** Typos caught, and how many of them in a row. */
   caught: number;
@@ -76,6 +80,9 @@ export function createRushPlay(options: RushPlayOptions) {
   let closed = false;
   let ending = false;
   let expectPlaying = false;
+  /** The next skip to come, and how far the one under way has got. */
+  let nextSkip = 0;
+  let skipping: "leaving" | "landing" | null = null;
   let current = -1;
   /** Lines whose redraw waits for the theme's feedback, until the time given. */
   const held = new Map<number, { slot: Slot; until: number }>();
@@ -137,6 +144,7 @@ export function createRushPlay(options: RushPlayOptions) {
       loading: loading || starting,
       needsTap,
       paused,
+      skipping: skipping !== null,
       error,
       caught: rush.caught,
       streak: rush.streak,
@@ -159,7 +167,7 @@ export function createRushPlay(options: RushPlayOptions) {
   }
 
   function tick() {
-    if (loading || paused || ending || closed) return;
+    if (loading || paused || ending || closed || skipping === "leaving") return;
     let t = player.time();
     if (breaks.resting) {
       // The media is held, but time passes for the player. The line stays, even when the
@@ -174,6 +182,15 @@ export function createRushPlay(options: RushPlayOptions) {
       const last = rush.lines.at(-1);
       if (last && t >= last.end - 0.25) t = Infinity;
       else return pause(true);
+    }
+    if (skipping) {
+      skipping = null;
+      changed();
+    }
+    const skip = rush.skips[nextSkip];
+    if (skip && t >= skip.at) {
+      nextSkip++;
+      if (t < skip.to) return void skipAhead(skip);
     }
     // A pause after the line comes before anything the next one brings.
     const rest = breaks.due(t);
@@ -194,6 +211,20 @@ export function createRushPlay(options: RushPlayOptions) {
         if (!paused && !ending && !closed) void playMedia();
       });
     }
+  }
+
+  /** Go on to the next scene, behind a dark picture. The lines on screen stay up. */
+  async function skipAhead({ to }: Skip) {
+    skipping = "leaving";
+    changed();
+    await new Promise<void>((resolve) => later(resolve, CUT_MS));
+    if (closed || ending) return;
+    try {
+      await player.seek(to);
+    } catch {
+      // It could not get there, so it plays on through the silence.
+    }
+    skipping = "landing";
   }
 
   async function playMedia(): Promise<boolean> {
