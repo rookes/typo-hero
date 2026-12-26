@@ -32,6 +32,7 @@
       <button
         type="button"
         class="key tone"
+        data-press="key"
         data-tone={toneNumber(chart, tone)}
         aria-label={m.last_word_tone({ tone })}
         disabled={!live.has(tone)}
@@ -49,6 +50,7 @@
       type="button"
       class="key plain"
       aria-label={m.last_word_pad_erase()}
+      data-press="erase"
       disabled={!erasable}
       onclick={onerase}
     >
@@ -61,6 +63,7 @@
         <button
           type="button"
           class="key"
+          data-press="key"
           disabled={!live.has(letter)}
           onclick={() => onkey(letter)}
         >

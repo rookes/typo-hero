@@ -46,7 +46,7 @@ export function defineTheme<Host>(theme: Theme<Host>): Theme<Host> {
   const label = checkCommon("Theme", theme);
   if (typeof theme.attach !== "function")
     throw new DefinitionError(`${label} needs an "attach" function.`);
-  for (const key of ["attachTitle", "enterScene", "leaveScene"] as const)
+  for (const key of ["attachTitle", "attachControls", "enterScene", "leaveScene"] as const)
     if (theme[key] != null && typeof theme[key] !== "function")
       throw new DefinitionError(`${label}'s "${key}" must be a function.`);
   const missing = THEME_TOKENS.filter((t) => !theme.css.includes(`${t}:`));

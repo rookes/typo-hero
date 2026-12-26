@@ -116,7 +116,7 @@
       {/each}
     </div>
     <div class="actions">
-      <Button size="xl" icon={Play} onclick={onplay}>{m.title_play()}</Button>
+      <Button size="xl" icon={Play} data-press="start" onclick={onplay}>{m.title_play()}</Button>
       <div class="dailies">
         {#each dailies as { daily, title, result } (daily)}
           <div class="daily">
@@ -124,6 +124,7 @@
               variant="secondary"
               size="lg"
               icon={ICONS[daily]}
+              data-press="start"
               {...GATES[daily]}
               data-going={going === daily || undefined}
               onclick={() => start(daily)}

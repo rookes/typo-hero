@@ -107,13 +107,13 @@ Last Word is a street at night, and each particle a neon sign. Particles have no
 
 - **Nothing gives the answer away.** A blank is dark. Color shows only on what the player typed, and on lines already finished.
 - **A clue lights the half that was right:** the character for the syllable, the tube for the tone.
-- **Named at once, a sign lights** character by character, with a glow and a bell-like chord that climbs with a streak. Named later it is dim; missed, it stays dark. The finished lines hang along the top, each as its last particle alone, so all ten fit a phone.
+- **Named at once, a sign lights** character by character, with a glow. Named later it is dim; missed, it stays dark. The finished lines hang along the top, each as its last particle alone, so all ten fit a phone.
 - **The page takes the color** of the sign lit last, as it takes a fruit's in the other modes. It is night whatever the device's scheme.
 - **The share image's colors mean nothing,** since everyone's daily has the same answers.
 
 **The way in.** Night is far from the rest of the app, so the player travels there. A button that leads there is a gate: under the pointer dusk falls on the page and the button lights as a sign. Pressing it walks the player down a street, between passing signs, to one with the mode's name, which opens on the game. It takes under three seconds, a tap or key skips it, and the video loads meanwhile. Leaving is a short dawn. With reduced motion both are fades.
 
-**Sound** is soft and in one key: struck glass, a low hum, a little echo. Picking a particle hums the way its tone moves; a wrong guess is a dull knock, not a buzz.
+**Sound.** Picking a particle hums the way its tone moves. That is the only tune in a round: answers are soft drums and a dull knock. The way in and the end of a round are struck glass.
 
 ## Typo engine
 
@@ -334,13 +334,13 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 Typo Hero should feel like a game: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
 
-**Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. The backdrop's dots drift slowly; tapping a fruit plays a soft note and, for a while, tints the page in its color and speeds the dots up. Play goes to setup; Daily climb starts today's climb.
+**Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. The backdrop's dots drift slowly; tapping a fruit plays a soft note and tints the page for a while. Play goes to setup; Daily climb starts today's climb.
 
 **Themes.** A theme sets design tokens, decorates the parts screens mark (`data-part`), and plays feedback for game events.
 
-**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese (a subset with every character the game can show). Subtitles are bold, on a dark plate over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
+**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a dark plate over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a chime for a clear page. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy. Controls sound like small drums (a tap, a tick for a choice, a beat for a start), unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
 
 **Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
 

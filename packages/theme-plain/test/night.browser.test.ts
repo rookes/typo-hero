@@ -3,16 +3,25 @@ import { describe, expect, it } from "vitest";
 import { createNight, type Night } from "../src/night";
 
 const RATE = 22_050;
+/** The audio has been running a while when a sound plays, as it has on a page. */
+const LEAD = 0.25;
 
 /** Render what one call plays, at the page's own volume. */
 async function render(play: (night: Night) => void, seconds = 5) {
-  const c = new OfflineAudioContext(2, RATE * seconds, RATE);
+  const c = new OfflineAudioContext(2, RATE * (LEAD + seconds), RATE);
   const out = c.createGain();
   out.gain.value = 0.5;
   out.connect(c.destination);
-  play(createNight(() => ({ c, out })));
+  const night = createNight(() => ({ c, out }));
+  night.pick([]);
+  void c.suspend(LEAD).then(() => {
+    play(night);
+    void c.resume();
+  });
   const buffer = await c.startRendering();
-  const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
+  const [left, right] = [0, 1].map((side) =>
+    buffer.getChannelData(side).subarray(Math.floor(LEAD * RATE)),
+  ) as [Float32Array, Float32Array];
   /** The loudest moment, and the overall strength of a stretch of it, in seconds. */
   const peak = (from: number, to: number) => {
     let most = 0;
@@ -58,6 +67,16 @@ describe("the sounds of the street", () => {
       expect(loudest).toBeLessThan(0.35);
       expect(peak(over, over + 0.5)).toBeLessThan(0.004);
     });
+
+  it("answers and the way out are drums: over at once, with no note left ringing", async () => {
+    for (const play of [SOUNDS.lit!.play, SOUNDS.glow!.play, SOUNDS.leave!.play]) {
+      const { peak } = await render(play, 2);
+      expect(peak(0.45, 2)).toBeLessThan(peak(0, 0.45) * 0.12);
+    }
+    // The end of a round is still music.
+    const { peak } = await render(SOUNDS.close!.play, 2);
+    expect(peak(0.7, 2)).toBeGreaterThan(peak(0, 0.7) * 0.3);
+  });
 
   it("starts without a click", async () => {
     for (const play of [SOUNDS.lit!.play, SOUNDS.pick!.play, SOUNDS.arrive!.play])

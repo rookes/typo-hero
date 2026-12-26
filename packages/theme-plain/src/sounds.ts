@@ -1,22 +1,39 @@
 /**
  * The Plain theme's sounds, made on the fly with Web Audio, so there are no files to load.
- * Good moments are bright and climb in pitch with a streak; mistakes are low and dull.
+ * Good moments are bright and climb in pitch with a streak; mistakes are low and dull. The
+ * app's controls sound like small drums, with no notes, since they are heard so often.
  *
  * Sound starts only after the player has tapped or pressed something (browsers require it),
  * and stays silent while the page has `data-sound="off"`.
  */
 
-import { createNight, type Night } from "./night";
+import { createNight, type Desk, type Night } from "./night";
 
 /** The sounds, by what happened. */
 export type SoundName =
-  "catch" | "stamp" | "wrong" | "miss" | "up" | "up-faster" | "spike" | "clear" | "end" | "bloop";
+  | "catch"
+  | "stamp"
+  | "wrong"
+  | "miss"
+  | "up"
+  | "up-faster"
+  | "spike"
+  | "clear"
+  | "end"
+  | "bloop"
+  | "press"
+  | "choose"
+  | "start"
+  | "key"
+  | "erase";
 
 export interface Sounds {
   /** Play a sound. `step` raises a catch's pitch, one step of the scale per catch in a row. */
   play(name: SoundName, step?: number): void;
   /** The softer sounds of Last Word's street at night. */
   night: Night;
+  /** How many sounds there have been, to tell whether an action made one. */
+  readonly count: number;
 }
 
 /** A major pentatonic scale, in semitones: any run of catches sounds like a tune. */
@@ -32,6 +49,8 @@ interface Tone {
   type?: OscillatorType;
   dur?: number;
   vol?: number;
+  /** Seconds until it is loudest. Drums are quicker than notes. */
+  attack?: number;
   /** Start this many seconds from now. */
   at?: number;
 }
@@ -55,16 +74,18 @@ const shared = new WeakMap<Document, Sounds>();
  */
 export function soundsFor(doc: Document): Sounds {
   let sounds = shared.get(doc);
-  if (!sounds) shared.set(doc, (sounds = createSounds(doc)));
+  if (!sounds) shared.set(doc, (sounds = createSounds(deskOf(doc))));
   return sounds;
 }
 
-function createSounds(doc: Document): Sounds {
+/** The page's audio, made when first needed. There is none while sound is off. */
+function deskOf(doc: Document): () => Desk | null {
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
   const off = () => doc.documentElement.dataset.sound === "off";
 
-  function audio(): { c: AudioContext; out: GainNode } | null {
+  return () => {
+    if (off()) return null;
     const View = doc.defaultView as (Window & { AudioContext?: typeof AudioContext }) | null;
     if (!View?.AudioContext) return null;
     if (!context) {
@@ -75,9 +96,19 @@ function createSounds(doc: Document): Sounds {
     }
     if (context.state === "suspended") void context.resume().catch(() => {});
     return { c: context, out: master! };
-  }
+  };
+}
 
-  function tone({ f, f2, type = "sine", dur = 0.15, vol = 0.25, at = 0 }: Tone) {
+/** `desk` gives the audio to play on, or null when there is none or sound is off. */
+export function createSounds(desk: () => Desk | null): Sounds {
+  let count = 0;
+  const audio = () => {
+    const d = desk();
+    if (d) count++;
+    return d;
+  };
+
+  function tone({ f, f2, type = "sine", dur = 0.15, vol = 0.25, attack = 0.008, at = 0 }: Tone) {
     const a = audio();
     if (!a) return;
     const t = a.c.currentTime + at;
@@ -87,7 +118,7 @@ function createSounds(doc: Document): Sounds {
     osc.frequency.setValueAtTime(f, t);
     if (f2) osc.frequency.exponentialRampToValueAtTime(f2, t + dur);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(vol, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(gain).connect(a.out);
     osc.start(t);
@@ -135,6 +166,32 @@ function createSounds(doc: Document): Sounds {
       tone({ f: f * 0.96, f2: f, dur: 0.45, vol: 0.12 });
       tone({ f: f * 2, dur: 0.3, vol: 0.03, at: 0.02 });
     },
+    // A button: a fingertip on a small drum.
+    press() {
+      tone({ f: 620, f2: 190, dur: 0.06, vol: 0.2, attack: 0.002 });
+      noise({ dur: 0.02, vol: 0.1, f: 2600, q: 0.8 });
+    },
+    // A choice: lighter and drier.
+    choose() {
+      tone({ f: 980, f2: 480, dur: 0.035, vol: 0.09, attack: 0.002 });
+      noise({ dur: 0.016, vol: 0.12, f: 4200 });
+    },
+    // Starting something: a full drum with a snap on top, and a breath of air after it.
+    start() {
+      tone({ f: 460, f2: 70, dur: 0.24, vol: 0.5, attack: 0.002 });
+      noise({ dur: 0.05, vol: 0.22, f: 1900, q: 0.8 });
+      noise({ dur: 0.16, vol: 0.06, f: 5200, type: "highpass", at: 0.05 });
+    },
+    // The keypad: barely there, and never quite the same twice, as real keys are.
+    key() {
+      const vary = 0.92 + Math.random() * 0.16;
+      tone({ f: 430 * vary, f2: 250 * vary, dur: 0.03, vol: 0.07, attack: 0.002 });
+      noise({ dur: 0.014, vol: 0.08, f: 2300 * vary, q: 1.2 });
+    },
+    erase() {
+      tone({ f: 330, f2: 170, dur: 0.035, vol: 0.09, attack: 0.002 });
+      noise({ dur: 0.02, vol: 0.08, f: 1300, q: 1.2 });
+    },
     wrong() {
       tone({ f: 150, f2: 92, type: "square", dur: 0.2, vol: 0.09 });
       noise({ dur: 0.12, vol: 0.18, f: 400, type: "lowpass" });
@@ -172,9 +229,11 @@ function createSounds(doc: Document): Sounds {
   };
 
   return {
-    night: createNight(() => (off() ? null : audio())),
+    get count() {
+      return count;
+    },
+    night: createNight(audio),
     play(name, step = 0) {
-      if (off()) return;
       try {
         sounds[name](step);
       } catch {

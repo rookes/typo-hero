@@ -405,7 +405,9 @@
   </section>
 
   <div class="actions">
-    <Button size="lg" icon={RotateCcw} onclick={again} disabled={busy}>{againLabel}</Button>
+    <Button size="lg" icon={RotateCcw} data-press="start" onclick={again} disabled={busy}>
+      {againLabel}
+    </Button>
     {#if "daily" in prepared && prepared.daily}
       <Button variant="secondary" size="lg" icon={Home} onclick={onhome}>{m.results_home()}</Button>
     {:else}

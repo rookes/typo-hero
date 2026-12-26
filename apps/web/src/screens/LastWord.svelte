@@ -549,6 +549,7 @@
             icon={Delete}
             label={m.last_word_erase()}
             disabled={!picks[active]?.length}
+            data-press="erase"
             onclick={erase}
           />
           <Button
@@ -619,6 +620,7 @@
               icon={Delete}
               label={m.last_word_erase()}
               disabled={!picks[active]?.length}
+              data-press="erase"
               onclick={erase}
             />
             <Button

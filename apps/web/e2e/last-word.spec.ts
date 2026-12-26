@@ -417,6 +417,48 @@ test("the button to the street lights up under the pointer, and leaving goes bac
   await expect(page.locator("html")).not.toHaveAttribute("data-scene");
 });
 
+test("keys and buttons make a sound, a picked particle only its hum, and none with sound off", async ({
+  page,
+}) => {
+  // Every sound of a control has some noise in it, and the hum of a tone has none.
+  await page.addInitScript(() => {
+    const made = { tones: 0, noises: 0 };
+    Object.assign(window, { made });
+    const { createOscillator, createBufferSource } = BaseAudioContext.prototype;
+    BaseAudioContext.prototype.createOscillator = function () {
+      made.tones++;
+      return createOscillator.call(this);
+    };
+    BaseAudioContext.prototype.createBufferSource = function () {
+      made.noises++;
+      return createBufferSource.call(this);
+    };
+  });
+  /** What was heard since the last time it was asked. */
+  const heard = () =>
+    page.evaluate(() => {
+      const { made } = window as unknown as { made: { tones: number; noises: number } };
+      const now = { ...made };
+      made.tones = made.noises = 0;
+      return now;
+    });
+  await start(page);
+  // The way there: choices, buttons and the walk.
+  expect((await heard()).noises).toBeGreaterThan(0);
+
+  if (await isTouch(page)) {
+    await type(page, "laa");
+    expect((await heard()).noises).toBe(3);
+  } else await type(page, "laa");
+  await page.locator(".choice").first().click();
+  await expect(line(page).locator(".blank").first()).toHaveText(/\S/);
+  expect(await heard()).toEqual({ tones: 1, noises: 0 });
+
+  await page.evaluate(() => (document.documentElement.dataset.sound = "off"));
+  await page.getByRole("button", { name: /^Erase/ }).click();
+  expect(await heard()).toEqual({ tones: 0, noises: 0 });
+});
+
 test("the chart picks particles by tapping, and Erase takes one back", async ({ page }) => {
   await start(page);
   const show = page.getByRole("button", { name: "Show the chart" });

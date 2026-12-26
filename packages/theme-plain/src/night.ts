@@ -1,7 +1,8 @@
 /**
- * The sounds of Last Word's street at night: struck glass, a low hum and a little echo, all
- * in D major pentatonic so any two of them agree. They are softer and rounder than the rest
- * of the theme's, because the player is listening to speech between them.
+ * The sounds of Last Word's street at night. Notes are kept for a particle's own tone, for
+ * the way in and for the end of a round: struck glass, a low hum and a little echo, all in D
+ * major pentatonic so any two of them agree. What happens in between is played on soft drums,
+ * so the only tune in a round is the one the player is listening for.
  */
 
 /** Where the sounds go. `out` is the page's own volume. */
@@ -13,15 +14,15 @@ export interface Desk {
 export interface Night {
   /** A particle goes into a blank: a hum that moves as each one's tone does, low to high. */
   pick(contours: readonly (readonly number[])[]): void;
-  /** Named at once: a chord struck upwards, a step higher for each one in a row. */
+  /** Named at once: a drum and a clap, with a light tap more for each one in a row. */
   lit(step: number): void;
-  /** Named later: one soft note. */
+  /** Named later: one muted drum. */
   glow(): void;
   /** A wrong guess: two dull knocks. */
   knock(): void;
   /** The walk in. `at` is when each sign passes, and `lights` when the last one comes on. */
   arrive(passing: readonly { at: number; side: number }[], lights: number): void;
-  /** The way out. */
+  /** The way out: a door closing on the street. */
   leave(): void;
   /** The end of a round. */
   close(): void;
@@ -60,6 +61,14 @@ function impulse(c: BaseAudioContext): AudioBuffer {
       data[i] = soft * (1 - t) ** 3.2;
     }
   }
+  return buffer;
+}
+
+/** Plain noise, for as long as asked. */
+function hiss(c: BaseAudioContext, seconds: number): AudioBuffer {
+  const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   return buffer;
 }
 
@@ -169,15 +178,54 @@ export function createNight(desk: () => Desk | null): Night {
     }
   }
 
+  /** A drum: a pure tone that drops too fast to be heard as a note. */
+  function drum(
+    bus: Bus,
+    from: number,
+    to: number,
+    { at = 0, vol = 0.4, dur = 0.18, pan = 0, echo = 0.12 }: Voice,
+  ) {
+    const { c } = bus;
+    const t = c.currentTime + at;
+    const gain = place(bus, pan, echo);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.002);
+    gain.gain.setTargetAtTime(0, t + 0.002, dur / 5);
+    const o = c.createOscillator();
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + dur * 0.6);
+    o.connect(gain);
+    o.start(t);
+    o.stop(t + dur * 1.6);
+  }
+
+  /** A burst of noise around `f`: the snap of a clap, or the tick of a cymbal. */
+  function snap(
+    bus: Bus,
+    f: number,
+    { at = 0, vol = 0.2, dur = 0.05, pan = 0, echo = 0.12 }: Voice,
+  ) {
+    const { c } = bus;
+    const t = c.currentTime + at;
+    const source = c.createBufferSource();
+    source.buffer = hiss(c, dur);
+    const band = c.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = 0.9;
+    band.frequency.value = f;
+    const gain = place(bus, pan, echo);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    source.connect(band).connect(gain);
+    source.start(t);
+  }
+
   /** Moving air. */
   function air(bus: Bus, from: number, to: number, { at = 0, vol = 0.05, dur = 1.5 }: Voice) {
     const { c } = bus;
     const t = c.currentTime + at;
-    const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     const source = c.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = hiss(c, dur);
     const band = c.createBiquadFilter();
     band.type = "bandpass";
     band.Q.value = 0.7;
@@ -232,20 +280,26 @@ export function createNight(desk: () => Desk | null): Night {
 
     lit: (step) =>
       on((bus) => {
-        const from = Math.min(step, 4);
-        [0, 2, 4].forEach((up, i) =>
-          glass(bus, degree(D5, from + up), {
-            at: i * 0.065,
-            vol: 0.28 - i * 0.05,
-            dur: 1.2 + i * 0.15,
-            pan: (i - 1) * 0.3,
-            echo: 0.6,
-          }),
+        drum(bus, 420, 75, { vol: 0.6, dur: 0.22 });
+        // A clap is a few hands, not quite together.
+        const clap = 0.1;
+        [0, 0.011, 0.023].forEach((late, i) =>
+          snap(bus, 1700, { at: clap + late, vol: 0.3, dur: i < 2 ? 0.012 : 0.11, echo: 0.3 }),
         );
-        hum(bus, D3, { vol: 0.09, dur: 0.9 });
+        for (let i = 0; i < Math.min(step, 3); i++)
+          snap(bus, 6000, {
+            at: clap + 0.09 + i * 0.065,
+            vol: 0.2 - i * 0.04,
+            dur: 0.03,
+            pan: i % 2 ? 0.4 : -0.4,
+          });
       }),
 
-    glow: () => on((bus) => glass(bus, degree(D5 / 2, 3), { vol: 0.34, dur: 1 })),
+    glow: () =>
+      on((bus) => {
+        drum(bus, 520, 190, { vol: 0.28, dur: 0.16 });
+        snap(bus, 1100, { vol: 0.16, dur: 0.05 });
+      }),
 
     knock: () =>
       on((bus) => {
@@ -307,8 +361,9 @@ export function createNight(desk: () => Desk | null): Night {
 
     leave: () =>
       on((bus) => {
-        air(bus, 1400, 400, { vol: 0.1, dur: 0.6 });
-        glass(bus, D5 / 2, { vol: 0.26, dur: 1, echo: 0.8 });
+        air(bus, 1400, 400, { vol: 0.1, dur: 0.3 });
+        drum(bus, 440, 80, { at: 0.16, vol: 0.5, dur: 0.26, echo: 0.25 });
+        snap(bus, 900, { at: 0.16, vol: 0.24, dur: 0.06, echo: 0.25 });
       }),
 
     close: () =>

@@ -45,7 +45,9 @@
   out:fade={{ duration: 260 }}
 >
   {#if ready}
-    <Button bind:element={button} size="lg" icon={Play} onclick={onstart}>{m.play_tap()}</Button>
+    <Button bind:element={button} size="lg" icon={Play} data-press="start" onclick={onstart}>
+      {m.play_tap()}
+    </Button>
   {:else}
     <div class="loader" data-part="loader" aria-hidden="true">
       {#each LINES as words, line (line)}

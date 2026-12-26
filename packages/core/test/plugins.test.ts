@@ -102,7 +102,7 @@ describe("plug-in interfaces", () => {
         attach: () => () => {},
       }),
     ).toThrow(/must set these design tokens: --th-surface/);
-    for (const key of ["attachTitle", "enterScene", "leaveScene"])
+    for (const key of ["attachTitle", "attachControls", "enterScene", "leaveScene"])
       expect(() =>
         defineTheme({
           apiVersion: API_VERSION,
