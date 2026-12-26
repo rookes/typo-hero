@@ -9,19 +9,36 @@ test("the app opens on the title screen", async ({ page }) => {
   await expectAccessible(page);
 });
 
-test("the title plays its typo, then settles on the right spelling", async ({ page }) => {
-  await page.goto("./");
-  const title = page.getByRole("heading", { level: 1 });
-  // While the letters hop, some are still moving.
-  await expect
-    .poll(() => title.evaluate((h) => h.getAnimations({ subtree: true }).length))
-    .toBeGreaterThan(0);
-  await settle(page);
-  // Exactly "Typo": a stray space between the letters would show.
-  expect(await title.locator(".letters").textContent()).toBe("Typo");
-});
+test(
+  "the title plays its typo, then settles on the right spelling",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.goto("./");
+    const title = page.getByRole("heading", { level: 1 });
+    // While the letters hop, some are still moving.
+    await expect
+      .poll(() => title.evaluate((h) => h.getAnimations({ subtree: true }).length))
+      .toBeGreaterThan(0);
+    // It is left to end by itself.
+    await expect
+      .poll(() =>
+        title.evaluate(
+          (h) =>
+            h
+              .getAnimations({ subtree: true })
+              .filter(
+                (a) =>
+                  a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity,
+              ).length,
+        ),
+      )
+      .toBe(0);
+    // Exactly "Typo": a stray space between the letters would show.
+    expect(await title.locator(".letters").textContent()).toBe("Typo");
+  },
+);
 
-test("reduced motion shows the finished title at once", async ({ page }) => {
+test("reduced motion shows the finished title at once", { tag: "@once" }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
   const title = page.getByRole("heading", { level: 1 });
@@ -82,12 +99,16 @@ test("the title's dots drift, and tapping a fruit tints the page and speeds them
   await expect(screen).toHaveCSS("background-image", /radial-gradient/);
 });
 
-test("reduced motion keeps the dots still, but a fruit still tints the page", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("./");
-  const screen = page.locator('[data-part="screen"]');
-  await page.locator('[data-part="title-fruit"][data-level="5"]').click();
-  await expect(screen).toHaveCSS("--th-plain-heat", "1");
-  await page.waitForTimeout(300);
-  expect(await screen.evaluate((e) => e.style.getPropertyValue("--th-plain-dx"))).toBe("");
-});
+test(
+  "reduced motion keeps the dots still, but a fruit still tints the page",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("./");
+    const screen = page.locator('[data-part="screen"]');
+    await page.locator('[data-part="title-fruit"][data-level="5"]').click();
+    await expect(screen).toHaveCSS("--th-plain-heat", "1");
+    await page.waitForTimeout(300);
+    expect(await screen.evaluate((e) => e.style.getPropertyValue("--th-plain-dx"))).toBe("");
+  },
+);

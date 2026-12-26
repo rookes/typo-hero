@@ -30,9 +30,23 @@ jobs:
       - name: Types, lint and module boundaries
         run: npm run check
       - name: Install the test browser
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Unit tests (some run in the browser)
         run: npm test
+
+  # The browser tests take the longest, so they run beside the other checks, not after them.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install the test browser
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Browser tests (desktop and Android)
         run: npm run e2e
       # The browser tests ran against this build, so it is the one published.
@@ -51,7 +65,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

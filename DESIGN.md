@@ -348,7 +348,7 @@ Typo Hero should feel like a game: uncluttered screens, one main action, large t
 
 ## Phones, offline and accessibility
 
-The game must be fully playable on a phone, and every browser test also runs on an emulated Android phone.
+The game must be fully playable on a phone. Browser tests also run on an emulated Android phone, except those tagged `@once`, which depend on neither the size of the screen nor touch.
 
 **Layout.** Screens are designed for a phone in portrait first. The media spans the width, progress sits above it, and a thumb-sized control bar (Previous line, Stop or Play, Next line, Confirm) sits below it. While editing, the subtitle stays visible above the keyboard.
 
@@ -382,7 +382,7 @@ Every change goes through a pull request, and CI must pass before it merges. CI 
 
 - type checks, lint and formatting, and the module-boundary check;
 - unit tests, including every rule's examples in every pack; the players' and themes' tests run in a real browser (Vitest browser mode), because playback and animation cannot be faked faithfully;
-- browser tests on a desktop browser and an emulated Android phone, with the accessibility check and a game played offline;
+- browser tests on a desktop browser and an emulated Android phone, with the accessibility check and a game played offline. They run beside the other checks, and where a test would only wait for a game to go on, Playwright's clock runs its time faster;
 - the session-building speed budget, on a CPU slowed four times.
 
 Main deploys to GitHub Pages once its checks pass, publishing the same build the browser tests used. The app uses relative paths, so it runs from any folder.

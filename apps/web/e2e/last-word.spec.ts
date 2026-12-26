@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible } from "./helpers";
+import { expectAccessible, skipWalk } from "./helpers";
 
 /**
  * Last Word, on a Cantonese sample: naming the particles that end each line. YouTube's script is
@@ -64,6 +64,7 @@ async function start(page: Page, seed = "7") {
   await page.getByText("More options").click();
   await page.getByLabel("Seed").fill(seed);
   await page.getByRole("button", { name: "Start" }).click();
+  await skipWalk(page);
   await expect(line(page)).toBeVisible({ timeout: 20_000 });
   const tap = page.getByRole("button", { name: "Tap to start" });
   const stop = page.getByRole("button", { name: "Stop", exact: true });
@@ -223,10 +224,7 @@ test("the final particle daily is the same for everyone, and a second play is pr
   const button = (on: Page) => on.getByRole("button", { name: /^Final particle daily #\d+$/ });
   const begin = async (on: Page) => {
     await button(on).click();
-    // The player is taken to a street at night. A key goes straight there.
-    await expect(on.locator('[data-trip="night"]')).toBeAttached();
-    await on.keyboard.press("Escape");
-    await expect(on.locator('[data-trip="night"]')).toHaveCount(0, { timeout: 5_000 });
+    await skipWalk(on);
     await expect(line(on)).toBeVisible({ timeout: 20_000 });
     const tap = on.getByRole("button", { name: "Tap to start" });
     await expect(tap.or(on.getByRole("button", { name: "Stop", exact: true }))).toBeVisible({
@@ -443,7 +441,7 @@ test("keys and buttons make a sound, a picked particle only its hum, and none wi
       return now;
     });
   await start(page);
-  // The way there: choices, buttons and the walk.
+  // The way there: choices and buttons.
   expect((await heard()).noises).toBeGreaterThan(0);
 
   if (await isTouch(page)) {

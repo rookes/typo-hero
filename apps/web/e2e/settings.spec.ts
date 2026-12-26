@@ -26,69 +26,85 @@ test("the difficulty can be changed from the title screen, and is kept", async (
   await expect(radio(page, "Hard")).toBeChecked();
 });
 
-test("the trial can be taken again from the settings, and comes back to them", async ({ page }) => {
-  await page.goto("./");
-  await button(page, "Settings").click();
-  await button(page, "Take the trial").click();
-  await expect(heading(page, "Find your difficulty")).toBeVisible();
-  await expect(button(page, "Start the trial")).toBeVisible();
-  await button(page, "Back").click();
-  await expect(heading(page, "Settings")).toBeVisible();
+test(
+  "the trial can be taken again from the settings, and comes back to them",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.goto("./");
+    await button(page, "Settings").click();
+    await button(page, "Take the trial").click();
+    await expect(heading(page, "Find your difficulty")).toBeVisible();
+    await expect(button(page, "Start the trial")).toBeVisible();
+    await button(page, "Back").click();
+    await expect(heading(page, "Settings")).toBeVisible();
 
-  await button(page, "Take the trial").click();
-  await page.getByRole("button", { name: /^Expert/ }).click();
-  await expect(heading(page, "Settings")).toBeVisible();
-  await expect(radio(page, "Expert")).toBeChecked();
-});
+    await button(page, "Take the trial").click();
+    await page.getByRole("button", { name: /^Expert/ }).click();
+    await expect(heading(page, "Settings")).toBeVisible();
+    await expect(radio(page, "Expert")).toBeChecked();
+  },
+);
 
-test("the settings open from setup in Last Word, and leave its choices alone", async ({ page }) => {
-  await page.goto("./");
-  await radio(page, "Cantonese").check({ force: true });
-  await button(page, "Play").click();
-  await radio(page, "Last Word").check({ force: true });
-  const story = page.locator(".card").nth(2).getByRole("radio");
-  await story.check({ force: true });
-  // Last Word itself has no difficulty to show.
-  await expect(radio(page, "Expert")).toHaveCount(0);
+test(
+  "the settings open from setup in Last Word, and leave its choices alone",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.goto("./");
+    await radio(page, "Cantonese").check({ force: true });
+    await button(page, "Play").click();
+    await radio(page, "Last Word").check({ force: true });
+    const story = page.locator(".card").nth(2).getByRole("radio");
+    await story.check({ force: true });
+    // Last Word itself has no difficulty to show.
+    await expect(radio(page, "Expert")).toHaveCount(0);
 
-  await button(page, "Settings").click();
-  await expect(heading(page, "New game")).toHaveCount(0);
-  await expect(radio(page, "Easy")).toBeChecked();
-  await expect(button(page, "Take the trial")).toBeVisible();
-  await radio(page, "Normal").check({ force: true });
-  await button(page, "Back").click();
+    await button(page, "Settings").click();
+    await expect(heading(page, "New game")).toHaveCount(0);
+    await expect(radio(page, "Easy")).toBeChecked();
+    await expect(button(page, "Take the trial")).toBeVisible();
+    await radio(page, "Normal").check({ force: true });
+    await button(page, "Back").click();
 
-  await expect(heading(page, "New game")).toBeVisible();
-  await expect(radio(page, "Last Word")).toBeChecked();
-  await expect(story).toBeChecked();
-  await radio(page, "Rush").check({ force: true });
-  await expect(radio(page, "Normal")).toBeChecked();
-});
+    await expect(heading(page, "New game")).toBeVisible();
+    await expect(radio(page, "Last Word")).toBeChecked();
+    await expect(story).toBeChecked();
+    await radio(page, "Rush").check({ force: true });
+    await expect(radio(page, "Normal")).toBeChecked();
+  },
+);
 
-test("each language keeps its own settings, and sound can be turned off", async ({ page }) => {
-  await page.goto("./");
-  await button(page, "Settings").click();
-  await radio(page, "Hard").check({ force: true });
-  await radio(page, "British spelling").check({ force: true });
-  await radio(page, "Cantonese").check({ force: true });
-  await expect(radio(page, "Easy")).toBeChecked();
-  await expect(radio(page, "CantoCaptions")).toBeChecked();
-  await radio(page, "English").check({ force: true });
-  await expect(radio(page, "Hard")).toBeChecked();
-  await expect(radio(page, "British spelling")).toBeChecked();
+test(
+  "each language keeps its own settings, and sound can be turned off",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.goto("./");
+    await button(page, "Settings").click();
+    await radio(page, "Hard").check({ force: true });
+    await radio(page, "British spelling").check({ force: true });
+    await radio(page, "Cantonese").check({ force: true });
+    await expect(radio(page, "Easy")).toBeChecked();
+    await expect(radio(page, "CantoCaptions")).toBeChecked();
+    await radio(page, "English").check({ force: true });
+    await expect(radio(page, "Hard")).toBeChecked();
+    await expect(radio(page, "British spelling")).toBeChecked();
 
-  await radio(page, "Off").check({ force: true });
-  await expect(page.locator("html")).toHaveAttribute("data-sound", "off");
-  await button(page, "Back").click();
-  await expect(button(page, "Turn sound on")).toBeVisible();
-});
+    await radio(page, "Off").check({ force: true });
+    await expect(page.locator("html")).toHaveAttribute("data-sound", "off");
+    await button(page, "Back").click();
+    await expect(button(page, "Turn sound on")).toBeVisible();
+  },
+);
 
-test("changing the language from setup shows that language's stories", async ({ page }) => {
-  await page.goto("./");
-  await button(page, "Play").click();
-  await expect(page.locator(".card")).toHaveCount(3);
-  await button(page, "Settings").click();
-  await radio(page, "Cantonese").check({ force: true });
-  await button(page, "Back").click();
-  await expect(page.getByText("These play from YouTube")).toBeVisible();
-});
+test(
+  "changing the language from setup shows that language's stories",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.goto("./");
+    await button(page, "Play").click();
+    await expect(page.locator(".card")).toHaveCount(3);
+    await button(page, "Settings").click();
+    await radio(page, "Cantonese").check({ force: true });
+    await button(page, "Back").click();
+    await expect(page.getByText("These play from YouTube")).toBeVisible();
+  },
+);
