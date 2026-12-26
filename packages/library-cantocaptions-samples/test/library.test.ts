@@ -31,7 +31,7 @@ describe("the Cantonese sample library", () => {
       expect(track.subtitleLink!(0)).toMatch(/\.srt$/);
       const text = await track.subtitles();
       const cues = await parseSubtitles(text, "srt");
-      const lines = cues.map((c) => /#L(\d+)-L(\d+)$/.exec(track.subtitleLink!(c.start)));
+      const lines = cues.map((c) => /#L(\d+)-L(\d+)$/.exec(track.subtitleLink!(c.start) ?? ""));
       lines.forEach((range, i) => {
         expect(range, `${track.id}: ${cues[i]!.text}`).toBeTruthy();
         const [from, to] = [Number(range![1]), Number(range![2])];
