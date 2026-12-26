@@ -85,19 +85,19 @@ Each mode is a core state machine with its own screen. All share the theme's eve
 
 ## Last Word
 
-Last Word trains the ear for sentence-final particles. No typo is planted, and there is no clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards), and sound.
+Last Word trains the ear for sentence-final particles. It has no typos, clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards), and sound.
 
-**A line.** The scene before a line plays, up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay or slow it, and reach further back, at will.
+**A line.** Its scene plays, from up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay or slow it, and reach further back, at will.
 
-**Endings.** An ending is the particles that close a clause, at the line's end or before a comma. It may hold several (㗎喇), and the blank does not say how many. A clause of only particles (啊！) is an interjection, so it gets no blank.
+**Endings.** An ending is the particles that close a clause, at the line's end or before a comma: perhaps several (㗎喇), which the blank does not say. A clause of only particles (啊！) is an interjection, so it gets no blank.
 
-**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone typed on any syllable narrows that one. A chart does it by tapping. Three guesses. A wrong one gives clues for the blanks still wrong: right syllable, right tone, and one more or fewer. Then the line plays again, filled in.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone typed on any syllable narrows that one. A chart does it by tapping. Three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer. Then the line plays again, filled in.
 
-**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle first, favoring those never named or missed last time, and no ending comes up a third time while others remain.
+**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle, favoring those never named or missed last time, and no ending comes up a third time while others remain.
 
-**The final particle daily** is one round a day, from the title screen. The stories take turns and the date picks the lines, not the player's history, so everyone gets the same. It counts as the daily climb does. Practice does not fill the chart.
+**The final particle daily** is one round a day, from the title screen. The stories take turns and the date picks the lines, so everyone gets the same. It counts as the daily climb does. Practice does not fill the chart.
 
-**The chart** is the collection: a particle's cell fills once it is named on a first guess. It is kept on the device. The results show which particles were heard as others.
+**The chart** is the collection: a particle's cell fills once it is named on a first guess. It stays on the device. The results show which particles were heard as others.
 
 Particles have no difficulty, so they never wear a fruit's color.
 
@@ -230,7 +230,7 @@ The language marks each group of variant spellings by speech:
 - **Written-only:** sounds the same, spelled differently. Color and colour, 帶 and 带, and 喇 and 啦 in general Cantonese.
 - **Spoken:** an accepted rewrite that sounds different. Toward and towards, learned and learnt, 嚟 and 來.
 
-Data states the class where known; otherwise a pack's build uses a sound measure and the core's `classifySpeech`. The rest are kept apart.
+Data states the class where known; otherwise a pack's build uses `classifySpeech` and a sound measure.
 
 With no standard, written-only forms count as the same, spoken ones as different words, and every script as the same. A standard can:
 
@@ -240,11 +240,11 @@ With no standard, written-only forms count as the same, spoken ones as different
 - add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same;
-- give a **particle chart**: each particle's syllable and tone, and how common each ending is, for Last Word.
+- give a **particle chart**, for Last Word: each particle's syllable and tone, and how common endings are.
 
 A game pack can plant the forms a standard rejects (`formsOf`).
 
-**Choosing.** A track may suggest a standard; setup lists the language's standards, plus none, starting on the one marked `byDefault` (CantoCaptions, for Cantonese) until the player chooses.
+**Choosing.** A track may suggest a standard; setup lists the language's standards, plus none, starting on the one marked `byDefault`.
 
 **Later:** checks that depend on context (架 is the particle 㗎 only at a sentence's end), and no false alarm for fixing a line that already broke the standard.
 
@@ -304,13 +304,13 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 Every mode ends on the same results screen. It leads with the headline (typos caught, or pages cleared) and a verdict in words, colored by the hardest fruit caught. A few counts follow: accuracy, longest streak, average reaction, reading speed.
 
-**Report.** Each line can be reported as wrong, here and on the line itself in Last Word: this copies what is needed to find it (the source, links to the moment and to the subtitle file's own lines, the time and the text) and asks the player to paste it. Where the file is on the web, as CantoCaptions' are on GitHub, a link opens it there.
+**Report.** A line can be reported as wrong, here and during Last Word: this copies its source, time, text and links (the moment, and its place in the subtitle file, such as CantoCaptions' on GitHub) for the player to paste.
 
 **Highlights.** A few cards show the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the player's difficulty.
 
-**The typos.** A row of juice splotches per clip (Clips) or per fruit (Rush, Hunt), one per typo in the order played: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read; opened up, it adds the line as the player saw it. A splotch and its card light each other up, and choosing one selects both. Details, on request, add each typo's kind, change, rating and what the player typed.
+**The typos.** A row of juice splotches per clip (Clips) or per fruit (Rush, Hunt), one per typo in the order played: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read and, opened up, as the player saw it. A splotch and its card light each other up. Details add each typo's kind, change, rating and what the player typed.
 
-**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn by hand on a canvas in the theme's light colors and fonts, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
+**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn by hand on a canvas, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 
 Clips also shows wrong spots, stops with no edit and correct fixes under Details, with the seed and **Export JSON** for the full log.
 
