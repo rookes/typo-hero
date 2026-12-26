@@ -92,6 +92,31 @@ describe("matching what a player types", () => {
     expect(typed("ga3la")).toEqual(["㗎啦", "㗎喇", "㗎嘞"]);
     expect(typed("㗎喇")).toEqual(["㗎喇"]);
   });
+
+  it("needs no tones, and applies any that are given", () => {
+    expect(typed("gaalaa")).toEqual(["㗎啦", "㗎喇", "㗎嘞"]);
+    expect(typed("gaa3laa")).toEqual(["㗎啦", "㗎喇", "㗎嘞"]);
+    expect(typed("gaalaa1")).toEqual(["㗎啦"]);
+    expect(typed("gaa1laa")).toEqual([]);
+    expect(typed("laagaame")).toEqual(["啦㗎咩", "喇㗎咩"]);
+  });
+
+  it("reads as few particles as it can, unless a space parts them", () => {
+    // "la" and "aa" are both readings, but "laa" is one particle.
+    expect(typed("laa").every((p) => [...p].length === 1)).toBe(true);
+    expect(typed("la aa")).toEqual(["啦啊", "喇啊"]);
+    expect(typed("gaa laa3")).toEqual(["㗎喇"]);
+    expect(typed("  ")).toEqual([]);
+  });
+
+  it("puts the commonest endings first, then those made of common particles", () => {
+    const counts = { 喇: 90, 啦: 70, 啊: 80, 㗎喇: 5, 㗎啦: 9 };
+    const list = (text: string) =>
+      matchParticles(text, { ...chart, counts }).map((p) => p.join(""));
+    expect(list("laa")).toEqual(["喇", "啦", "嘞"]);
+    expect(list("gaalaa")).toEqual(["㗎啦", "㗎喇", "㗎嘞"]);
+    expect(list("aalaa")).toEqual(["啊喇", "啊啦", "啊嘞"]);
+  });
 });
 
 describe("comparing a guess", () => {

@@ -51,6 +51,13 @@ describe("the Cantonese samples in Last Word", () => {
         });
         const found = matchParticles(typed.join(" "), chart).map((p) => p.join(""));
         expect(found, `${file}: ${typed.join(" ")}`).toContain(text);
+        // With no tones, it is still among the first choices, which are all the app shows.
+        const bare = typed.join("").replace(/\d/g, "");
+        const first = matchParticles(bare, chart).slice(0, 12);
+        expect(
+          first.map((p) => p.join("")),
+          `${file}: ${bare}`,
+        ).toContain(text);
       }
       const round = buildLastWord(cues, chart, { rng: createRandom(12345), breaks });
       expect(round, file).toHaveLength(10);

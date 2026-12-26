@@ -7,6 +7,7 @@
   import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Check from "@lucide/svelte/icons/check";
   import Delete from "@lucide/svelte/icons/delete";
+  import Flag from "@lucide/svelte/icons/flag";
   import Grid from "@lucide/svelte/icons/grid-3x3";
   import History from "@lucide/svelte/icons/history";
   import PlayIcon from "@lucide/svelte/icons/play";
@@ -32,10 +33,12 @@
   } from "../lib/play/last-word";
   import { dayTitle } from "../lib/daily";
   import { showsPicture, type Prepared } from "../lib/prepare";
+  import { reportLine, type Reported } from "../lib/report-line";
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import ParticleChart from "../lib/ui/ParticleChart.svelte";
+  import ReportNote from "../lib/ui/ReportNote.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
   import Splotch from "../lib/ui/Splotch.svelte";
 
@@ -75,6 +78,8 @@
   let typed = $state("");
   let cursor = $state(0);
   let said = $state("");
+  /** The line on screen was reported. */
+  let reported = $state.raw<Reported | null>(null);
   /** Typing suits a keyboard, and the chart a touch screen. */
   const touch = matchMedia("(pointer: coarse)").matches;
   let showChart = $state(touch);
@@ -144,6 +149,7 @@
   /** A new line is up. */
   function fresh() {
     if (play) view = play.state;
+    reported = null;
     clear();
     if (!touch) void tick().then(() => field?.focus({ preventScroll: true }));
   }
@@ -209,6 +215,15 @@
   function reveal() {
     play?.reveal();
     finishLine(null);
+  }
+
+  async function report() {
+    const line = view.line;
+    if (!line) return;
+    const { original: text, start, end } = line;
+    const made = await reportLine(prepared.source, { text, at: { start, end } }, players);
+    if (view.line === line) reported = made;
+    if (!touch) field?.focus({ preventScroll: true });
   }
 
   function next() {
@@ -295,29 +310,41 @@
           <li class:speaking={view.speaking === before.index}>{before.text}</li>
         {/each}
       </ol>
-      <p
-        class="line"
-        class:speaking={view.speaking === view.line.index}
-        data-part="subtitle"
-        data-line={view.line.number}
-        {lang}
-      >
-        {#each pieces as piece, i (`${view.line.number}-${i}`)}{#if "blank" in piece}
-            {@const blank = view.blanks[piece.blank]!}
-            <button
-              type="button"
-              class={["blank", blank.result && markOf(blank)]}
-              class:active={!view.done && active === piece.blank}
-              data-blank={piece.blank}
-              disabled={!!blank.result}
-              aria-label={blankName(blank, piece.blank)}
-              aria-pressed={blank.result ? undefined : active === piece.blank}
-              onclick={() => choose(piece.blank)}
-            >
-              {blank.result ? blank.ending.text : (picks[piece.blank] ?? []).join("")}
-            </button>
-          {:else}{piece.text}{/if}{/each}
-      </p>
+      <div class="plate">
+        <p
+          class="line"
+          class:speaking={view.speaking === view.line.index}
+          data-part="subtitle"
+          data-line={view.line.number}
+          {lang}
+        >
+          {#each pieces as piece, i (`${view.line.number}-${i}`)}{#if "blank" in piece}
+              {@const blank = view.blanks[piece.blank]!}
+              <button
+                type="button"
+                class={["blank", blank.result && markOf(blank)]}
+                class:active={!view.done && active === piece.blank}
+                data-blank={piece.blank}
+                disabled={!!blank.result}
+                aria-label={blankName(blank, piece.blank)}
+                aria-pressed={blank.result ? undefined : active === piece.blank}
+                onclick={() => choose(piece.blank)}
+              >
+                {blank.result ? blank.ending.text : (picks[piece.blank] ?? []).join("")}
+              </button>
+            {:else}{piece.text}{/if}{/each}
+        </p>
+        <button
+          type="button"
+          class="flag"
+          aria-label={m.report_button()}
+          title={m.report_button()}
+          onclick={report}
+        >
+          <Flag size={18} aria-hidden="true" />
+        </button>
+      </div>
+      <div class="reported"><ReportNote {reported} early={!view.done} /></div>
     {/if}
 
     {#if view.error}
@@ -571,9 +598,36 @@
   .context .speaking {
     color: var(--th-text);
   }
+  .plate {
+    position: relative;
+  }
+  /* On the plate, which is dark whatever the page is. */
+  .flag {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    display: grid;
+    place-content: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #9fb2d8;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .flag:hover {
+      background: rgb(255 255 255 / 0.14);
+      color: #ffffff;
+    }
+  }
+  .reported {
+    text-align: center;
+  }
   .line {
     margin: 0;
-    padding: 0.35em 0.8em;
+    padding: 0.35em 2.75rem;
     font-size: clamp(1.5rem, 6vw, 2.125rem);
     line-height: 1.6;
     text-align: center;
@@ -582,6 +636,12 @@
   .line.speaking {
     outline: 3px solid var(--th-accent);
     outline-offset: 2px;
+  }
+
+  @media (max-width: 30rem) {
+    .line {
+      padding-left: 0.6rem;
+    }
   }
 
   /* A blank does not say how many particles it takes: it grows as they are picked. */
