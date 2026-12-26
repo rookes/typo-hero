@@ -37,6 +37,12 @@ export interface Track {
   subtitles(): Promise<string>;
   /** The subtitle format; guessed from the content when left out. */
   subtitleFormat?: SubtitleFormat;
+  /**
+   * A web address that shows the line starting at `seconds` in the subtitle file it came from,
+   * for pointing someone to a mistake. It is called once the subtitles have loaded. Leave it
+   * out when the file is not on the web.
+   */
+  subtitleLink?(seconds: number): string | null;
   credits?: Credit[];
 }
 

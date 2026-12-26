@@ -120,37 +120,58 @@ const MOST_CHAINED = 4;
 
 /**
  * The particles a player may mean by what they typed, likeliest first. "laa" gives every
- * tone of it, "laa3" only one, "3" a whole tone, and "gaa3laa3" two particles together. The
- * particle itself works too, for players with an input method.
+ * tone of it, "laa3" only one, and "3" a whole tone. Several can be typed together, with a
+ * tone on all, some or none of them: "gaalaa" gives every pair of tones, and "gaalaa3" those
+ * that end in laa3. The particle itself works too, for players with an input method.
+ *
+ * What was typed is read as the fewest particles it can be, so "laa" is never "la" and "a";
+ * a space keeps two apart. Whole readings come before ones only begun, then the commonest.
  */
 export function matchParticles(typed: string, chart: ParticleChart): string[][] {
-  const find = (t: string, room: number): { particles: string[]; rank: number }[] => {
-    if (!t || !room) return [];
-    const out: { particles: string[]; rank: number }[] = [];
-    for (const p of chart.particles) {
+  /** Every way to read `t` as exactly `n` particles. */
+  const read = (t: string, n: number, first: boolean): { particles: string[]; rank: number }[] =>
+    chart.particles.flatMap((p) => {
       const spellings = [p.text, p.syllable + p.tone, ...(p.also ?? [])];
-      // Whole, then whole but for its tone, then only begun.
-      let rank = Infinity;
-      for (const s of spellings) {
-        if (s === t) rank = 0;
-        else if (s === t + p.tone) rank = Math.min(rank, 1);
-        else if (s.startsWith(t)) rank = Math.min(rank, 2);
+      if (n === 1) {
+        // Whole, then whole but for its tone, then only begun.
+        let rank = Infinity;
+        for (const s of spellings) {
+          if (s === t) rank = 0;
+          else if (s === t + p.tone) rank = Math.min(rank, 1);
+          else if (s.startsWith(t)) rank = Math.min(rank, 2);
+        }
+        if (first && t === p.tone) rank = Math.min(rank, 2);
+        return rank < Infinity ? [{ particles: [p.text], rank }] : [];
       }
-      if (t === p.tone) rank = Math.min(rank, 2);
-      if (rank < Infinity) out.push({ particles: [p.text], rank });
-      const wholes = new Set(spellings.filter((s) => s !== t && t.startsWith(s)));
-      for (const whole of wholes)
-        for (const rest of find(t.slice(whole.length), room - 1))
-          out.push({ particles: [p.text, ...rest.particles], rank: rest.rank });
-    }
-    return out;
-  };
-  const found = find(typed.toLowerCase().replace(/\s+/g, ""), MOST_CHAINED);
-  found.sort((a, b) => a.rank - b.rank);
-  const seen = new Set<string>();
-  return found
-    .map((f) => f.particles)
-    .filter((p) => !seen.has(p.join(" ")) && seen.add(p.join(" ")));
+      const toneless = spellings.flatMap((s) =>
+        s.length > p.tone.length && s.endsWith(p.tone) ? [s.slice(0, -p.tone.length)] : [],
+      );
+      return [...new Set([...spellings, ...toneless])]
+        .filter((s) => s !== t && t.startsWith(s))
+        .flatMap((s) => read(t.slice(s.length).trimStart(), n - 1, false))
+        .map((rest) => ({ particles: [p.text, ...rest.particles], rank: rest.rank }));
+    });
+
+  const text = typed.toLowerCase().trim().replace(/\s+/g, " ");
+  if (!text) return [];
+  const counts = chart.counts ?? {};
+  // An ending never seen is ranked by how common its particles are.
+  const common = ({ particles }: { particles: string[] }) => [
+    counts[particles.join("")] ?? 0,
+    particles.reduce((all, p) => all * (counts[p] ?? 0), 1),
+  ];
+  for (let n = 1; n <= MOST_CHAINED; n++) {
+    const found = read(text, n, true).map((f) => ({ ...f, common: common(f) }));
+    if (!found.length) continue;
+    found.sort(
+      (a, b) => a.rank - b.rank || b.common[0]! - a.common[0]! || b.common[1]! - a.common[1]!,
+    );
+    const seen = new Set<string>();
+    return found
+      .map((f) => f.particles)
+      .filter((p) => !seen.has(p.join(" ")) && seen.add(p.join(" ")));
+  }
+  return [];
 }
 
 /** How one particle of a guess compares with what was said. */

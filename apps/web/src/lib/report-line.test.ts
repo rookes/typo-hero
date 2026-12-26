@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { reportText, stamp } from "./report-line";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { reportLine, reportText, stamp } from "./report-line";
 
 describe("reporting a line", () => {
   const line = { text: "你唔好再講喇", at: { start: 83.4, end: 85 } };
@@ -12,17 +12,56 @@ describe("reporting a line", () => {
 
   it("gives what is needed to find the line", () => {
     const source = { id: "doraemon-004", title: "慢慢嚟", byline: "多啦A夢 第4集" };
-    expect(reportText(source, line, "https://youtu.be/abc?t=83").split("\n")).toEqual([
+    const links = { moment: "https://youtu.be/abc?t=83", file: "https://github.com/a/b#L5-L6" };
+    expect(reportText(source, line, links).split("\n")).toEqual([
       "Subtitle report from Typo Hero",
       "Source: 慢慢嚟 · 多啦A夢 第4集",
       "ID: doraemon-004",
       "Link: https://youtu.be/abc?t=83",
+      "File: https://github.com/a/b#L5-L6",
       "Time: 00:01:23,400 --> 00:01:25,000",
       "Line: 你唔好再講喇",
     ]);
   });
 
   it("leaves out a link nobody else could open", () => {
-    expect(reportText({ id: "own", title: "my file" }, line)).not.toContain("Link");
+    expect(reportText({ id: "own", title: "my file" }, line)).not.toMatch(/Link|File/);
+  });
+
+  describe("copying it", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const source = {
+      id: "one",
+      title: "one",
+      language: "yue",
+      media: { kind: "hosted" as const, site: "tv", id: "9" },
+      subtitles: async () => "",
+      subtitleLink: (seconds: number) => `https://github.com/a/b#${seconds}`,
+    };
+    const players = [
+      {
+        apiVersion: 2 as const,
+        id: "tv",
+        canPlay: () => true,
+        create: () => ({}) as never,
+        link: (_: unknown, seconds: number) => `https://tv.example/9?t=${seconds}`,
+      },
+    ];
+
+    it("copies both links, and gives the file's to open", async () => {
+      const writeText = vi.fn(async (_: string) => undefined);
+      vi.stubGlobal("navigator", { clipboard: { writeText } });
+      const reported = await reportLine(source, line, players);
+      expect(reported).toEqual({ text: null, file: "https://github.com/a/b#83.4" });
+      expect(writeText.mock.calls[0]![0]).toContain("Link: https://tv.example/9?t=83.4");
+      expect(writeText.mock.calls[0]![0]).toContain("File: https://github.com/a/b#83.4");
+    });
+
+    it("gives the text to copy by hand when the browser refuses", async () => {
+      vi.stubGlobal("navigator", { clipboard: { writeText: () => Promise.reject(new Error()) } });
+      const { text } = await reportLine({ ...source, subtitleLink: undefined }, line, players);
+      expect(text).toContain("Line: 你唔好再講喇");
+      expect(text).not.toContain("File");
+    });
   });
 });

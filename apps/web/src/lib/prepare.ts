@@ -56,6 +56,8 @@ export interface Source {
   media: MediaRef;
   subtitles: () => Promise<string>;
   format?: SubtitleFormat;
+  /** Where a line is in the subtitles' own file on the web (see the core's `Track`). */
+  subtitleLink?: (seconds: number) => string | null;
 }
 
 export const trackSource = (library: ContentLibrary, track: Track): Source => ({
@@ -66,6 +68,7 @@ export const trackSource = (library: ContentLibrary, track: Track): Source => ({
   media: track.media,
   subtitles: () => track.subtitles(),
   ...(track.subtitleFormat && { format: track.subtitleFormat }),
+  ...(track.subtitleLink && { subtitleLink: (seconds) => track.subtitleLink!(seconds) }),
 });
 
 /**

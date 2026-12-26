@@ -282,7 +282,7 @@
   "last_word_earlier": "From earlier",
   "last_word_end": "End the round",
   "last_word_type": "What do you hear?",
-  "last_word_type_hint": "Jyutping, like laa3",
+  "last_word_type_hint": "Like laa3, or just gaalaa",
   "last_word_choices": "Particles that match",
   "last_word_no_match": "No particle sounds like that.",
   "last_word_erase": "Erase the last particle",
@@ -338,6 +338,9 @@
   "report_source": "Source: {title}",
   "report_id": "ID: {id}",
   "report_link": "Link: {link}",
+  "report_file": "File: {link}",
+  "report_open": "Open the file on {site}",
+  "report_open_early": "Open the file on {site} (it shows the answer)",
   "report_time": "Time: {start} --> {end}",
   "report_line": "Line: {text}"
 }

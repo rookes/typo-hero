@@ -11,6 +11,7 @@ Each track has:
 - an `id`, unique within the library, and a `title`, with an optional `byline` such as the author;
 - `media`: `{ kind: "url", url, type: "audio" }` (or `"video"`); `{ kind: "hosted", site: "youtube", id }` for a video on a site, played by that site's own player, which needs a connection; or `{ kind: "none" }` for subtitles that play on a timer;
 - `subtitles()`, which loads the subtitle text, and an optional `subtitleFormat` such as `"srt"`;
+- an optional `subtitleLink(seconds)`, the web address of a line in the subtitle file it came from, which a player's report of a wrong line includes (the Cantonese samples point to GitHub);
 - `credits`: who made it, with a link and a licence where there is one.
 
 A library imports only `@typo-hero/core`. A check in CI enforces this.

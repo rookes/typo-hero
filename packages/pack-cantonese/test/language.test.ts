@@ -218,7 +218,11 @@ describe("the CantoCaptions particle chart", () => {
 
   it("offers characters for typed Jyutping, however it is commonly written", () => {
     expect(typed("laa3")).toEqual(["喇"]);
-    expect(typed("laa")).toEqual(["啦", "𠸎", "喇", "嗱", "嚹", "嘞"]);
+    // The commonest first.
+    expect(typed("laa")).toEqual(["喇", "啦", "嗱", "𠸎", "嚹", "嘞"]);
+    expect(typed("gaalaa").slice(0, 3)).toEqual(["㗎喇", "㗎啦", "㗎嗱"]);
+    expect(typed("aaho2")[0]).toBe("啊嗬");
+    expect(typed("aaho2")).toContain("呀嗬");
     expect(typed("la1")).toEqual(["啦"]);
     expect(typed("ne1")).toEqual(["呢"]);
     expect(typed("naa4")).toEqual(["嗱"]);

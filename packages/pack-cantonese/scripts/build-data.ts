@@ -17,8 +17,9 @@
  *   (see scripts/conventions.ts). Its grid of sentence-final particles also joins the
  *   dictionary: particles that differ only in tone, such as 啦 and 喇, count as one
  *   character unless a standard tells them apart.
- * - data/particles.json: that grid with its readings, and the compounds made of it, for the
- *   standard's particle chart. --only-particles writes just this file.
+ * - data/particles.json: that grid with its readings, the compounds made of it, and how
+ *   common each ending is in the subtitles, for the standard's particle chart.
+ *   --only-particles writes just this file.
  *
  * The downloads come from fixed releases, are checked against known checksums, and are
  * kept in .cache/. words.hk and the CantoCaptions subtitles are read from local copies,
@@ -35,10 +36,19 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
-import { chars, createLexicon, isHan, longestMatch, parseSubtitles } from "@typo-hero/core";
+import {
+  chars,
+  createLexicon,
+  findEndings,
+  isHan,
+  longestMatch,
+  parseSubtitles,
+  type ParticleChart,
+} from "@typo-hero/core";
 import { parse as parseCsv } from "csv-parse/sync";
 import { unzipSync } from "fflate";
 import { readConventions } from "./conventions";
+import { cantoneseLanguage } from "../src/language/index";
 import { splitSyllable } from "../src/language/jyutping";
 import { LONGEST_WORD } from "../src/language/lexicon";
 import { SIGHT } from "../src/language/sight";
@@ -70,7 +80,7 @@ const { values: args } = parseArgs({
     },
     // Keep data/sight.json as it is: finding lookalikes takes a few minutes.
     "skip-sight": { type: "boolean", default: false },
-    // Write only data/particles.json, which needs nothing but the README and the rules.
+    // Write only data/particles.json, which needs no dictionaries.
     "only-particles": { type: "boolean", default: false },
   },
 });
@@ -351,11 +361,11 @@ function countLines(
  * are counted in the other episodes and scaled to the same amount of text.
  */
 async function countCorpus(
+  lines: { curated: string[]; other: string[] },
   segment: (line: string) => { text: string }[],
   isWord: (text: string) => boolean,
   rejected: ReadonlySet<string>,
 ) {
-  const lines = await corpusLines();
   const { charCount, wordCount, total } = countLines(lines.curated, segment, isWord);
   const others = countLines(lines.other, segment, isWord);
   // How often each character appears in every episode, whatever its grade: what people write.
@@ -370,6 +380,20 @@ async function countCorpus(
   // Every character that appears anywhere is one the dictionary should know.
   for (const ch of anywhere.keys()) if (!charCount.has(ch)) charCount.set(ch, 0);
   return { charCount, wordCount, anywhere };
+}
+
+/** The fewest times an ending must appear to be counted, which leaves out slips. */
+const MIN_ENDING_COUNT = 2;
+
+/** How often each ending closes a clause, commonest first. */
+function countEndings(lines: readonly string[], chart: ParticleChart): Record<string, number> {
+  const counts = new Map<string, number>();
+  for (const line of lines)
+    for (const { text } of findEndings(line, chart, cantoneseLanguage.clauseBreaks))
+      counts.set(text, (counts.get(text) ?? 0) + 1);
+  return Object.fromEntries(
+    [...counts].filter(([, n]) => n >= MIN_ENDING_COUNT).sort((a, b) => b[1] - a[1]),
+  );
 }
 
 // ---- Lookalike characters -------------------------------------------------------------
@@ -615,7 +639,11 @@ function writeData(name: string, data: unknown) {
 
 async function main() {
   const conventions = readConventions(args.readme, args.rules);
-  writeData("particles.json", conventions.chart);
+  const corpus = await corpusLines();
+  writeData("particles.json", {
+    ...conventions.chart,
+    counts: countEndings(corpus.curated, conventions.chart),
+  });
   if (args["only-particles"]) return;
 
   const entries = readWordsHk(args.wordshk);
@@ -711,6 +739,7 @@ async function main() {
   const segment = longestMatch(counting, LONGEST_WORD);
   const rejected = new Set([...conventions.choices.values()].flatMap((forms) => [...forms]));
   const { charCount, wordCount, anywhere } = await countCorpus(
+    corpus,
     (line) => segment(line),
     (text) => readings.has(text),
     rejected,

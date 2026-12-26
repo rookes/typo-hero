@@ -7,14 +7,42 @@
  */
 import { API_VERSION, defineLibrary, type Credit, type Track } from "@typo-hero/core";
 import data from "../samples.json";
+import firstLines from "../first-lines.json";
 
 /** Where a story's subtitles are: next to this package's source, in media/. */
 export const subtitleUrl = (id: string): string =>
   new URL(`../media/${id}.srt`, import.meta.url).href;
 
-const CANTOCAPTIONS = "https://github.com/CantoCaptions/CantoCaptions";
+const CANTOCAPTIONS = "https://github.com/notHulK11/CantoCaptions";
 const CHANNEL = "https://www.youtube.com/@CantoCaptions";
 const LICENCE = "CC BY 4.0";
+
+/** A subtitle time, such as "00:01:23,400", in thousandths of a second. */
+const TIME = /^(\d+):(\d\d):(\d\d),(\d{3}) -->/;
+function startOf(line: string): number | null {
+  const [, h, min, s, ms] = TIME.exec(line) ?? [];
+  return ms ? ((Number(h) * 60 + Number(min)) * 60 + Number(s)) * 1000 + Number(ms) : null;
+}
+
+/**
+ * The address of a line in CantoCaptions' own file on GitHub, with its time and text picked
+ * out. `text` is the story's file here and `first` the line of the original where it starts:
+ * from there on, the two match line for line. Without the text, it opens the file alone.
+ */
+export function originalLink(
+  file: string,
+  first: number,
+  text: string | null,
+  seconds: number,
+): string {
+  const path = `${data.folder}/${file}`.split("/").map(encodeURIComponent).join("/");
+  const lines = text?.split(/\r?\n/) ?? [];
+  const from = lines.findIndex((l) => startOf(l) === Math.round(seconds * 1000));
+  if (from < 0) return `${CANTOCAPTIONS}/blob/main/${path}`;
+  let to = from;
+  while (lines[to + 1]?.trim()) to++;
+  return `${CANTOCAPTIONS}/blob/main/${path}#L${first + from}-L${first + to}`;
+}
 
 function tracksOf(video: (typeof data.videos)[number]): Track[] {
   const credits: Credit[] = [
@@ -27,6 +55,7 @@ function tracksOf(video: (typeof data.videos)[number]): Track[] {
   ];
   return video.stories.map((story) => {
     const id = `doraemon-${String(story.episode).padStart(3, "0")}`;
+    let text: string | null = null;
     return {
       id,
       title: story.title,
@@ -36,8 +65,10 @@ function tracksOf(video: (typeof data.videos)[number]): Track[] {
       async subtitles() {
         const response = await fetch(subtitleUrl(id));
         if (!response.ok) throw new Error(`Could not load the subtitles for "${story.title}".`);
-        return response.text();
+        return (text = await response.text());
       },
+      subtitleLink: (seconds) =>
+        originalLink(video.file, firstLines[id as keyof typeof firstLines], text, seconds),
       credits,
     };
   });

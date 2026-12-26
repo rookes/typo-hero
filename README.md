@@ -8,7 +8,7 @@ The game works with any language. Everything specific to one language, such as w
 
 ## Status
 
-The first release is live, with four ways to play, in English and in Cantonese (written in the [CantoCaptions](https://github.com/CantoCaptions/CantoCaptions) style, with Doraemon samples played from YouTube). [DESIGN.md](DESIGN.md) describes how the app works and what is planned, and [docs/](docs/architecture.md) explains how to extend it.
+The first release is live, with four ways to play, in English and in Cantonese (written in the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) style, with Doraemon samples played from YouTube). [DESIGN.md](DESIGN.md) describes how the app works and what is planned, and [docs/](docs/architecture.md) explains how to extend it.
 
 ## Developing
 

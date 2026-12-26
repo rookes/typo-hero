@@ -25,6 +25,10 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+/** A line of a subtitle file in the CantoCaptions repository. */
+const GITHUB_LINE =
+  /^https:\/\/github\.com\/notHulK11\/CantoCaptions\/blob\/main\/Subtitles\/\S+\.srt#L\d+-L\d+$/;
+
 const line = (page: Page) => page.locator('[data-part="subtitle"][data-line]');
 const field = (page: Page) => page.getByLabel("What do you hear?");
 const heardAloud = (page: Page) => page.locator("[aria-live]");
@@ -96,6 +100,18 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   const first = await answers(page);
   await expectAccessible(page);
 
+  // Report the line where it is: the file is a link away, though it gives the answer.
+  const flag = page.getByRole("button", { name: "Report this line" });
+  await flag.click();
+  await expect(page.getByText(/^Copied\. Paste it/)).toBeVisible();
+  const early = page.getByRole("link", {
+    name: "Open the file on github.com (it shows the answer)",
+  });
+  await expect(early).toHaveAttribute("href", GITHUB_LINE);
+  const reported = await page.evaluate(() => navigator.clipboard.readText());
+  expect(said).toContain(/^Line: ([\s\S]+)$/m.exec(reported)![1]!.trim());
+  await expectAccessible(page);
+
   // A wrong guess leaves a clue; the right one fills the blank.
   const wrong = first.map((ending) => (ending === "啊" ? "啦" : "啊"));
   await answer(page, wrong);
@@ -105,6 +121,9 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await expect(heardAloud(page)).toContainText("Not quite.");
   await answer(page, first);
   await expect(heardAloud(page)).toContainText("Right!");
+  await expect(
+    page.getByRole("link", { name: "Open the file on github.com", exact: true }),
+  ).toBeVisible();
   await expect(line(page).locator(".blank").first()).toHaveText(first[0]!);
   await expectAccessible(page);
 
@@ -129,6 +148,7 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await expect(page.getByText(/^Copied\. Paste it/)).toBeVisible();
   const report = await page.evaluate(() => navigator.clipboard.readText());
   expect(report).toMatch(/^Link: https:\/\/youtu\.be\/\S+\?t=\d+$/m);
+  expect(/^File: (.+)$/m.exec(report)![1]).toMatch(GITHUB_LINE);
   expect(report).toMatch(/^ID: doraemon-\d+$/m);
   expect(report).toMatch(/^Time: 00:\d\d:\d\d,\d{3} --> 00:\d\d:\d\d,\d{3}$/m);
   expect(said).toContain(/^Line: ([\s\S]+)$/m.exec(report)![1]!.trim());
@@ -239,6 +259,23 @@ test("a whole scene, a clue and Check fit on a laptop's screen", async ({ page, 
   await answer(page, [ending === "啊" ? "啦" : "啊"]);
   await expect(page.locator(".clues li").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
+});
+
+test("several particles can be typed at once, with no tones or some", async ({ page }) => {
+  await start(page);
+  const choices = page.locator(".choice b");
+  await field(page).fill("gaalaa");
+  // The commonest first.
+  await expect(choices.nth(0)).toHaveText("㗎喇");
+  await expect(choices.nth(1)).toHaveText("㗎啦");
+  await expect(choices.nth(2)).toHaveText("㗎嗱");
+  await field(page).fill("aaho2");
+  await expect(choices.first()).toHaveText("啊嗬");
+  for (const text of await choices.allInnerTexts()) expect(text).toMatch(/^.嗬$/u);
+  await field(page).fill("gaalaa1");
+  await expect(choices).toHaveCount(6);
+  await field(page).press("Enter");
+  await expect(line(page).locator(".blank").first()).toHaveText("㗎啦");
 });
 
 test("the chart picks particles by tapping, and Erase takes one back", async ({ page }) => {

@@ -1,7 +1,9 @@
 /**
  * Reporting a line whose subtitles look wrong. There is nowhere to send a report yet, so the
- * app copies what someone needs to find the line, and the player pastes it.
+ * app copies what someone needs to find the line, and the player pastes it. Where the
+ * subtitles' own file is on the web, it links to the line there.
  */
+import type { PlayerPlugin } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import type { LineTimes } from "./cards";
 import type { Source } from "./prepare";
@@ -14,18 +16,49 @@ export function stamp(seconds: number): string {
   return `${hours}:${two(ms / 60_000)}:${two(ms / 1000)},${String(ms % 1000).padStart(3, "0")}`;
 }
 
-/** The text of a report: the source, a link to the moment if there is one, the time, the line. */
+/** Web addresses for a line, where there are any: the moment it plays, and its file. */
+export interface LineLinks {
+  moment?: string | null;
+  file?: string | null;
+}
+
+/** The text of a report: the source, the links there are, the time and the line. */
 export function reportText(
   source: Pick<Source, "id" | "title" | "byline">,
   line: { text: string; at: LineTimes },
-  link: string | null = null,
+  links: LineLinks = {},
 ): string {
   return [
     m.report_heading(),
     m.report_source({ title: [source.title, source.byline].filter(Boolean).join(" · ") }),
     m.report_id({ id: source.id }),
-    ...(link ? [m.report_link({ link })] : []),
+    ...(links.moment ? [m.report_link({ link: links.moment })] : []),
+    ...(links.file ? [m.report_file({ link: links.file })] : []),
     m.report_time({ start: stamp(line.at.start), end: stamp(line.at.end) }),
     m.report_line({ text: line.text }),
   ].join("\n");
+}
+
+/** A report that was made: its text if the browser would not copy it, and the line's file. */
+export interface Reported {
+  text: string | null;
+  file: string | null;
+}
+
+/** Copy a report of a line, for the player to paste. */
+export async function reportLine(
+  source: Source,
+  line: { text: string; at: LineTimes },
+  players: readonly PlayerPlugin<HTMLElement>[],
+): Promise<Reported> {
+  const { media } = source;
+  const file = source.subtitleLink?.(line.at.start) ?? null;
+  const moment = players.find((p) => p.canPlay(media))?.link?.(media, line.at.start) ?? null;
+  const text = reportText(source, line, { moment, file });
+  try {
+    await navigator.clipboard.writeText(text);
+    return { text: null, file };
+  } catch {
+    return { text, file };
+  }
 }

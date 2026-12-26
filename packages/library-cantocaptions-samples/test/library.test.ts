@@ -25,6 +25,29 @@ describe("the Cantonese sample library", () => {
     }
   });
 
+  it("links each line to its place in CantoCaptions' own file", async () => {
+    for (const track of await cantoCaptionsSamples.tracks()) {
+      // Before the subtitles load, there is only the file to point to.
+      expect(track.subtitleLink!(0)).toMatch(/\.srt$/);
+      const text = await track.subtitles();
+      const cues = await parseSubtitles(text, "srt");
+      const lines = cues.map((c) => /#L(\d+)-L(\d+)$/.exec(track.subtitleLink!(c.start)));
+      lines.forEach((range, i) => {
+        expect(range, `${track.id}: ${cues[i]!.text}`).toBeTruthy();
+        const [from, to] = [Number(range![1]), Number(range![2])];
+        // The time, then each row of the text.
+        expect(to - from, track.id).toBeGreaterThanOrEqual(cues[i]!.text.split("\n").length);
+        if (i) expect(from, track.id).toBeGreaterThan(Number(lines[i - 1]![2]));
+      });
+    }
+    // Line 122 of this file is the time of its first story's first line, then come two rows.
+    const story = (await cantoCaptionsSamples.tracks()).find((t) => t.id === "doraemon-519")!;
+    const [first] = await parseSubtitles(await story.subtitles(), "srt");
+    expect(story.subtitleLink!(first!.start)).toBe(
+      "https://github.com/notHulK11/CantoCaptions/blob/main/Subtitles/Series/Dubbed/Doraemon%20--%20%E5%A4%9A%E5%95%A6A%E5%A4%A2/Doraemon.E519-520.cht.yue.srt#L122-L124",
+    );
+  });
+
   it("has subtitles in order, within their video, without title cards or the theme song", async () => {
     for (const video of data.videos) {
       const tracks = (await cantoCaptionsSamples.tracks()).filter(

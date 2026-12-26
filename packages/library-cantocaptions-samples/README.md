@@ -1,6 +1,6 @@
 # Cantonese sample library
 
-This library holds the tracks Cantonese players see first: 23 Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/CantoCaptions/CantoCaptions) project, played from the project's [YouTube uploads](https://www.youtube.com/@CantoCaptions). The subtitles follow the CantoCaptions conventions, so they suit the CantoCaptions house style.
+This library holds the tracks Cantonese players see first: 23 Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project, played from the project's [YouTube uploads](https://www.youtube.com/@CantoCaptions). The subtitles follow the CantoCaptions conventions, so they suit the CantoCaptions house style.
 
 Only the subtitles are stored here. The videos stay on YouTube, so these samples need a connection.
 
@@ -8,6 +8,7 @@ Only the subtitles are stored here. The videos stay on YouTube, so these samples
 
 - `samples.json` lists each video: its subtitle file in the CantoCaptions repository, its YouTube id and length, and the title card that starts each of its stories. Most videos hold two stories.
 - `media/` holds one subtitle file a story (SRT), cut by `scripts/build.ts`.
+- `first-lines.json`, also written by the script, says where each story starts in its original file. A reported line links to its place in that file on GitHub.
 - `src/index.ts` defines the library.
 
 ## Building the subtitles

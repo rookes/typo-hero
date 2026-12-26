@@ -52,7 +52,7 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 **Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the known text against the recording with stable-ts, groups the words into lines of at most 42 characters and 6 seconds, trims the spoken LibriVox introduction, and checks the timing by transcribing a sample of lines. The audio (mono MP3, 48 kbps, 7 MB for both) and subtitles are stored in the library package. While a story plays, the screen shows its title card with the subtitles over it.
 
-**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/CantoCaptions/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; the subtitles are stored, the video is not.
+**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; the subtitles are stored, the video is not.
 
 **Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer. They are read in the language chosen on the title screen.
 
@@ -91,7 +91,7 @@ Last Word trains the ear for sentence-final particles. No typo is planted, and t
 
 **Endings.** An ending is the particles that close a clause, at the line's end or before a comma. It may hold several (㗎喇), and the blank does not say how many. A clause of only particles (啊！) is an interjection, so it gets no blank.
 
-**Answering.** Typing a reading lists the matches: `laa` gives every tone, `laa3` gives 喇. A chart does it by tapping. Three guesses. A wrong one gives clues for the blanks still wrong: right syllable, right tone, and one more or fewer. Then the line plays again, filled in.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone typed on any syllable narrows that one. A chart does it by tapping. Three guesses. A wrong one gives clues for the blanks still wrong: right syllable, right tone, and one more or fewer. Then the line plays again, filled in.
 
 **A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle first, favoring those never named or missed last time, and no ending comes up a third time while others remain.
 
@@ -240,7 +240,7 @@ With no standard, written-only forms count as the same, spoken ones as different
 - add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same;
-- give a **particle chart**: each particle's syllable and tone, for Last Word.
+- give a **particle chart**: each particle's syllable and tone, and how common each ending is, for Last Word.
 
 A game pack can plant the forms a standard rejects (`formsOf`).
 
@@ -304,7 +304,7 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 Every mode ends on the same results screen. It leads with the headline (typos caught, or pages cleared) and a verdict in words, colored by the hardest fruit caught. A few counts follow: accuracy, longest streak, average reaction, reading speed.
 
-**Report.** Each line can be reported as wrong: this copies what is needed to find it (the source, a link, the time and the text) and asks the player to paste it.
+**Report.** Each line can be reported as wrong, here and on the line itself in Last Word: this copies what is needed to find it (the source, links to the moment and to the subtitle file's own lines, the time and the text) and asks the player to paste it. Where the file is on the web, as CantoCaptions' are on GitHub, a link opens it there.
 
 **Highlights.** A few cards show the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the player's difficulty.
 

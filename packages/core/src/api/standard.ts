@@ -33,6 +33,11 @@ export interface ParticleChart {
   particles: readonly Particle[];
   /** Runs of the particles above that are used as one, such as "下哇". */
   compounds?: readonly string[];
+  /**
+   * How often each ending closes a clause in real subtitles, such as { 喇: 7890, 㗎喇: 1520 }.
+   * What a player types lists the commonest endings first. Default: the chart's own order.
+   */
+  counts?: Readonly<Record<string, number>>;
 }
 
 /** What a standard says about forms. Every field is optional. */

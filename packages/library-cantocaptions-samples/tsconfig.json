@@ -5,5 +5,5 @@
     "lib": ["ES2023", "DOM"],
     "types": []
   },
-  "include": ["src", "test", "samples.json"]
+  "include": ["src", "test", "samples.json", "first-lines.json"]
 }

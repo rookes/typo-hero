@@ -21,13 +21,14 @@
   import { showsPicture, type Prepared } from "../lib/prepare";
   import type { ResultCard } from "../lib/cards";
   import { createStretcher, type Stretcher } from "../lib/play/stretch";
-  import { reportText } from "../lib/report-line";
+  import { reportLine, type Reported } from "../lib/report-line";
   import { exportLog, type Report } from "../lib/results";
   import { canShareImage, drawShare, pngOf, sendImage, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import Highlights from "../lib/ui/Highlights.svelte";
   import ParticleResults from "../lib/ui/ParticleResults.svelte";
+  import ReportNote from "../lib/ui/ReportNote.svelte";
   import Sentence from "../lib/ui/Sentence.svelte";
   import Splotch from "../lib/ui/Splotch.svelte";
   import { players } from "../plugins";
@@ -66,21 +67,13 @@
   });
   const status = $derived(report.words.marks);
 
-  /** The card whose line was reported last, and the text if it could not be copied. */
-  let reported = $state<{ i: number; text: string | null } | null>(null);
+  /** The card whose line was reported last. */
+  let reported = $state.raw<(Reported & { i: number }) | null>(null);
 
-  /** Copy what someone needs to find a line, for the player to paste into a report. */
-  async function reportLine(card: ResultCard & { i: number }) {
-    const { media } = prepared.source;
-    const link = players.find((p) => p.canPlay(media))?.link?.(media, card.at.start) ?? null;
+  async function flag(card: ResultCard & { i: number }) {
     const { before, typo, after } = card.line;
-    const text = reportText(prepared.source, { text: before + typo + after, at: card.at }, link);
-    try {
-      await navigator.clipboard.writeText(text);
-      reported = { i: card.i, text: null };
-    } catch {
-      reported = { i: card.i, text };
-    }
+    const line = { text: before + typo + after, at: card.at };
+    reported = { i: card.i, ...(await reportLine(prepared.source, line, players)) };
   }
 
   // Last Word is about sound, so its lines can be heard again here.
@@ -354,18 +347,13 @@
                   class="tool"
                   aria-label={`${m.report_button()}: ${card.change}`}
                   title={m.report_button()}
-                  onclick={() => reportLine(card)}
+                  onclick={() => flag(card)}
                 >
                   <Flag size={18} aria-hidden="true" />
                 </button>
               </div>
-              <div role="status">
-                {#if reported?.i === card.i}
-                  <p class="reported">
-                    {reported.text === null ? m.report_copied() : m.report_blocked()}
-                  </p>
-                  {#if reported.text !== null}<pre class="reported">{reported.text}</pre>{/if}
-                {/if}
+              <div class="reported">
+                <ReportNote reported={reported?.i === card.i ? reported : null} />
               </div>
               {#if details || chosen === card.i}
                 <p class="about">
@@ -712,15 +700,12 @@
       color: var(--th-text);
     }
   }
-  .reported {
-    margin: 0;
-    padding: 0 0.8rem 0.6rem 2.6rem;
-    font-size: 0.9375rem;
+  .reported:not(:empty) {
+    padding: 0 0.8rem 0 2.6rem;
   }
-  pre.reported {
-    font-family: var(--th-font);
-    white-space: pre-wrap;
-    user-select: all;
+  .reported :global(p) {
+    margin-top: 0;
+    padding-bottom: 0.6rem;
   }
   .player {
     position: absolute;
