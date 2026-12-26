@@ -113,7 +113,7 @@ Last Word is a street at night, and each particle a neon sign. Particles have no
 
 **The way in.** Night is far from the rest of the app, so the player travels there. A button that leads there is a gate: under the pointer dusk falls on the page and the button lights as a sign. Pressing it walks the player down a street, between passing signs, to one with the mode's name, which opens on the game. It takes under three seconds, a tap or key skips it, and the video loads meanwhile. Leaving is a short dawn. With reduced motion both are fades.
 
-**Sound.** Picking a particle hums the way its tone moves. That is the only tune in a round: answers are soft drums and a dull knock. The way in and the end of a round are struck glass.
+**Sound.** Picking a particle hums the way its tone moves. Right answers are a quiet note or two of struck glass, a wrong one a dull crushed knock. The way in and the end of a round are fuller chords.
 
 ## Typo engine
 
@@ -340,7 +340,7 @@ Typo Hero should feel like a game: uncluttered screens, one main action, large t
 
 **Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a dark plate over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy. Controls sound like small drums (a tap, a tick for a choice, a beat for a start), unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy. Controls are bit-crushed percussion, as on an old console (a tap, a tick for a choice, a fuller hit for a start), unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
 
 **Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
 

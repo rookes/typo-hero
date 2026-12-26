@@ -1,12 +1,14 @@
 /**
  * The Plain theme's sounds, made on the fly with Web Audio, so there are no files to load.
  * Good moments are bright and climb in pitch with a streak; mistakes are low and dull. The
- * app's controls sound like small drums, with no notes, since they are heard so often.
+ * app's controls are percussion from an old games console, with no notes, since they are heard
+ * so often.
  *
  * Sound starts only after the player has tapped or pressed something (browsers require it),
  * and stays silent while the page has `data-sound="off"`.
  */
 
+import { crushed, type Hit } from "./crush";
 import { createNight, type Desk, type Night } from "./night";
 
 /** The sounds, by what happened. */
@@ -49,8 +51,6 @@ interface Tone {
   type?: OscillatorType;
   dur?: number;
   vol?: number;
-  /** Seconds until it is loudest. Drums are quicker than notes. */
-  attack?: number;
   /** Start this many seconds from now. */
   at?: number;
 }
@@ -108,7 +108,7 @@ export function createSounds(desk: () => Desk | null): Sounds {
     return d;
   };
 
-  function tone({ f, f2, type = "sine", dur = 0.15, vol = 0.25, attack = 0.008, at = 0 }: Tone) {
+  function tone({ f, f2, type = "sine", dur = 0.15, vol = 0.25, at = 0 }: Tone) {
     const a = audio();
     if (!a) return;
     const t = a.c.currentTime + at;
@@ -118,7 +118,7 @@ export function createSounds(desk: () => Desk | null): Sounds {
     osc.frequency.setValueAtTime(f, t);
     if (f2) osc.frequency.exponentialRampToValueAtTime(f2, t + dur);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(vol, t + attack);
+    gain.gain.exponentialRampToValueAtTime(vol, t + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(gain).connect(a.out);
     osc.start(t);
@@ -146,6 +146,21 @@ export function createSounds(desk: () => Desk | null): Sounds {
     source.start(t);
   }
 
+  /** Old console percussion. `soft` takes off everything above that pitch. */
+  function hit(sound: Hit, vol: number, soft: number) {
+    const a = audio();
+    if (!a) return;
+    const source = a.c.createBufferSource();
+    source.buffer = crushed(a.c, sound);
+    const filter = a.c.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = soft;
+    const gain = a.c.createGain();
+    gain.gain.value = vol;
+    source.connect(filter).connect(gain).connect(a.out);
+    source.start();
+  }
+
   const sounds: Record<SoundName, (step: number) => void> = {
     // A wet splat with a bright pop on top.
     catch(step) {
@@ -166,31 +181,25 @@ export function createSounds(desk: () => Desk | null): Sounds {
       tone({ f: f * 0.96, f2: f, dur: 0.45, vol: 0.12 });
       tone({ f: f * 2, dur: 0.3, vol: 0.03, at: 0.02 });
     },
-    // A button: a fingertip on a small drum.
+    // A button: one small knock.
     press() {
-      tone({ f: 620, f2: 190, dur: 0.06, vol: 0.2, attack: 0.002 });
-      noise({ dur: 0.02, vol: 0.1, f: 2600, q: 0.8 });
+      hit({ from: 620, to: 260, dur: 0.055, noise: 0.25 }, 0.22, 4500);
     },
     // A choice: lighter and drier.
     choose() {
-      tone({ f: 980, f2: 480, dur: 0.035, vol: 0.09, attack: 0.002 });
-      noise({ dur: 0.016, vol: 0.12, f: 4200 });
+      hit({ from: 1100, to: 700, dur: 0.03, noise: 0.35 }, 0.13, 6000);
     },
-    // Starting something: a full drum with a snap on top, and a breath of air after it.
+    // Starting something: a fuller one, with more grit.
     start() {
-      tone({ f: 460, f2: 70, dur: 0.24, vol: 0.5, attack: 0.002 });
-      noise({ dur: 0.05, vol: 0.22, f: 1900, q: 0.8 });
-      noise({ dur: 0.16, vol: 0.06, f: 5200, type: "highpass", at: 0.05 });
+      hit({ from: 520, to: 110, dur: 0.17, noise: 0.45 }, 0.45, 5000);
     },
     // The keypad: barely there, and never quite the same twice, as real keys are.
     key() {
       const vary = 0.92 + Math.random() * 0.16;
-      tone({ f: 430 * vary, f2: 250 * vary, dur: 0.03, vol: 0.07, attack: 0.002 });
-      noise({ dur: 0.014, vol: 0.08, f: 2300 * vary, q: 1.2 });
+      hit({ from: 560 * vary, to: 380 * vary, dur: 0.026, noise: 0.35 }, 0.08, 3500);
     },
     erase() {
-      tone({ f: 330, f2: 170, dur: 0.035, vol: 0.09, attack: 0.002 });
-      noise({ dur: 0.02, vol: 0.08, f: 1300, q: 1.2 });
+      hit({ from: 380, to: 220, dur: 0.035, noise: 0.35 }, 0.09, 3000);
     },
     wrong() {
       tone({ f: 150, f2: 92, type: "square", dur: 0.2, vol: 0.09 });

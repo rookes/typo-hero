@@ -101,7 +101,6 @@ export async function enterScene(host: HTMLElement, trip: SceneTrip, change: () 
   text.textContent = trip.name;
   name.append(text);
 
-  const passing: { at: number; side: number }[] = [];
   if (!quick) {
     const street = doc.createElement("div");
     street.dataset.trip = "street";
@@ -138,7 +137,6 @@ export async function enterScene(host: HTMLElement, trip: SceneTrip, change: () 
         easing: "ease-out",
         fill: "both",
       });
-      passing.push({ at: (time.walk + (depth / length) * (time.walked - time.walk)) / 1000, side });
     });
     layer.append(street);
     world.animate([{ transform: "translateZ(0)" }, { transform: `translateZ(${length}px)` }], {
@@ -166,8 +164,8 @@ export async function enterScene(host: HTMLElement, trip: SceneTrip, change: () 
   }
   layer.append(name);
 
-  const sounds = soundsFor(doc);
-  if (!quick) sounds.night.arrive(passing, time.lights / 1000);
+  // With reduced motion the sign is on as soon as it can be seen.
+  soundsFor(doc).night.arrive((quick ? time.covered : time.lights) / 1000);
 
   try {
     await night.fade(0, 1, time.covered);
