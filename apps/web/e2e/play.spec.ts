@@ -172,31 +172,30 @@ test(
   "on Easy, a clip pauses after a fast line, keeping the line on screen",
   { tag: "@once" },
   async ({ page }) => {
-    // Each story line is about 9 words in 2.6 seconds, which Easy slows to 1.5 words a second: a
-    // pause of about 3.5 seconds after the line.
+    // This line is 8 words in 2.6 seconds, which Easy slows to 1.5 words a second: a pause of
+    // about 3 seconds after it. It is a few lines in, so it is not on screen yet when the watch
+    // begins, however slow the computer is.
+    const chosen = "Somewhere behind her a small bird was singing.";
     await page.clock.install();
     await startOwnGame(page);
-    const line = subtitle(page).evaluate(
-      (element) =>
+    const shown = subtitle(page).evaluate(
+      (element, chosen) =>
         new Promise<number>((resolve) => {
-          let last = element.textContent;
           let since = 0;
           const watch = () => {
-            const now = element.textContent;
-            if (now !== last) {
-              if (since && last) return resolve(performance.now() - since);
-              since = now ? performance.now() : 0;
-              last = now;
-            }
+            const here = element.textContent === chosen;
+            if (here) since ||= performance.now();
+            else if (since) return resolve(performance.now() - since);
             requestAnimationFrame(watch);
           };
           watch();
         }),
+      chosen,
     );
-    await page.clock.runFor(16_000);
-    const shownFor = await line;
-    expect(shownFor).toBeGreaterThan(4800);
-    expect(shownFor).toBeLessThan(7500);
+    await page.clock.runFor(45_000);
+    const shownFor = await shown;
+    expect(shownFor).toBeGreaterThan(5300);
+    expect(shownFor).toBeLessThan(5900);
   },
 );
 
