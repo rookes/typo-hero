@@ -26,7 +26,7 @@ export type Heard = "scene" | "line" | "slow";
 
 export interface LastWordState {
   loading: boolean;
-  /** Something was asked for, and does not play yet. */
+  /** Something was asked for, and does not play yet, or has stopped to load more. */
   starting: boolean;
   /** Ready to start on a press: it has loaded, or the browser wants a tap before sound. */
   needsTap: boolean;
@@ -89,6 +89,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
   let from = round.line?.context ?? 0;
   let speaking: number | null = null;
   let playing = false;
+  let waiting = false;
 
   const stretcher = createStretcher(player, () => {
     if (closed) return;
@@ -99,9 +100,10 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       for (let i = from; i <= line.index; i++)
         if (t >= cues[i]!.start - 0.05 && t < cues[i]!.end) now = i;
     }
-    if (now === speaking && stretcher.playing === playing) return;
+    if (now === speaking && stretcher.playing === playing && stretcher.waiting === waiting) return;
     speaking = now;
     playing = stretcher.playing;
+    waiting = stretcher.waiting;
     changed();
   });
 
@@ -109,7 +111,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     const line = round.line;
     return {
       loading,
-      starting,
+      starting: starting || waiting,
       needsTap,
       begun,
       error,

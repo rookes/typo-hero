@@ -18,6 +18,8 @@ export const State = {
 
 export interface YouTubePlayer {
   cueVideoById(options: { videoId: string; startSeconds?: number }): void;
+  /** Load a video afresh, and play it. */
+  loadVideoById(options: { videoId: string; startSeconds?: number }): void;
   playVideo(): void;
   pauseVideo(): void;
   mute(): void;
@@ -25,6 +27,9 @@ export interface YouTubePlayer {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   getPlayerState(): number;
+  /** How far the video has loaded around the current time, as a share of its length. */
+  getVideoLoadedFraction?(): number;
+  getDuration?(): number;
   setPlaybackRate(rate: number): void;
   unloadModule?(name: string): void;
   setOption?(module: string, option: string, value: unknown): void;

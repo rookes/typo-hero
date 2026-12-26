@@ -91,6 +91,8 @@ export function createPlay(options: PlayOptions) {
 
   function tick() {
     if (game.mode !== "playing" || loading || breaks.resting) return;
+    // It goes on by itself once it has loaded more.
+    if (expectPlaying && player.waiting?.()) return;
     let t = player.time();
     if (expectPlaying && !player.playing()) {
       // The media stopped by itself. At the end of the clip, play it out; otherwise (the

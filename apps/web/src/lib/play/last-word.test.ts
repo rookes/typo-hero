@@ -127,6 +127,47 @@ describe("playing Last Word", () => {
     play.destroy();
   });
 
+  it("goes on after the media stops part-way to load more, however long it takes", async () => {
+    const { play, player, heard } = begin();
+    let loading = false;
+    player.waiting = () => loading;
+    begun(play);
+    await wait(3);
+    expect(play.state.speaking).toBe(4);
+    // It stands still as a slow video does: not playing, and not told to pause.
+    const { playing } = player;
+    const held = player.time();
+    const { time } = player;
+    loading = true;
+    player.playing = () => false;
+    player.time = () => held;
+    await wait(8);
+    expect(play.state).toMatchObject({ playing: true, starting: true, needsTap: false });
+    expect(heard).toHaveLength(0);
+    loading = false;
+    Object.assign(player, { playing, time });
+    await player.seek(held);
+    await player.play();
+    await wait(1);
+    expect(play.state).toMatchObject({ playing: true, starting: false });
+    await wait(5);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]!.to).toBeCloseTo(12, 1);
+    play.destroy();
+  });
+
+  it("stops when the media stands still with nothing to load, such as when the device paused it", async () => {
+    const { play, player } = begin();
+    begun(play);
+    await wait(1);
+    const held = player.time();
+    player.playing = () => false;
+    player.time = () => held;
+    await wait(4);
+    expect(play.state).toMatchObject({ playing: false, starting: false });
+    play.destroy();
+  });
+
   it("replays the line, slowly, and from earlier, as often as asked", async () => {
     const { play, heard } = begin();
     begun(play);

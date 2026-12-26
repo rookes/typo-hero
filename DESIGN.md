@@ -264,13 +264,13 @@ A game pack can plant the forms a standard rejects (`formsOf`).
 
 ## Player
 
-The app draws the subtitles itself, so it can edit them in place. It asks each player in turn, as `plugins.ts` lists them, whether it can play a track. There are three:
+The app draws the subtitles itself, so it can edit them. Each player is asked whether it can play a track:
 
 - **Media** plays audio and video from a URL, including the player's own files. A track's clips share one loaded file, so moving to the next clip only seeks.
 - **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It loads the video by playing it muted for a moment, so it starts at once later.
 - **Timer** plays subtitles with no media.
 
-**Starting.** A video can take many seconds to load, so a cover hides it, and the site's own buttons, while lines of a subtitle fill in. Once it is ready the cover offers a start button, which also gives browsers the tap they want before playing sound. Audio starts by itself, except in Last Word.
+**Starting.** A video can take many seconds to load, so a cover hides it, and the site's own buttons, while lines of a subtitle fill in. Once it is ready the cover offers a start button, which also gives browsers the tap they want before playing sound. Audio starts by itself, except in Last Word. When it stops part-way to load more, every mode waits with it.
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
 
