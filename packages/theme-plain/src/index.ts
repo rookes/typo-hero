@@ -7,6 +7,7 @@ import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./chinese.css";
 import { API_VERSION, defineTheme } from "@typo-hero/core";
+import { attachControls } from "./controls";
 import { attachEffects } from "./effects";
 import { attachTitle } from "./title";
 import { enterScene, leaveScene } from "./trip";
@@ -20,6 +21,7 @@ export const plainTheme = defineTheme<HTMLElement>({
   css: `${tokenCss()}\n${decorations}`,
   attach: attachEffects,
   attachTitle,
+  attachControls,
   enterScene,
   leaveScene,
 });

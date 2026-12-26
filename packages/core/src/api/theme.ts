@@ -34,6 +34,9 @@
  *
  * A button that leads to a scene has `data-part="gate"`, and `data-to` with the scene's name,
  * so it can hint at where it goes. `data-going` marks one that was pressed.
+ *
+ * Some buttons say what a press does in `data-press`, so it can sound or feel different:
+ * `start` for one that starts a game or its media, `key` and `erase` for a keypad's.
  */
 import type { GameEvents } from "./events";
 
@@ -145,6 +148,12 @@ export interface Theme<Host = unknown> {
    * added. Movement must stop for players who prefer reduced motion.
    */
   attachTitle?(host: Host): () => void;
+  /**
+   * Optional: give the app's controls feedback of their own, such as a sound for each press, on
+   * every screen (`host` is the page's body). Returns a function that stops it. It must change
+   * nothing about what the controls do.
+   */
+  attachControls?(host: Host): () => void;
   /**
    * Optional: take the player to a scene. Cover the page (`host` is its body), call `change`
    * once while it is covered, which puts the scene in place, then uncover it. Resolves when

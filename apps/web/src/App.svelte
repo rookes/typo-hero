@@ -64,6 +64,9 @@
 
   $effect(() => saveSettings(settings));
 
+  // The theme gives every control on every screen its sound.
+  $effect(() => theme.attachControls?.(document.body));
+
   /** How the last trial went, where the player goes after it, and where Back leads. */
   let trialScores = $state.raw<readonly SectionScore[] | null>(null);
   let afterTrial: () => void = () => show("setup");

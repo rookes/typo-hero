@@ -37,6 +37,8 @@ A theme's style sheet may add backdrops, glows and plates to these parts, set th
 
 `attachTitle(screen)` is optional: it decorates the title screen, which holds the title and its five fruits, and returns a function that removes what it added. Plain moves the backdrop's dots and lets the fruits be played with; it stands still for players who prefer reduced motion.
 
+`attachControls(body)` is optional: it gives the app's buttons and choices feedback on every screen, and returns a function that stops it. `data-press` marks buttons that do something special: `start` for one that starts a game or its media, `key` and `erase` for a keypad's. Plain plays a soft tap for a button, a tick for a choice and a drum for a start. Keep these short and quiet, since they are heard most, and add none where the action makes a sound itself.
+
 `enterScene(body, trip, change)` and `leaveScene(body, scene, change)` are optional: they take the player into a scene and back out. Cover the page, call `change` once while it is covered, then uncover it and resolve. `trip` has the name of the place and some things to pass on the way. Entering may take up to three seconds, but a tap or a key must cut it short; leaving should be quick. With reduced motion, only fade. Without these functions the look changes at once. Plain walks the player down a street of neon signs.
 
 `attach(events, stage)` starts drawing feedback and playing sounds on the play stage, and returns a function that stops it. Listen to the game events in `events.ts` (`catch`, `miss`, `wrong-spot` and the rest), and draw on the stage's parts.

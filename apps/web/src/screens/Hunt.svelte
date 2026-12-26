@@ -159,7 +159,8 @@
 
   /** A click on a line, or the space around its words, edits it; beside it plays it. */
   function clickRow(event: MouseEvent, number: number) {
-    if (!play) return;
+    // The row's own button plays its line.
+    if (!play || (event.target as Element).closest(".time")) return;
     // The open line handles its own clicks: they move the caret or the selection.
     if (editing?.number === number) return;
     const row = view.rows[number];
@@ -263,10 +264,7 @@
             type="button"
             class="time"
             aria-label={m.hunt_hear({ time: clock(row.start) })}
-            onclick={(e) => {
-              e.stopPropagation();
-              void play?.hear(row.number);
-            }}
+            onclick={() => void play?.hear(row.number)}
           >
             <PlayIcon size={14} aria-hidden="true" />{clock(row.start)}
           </button>

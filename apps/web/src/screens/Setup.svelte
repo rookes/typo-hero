@@ -369,6 +369,7 @@
         type="submit"
         size="xl"
         icon={Play}
+        data-press="start"
         disabled={busy || !chosen || !(difficulty || byEar)}
         data-part={byEar ? "gate" : undefined}
         data-to={byEar ? LAST_WORD_SCENE : undefined}

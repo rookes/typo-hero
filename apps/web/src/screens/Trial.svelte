@@ -82,11 +82,13 @@
         {/each}
       </ol>
       <DifficultyPicker bind:value={difficulty} />
-      <Button size="xl" icon={Play} onclick={oncontinue}>{m.trial_continue()}</Button>
+      <Button size="xl" icon={Play} data-press="start" onclick={oncontinue}>
+        {m.trial_continue()}
+      </Button>
     {:else}
       <h1>{m.trial_title()}</h1>
       <p class="body">{m.trial_body()}</p>
-      <Button size="xl" icon={Play} onclick={start} disabled={busy}>
+      <Button size="xl" icon={Play} data-press="start" onclick={start} disabled={busy}>
         {busy ? m.setup_starting() : m.trial_start()}
       </Button>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
