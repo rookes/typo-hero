@@ -8,7 +8,7 @@
  */
 import { breakTimes, GRACE, type Mode, type PlayLine, type PlayerPlugin } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
-import type { Prepared } from "../prepare";
+import { showsPicture, type Prepared } from "../prepare";
 import { createBreaks } from "./breaks";
 import type { SubtitleLine } from "./line";
 
@@ -22,7 +22,7 @@ export interface PlayState {
   clips: number;
   /** Getting the clip's media ready. */
   loading: boolean;
-  /** The browser would not start sound without a tap. */
+  /** Ready to start on a press: a video has loaded, or the browser wants a tap before sound. */
   needsTap: boolean;
   /** The stopped line is open for editing. */
   editing: boolean;
@@ -56,6 +56,8 @@ export function createPlay(options: PlayOptions) {
   /** The clip was asked to play, and does not play yet. */
   let starting = false;
   let needsTap = false;
+  /** Something has played. The first video waits for a press; what follows it does not. */
+  let begun = false;
   let error: string | null = null;
   let closed = false;
   /** True while the media should be playing, so a stop the app did not ask for is noticed. */
@@ -158,6 +160,10 @@ export function createPlay(options: PlayOptions) {
     }
     if (closed) return;
     loading = false;
+    if (!begun && showsPicture(media)) {
+      needsTap = true;
+      return changed();
+    }
     await begin();
   }
 
@@ -170,6 +176,7 @@ export function createPlay(options: PlayOptions) {
     starting = false;
     if (closed) return;
     if (!plays) return changed();
+    begun = true;
     game.startClip();
     runLoop();
     changed();
@@ -249,7 +256,7 @@ export function createPlay(options: PlayOptions) {
     else if (game.mode === "between") void next();
   }
 
-  /** The browser wanted a tap before playing sound. */
+  /** The start button. */
   function tapToStart() {
     if (game.mode === "ready") void begin();
     else if (game.mode === "stopped") void resume();

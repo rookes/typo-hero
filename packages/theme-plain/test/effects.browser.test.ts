@@ -219,31 +219,61 @@ describe("modes with several lines", () => {
     expect(part("subtitle").querySelectorAll('[data-effect="splat"]').length).toBe(1);
   });
 
-  it("lights a named ending's sign in its tone's color, and only shakes a misheard one", () => {
-    const blank = document.createElement("button");
-    blank.dataset.blank = "0";
-    blank.dataset.tone = "4";
-    part("subtitle").append(blank);
-    events.emit("misheard", { line: 7, blank: 0 });
-    expect(blank.getAnimations().some(moves)).toBe(true);
+  describe("in Last Word", () => {
+    let blank: HTMLElement;
     const shine = () => part("subtitle").querySelector<SVGElement>('[data-effect="shine"]');
-    expect(shine()).toBeNull();
-    // Named on a later guess, it hops but does not light up.
-    events.emit("named", { line: 7, blank: 0, first: false });
-    expect(shine()).toBeNull();
-    events.emit("named", { line: 7, blank: 0, first: true });
-    expect(shine()!.style.pointerEvents).toBe("none");
-    expect(colorsUsed()).toContain("--th-tone-4");
-    // Particles have no difficulty, so no fruit and no juice.
-    expect(colorsUsed()).not.toMatch(/th-level/);
-    expect(part("subtitle").querySelector('[data-effect="splat"]')).toBeNull();
-    // It flickers no more than twice, within the time a movement may take.
-    const flicker = blank.getAnimations().find((a) => changes(a).has("opacity"))!;
-    expect(flicker.effect!.getComputedTiming().endTime).toBeLessThanOrEqual(MOTION);
-    const dark = (flicker.effect as KeyframeEffect)
-      .getKeyframes()
-      .filter((k) => Number(k.opacity) < 0.5);
-    expect(dark.length).toBeLessThanOrEqual(2);
+    const glyphs = () => [...blank.querySelectorAll<HTMLElement>("[data-tone]")];
+    beforeEach(() => {
+      blank = document.createElement("button");
+      blank.dataset.blank = "0";
+      blank.dataset.tone = "4";
+      blank.innerHTML = `<span data-tone="3">㗎</span><span data-tone="4">嗱</span>`;
+      part("subtitle").append(blank);
+    });
+
+    it("lights a named sign character by character, in its tone's color", () => {
+      events.emit("named", { line: 7, blank: 0, first: true });
+      expect(shine()!.style.pointerEvents).toBe("none");
+      expect(colorsUsed()).toContain("--th-tone-4");
+      // Particles have no difficulty, so no fruit and no juice.
+      expect(colorsUsed()).not.toMatch(/th-level/);
+      expect(part("subtitle").querySelector('[data-effect="splat"]')).toBeNull();
+      const lights = glyphs().map((g) => g.getAnimations()[0]!);
+      const timing = lights.map((a) => a.effect!.getComputedTiming());
+      expect(timing[1]!.delay).toBeGreaterThan(timing[0]!.delay!);
+      for (const { endTime } of timing) expect(endTime).toBeLessThanOrEqual(MOTION);
+      // It dips once on the way up, and never flashes.
+      for (const light of lights) {
+        const levels = (light.effect as KeyframeEffect)
+          .getKeyframes()
+          .map((k) => Number(k.opacity));
+        const dips = levels.filter((o, i) => i && o < levels[i - 1]!);
+        expect(dips).toHaveLength(1);
+      }
+    });
+
+    it("lights one named later without the glow, and dims a wrong one", () => {
+      events.emit("named", { line: 7, blank: 0, first: false });
+      expect(shine()).toBeNull();
+      events.emit("misheard", { line: 7, blank: 0 });
+      expect(blank.getAnimations().some((a) => changes(a).has("opacity"))).toBe(true);
+      expect(colorsUsed()).not.toMatch(/th-level/);
+    });
+
+    it("settles only what was just picked", () => {
+      events.emit("picked", { line: 7, blank: 0, contours: [[2, 1]] });
+      expect(glyphs().map((g) => g.getAnimations().length)).toEqual([0, 1]);
+      expect(shine()).toBeNull();
+    });
+
+    it("moves nothing with reduced motion", () => {
+      reduceMotion(true);
+      events.emit("picked", { line: 7, blank: 0, contours: [[2, 1]] });
+      events.emit("named", { line: 7, blank: 0, first: true });
+      events.emit("misheard", { line: 7, blank: 0 });
+      expect(animationsOf(host).filter(moves)).toEqual([]);
+      expect(shine()).not.toBeNull();
+    });
   });
 
   it("throws embers at the spike, keeps a few while hot, and stops at the end", () => {

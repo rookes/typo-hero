@@ -2,7 +2,7 @@
 
 This player plays YouTube videos through YouTube's own iframe player. It plays any track whose media is `{ kind: "hosted", site: "youtube", id }`, where `id` is the video's id from its address.
 
-The app draws every control and handles every tap and key, so the iframe shows no controls, sits in an inert layer that takes no taps, keys or focus, and has YouTube's own captions turned off: the game shows the subtitles. It uses YouTube's privacy-enhanced address (`youtube-nocookie.com`). Loading the same video again only seeks, and `setRate` plays faster for higher levels.
+The app draws every control and handles every tap and key, so the iframe shows no controls, sits in an inert layer that takes no taps, keys or focus, and has YouTube's own captions turned off: the game shows the subtitles. It uses YouTube's privacy-enhanced address (`youtube-nocookie.com`). YouTube has no way to load a video ahead, so the player plays it muted until the first moment arrives, then pauses and goes back; pressing play then starts it at once. Loading the same video again only seeks, and `setRate` plays faster for higher levels.
 
 YouTube reports the time a few times a second. Between reports, the player counts on from the last one, up to a second, so subtitles change on time; while playing, the time never runs backwards.
 

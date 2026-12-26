@@ -23,17 +23,21 @@ Keep text readable: at least 4.5:1 for text against what is behind it, and 3:1 f
 
 ## Decorating the parts
 
-The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the title screen's five fruits (`title-fruit`, with `data-level`), the stage, the media area, the subtitle line, the controls and the progress dots. In a subtitle, each character is a `data-i` span, and each word's characters sit in a `data-word` span, so a word can hop as one. A word marked `data-mark="found"` had a typo the player caught and now reads as it should; `data-mark="missed"` marks one they missed. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`.
+The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the title screen's five fruits (`title-fruit`, with `data-level`), the stage, the media area, the subtitle line, the controls, the bars that fill in while media loads (`loader`) and the progress dots. In a subtitle, each character is a `data-i` span, and each word's characters sit in a `data-word` span, so a word can hop as one. A word marked `data-mark="found"` had a typo the player caught and now reads as it should; `data-mark="missed"` marks one they missed. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`.
 
 The page carries `data-level` during a game, set to the fruit of the typo last caught, and each found word carries its typo's own. The page carries `data-sound="off"` when the player has turned sound off.
 
 In Last Word and its results, the page carries `data-scene="last-word"`, so a theme can give the mode a look of its own. A particle is drawn as a sign (`data-part="sign"`), whose `data-lit` says whether it was named at once (`on`), named later or only typed (`dim`), or not named (`off`). `data-tone`, on each character and on the page, says which tone color it takes. Plain makes it night whatever the device's scheme, and the signs neon.
+
+A button that leads to a scene has `data-part="gate"`, with the scene's name in `data-to`, so it can hint at where it goes. `data-going` marks one that was pressed. In Plain, dusk falls on the page while the pointer is on a gate, and the button lights as a sign.
 
 A theme's style sheet may add backdrops, glows and plates to these parts, set the subtitle type, and style marked words. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, a dark stage lit by the last fruit caught, bold subtitles on a dark plate, a juice splotch under each found word and a slate wavy line under each missed one.
 
 ## Feedback
 
 `attachTitle(screen)` is optional: it decorates the title screen, which holds the title and its five fruits, and returns a function that removes what it added. Plain moves the backdrop's dots and lets the fruits be played with; it stands still for players who prefer reduced motion.
+
+`enterScene(body, trip, change)` and `leaveScene(body, scene, change)` are optional: they take the player into a scene and back out. Cover the page, call `change` once while it is covered, then uncover it and resolve. `trip` has the name of the place and some things to pass on the way. Entering may take up to three seconds, but a tap or a key must cut it short; leaving should be quick. With reduced motion, only fade. Without these functions the look changes at once. Plain walks the player down a street of neon signs.
 
 `attach(events, stage)` starts drawing feedback and playing sounds on the play stage, and returns a function that stops it. Listen to the game events in `events.ts` (`catch`, `miss`, `wrong-spot` and the rest), and draw on the stage's parts.
 
@@ -44,7 +48,7 @@ A theme's style sheet may add backdrops, glows and plates to these parts, set th
 - The stop function must cancel running effects and remove everything added.
 - Make good and bad plainly different, and aim at the text: the events say which characters the typo or the wrong spot covers (`hitZone` turns a typo into characters), and each character is a `data-i` span.
 - In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `stage` says when a run gets harder: `hot` marks a stage with several typos a line, and `spike` the first of them. `page-clear` says Hunt's page is done.
-- In Last Word, `named` and `misheard` give a line's number and which of its blanks was guessed; find it by `data-blank` inside the line. Its `data-tone` gives the color of what was picked. Particles have no difficulty, so never use a fruit.
+- In Last Word, `picked` says the player put particles in a blank, which is not a guess yet, and how the tone of each moves. `named` and `misheard` give a line's number and which of its blanks was guessed; find it by `data-blank` inside the line. Its `data-tone` gives the color of what was picked. Particles have no difficulty, so never use a fruit.
 
 Plain uses the browser's own animations (`element.animate`), draws with SVG and makes its sounds with Web Audio. Good moments are juicy, in the typo's fruit color: a catch splats juice on the typo's words with a pop, the words hop and the stage glows; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the stages stay that hard.
 

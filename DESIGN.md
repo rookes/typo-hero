@@ -85,29 +85,35 @@ Each mode is a core state machine with its own screen. All share the theme's eve
 
 ## Last Word
 
-Last Word trains the ear for sentence-final particles. It has no typos, clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards), and sound.
+Last Word trains the ear for sentence-final particles. It has no typos, clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards).
 
-**A line.** Its scene plays, from up to three lines back, and stops where the line ends. The line shows a blank for each of its endings. The player can replay it, slow it or reach further back.
+**A line.** Its scene plays, from up to three lines back, and stops where the line ends. It shows a blank for each of its endings. The player can replay it, slow it or reach further back.
 
-**Endings.** An ending is the particles that close a clause, at the line's end or before a comma: perhaps several (㗎喇), which the blank does not say. A clause of only particles (啊！) is an interjection, so it gets no blank.
+**Endings.** An ending is the particles that close a clause, at the line's end or before a comma: perhaps several (㗎喇). A clause of only particles (啊！) gets no blank.
 
-**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone on any syllable narrows it. A chart does it by tapping. Three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer. Then the line plays again, filled in.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone on any syllable narrows it. A chart does it by tapping. Three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer.
 
-**A round** is ten lines of one story, in story order, so no line gives away a later one. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain.
+**On a phone** the device's keyboard would hide the line, so the game docks its own at the bottom: only the letters and tones in the chart, with keys that lead nowhere switched off. Typing shows in the blank itself, with the matches in one row above the keys. A key swaps the pad for the chart.
 
-**The final particle daily** is one round a day. The stories take turns and the date picks the lines, so everyone gets the same. It counts as the daily climb does, and practice does not fill the chart.
+**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain.
 
-**The chart** is the collection: a sign lights once its particle is named on a first guess. It stays on the device. The results show which particles were heard as others.
+**The final particle daily** is one round a day. The stories take turns and the date picks the lines, so everyone gets the same. Practice does not fill the chart.
+
+**The chart** is the collection: a sign lights once its particle is named on a first guess. The results show which particles were heard as others.
 
 ## Neon
 
-Last Word is a street at night, and each particle a neon sign. Particles have no difficulty, so they wear no fruit's color: **a sign's color is its tone**, over a tube bent to the way the tone's pitch moves, so color never says it alone.
+Last Word is a street at night, and each particle a neon sign. Particles have no difficulty, so they wear no fruit's color: **a sign's color is its tone**, over a tube bent to the way the tone's pitch moves.
 
 - **Nothing gives the answer away.** A blank is dark. Color shows only on what the player typed, and on lines already finished.
 - **A clue lights the half that was right:** the character for the syllable, the tube for the tone.
-- **Named at once, a sign flickers on** with a hum and stays lit; named later it is dim; missed, it stays dark. The finished lines hang along the top.
+- **Named at once, a sign lights** character by character, with a glow and a bell-like chord that climbs with a streak. Named later it is dim; missed, it stays dark. The finished lines hang along the top, each as its last particle alone, so all ten fit a phone.
 - **The page takes the color** of the sign lit last, as it takes a fruit's in the other modes. It is night whatever the device's scheme.
 - **The share image's colors mean nothing,** since everyone's daily has the same answers.
+
+**The way in.** Night is far from the rest of the app, so the player travels there. A button that leads there is a gate: under the pointer dusk falls on the page and the button lights as a sign. Pressing it walks the player down a street, between passing signs, to one with the mode's name, which opens on the game. It takes under three seconds, a tap or key skips it, and the video loads meanwhile. Leaving is a short dawn. With reduced motion both are fades.
+
+**Sound** is soft and in one key: struck glass, a low hum, a little echo. Picking a particle hums the way its tone moves; a wrong guess is a dull knock, not a buzz.
 
 ## Typo engine
 
@@ -258,15 +264,17 @@ A game pack can plant the forms a standard rejects (`formsOf`).
 
 ## Player
 
-The app draws the subtitles itself, so it can change the text and edit it in place. The app asks each player in turn, in the order `plugins.ts` lists them, whether it can play a track. There are three:
+The app draws the subtitles itself, so it can edit them in place. It asks each player in turn, as `plugins.ts` lists them, whether it can play a track. There are three:
 
-- **Media** plays audio and video from a URL, including the player's own files. It uses the browser's own media element without its controls, since the app draws them. A track's clips share one loaded file, so moving to the next clip only seeks.
-- **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It needs a connection. A video can take many seconds to start, so the app shows it loading, and asks for a tap only when the browser refused to play.
-- **Timer** plays subtitles with no media. Its time is a clock that starts, stops and seeks like media.
+- **Media** plays audio and video from a URL, including the player's own files. A track's clips share one loaded file, so moving to the next clip only seeks.
+- **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It loads the video by playing it muted for a moment, so it starts at once later.
+- **Timer** plays subtitles with no media.
+
+**Starting.** A video can take many seconds to load, so a cover hides it, and the site's own buttons, while lines of a subtitle fill in. Once it is ready the cover offers a start button, which also gives browsers the tap they want before playing sound. Audio starts by itself, except in Last Word.
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
 
-**Clips.** A clip stops at its end and waits, showing a Next button, before the next one starts. The player can skip the rest of a clip at any time, or quit to the results.
+**Clips.** A clip stops at its end and waits, showing a Next button, before the next one starts. The player can skip a clip or quit.
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 

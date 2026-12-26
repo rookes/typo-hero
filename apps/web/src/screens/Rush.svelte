@@ -23,6 +23,7 @@
   import CatchPlate from "../lib/ui/CatchPlate.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import LineText from "../lib/ui/LineText.svelte";
+  import MediaCover from "../lib/ui/MediaCover.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   interface Props {
@@ -195,7 +196,7 @@
       variant="secondary"
       icon={view.paused ? PlayIcon : Pause}
       label={view.paused ? m.rush_resume() : m.rush_pause()}
-      disabled={view.loading}
+      disabled={view.loading || view.needsTap}
       onclick={() => play?.toggle()}
     />
   </header>
@@ -259,16 +260,8 @@
           <p class="message">{view.error}</p>
           <Button onclick={onback}>{m.play_error_back()}</Button>
         </div>
-      {:else if view.needsTap}
-        <div class="overlay">
-          <Button size="xl" icon={PlayIcon} onclick={() => play?.tapToStart()}>
-            {m.play_tap()}
-          </Button>
-        </div>
-      {:else if view.loading}
-        <div class="overlay quiet" role="status" aria-label={m.play_loading()}>
-          <span class="spinner" aria-hidden="true"></span>
-        </div>
+      {:else if view.needsTap || view.loading}
+        <MediaCover ready={view.needsTap} quiet={!video} onstart={() => play?.tapToStart()} />
       {:else if view.paused}
         <div class="overlay">
           <p class="message big">{m.rush_paused()}</p>
@@ -587,10 +580,6 @@
     color: white;
     text-align: center;
   }
-  .overlay.quiet {
-    background: transparent;
-    backdrop-filter: none;
-  }
   .row {
     display: flex;
     flex-wrap: wrap;
@@ -604,19 +593,6 @@
   }
   .message.big {
     font: 800 clamp(2rem, 6vw, 2.5rem) / 1 var(--th-font-heading);
-  }
-  .spinner {
-    width: 44px;
-    height: 44px;
-    border: 5px solid rgb(255 255 255 / 0.25);
-    border-top-color: var(--level);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(1turn);
-    }
   }
 
   .hint {
@@ -652,7 +628,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .line,
-    .spinner,
     .stage.hot .media {
       animation: none;
     }

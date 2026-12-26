@@ -8,7 +8,7 @@
  */
 import { compose, levelOf, type PlayerPlugin, type RushResult } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
-import type { Prepared } from "../prepare";
+import { showsPicture, type Prepared } from "../prepare";
 import { createBreaks } from "./breaks";
 import type { Marks } from "./words";
 
@@ -30,6 +30,7 @@ export interface Slot {
 
 export interface RushState {
   loading: boolean;
+  /** Ready to start on a press: a video has loaded, or the browser wants a tap before sound. */
   needsTap: boolean;
   paused: boolean;
   error: string | null;
@@ -262,10 +263,12 @@ export function createRushPlay(options: RushPlayOptions) {
       player.setRate?.(rush.rate);
       breaks.set(rush.breaks, first?.start ?? 0);
       loading = false;
-      await begin();
+      if (!showsPicture(media)) return begin();
+      needsTap = true;
+      changed();
     },
 
-    /** The browser wanted a tap before playing sound. */
+    /** The start button. */
     tapToStart: begin,
 
     /** A tap on character `index` of line `number`. */

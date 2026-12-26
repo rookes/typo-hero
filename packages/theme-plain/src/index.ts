@@ -9,6 +9,7 @@ import "./chinese.css";
 import { API_VERSION, defineTheme } from "@typo-hero/core";
 import { attachEffects } from "./effects";
 import { attachTitle } from "./title";
+import { enterScene, leaveScene } from "./trip";
 import { decorations } from "./style";
 import { tokenCss } from "./tokens";
 
@@ -19,5 +20,7 @@ export const plainTheme = defineTheme<HTMLElement>({
   css: `${tokenCss()}\n${decorations}`,
   attach: attachEffects,
   attachTitle,
+  enterScene,
+  leaveScene,
 });
 export default plainTheme;

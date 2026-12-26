@@ -56,6 +56,37 @@ export function splotchSvg(seed: number): string {
 
 const splotches = [1, 2, 3].map(splotchSvg);
 
+/**
+ * How a gate to Last Word looks while `state`: dusk falls on the page, and the button lights
+ * as a sign. The selector outweighs the app's own button styles.
+ */
+function gateLit(state: string): string {
+  const gate = `[data-part="gate"][data-to="last-word"]${state}`;
+  const root = ':root[data-theme="plain"]';
+  return `
+${root} [data-part="screen"]:has(${gate})::after {
+  opacity: 0.84;
+}
+${root} ${gate} {
+  border-color: var(--th-tone-4);
+  background: #17131f;
+  color: #ffffff;
+  text-shadow: 0 0 0.35em var(--th-tone-6), 0 0 0.9em var(--th-tone-6);
+  opacity: 1;
+  box-shadow:
+    0 0 0.5rem var(--th-tone-4),
+    0 0 2.2rem color-mix(in oklab, var(--th-tone-4) 55%, transparent),
+    inset 0 0 0.7rem color-mix(in oklab, var(--th-tone-4) 45%, transparent);
+  animation: th-plain-light 460ms ease-out;
+}
+${root} ${gate} svg {
+  filter: drop-shadow(0 0 0.3rem var(--th-tone-6));
+}
+@media (prefers-reduced-motion: reduce) {
+  ${root} ${gate} { animation: none; }
+}`;
+}
+
 export const decorations = /* css */ `
 /* The juice in play: the page's fruit (the last one caught), or a found word's own. */
 @property --th-plain-juice {
@@ -217,7 +248,6 @@ ${[1, 2, 3, 4, 5, 6]
  * haze over the street takes the color of the sign lit last.
  */
 [data-scene="last-word"] [data-part="screen"] {
-  background-color: #0f0c1a;
   background-image:
     radial-gradient(60rem 26rem at 50% -8rem, color-mix(in oklab, var(--th-plain-juice) 26%, transparent), transparent 70%),
     radial-gradient(30rem 40rem at -10rem 70%, color-mix(in oklab, var(--th-tone-6) 13%, transparent), transparent 70%),
@@ -239,6 +269,110 @@ ${[1, 2, 3, 4, 5, 6]
 }
 [data-part="sign"][data-lit="on"] [data-tone] svg {
   filter: drop-shadow(0 0 0.16em var(--th-plain-juice));
+}
+
+/* While media loads there, the words fill like tubes. */
+[data-scene="last-word"] [data-part="loader"] i {
+  box-shadow: 0 0 0.5rem var(--th-plain-juice);
+}
+
+/*
+ * A gate is a button that leads to the street. Under the pointer dusk falls on the page, and
+ * the button, above it, lights as a sign.
+ */
+[data-part="screen"]:has([data-to="last-word"])::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: radial-gradient(ellipse at 50% 110%, rgb(46 18 70), rgb(12 9 24) 70%);
+  opacity: 0;
+  transition: opacity 420ms ease-out;
+  pointer-events: none;
+}
+[data-part="gate"][data-to="last-word"] {
+  z-index: 6;
+}
+${gateLit(":is(:focus-visible, :active, [data-going])")}
+/* A touch leaves a hover behind, so it counts only for a pointer that can. */
+@media (hover: hover) {
+${gateLit(":hover:not(:disabled)")}
+}
+/* A tube coming on: it catches, dips once, and settles. */
+@keyframes th-plain-light {
+  0% { filter: brightness(0.55); }
+  35% { filter: brightness(1.15); }
+  55% { filter: brightness(0.75); }
+  100% { filter: none; }
+}
+
+/* The walk there (see trip.ts). */
+[data-trip="night"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 34% at 50% 52%, rgb(120 60 170 / 0.5), transparent),
+    linear-gradient(transparent 54%, rgb(40 90 130 / 0.22) 72%, rgb(130 40 120 / 0.2)),
+    #0b0814;
+  color: #ffffff;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+[data-trip="street"] {
+  position: absolute;
+  inset: 0;
+  perspective: 620px;
+  perspective-origin: 50% 50%;
+}
+[data-trip="world"] {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+[data-trip="sign"] {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 0.28em 0.32em;
+  border: 2px solid var(--th-plain-juice);
+  border-radius: 0.22em;
+  background: rgb(12 9 24 / 0.6);
+  box-shadow:
+    0 0 0.35em color-mix(in oklab, var(--th-plain-juice) 60%, transparent),
+    inset 0 0 0.3em color-mix(in oklab, var(--th-plain-juice) 40%, transparent);
+  font: 700 3.25rem/1 var(--th-font-subtitle);
+}
+[data-trip="sign"] [data-text]::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  transform: translateY(var(--drop)) scaleY(-1.5);
+  opacity: 0.2;
+}
+[data-trip="name"] {
+  position: relative;
+  max-width: 90vw;
+  padding: 0.35em 0.7em;
+  border: 3px solid color-mix(in oklab, var(--th-tone-4) 40%, #17131f);
+  border-radius: 0.35em;
+  background: #120e1e;
+  color: rgb(255 255 255 / 0.16);
+  font: 800 clamp(2rem, 9vw, 4rem)/1.05 var(--th-font-heading);
+  text-align: center;
+  will-change: transform;
+}
+[data-trip="name"] span {
+  display: block;
+  color: #ffffff;
+  text-shadow: 0 0 0.12em var(--th-tone-6), 0 0 0.5em var(--th-tone-6), 0 0 1.1em var(--th-tone-6);
 }
 
 @media (prefers-reduced-motion: reduce) {

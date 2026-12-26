@@ -6,9 +6,12 @@
  * YouTube's own captions are turned off, since the game shows the subtitles. It needs a
  * connection. YouTube reports the time a few times a second, so between reports the player
  * counts on from the last one, for subtitles that change on time.
+ *
+ * YouTube only fetches a video once it plays. So loading one plays it muted, which browsers
+ * allow without a tap, until its first moment shows, then stops it and goes back to the start.
  */
 import { API_VERSION, definePlayer, type MediaRef, type Player } from "@typo-hero/core";
-import { loadApi, PROBLEMS, State, type YouTubePlayer } from "./youtube";
+import { LASTING, loadApi, PROBLEMS, State, type YouTubePlayer } from "./youtube";
 
 /** The site name a hosted track gives for YouTube. */
 export const SITE = "youtube";
@@ -21,6 +24,8 @@ const WAIT = {
   /** How long a video may take to load once asked to play, which can be many seconds. */
   buffering: 20_000,
   seek: 4_000,
+  /** How long to fetch a video before calling it ready anyway, to be fetched as it plays. */
+  fetch: 20_000,
 };
 
 /** The most the player counts on past YouTube's last report, in seconds. */
@@ -50,6 +55,8 @@ function create(host: HTMLElement): Player {
   let rate = 1;
   let state: number = State.unstarted;
   let failure: Error | null = null;
+  /** The failure is one that trying again will not solve. */
+  let lasting = false;
   /** True when the browser refused the latest play. */
   let blocked = false;
   /** The time the video is cued at, or null before cueing finishes. */
@@ -140,6 +147,7 @@ function create(host: HTMLElement): Player {
               onAutoplayBlocked: () => (blocked = true),
               onError: (event) => {
                 failure = failed(event.data);
+                lasting = LASTING.includes(event.data);
                 reject(failure);
               },
             },
@@ -171,6 +179,30 @@ function create(host: HTMLElement): Player {
     cuedAt = pending;
   }
 
+  /**
+   * Fetch the cued video by playing its first moment, muted. When the browser refuses even
+   * that, or it takes too long, the video stays cued and is fetched once it plays.
+   */
+  async function fetchAhead(player: YouTubePlayer, start: number) {
+    const mine = video;
+    const playing = () => player.getPlayerState() === State.playing;
+    blocked = false;
+    player.mute();
+    player.playVideo();
+    try {
+      await until(() => playing() || blocked || video !== mine, WAIT.fetch);
+    } catch (problem) {
+      if (closed || lasting) throw problem;
+      failure = null;
+    }
+    if (video !== mine) return;
+    const fetched = playing();
+    player.pauseVideo();
+    if (!fetched) return;
+    await until(() => !playing(), WAIT.seek);
+    await seek(start);
+  }
+
   async function seek(seconds: number) {
     const player = yt;
     if (!player || !video) throw new Error("Load a video before playing or seeking it.");
@@ -182,6 +214,8 @@ function create(host: HTMLElement): Player {
       return cue(player, video, to);
     }
     const wasPlaying = player.getPlayerState() === State.playing;
+    // Stopped just there: moving again would only throw away what has loaded.
+    if (!wasPlaying && Math.abs(player.getCurrentTime() - to) < 0.01) return;
     player.seekTo(to, true);
     given = to;
     report = { time: to, at: performance.now() };
@@ -196,6 +230,7 @@ function create(host: HTMLElement): Player {
       if (video !== media.id) {
         video = media.id;
         await cue(player, media.id, start);
+        await fetchAhead(player, Math.max(0, start));
       } else await seek(start);
       player.setPlaybackRate(rate);
     },
@@ -206,6 +241,7 @@ function create(host: HTMLElement): Player {
       // An error from an earlier attempt must not stop this one.
       failure = null;
       blocked = false;
+      player.unMute();
       player.playVideo();
       const playing = () => player.getPlayerState() === State.playing;
       // While it loads a video YouTube says "unstarted", not only "buffering". That looks the

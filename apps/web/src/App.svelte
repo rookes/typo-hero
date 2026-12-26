@@ -5,7 +5,7 @@
   The gallery (#/gallery) shows every control and effect, for reviews.
 -->
 <script lang="ts">
-  import { dayOf, saveDay } from "./lib/daily";
+  import { dayOf, dayTitle, saveDay } from "./lib/daily";
   import { keepMedia } from "./lib/offline.svelte";
   import {
     chosenPack,
@@ -22,7 +22,9 @@
   import { difficultyOf, withPace } from "./lib/difficulty";
   import { saveParticles } from "./lib/particles";
   import { clipsReport, huntReport, lastWordReport, rushReport, type Report } from "./lib/results";
+  import { enterScene, LAST_WORD_SCENE, leaveScene, sightsOf } from "./lib/scene";
   import { loadSettings, saveSettings, withDifficulty } from "./lib/settings";
+  import { theme } from "./lib/theme";
   import { m } from "./paraglide/messages.js";
   import Gallery from "./screens/Gallery.svelte";
   import Hunt from "./screens/Hunt.svelte";
@@ -89,6 +91,13 @@
     settings = withDifficulty(settings, language, id);
   }
 
+  /** Last Word and its results are a place of their own, which the theme dresses. */
+  const scene = $derived(
+    (screen === "play" || screen === "results") && prepared?.mode === "last-word"
+      ? LAST_WORD_SCENE
+      : null,
+  );
+
   // The page takes a fruit's color, which the play screens set (the stage's, or the last
   // caught), or on the results the hardest caught. Elsewhere it has the theme's own.
   // It runs before a new screen is drawn, so it never undoes the color that screen sets.
@@ -99,9 +108,7 @@
     else delete root.dataset.level;
     if (screen === "results" && report?.tone) root.dataset.tone = String(report.tone);
     else delete root.dataset.tone;
-    // Last Word and its results are a place of their own, which the theme dresses.
-    const shown = screen === "play" || screen === "results";
-    if (shown && prepared?.mode === "last-word") root.dataset.scene = "last-word";
+    if (scene) root.dataset.scene = scene;
     else delete root.dataset.scene;
     // A new game of the same mode starts afresh too.
     void prepared;
@@ -114,15 +121,43 @@
     scrollTo(0, 0);
   }
 
+  /** Play a game that is ready. The player walks to a scene they are not in yet. */
+  async function playGame(ready: Prepared, freeMedia?: () => void) {
+    const change = () => {
+      if (freeMedia !== release) release?.();
+      release = freeMedia;
+      prepared = ready;
+      show("play");
+    };
+    if (ready.mode !== "last-word" || scene) return change();
+    const { chart, daily, pack } = ready;
+    const trip = {
+      scene: LAST_WORD_SCENE,
+      name: daily ? dayTitle(daily) : m.mode_last_word(),
+      sights: sightsOf(chart),
+      lang: pack.language.code,
+    };
+    await enterScene(theme, trip, change);
+  }
+
+  /** Go back to a screen of the app's own, out of a scene if the player is in one. */
+  function leave(to: Screen) {
+    const change = () => {
+      release?.();
+      release = undefined;
+      prepared = null;
+      show(to);
+    };
+    if (scene) void leaveScene(theme, scene, change);
+    else change();
+  }
+
   /** Build a game and start playing it. How long the build takes is measured for tests. */
   async function start(source: Source, choices: Choices, freeMedia?: () => void) {
     performance.mark("prepare-start");
     const ready = await prepare(source, choices);
     performance.measure("prepare", "prepare-start");
-    if (freeMedia !== release) release?.();
-    release = freeMedia;
-    prepared = ready;
-    show("play");
+    await playGame(ready, freeMedia);
   }
 
   /** The chosen language's samples, for the dailies. */
@@ -154,11 +189,7 @@
   async function open(build: () => Promise<Prepared>) {
     problem = null;
     try {
-      const ready = await build();
-      release?.();
-      release = undefined;
-      prepared = ready;
-      show("play");
+      await playGame(await build());
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
     }
@@ -228,19 +259,8 @@
     void keepMedia(prepared.source.media);
   }
 
-  function toSetup() {
-    release?.();
-    release = undefined;
-    prepared = null;
-    show("setup");
-  }
-
-  function toTitle() {
-    release?.();
-    release = undefined;
-    prepared = null;
-    show("title");
-  }
+  const toSetup = () => leave("setup");
+  const toTitle = () => leave("title");
 
   const againLabel = $derived(
     today?.daily === "climb"

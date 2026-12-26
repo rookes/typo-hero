@@ -5,7 +5,8 @@
  * words with a pop, the words hop and the stage's glow flares; a rare find splats several
  * fruits and glints; a correct fix pops a check mark over the fixed letters. Mistakes are
  * cold and dry, in slate and never in fruit colors: a scribble, a head-shake, a grey sag.
- * In Last Word nothing splats: a named particle's sign flickers on like neon, in its tone's color.
+ * In Last Word nothing splats: a named particle's sign lights character by character, in its
+ * tone's color, and a wrong one dims for a moment as if its power were cut.
  * A found word keeps its splotch through the style sheet (`data-mark`), so the splash here
  * fades once the app has marked it.
  *
@@ -87,6 +88,9 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
   /** A numbered line, in the modes that show several. */
   const lineNumber = (n: number) =>
     host.querySelector<HTMLElement>(`[data-part="subtitle"][data-line="${n}"]`);
+  /** One of a line's blanks, in Last Word. */
+  const blankOf = (line: number, blank: number) =>
+    lineNumber(line)?.querySelector<HTMLElement>(`[data-blank="${blank}"]`);
   let embers: Embers | null = null;
   const sounds = soundsFor(doc);
   /** Catches in a row, which raise the pitch of the next. */
@@ -314,34 +318,87 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       );
   }
 
-  /** Light spills out from behind a sign as it comes on. */
+  /** Light spreads from behind a sign as it comes on, and sinks back. */
   function shine(line: HTMLElement, sign: HTMLElement, color: string) {
-    const { layer, local } = layerOver(line, 60, true, 700);
+    const { layer, local } = layerOver(line, 60, true, LINGER);
     layer.dataset.effect = "shine";
     const box = sign.getBoundingClientRect();
     const [cx, cy] = local(box.left + box.width / 2, box.top + box.height / 2);
-    layer.append(
-      svg(
-        "ellipse",
-        { cx, cy, rx: box.width / 2 + 22, ry: box.height / 2 + 14 },
-        { fill: color, filter: "blur(16px)", opacity: "0.75" },
+    const halo = svg(
+      "ellipse",
+      { cx, cy, rx: box.width / 2 + 26, ry: box.height / 2 + 14 },
+      {
+        fill: color,
+        filter: "blur(18px)",
+        opacity: "0.7",
+        transformBox: "fill-box",
+        transformOrigin: "center",
+      },
+    );
+    layer.append(halo);
+    if (!still())
+      play(
+        halo,
+        [
+          { transform: "scale(0.5)", opacity: 0 },
+          { transform: "none", opacity: 0.7 },
+        ],
+        {
+          duration: 380,
+          easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        },
+      );
+  }
+
+  /** A sign lights one character after another, each catching with a single soft dip. */
+  function light(sign: HTMLElement) {
+    if (still()) return;
+    const glyphs = [...sign.querySelectorAll<HTMLElement>("[data-tone]")];
+    const parts = glyphs.length ? glyphs : [sign];
+    const each = 260;
+    const gap = Math.min(110, (MOTION - each) / Math.max(1, parts.length - 1));
+    parts.forEach((part, i) =>
+      play(
+        part,
+        [
+          { opacity: 0.15 },
+          { opacity: 0.85, offset: 0.4 },
+          { opacity: 0.5, offset: 0.6 },
+          { opacity: 1 },
+        ],
+        { delay: i * gap, duration: each, easing: "ease-in-out", fill: "backwards" },
       ),
     );
   }
 
-  /** A sign flickers twice, as a starter does, then stays lit. */
-  function flicker(sign: HTMLElement) {
+  /** What was just picked settles into its blank. */
+  function settle(sign: HTMLElement, count: number) {
     if (still()) return;
+    const glyphs = [...sign.querySelectorAll<HTMLElement>("[data-tone]")];
+    for (const glyph of glyphs.slice(-count))
+      play(
+        glyph,
+        [
+          { opacity: 0, transform: "translateY(0.25em)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 200, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" },
+      );
+  }
+
+  /** The power dips: a sign goes dark and comes back, with the smallest sway. */
+  function dip(sign: HTMLElement) {
     play(
       sign,
-      [
-        { opacity: 0.25, easing: "steps(1, end)" },
-        { opacity: 1, offset: 0.2, easing: "steps(1, end)" },
-        { opacity: 0.3, offset: 0.36, easing: "steps(1, end)" },
-        { opacity: 1, offset: 0.55 },
-        { opacity: 1 },
-      ],
-      { duration: 360, easing: "linear" },
+      still()
+        ? [{ opacity: 0.35 }, { opacity: 1 }]
+        : [
+            { opacity: 1, transform: "none" },
+            { opacity: 0.3, transform: "translateX(-3px)", offset: 0.25 },
+            { opacity: 0.45, transform: "translateX(2px)", offset: 0.55 },
+            { opacity: 1, transform: "none" },
+          ],
+      { duration: 380, easing: "ease-in-out" },
     );
   }
 
@@ -639,30 +696,36 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
     // ---- Last Word: the blanks at the ends of a line ----
 
+    picked({ line: n, blank, contours }) {
+      sounds.night.pick(contours);
+      const slot = blankOf(n, blank);
+      if (slot) settle(slot, contours.length);
+    },
+
     named({ line: n, blank, first }) {
-      if (first) sounds.play("neon", streak++);
+      if (first) sounds.night.lit(streak++);
       else {
         streak = 0;
-        sounds.play("stamp");
+        sounds.night.glow();
       }
       const line = lineNumber(n);
-      const slot = line?.querySelector<HTMLElement>(`[data-blank="${blank}"]`);
+      const slot = blankOf(n, blank);
       if (!line || !slot) return;
+      light(slot);
+      if (!first) return;
       // The sign's color is its tone's: a particle has no fruit.
-      if (first) {
-        const tone = slot.dataset.tone;
-        shine(line, slot, tone ? `var(--th-tone-${tone})` : "var(--th-accent)");
-        flicker(slot);
-        flare();
-      } else hop([slot], false);
+      const tone = slot.dataset.tone;
+      shine(line, slot, tone ? `var(--th-tone-${tone})` : "var(--th-accent)");
+      flare();
     },
 
     misheard({ line: n, blank }) {
-      mistake("wrong");
-      const slot = lineNumber(n)?.querySelector<HTMLElement>(`[data-blank="${blank}"]`);
+      streak = 0;
+      sounds.night.knock();
+      const slot = blankOf(n, blank);
       if (!slot) return;
       tint(slot, SLATE);
-      shake([slot]);
+      dip(slot);
     },
 
     "page-clear"() {
@@ -681,7 +744,8 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
     "run-end"() {
       embers?.steady(0);
-      sounds.play("end");
+      if (doc.documentElement.dataset.scene === "last-word") sounds.night.close();
+      else sounds.play("end");
     },
 
     "session-end"() {

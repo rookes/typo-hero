@@ -94,11 +94,28 @@ describe("playing Last Word", () => {
     });
     return { play, player, heard, seen, done };
   }
+  /** Start, and press the start button once it has loaded. */
+  const begun = (play: ReturnType<typeof begin>["play"]) =>
+    void play.start().then(() => play.hear("scene"));
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+
+  it("waits for a press once it has loaded", async () => {
+    const { play, heard } = begin();
+    expect(play.state).toMatchObject({ loading: true, needsTap: false });
+    void play.start();
+    await wait(10);
+    expect(play.state).toMatchObject({ loading: false, needsTap: true, begun: false });
+    expect(heard).toHaveLength(0);
+    void play.hear("scene");
+    await wait(10);
+    expect(play.state).toMatchObject({ needsTap: false, begun: true });
+    expect(heard).toHaveLength(1);
+    play.destroy();
+  });
 
   it("plays the scene once, up to the end of the line, and waits", async () => {
     const { play, heard, seen } = begin();
-    void play.start();
+    begun(play);
     await wait(10);
     expect(heard).toHaveLength(1);
     expect(heard[0]!.from).toBe(6);
@@ -112,7 +129,7 @@ describe("playing Last Word", () => {
 
   it("replays the line, slowly, and from earlier, as often as asked", async () => {
     const { play, heard } = begin();
-    void play.start();
+    begun(play);
     await wait(10);
     void play.hear("line");
     await wait(4);
@@ -133,7 +150,7 @@ describe("playing Last Word", () => {
 
   it("learns how late the media stops, so the next line is not heard", async () => {
     const { play, heard } = begin(0.12);
-    void play.start();
+    begun(play);
     await wait(10);
     for (let i = 0; i < 2; i++) {
       void play.hear("line");
@@ -146,7 +163,7 @@ describe("playing Last Word", () => {
 
   it("plays a finished line, moves on, and ends with the round's result", async () => {
     const { play, heard, done } = begin();
-    void play.start();
+    begun(play);
     await wait(10);
     play.guess([["啦"]]);
     await wait(4);
@@ -165,7 +182,7 @@ describe("playing Last Word", () => {
 
   it("hands the screen new blanks after a guess, so it can tell they changed", async () => {
     const { play, seen } = begin();
-    void play.start();
+    begun(play);
     await wait(10);
     const before = seen.at(-1)!.blanks[0]!;
     play.guess([["喇"]]);
@@ -183,7 +200,7 @@ describe("playing Last Word", () => {
       await new Promise((resolve) => setTimeout(resolve, 5000));
       return plays();
     };
-    void play.start();
+    begun(play);
     await wait(4);
     expect(play.state).toMatchObject({ starting: true, needsTap: false, playing: false });
     // Asking again while it loads leaves one stretch playing, and nothing starting.

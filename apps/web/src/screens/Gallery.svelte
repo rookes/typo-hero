@@ -21,6 +21,7 @@
   import { onMount } from "svelte";
   import { m } from "../paraglide/messages.js";
   import { LEVELS, levelName } from "../lib/levels";
+  import { enterScene, LAST_WORD_SCENE, leaveScene, sightsOf } from "../lib/scene";
   import { theme } from "../lib/theme";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
@@ -101,6 +102,37 @@
         clip = (clip + 1) % 5;
       },
     },
+  ];
+
+  // Last Word's own effects, and the way there and back.
+  let street: HTMLElement;
+  const nightEvents = createGameEvents();
+  onMount(() => theme.attach(nightEvents, street));
+  let tone = 0;
+  const at = { line: 0, blank: 0 };
+  const nights = [
+    {
+      label: m.effect_enter,
+      run: () =>
+        enterScene(
+          theme,
+          { scene: LAST_WORD_SCENE, name: m.mode_last_word(), sights: sightsOf(signs) },
+          () => undefined,
+        ),
+    },
+    { label: m.effect_leave, run: () => leaveScene(theme, LAST_WORD_SCENE, () => undefined) },
+    {
+      // Each press hums the next tone.
+      label: m.effect_picked,
+      run: () =>
+        nightEvents.emit("picked", {
+          ...at,
+          contours: [Object.values(contours)[tone++ % Object.keys(contours).length]!],
+        }),
+    },
+    { label: m.effect_named, run: () => nightEvents.emit("named", { ...at, first: true }) },
+    { label: m.effect_named_later, run: () => nightEvents.emit("named", { ...at, first: false }) },
+    { label: m.effect_misheard, run: () => nightEvents.emit("misheard", at) },
   ];
 
   const colors = THEME_TOKENS.filter(
@@ -187,6 +219,19 @@
             <Sign particles={[text]} chart={signs} lang="yue-Hant-HK" {lit} />
           {/each}
         </div>
+      {/each}
+    </div>
+    <!-- A finished line of Last Word, to see and hear what happens to it. -->
+    <div class="night sample" data-part="stage" bind:this={street}>
+      <p data-part="subtitle" data-line="0" lang="yue-Hant-HK">
+        走<span data-blank="0" data-tone="3">
+          <Sign particles={["喇"]} chart={signs} lang="yue-Hant-HK" lit="on" />
+        </span>
+      </p>
+    </div>
+    <div class="row effects">
+      {#each nights as { label, run } (label)}
+        <Button variant="secondary" onclick={run}>{label()}</Button>
       {/each}
     </div>
   </section>
@@ -282,6 +327,16 @@
     background: var(--th-bg);
     color-scheme: dark;
     font-size: 2rem;
+  }
+  .sample {
+    margin-top: 1rem;
+    padding: 1.25rem;
+    text-align: center;
+  }
+  .sample p {
+    display: inline-block;
+    margin: 0;
+    padding: 0.1em 0.6em;
   }
   .effects {
     gap: 0.6rem;

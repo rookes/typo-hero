@@ -19,6 +19,7 @@ export {
   TONE_TOKENS,
   type Theme,
   type ThemeToken,
+  type SceneTrip,
   type ToneToken,
 } from "./api/theme";
 export {
@@ -179,6 +180,7 @@ export {
   compareEnding,
   contextStart,
   findEndings,
+  canMatch,
   matchParticles,
   particlesProblem,
   readEnding,

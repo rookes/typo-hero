@@ -31,6 +31,25 @@ const GITHUB_LINE =
 
 const line = (page: Page) => page.locator('[data-part="subtitle"][data-line]');
 const field = (page: Page) => page.getByLabel("What do you hear?");
+/** A touch screen has keys of its own in place of the text box. */
+const pad = (page: Page) => page.getByRole("group", { name: "Keys" });
+const isTouch = (page: Page) => page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+const choices = (page: Page) => page.locator(".choice .sign");
+
+/** Type a reading, on the keys or in the box. */
+async function type(page: Page, text: string) {
+  if (!(await isTouch(page))) return field(page).fill(text);
+  for (const key of text) {
+    const name = /\d/.test(key) ? `Tone ${key}` : key;
+    await pad(page).getByRole("button", { name, exact: true }).click();
+  }
+}
+
+/** Take back everything typed. */
+async function untype(page: Page, text: string) {
+  if (!(await isTouch(page))) return field(page).fill("");
+  for (const _ of text) await pad(page).getByRole("button", { name: "Erase" }).click();
+}
 const heardAloud = (page: Page) => page.locator("[aria-live]");
 
 async function openSetup(page: Page) {
@@ -77,14 +96,21 @@ const typedFor = (particles: string) =>
 
 /** Type the endings, one after the other, and check them. */
 async function answer(page: Page, endings: string[]) {
-  for (const ending of endings) {
-    await field(page).fill(typedFor(ending));
+  const touch = await isTouch(page);
+  for (const [i, ending] of endings.entries()) {
+    if (touch) await line(page).locator(".blank").nth(i).click();
+    await type(page, typedFor(ending));
     // The likeliest choice is the ending itself, so Enter picks it.
-    await expect(page.locator(".choice .sign").first()).toHaveText(ending);
+    await expect(choices(page).first()).toHaveText(ending);
+    if (touch) {
+      await page.locator(".choice").first().click();
+      continue;
+    }
     await field(page).press("Enter");
     // Enter again goes to the next blank, or checks the line after the last.
     await field(page).press("Enter");
   }
+  if (touch) await page.getByRole("button", { name: "Check" }).click();
 }
 
 test("a round: type what you hear, then see the chart and the mix-ups", async ({
@@ -197,6 +223,10 @@ test("the final particle daily is the same for everyone, and a second play is pr
   const button = (on: Page) => on.getByRole("button", { name: /^Final particle daily #\d+$/ });
   const begin = async (on: Page) => {
     await button(on).click();
+    // The player is taken to a street at night. A key goes straight there.
+    await expect(on.locator('[data-trip="night"]')).toBeAttached();
+    await on.keyboard.press("Escape");
+    await expect(on.locator('[data-trip="night"]')).toHaveCount(0, { timeout: 5_000 });
     await expect(line(on)).toBeVisible({ timeout: 20_000 });
     const tap = on.getByRole("button", { name: "Tap to start" });
     await expect(tap.or(on.getByRole("button", { name: "Stop", exact: true }))).toBeVisible({
@@ -285,24 +315,106 @@ test("a whole scene, a clue and Check fit on a laptop's screen", async ({ page, 
 
 test("several particles can be typed at once, with no tones or some", async ({ page }) => {
   await start(page);
-  const choices = page.locator(".choice .sign");
-  await field(page).fill("gaalaa");
+  const shown = choices(page);
+  await type(page, "gaalaa");
   // The commonest first.
-  await expect(choices.nth(0)).toHaveText("㗎喇");
-  await expect(choices.nth(1)).toHaveText("㗎啦");
-  await expect(choices.nth(2)).toHaveText("㗎嗱");
-  await field(page).fill("aaho2");
-  await expect(choices.first()).toHaveText("啊嗬");
-  for (const text of await choices.allTextContents()) expect(text).toMatch(/^.嗬$/u);
-  await field(page).fill("gaalaa1");
-  await expect(choices).toHaveCount(6);
-  await field(page).press("Enter");
+  await expect(shown.nth(0)).toHaveText("㗎喇");
+  await expect(shown.nth(1)).toHaveText("㗎啦");
+  await expect(shown.nth(2)).toHaveText("㗎嗱");
+  await untype(page, "gaalaa");
+  await type(page, "aaho2");
+  await expect(shown.first()).toHaveText("啊嗬");
+  for (const text of await shown.allTextContents()) expect(text).toMatch(/^.嗬$/u);
+  await untype(page, "aaho2");
+  await type(page, "gaalaa1");
+  await expect(shown).toHaveCount(6);
+  await page.locator(".choice").first().click();
   const blank = line(page).locator(".blank").first();
   await expect(blank).toHaveText("㗎啦");
   // Each sign takes the color of the tone the player typed: 㗎 the third, 啦 the first.
   await expect(blank.locator(".glyph").nth(0)).toHaveAttribute("data-tone", "3");
   await expect(blank.locator(".glyph").nth(1)).toHaveAttribute("data-tone", "1");
   await expect(blank.locator("svg")).toHaveCount(2);
+});
+
+test("on a phone the line, the choices and the keys share the screen, with no other keyboard", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "a computer has a keyboard");
+  // A small phone, with the browser's own bars taken off.
+  await page.setViewportSize({ width: 360, height: 675 });
+  await start(page);
+  // Nothing here brings up the device's keyboard.
+  await expect(page.locator("input, textarea")).toHaveCount(0);
+  const still = () => page.evaluate(() => [scrollX, scrollY]);
+  const plain = page.getByRole("button", { name: "Tone 3", exact: true });
+  await type(page, "gaalaa");
+  await expect(line(page).locator(".blank").first()).toContainText("gaalaa");
+  for (const part of [line(page), page.locator(".choice").first(), plain])
+    await expect(part).toBeInViewport({ ratio: 1 });
+  // Keys that lead nowhere are off.
+  await expect(pad(page).getByRole("button", { name: "w", exact: true })).toBeEnabled();
+  await expect(pad(page).getByRole("button", { name: "i", exact: true })).toBeDisabled();
+  await page.locator(".choice").first().click();
+  await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
+  await expect(line(page)).toBeInViewport({ ratio: 1 });
+  expect(await still()).toEqual([0, 0]);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(675);
+
+  // A sign at the top holds one character, inside its frame.
+  await page.getByRole("button", { name: "Show me" }).click();
+  const sign = page.locator(".step.missed");
+  await expect(sign).toHaveText(/^.$/u);
+  const { box, text } = await sign.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const edges = (r: DOMRect) => [r.left, r.right, r.top, r.bottom] as const;
+    return {
+      box: edges(element.getBoundingClientRect()),
+      text: edges(range.getBoundingClientRect()),
+    };
+  });
+  expect(text[0]).toBeGreaterThanOrEqual(box[0]);
+  expect(text[1]).toBeLessThanOrEqual(box[1]);
+  expect(text[2]).toBeGreaterThanOrEqual(box[2] - 1);
+  expect(text[3]).toBeLessThanOrEqual(box[3] + 1);
+  await expectAccessible(page);
+});
+
+test("the button to the street lights up under the pointer, and leaving goes back to day", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a phone has no pointer to hover with");
+  await page.goto("./");
+  await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
+  const gate = page.getByRole("button", { name: /^Final particle daily/ });
+  const dusk = () =>
+    page
+      .locator("main")
+      .evaluate((element) => Number(getComputedStyle(element, "::after").opacity));
+  await expect(gate).toBeVisible();
+  expect(await dusk()).toBe(0);
+  await gate.hover();
+  await expect.poll(dusk).toBeGreaterThan(0.5);
+  await page.mouse.move(2, 2);
+  await expect.poll(dusk).toBe(0);
+  // The daily climb is no gate.
+  await page.getByRole("button", { name: /^Daily climb/ }).hover();
+  expect(await dusk()).toBe(0);
+
+  // The walk ends by itself.
+  await gate.click();
+  const night = page.locator('[data-trip="night"]');
+  await expect(night.locator('[data-trip="name"]')).toHaveText(/^Final particle daily #\d+$/);
+  await expect(night).toHaveCount(0, { timeout: 8_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-scene", "last-word");
+  await page.getByRole("button", { name: "End the round" }).click();
+  await page.getByRole("button", { name: "Home" }).click();
+  await expect(gate).toBeVisible();
+  await expect(night).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-scene");
 });
 
 test("the chart picks particles by tapping, and Erase takes one back", async ({ page }) => {
