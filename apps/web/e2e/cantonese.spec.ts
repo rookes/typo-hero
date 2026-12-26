@@ -28,14 +28,15 @@ async function chooseCantonese(page: Page) {
 }
 
 /** Start a game on the first Cantonese sample, tapping to start if the browser asks. */
-async function startSample(page: Page, mode: "Clips" | "Rush" | "Hunt") {
+async function startSample(page: Page, mode: "Clips" | "Hunt") {
   await chooseCantonese(page);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("radio", { name: mode, exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Start" }).click();
   const tap = page.getByRole("button", { name: "Tap to start" });
   const shown = page.locator('[data-part="subtitle"] [data-i]').first();
-  await expect(tap.or(shown)).toBeAttached({ timeout: 20_000 });
+  // Hunt's lines are there before its media starts, so both can show at once.
+  await expect(tap.or(shown).first()).toBeAttached({ timeout: 20_000 });
   if (await tap.isVisible()) await tap.click();
   await expect(shown).toBeAttached({ timeout: 15_000 });
 }
@@ -69,34 +70,33 @@ test("the title screen offers each language, and the choice is kept", async ({ p
   await expect(page.getByRole("radio", { name: /The Open Window/ })).toBeAttached();
 });
 
-test("a Cantonese sample plays from YouTube, with the game's subtitles in Chiron Hei HK", async ({
-  page,
-}) => {
-  await startSample(page, "Clips");
-  await expect(subtitle(page)).toHaveAttribute("lang", "yue");
-  // The video shows, takes no taps, and YouTube's captions are off.
-  await expect(iframe(page)).toBeVisible();
-  await expect(iframe(page)).toHaveCSS("pointer-events", "none");
-  expect(
-    await page.evaluate(
-      () =>
-        (window as unknown as { fakeYouTube: { players: { unloaded: string[] }[] } }).fakeYouTube
-          .players[0]!.unloaded,
-    ),
-  ).toContain("captions");
-  // The Chinese font was ready before the first line showed.
-  expect(
-    await page.evaluate(() => document.fonts.check('bold 1em "Chiron Hei HK"', "多啦A夢")),
-  ).toBe(true);
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
-});
+test(
+  "a Cantonese sample plays from YouTube, with the game's subtitles in Chiron Hei HK",
+  {
+    tag: "@once",
+  },
+  async ({ page }) => {
+    await startSample(page, "Clips");
+    await expect(subtitle(page)).toHaveAttribute("lang", "yue");
+    // The video shows, takes no taps, and YouTube's captions are off.
+    await expect(iframe(page)).toBeVisible();
+    await expect(iframe(page)).toHaveCSS("pointer-events", "none");
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { fakeYouTube: { players: { unloaded: string[] }[] } }).fakeYouTube
+            .players[0]!.unloaded,
+      ),
+    ).toContain("captions");
+    // The Chinese font was ready before the first line showed.
+    expect(
+      await page.evaluate(() => document.fonts.check('bold 1em "Chiron Hei HK"', "多啦A夢")),
+    ).toBe(true);
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+  },
+);
 
-test("Rush and Hunt play a Cantonese sample; Hunt shows its video", async ({ page }) => {
-  await startSample(page, "Rush");
-  await expect(page.locator('[data-part="subtitle"][data-line]').first()).toContainText(
-    /\p{Script=Han}/u,
-  );
-
+test("Hunt plays a Cantonese sample, and shows its video", async ({ page }) => {
   await startSample(page, "Hunt");
   await expect(iframe(page)).toBeVisible();
   const box = await iframe(page).boundingBox();
@@ -106,8 +106,7 @@ test("Rush and Hunt play a Cantonese sample; Hunt shows its video", async ({ pag
   await expectAccessible(page);
 });
 
-test("each language keeps its own daily climb", async ({ page }) => {
-  test.setTimeout(90_000);
+test("each language keeps its own daily climb", { tag: "@once" }, async ({ page }) => {
   await chooseCantonese(page);
   const daily = page.getByRole("button", { name: /^Daily climb #\d+$/ });
   await daily.click();

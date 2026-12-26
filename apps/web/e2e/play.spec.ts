@@ -107,40 +107,44 @@ test("a typo is caught and fixed with the keyboard, and the results show it", as
   expect(errors).toEqual([]);
 });
 
-test("a wrong spot keeps the line open, and a false alarm plays on", async ({ page }) => {
-  await startOwnGame(page, { seed: "11" });
-  const typo = await findTypo(page);
+test(
+  "a wrong spot keeps the line open, and a false alarm plays on",
+  { tag: "@once" },
+  async ({ page }) => {
+    await startOwnGame(page, { seed: "11" });
+    const typo = await findTypo(page);
 
-  // Change a correct word far from the typo.
-  const shown = [...typo.shown];
-  const far = typo.at > shown.length / 2 ? 0 : shown.length - 2;
-  shown[far] = shown[far] === "Q" ? "Z" : "Q";
-  await retype(page, shown.join(""));
-  await page.keyboard.press("Enter");
-  await expect(said(page)).toHaveText("Not there. Try another spot.");
-  await expect(subtitle(page)).toHaveAttribute("contenteditable", "plaintext-only");
-  await expect.poll(() => lineText(page)).toBe(typo.shown);
-
-  // Now find it properly; the catch is still counted (a "rare find" at the very top).
-  await retype(page, typo.text);
-  await page.keyboard.press("Enter");
-  await expect(said(page)).toHaveText(/^(Caught it|Rare find)! And fixed\.$/);
-
-  // A change to a line with no typo is a false alarm, and play goes on.
-  await page.keyboard.press("Space");
-  for (let step = 0; step < 40; step++) {
-    await page.keyboard.press("ArrowDown");
+    // Change a correct word far from the typo.
+    const shown = [...typo.shown];
+    const far = typo.at > shown.length / 2 ? 0 : shown.length - 2;
+    shown[far] = shown[far] === "Q" ? "Z" : "Q";
+    await retype(page, shown.join(""));
+    await page.keyboard.press("Enter");
+    await expect(said(page)).toHaveText("Not there. Try another spot.");
     await expect(subtitle(page)).toHaveAttribute("contenteditable", "plaintext-only");
-    if (originals.includes(await lineText(page))) break;
-  }
-  await page.keyboard.press("End");
-  await page.keyboard.type("x");
-  await page.keyboard.press("Enter");
-  await expect(said(page)).toHaveText("That line had no typo.");
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
-});
+    await expect.poll(() => lineText(page)).toBe(typo.shown);
 
-test("Esc undoes the edits, then plays on", async ({ page }) => {
+    // Now find it properly; the catch is still counted (a "rare find" at the very top).
+    await retype(page, typo.text);
+    await page.keyboard.press("Enter");
+    await expect(said(page)).toHaveText(/^(Caught it|Rare find)! And fixed\.$/);
+
+    // A change to a line with no typo is a false alarm, and play goes on.
+    await page.keyboard.press("Space");
+    for (let step = 0; step < 40; step++) {
+      await page.keyboard.press("ArrowDown");
+      await expect(subtitle(page)).toHaveAttribute("contenteditable", "plaintext-only");
+      if (originals.includes(await lineText(page))) break;
+    }
+    await page.keyboard.press("End");
+    await page.keyboard.type("x");
+    await page.keyboard.press("Enter");
+    await expect(said(page)).toHaveText("That line had no typo.");
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+  },
+);
+
+test("Esc undoes the edits, then plays on", { tag: "@once" }, async ({ page }) => {
   await startOwnGame(page);
   const typo = await findTypo(page);
   await page.keyboard.type("zzz");
@@ -164,30 +168,37 @@ test("tapping a letter stops play with that letter chosen", async ({ page }) => 
   await expectAccessible(page);
 });
 
-test("on Easy, a clip pauses after a fast line, keeping the line on screen", async ({ page }) => {
-  // Each story line is about 9 words in 2.6 seconds, which Easy slows to 1.5 words a second: a
-  // pause of about 3.5 seconds after the line.
-  await startOwnGame(page);
-  const shownFor = await subtitle(page).evaluate(
-    (element) =>
-      new Promise<number>((resolve) => {
-        let last = element.textContent;
-        let since = 0;
-        const watch = () => {
-          const now = element.textContent;
-          if (now !== last) {
-            if (since && last) return resolve(performance.now() - since);
-            since = now ? performance.now() : 0;
-            last = now;
-          }
-          requestAnimationFrame(watch);
-        };
-        watch();
-      }),
-  );
-  expect(shownFor).toBeGreaterThan(4800);
-  expect(shownFor).toBeLessThan(7500);
-});
+test(
+  "on Easy, a clip pauses after a fast line, keeping the line on screen",
+  { tag: "@once" },
+  async ({ page }) => {
+    // Each story line is about 9 words in 2.6 seconds, which Easy slows to 1.5 words a second: a
+    // pause of about 3.5 seconds after the line.
+    await page.clock.install();
+    await startOwnGame(page);
+    const line = subtitle(page).evaluate(
+      (element) =>
+        new Promise<number>((resolve) => {
+          let last = element.textContent;
+          let since = 0;
+          const watch = () => {
+            const now = element.textContent;
+            if (now !== last) {
+              if (since && last) return resolve(performance.now() - since);
+              since = now ? performance.now() : 0;
+              last = now;
+            }
+            requestAnimationFrame(watch);
+          };
+          watch();
+        }),
+    );
+    await page.clock.runFor(16_000);
+    const shownFor = await line;
+    expect(shownFor).toBeGreaterThan(4800);
+    expect(shownFor).toBeLessThan(7500);
+  },
+);
 
 test("clips can be skipped, and the last one leads to the results", async ({ page }) => {
   await startOwnGame(page);

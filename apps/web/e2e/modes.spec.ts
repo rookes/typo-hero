@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectAccessible } from "./helpers";
+import { expectAccessible, playUntil } from "./helpers";
 
 /**
  * Rush, Hunt and the daily climb. Rush and Hunt play the story file with no media, so the
@@ -49,7 +49,8 @@ async function startOwn(page: Page, mode: "Rush" | "Hunt", seed = "7") {
 }
 
 test("Rush: tap a typo before its line leaves; mistakes never end the run", async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(60_000);
+  await page.clock.install();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await startOwn(page, "Rush");
@@ -81,7 +82,7 @@ test("Rush: tap a typo before its line leaves; mistakes never end the run", asyn
         wrong++;
       }
     }
-    await page.waitForTimeout(250);
+    await page.clock.runFor(250);
   }
   expect(caught && wrong).toBe(4);
 
@@ -126,8 +127,8 @@ test("Rush: tap a typo before its line leaves; mistakes never end the run", asyn
   expect(errors).toEqual([]);
 });
 
-test("Rush climbs through the fruits, a stage at a time", async ({ page }) => {
-  test.setTimeout(90_000);
+test("Rush climbs through the fruits, a stage at a time", { tag: "@once" }, async ({ page }) => {
+  await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("radio", { name: "Expert", exact: true }).check({ force: true });
@@ -136,7 +137,7 @@ test("Rush climbs through the fruits, a stage at a time", async ({ page }) => {
   await expect(tier).toHaveText("Mango");
   await expect(page.locator("html")).toHaveAttribute("data-level", "1");
   await expect(page.locator(".track > span")).toHaveCount(5);
-  await expect(tier).toHaveText("Persimmon", { timeout: 60_000 });
+  await playUntil(page, tier.filter({ hasText: "Persimmon" }));
   await expect(page.locator(".banner")).toContainText("Persimmon");
   await expect(page.locator("html")).toHaveAttribute("data-level", "2");
 });

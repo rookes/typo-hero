@@ -29,8 +29,9 @@ const alone = ["update.spec.ts", "speed.spec.ts"];
 
 /**
  * Browser tests run against the production build, so they test what players get.
- * Every test runs on a desktop browser and on an emulated Android phone. A few run once, on
- * their own, after the rest.
+ * Tests run on a desktop browser and on an emulated Android phone, which differ in the size of
+ * the screen and in touch. A test that depends on neither is tagged @once, and runs on the
+ * desktop only. A few run on their own, after the rest.
  */
 export default defineConfig({
   testDir: "apps/web/e2e",
@@ -41,11 +42,17 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}${folder}`,
     storageState: returning,
-    trace: "retain-on-failure",
+    // Recording a trace slows every test, so CI records one only when a failed test runs again.
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: alone },
-    { name: "android", use: { ...devices["Pixel 7"] }, testIgnore: alone },
+    {
+      name: "android",
+      use: { ...devices["Pixel 7"] },
+      testIgnore: alone,
+      grepInvert: /@once/,
+    },
     // Publishing a new version changes the files every test is served, so it waits for them.
     {
       name: "update",

@@ -1,9 +1,15 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible } from "./helpers";
+import { expectAccessible, playUntil } from "./helpers";
 
 /** The first visit: a trial, or a choice, sets the difficulty, and it is remembered. */
 test.use({ storageState: { cookies: [], origins: [] } });
+
+const fakeYouTube = readFileSync(
+  new URL("../../../packages/player-youtube/test/fake-youtube.js", import.meta.url),
+  "utf8",
+);
 
 const play = (page: Page) => page.getByRole("button", { name: "Play", exact: true });
 const heading = (page: Page) => page.getByRole("heading", { name: "Find your difficulty" });
@@ -27,7 +33,13 @@ test("a first visit offers the trial, or a choice that later visits remember", a
 });
 
 test("the trial suggests a difficulty, then goes on to the daily climb", async ({ page }) => {
+  // In Cantonese, whose samples play from YouTube's stand-in: its time can run on quickly.
+  await page.clock.install();
+  await page.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: fakeYouTube }),
+  );
   await page.goto("./");
+  await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
   await page.getByRole("button", { name: /^Daily climb/ }).click();
   await page.getByRole("button", { name: "Start the trial" }).click();
   const tap = page.getByRole("button", { name: "Tap to start" });
@@ -36,7 +48,7 @@ test("the trial suggests a difficulty, then goes on to the daily climb", async (
   if (await tap.isVisible()) await tap.click();
 
   // Miss everything for a few lines, then stop: Easy it is.
-  await expect(page.locator('[data-line="4"]')).toBeVisible({ timeout: 40_000 });
+  await playUntil(page, page.locator('[data-line="4"]'));
   await page.getByRole("button", { name: "Pause" }).click();
   await page.getByRole("button", { name: "End the run" }).click();
   await expect(page.getByRole("heading", { name: "Easy suits you" })).toBeVisible();
@@ -72,15 +84,19 @@ test("the reading speed can be set by hand, until a difficulty is chosen", async
   await expect(speed).toHaveCount(0);
 });
 
-test("setup rates each clip, and the player's own file, by its subtitles", async ({ page }) => {
-  await page.goto("./");
-  await play(page).click();
-  await page.getByRole("button", { name: /^Easy/ }).click();
-  const word = /^(Gentle|Easygoing|Moderate|Busy|Intense) to read$/;
-  await expect(page.locator(".card").getByText(word)).toHaveCount(2);
-  await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
-  await page
-    .getByLabel(/^Subtitles/)
-    .setInputFiles(fileURLToPath(new URL("./fixtures/story.srt", import.meta.url)));
-  await expect(page.locator(".files").getByText(word)).toHaveCount(1);
-});
+test(
+  "setup rates each clip, and the player's own file, by its subtitles",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.goto("./");
+    await play(page).click();
+    await page.getByRole("button", { name: /^Easy/ }).click();
+    const word = /^(Gentle|Easygoing|Moderate|Busy|Intense) to read$/;
+    await expect(page.locator(".card").getByText(word)).toHaveCount(2);
+    await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
+    await page
+      .getByLabel(/^Subtitles/)
+      .setInputFiles(fileURLToPath(new URL("./fixtures/story.srt", import.meta.url)));
+    await expect(page.locator(".files").getByText(word)).toHaveCount(1);
+  },
+);

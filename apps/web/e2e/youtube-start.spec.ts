@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { skipWalk } from "./helpers";
 
 /**
  * Starting a video from YouTube, which can be slow to load, or be refused by the browser. A
@@ -27,6 +28,7 @@ async function start(page: Page, mode: string, youtube: object, seed?: string) {
     await page.getByLabel("Seed").fill(seed);
   }
   await page.getByRole("button", { name: "Start" }).click();
+  if (mode === "Last Word") await skipWalk(page);
 }
 
 const tap = (page: Page) => page.getByRole("button", { name: "Tap to start" });
@@ -97,69 +99,85 @@ for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
     await expect.poll(() => state(page)).toBe(1);
   });
 
-  test(`${mode} asks again when the browser refuses to start`, async ({ page }) => {
-    await start(page, mode, { refusePlay: true });
-    await expect(tap(page)).toBeVisible({ timeout: 15_000 });
-    await tap(page).click();
-    await expect(tap(page)).toBeVisible();
-    await page.evaluate(() => {
-      (window as unknown as { fakeYouTube: { refusePlay: boolean } }).fakeYouTube.refusePlay =
-        false;
-    });
-    await tap(page).click();
-    await expect(tap(page)).toHaveCount(0);
-    await expect.poll(() => state(page)).toBe(1);
-  });
+  test(
+    `${mode} asks again when the browser refuses to start`,
+    { tag: "@once" },
+    async ({ page }) => {
+      await start(page, mode, { refusePlay: true });
+      await expect(tap(page)).toBeVisible({ timeout: 15_000 });
+      await tap(page).click();
+      await expect(tap(page)).toBeVisible();
+      await page.evaluate(() => {
+        (window as unknown as { fakeYouTube: { refusePlay: boolean } }).fakeYouTube.refusePlay =
+          false;
+      });
+      await tap(page).click();
+      await expect(tap(page)).toHaveCount(0);
+      await expect.poll(() => state(page)).toBe(1);
+    },
+  );
 }
 
 for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
-  test(`${mode} goes on by itself after a video stops part-way to load more`, async ({ page }) => {
-    // The same lines each time, with no pause for reading in the first second.
-    await start(page, mode, {}, "1");
-    await tap(page).click();
-    await expect.poll(() => state(page)).toBe(1);
-    await page.waitForTimeout(300);
-    const players = await page.evaluate(() => {
-      const { fakeYouTube } = window as unknown as {
-        fakeYouTube: { players: { seekTo(to: number): void }[] };
-      };
-      const moves = { seeks: 0 };
-      Object.assign(window, { moves });
-      const player = fakeYouTube.players.at(-1)!;
-      const seek = player.seekTo.bind(player);
-      player.seekTo = (to) => {
-        moves.seeks++;
-        seek(to);
-      };
-      return fakeYouTube.players.length;
-    });
-    expect(players).toBe(1);
-    await become(page, 3);
-    // Longer than any mode once waited before it stopped the video for good.
-    await page.waitForTimeout(3_600);
-    expect(await state(page)).toBe(3);
-    await expect(tap(page)).toHaveCount(0);
-    await become(page, 1);
-    await page.waitForTimeout(300);
-    expect(await state(page)).toBe(1);
-    // Nor did it start again from somewhere else.
-    expect(await page.evaluate(() => (window as unknown as { moves: object }).moves)).toEqual({
-      seeks: 0,
-    });
-  });
+  test(
+    `${mode} goes on by itself after a video stops part-way to load more`,
+    { tag: "@once" },
+    async ({ page }) => {
+      await page.clock.install();
+      // The same lines each time, with no pause for reading in the first second.
+      await start(page, mode, {}, "1");
+      await tap(page).click();
+      await expect.poll(() => state(page)).toBe(1);
+      await page.clock.runFor(300);
+      const players = await page.evaluate(() => {
+        const { fakeYouTube } = window as unknown as {
+          fakeYouTube: { players: { seekTo(to: number): void }[] };
+        };
+        const moves = { seeks: 0 };
+        Object.assign(window, { moves });
+        const player = fakeYouTube.players.at(-1)!;
+        const seek = player.seekTo.bind(player);
+        player.seekTo = (to) => {
+          moves.seeks++;
+          seek(to);
+        };
+        return fakeYouTube.players.length;
+      });
+      expect(players).toBe(1);
+      await become(page, 3);
+      // Longer than any mode once waited before it stopped the video for good.
+      await page.clock.runFor(3_600);
+      expect(await state(page)).toBe(3);
+      await expect(tap(page)).toHaveCount(0);
+      await become(page, 1);
+      await page.clock.runFor(300);
+      expect(await state(page)).toBe(1);
+      // Nor did it start again from somewhere else.
+      expect(await page.evaluate(() => (window as unknown as { moves: object }).moves)).toEqual({
+        seeks: 0,
+      });
+    },
+  );
 }
 
-test("the cover's words glow in place when the device asks for less motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await start(page, "Rush", { slowStart: 60_000 });
-  await expect(loading(page)).toBeVisible();
-  const moves = await loading(page).evaluate((cover) =>
-    cover.getAnimations({ subtree: true }).map((animation) => {
-      const frames = (animation.effect as KeyframeEffect).getKeyframes();
-      return { running: animation.playState, moves: frames.some((frame) => "transform" in frame) };
-    }),
-  );
-  // It still shows that something is happening, though nothing moves.
-  expect(moves.length).toBeGreaterThan(3);
-  for (const word of moves) expect(word).toEqual({ running: "running", moves: false });
-});
+test(
+  "the cover's words glow in place when the device asks for less motion",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await start(page, "Rush", { slowStart: 60_000 });
+    await expect(loading(page)).toBeVisible();
+    const moves = await loading(page).evaluate((cover) =>
+      cover.getAnimations({ subtree: true }).map((animation) => {
+        const frames = (animation.effect as KeyframeEffect).getKeyframes();
+        return {
+          running: animation.playState,
+          moves: frames.some((frame) => "transform" in frame),
+        };
+      }),
+    );
+    // It still shows that something is happening, though nothing moves.
+    expect(moves.length).toBeGreaterThan(3);
+    for (const word of moves) expect(word).toEqual({ running: "running", moves: false });
+  },
+);
