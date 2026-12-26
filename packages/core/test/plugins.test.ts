@@ -102,5 +102,16 @@ describe("plug-in interfaces", () => {
         attach: () => () => {},
       }),
     ).toThrow(/must set these design tokens: --th-surface/);
+    for (const key of ["attachTitle", "enterScene", "leaveScene"])
+      expect(() =>
+        defineTheme({
+          apiVersion: API_VERSION,
+          id: "t",
+          name: "T",
+          css: "",
+          attach: () => () => {},
+          [key]: "a street",
+        } as never),
+      ).toThrow(new RegExp(`"${key}" must be a function`));
   });
 });

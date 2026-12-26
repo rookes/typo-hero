@@ -20,6 +20,8 @@ export interface YouTubePlayer {
   cueVideoById(options: { videoId: string; startSeconds?: number }): void;
   playVideo(): void;
   pauseVideo(): void;
+  mute(): void;
+  unMute(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   getPlayerState(): number;
@@ -81,6 +83,9 @@ export function loadApi(page: Window): Promise<YouTubeApi> {
 
 export const OFFLINE =
   "YouTube could not be reached. Videos from YouTube need an internet connection.";
+
+/** The problems that trying again will not solve: the video is gone, or may not be shown here. */
+export const LASTING = [100, 101, 150];
 
 /** Plain words for each of the player's error codes. */
 export const PROBLEMS: Record<number, string> = {

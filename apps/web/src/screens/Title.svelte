@@ -17,6 +17,7 @@
   import { LEVELS } from "../lib/levels";
   import { chosenPack, hasParticleDaily, languagePacks } from "../lib/prepare";
   import { offline, takeUpdate } from "../lib/offline.svelte";
+  import { LAST_WORD_SCENE } from "../lib/scene";
   import { theme } from "../lib/theme";
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
@@ -42,6 +43,8 @@
   // The theme may animate the backdrop and let the fruits be played with.
   onMount(() => theme.attachTitle?.(screen));
   let busy = $state(false);
+  /** The daily that was pressed, on its way to starting. */
+  let going = $state<Daily | null>(null);
 
   const languages = languagePacks();
 
@@ -68,14 +71,21 @@
     }),
   );
   const ICONS = { climb: Mountain, particles: Ear };
+  /** The final particle daily is in Last Word's own scene, so its button is a gate to it. */
+  const GATES = {
+    climb: {},
+    particles: { "data-part": "gate", "data-to": LAST_WORD_SCENE },
+  };
   const DONE = { climb: m.title_daily_done, particles: m.title_particle_daily_done };
 
   async function start(daily: Daily) {
     busy = true;
+    going = daily;
     try {
       await ondaily(daily);
     } finally {
       busy = false;
+      going = null;
     }
   }
 </script>
@@ -114,6 +124,8 @@
               variant="secondary"
               size="lg"
               icon={ICONS[daily]}
+              {...GATES[daily]}
+              data-going={going === daily || undefined}
               onclick={() => start(daily)}
               disabled={busy}
             >

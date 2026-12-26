@@ -11,6 +11,7 @@ import {
   defineStandard,
   findEndings,
   LAST_WORD,
+  canMatch,
   matchParticles,
   standardRules,
   type Cue,
@@ -107,6 +108,21 @@ describe("matching what a player types", () => {
     expect(typed("la aa")).toEqual(["啦啊", "喇啊"]);
     expect(typed("gaa laa3")).toEqual(["㗎喇"]);
     expect(typed("  ")).toEqual([]);
+  });
+
+  it("can say quickly whether anything matches, and always agrees", () => {
+    const keys = [..."laagek13 "];
+    let texts = [""];
+    for (let n = 0; n < 5; n++) {
+      texts = texts.flatMap((text) => [...new Set(keys)].map((key) => text + key));
+      // Every short text, then a spread of the longer ones.
+      texts = texts.filter((_, i) => texts.length < 400 || i % 7 === 0);
+      for (const text of texts)
+        expect(canMatch(text, chart), text).toBe(matchParticles(text, chart).length > 0);
+    }
+    expect(canMatch("gaalaagaalaa", chart)).toBe(true);
+    // No more than can be typed at once.
+    expect(canMatch("gaalaagaalaagaa", chart)).toBe(false);
   });
 
   it("puts the commonest endings first, then those made of common particles", () => {

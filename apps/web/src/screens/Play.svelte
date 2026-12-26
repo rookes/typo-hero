@@ -22,6 +22,7 @@
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
+  import MediaCover from "../lib/ui/MediaCover.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   let {
@@ -212,16 +213,12 @@
           <p class="message">{view.error}</p>
           <Button onclick={onback}>{m.play_error_back()}</Button>
         </div>
-      {:else if view.needsTap}
-        <div class="overlay">
-          <Button size="xl" icon={PlayIcon} onclick={() => play?.tapToStart()}>
-            {m.play_tap()}
-          </Button>
-        </div>
-      {:else if view.loading}
-        <div class="overlay quiet" role="status" aria-label={m.play_loading()}>
-          <span class="spinner" aria-hidden="true"></span>
-        </div>
+      {:else if view.needsTap || view.loading}
+        <MediaCover
+          ready={view.needsTap}
+          quiet={!video || view.clip > 0}
+          onstart={() => play?.tapToStart()}
+        />
       {:else if view.mode === "between"}
         <div class="overlay">
           <p class="message big">{m.play_clip_done()}</p>
@@ -383,9 +380,6 @@
     text-align: center;
     animation: fade-in var(--th-motion) ease-out;
   }
-  .overlay.quiet {
-    background: transparent;
-  }
   .message {
     max-width: 30rem;
     margin: 0;
@@ -393,19 +387,6 @@
   }
   .message.big {
     font: 800 clamp(1.75rem, 6vw, 2.75rem) / 1 var(--th-font-heading);
-  }
-  .spinner {
-    width: 44px;
-    height: 44px;
-    border: 5px solid rgb(255 255 255 / 0.25);
-    border-top-color: var(--level);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(1turn);
-    }
   }
   @keyframes fade-in {
     from {
@@ -431,8 +412,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .overlay,
-    .spinner {
+    .overlay {
       animation: none;
     }
   }

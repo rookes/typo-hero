@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Starting a video from YouTube, which can be slow to load, or be refused by the browser until
- * the player taps. YouTube's script is swapped for the player's stand-in, which says what
+ * Starting a video from YouTube, which can be slow to load, or be refused by the browser. A
+ * cover hides it until it is ready, and then offers a button to start it. YouTube's script is swapped for the player's stand-in, which says what
  * YouTube says in each case.
  */
 const fakeYouTube = readFileSync(
@@ -27,6 +27,7 @@ async function start(page: Page, mode: string, youtube: object) {
 
 const tap = (page: Page) => page.getByRole("button", { name: "Tap to start" });
 const loading = (page: Page) => page.locator('.overlay[role="status"]');
+const video = (page: Page) => page.locator("iframe[data-fake-youtube]");
 /** The state YouTube's player is in: 1 is playing. */
 const state = (page: Page) =>
   page.evaluate(() => {
@@ -56,34 +57,64 @@ const arrive = (page: Page) =>
   );
 
 for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
-  test(`${mode} waits for a slow video, without asking for a tap`, async ({ page }) => {
+  test(`${mode} hides a slow video until it has loaded, then starts on a press`, async ({
+    page,
+  }) => {
     // It loads until the test says so, however busy the computer is.
     await start(page, mode, { slowStart: 60_000 });
     await expect.poll(() => asked(page), { timeout: 15_000 }).toBe(true);
-    // Longer than a play with no sign of life is given.
-    await page.waitForTimeout(3_500);
     await expect(loading(page)).toBeVisible();
+    await expect(page.getByText("Loading the clip")).toBeVisible();
     await expect(tap(page)).toHaveCount(0);
+    // Nothing of YouTube's shows: the cover is over all of it, and solid.
+    const [cover, under] = [
+      (await loading(page).boundingBox())!,
+      (await video(page).boundingBox())!,
+    ];
+    expect(cover.x).toBeLessThanOrEqual(under.x + 0.5);
+    expect(cover.y).toBeLessThanOrEqual(under.y + 0.5);
+    expect(cover.x + cover.width).toBeGreaterThanOrEqual(under.x + under.width - 0.5);
+    expect(cover.y + cover.height).toBeGreaterThanOrEqual(under.y + under.height - 0.5);
+    expect(await loading(page).evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(
+      /^rgb\(/,
+    );
+
     await arrive(page);
+    await expect(tap(page)).toBeVisible();
     await expect(loading(page)).toHaveCount(0);
-    expect(await state(page)).toBe(1);
+    // Ready, and waiting for the player.
+    expect(await state(page)).toBe(2);
+    await tap(page).click();
+    await expect(tap(page)).toHaveCount(0);
+    await expect.poll(() => state(page)).toBe(1);
   });
 
-  test(`${mode} starts on a tap when the browser wants one`, async ({ page }) => {
+  test(`${mode} asks again when the browser refuses to start`, async ({ page }) => {
     await start(page, mode, { refusePlay: true });
     await expect(tap(page)).toBeVisible({ timeout: 15_000 });
+    await tap(page).click();
+    await expect(tap(page)).toBeVisible();
     await page.evaluate(() => {
-      Object.assign((window as unknown as { fakeYouTube: object }).fakeYouTube, {
-        refusePlay: false,
-        slowStart: 60_000,
-      });
+      (window as unknown as { fakeYouTube: { refusePlay: boolean } }).fakeYouTube.refusePlay =
+        false;
     });
     await tap(page).click();
-    // The tap answers at once, while the video loads.
     await expect(tap(page)).toHaveCount(0);
-    await expect(loading(page)).toBeVisible();
-    await arrive(page);
-    await expect(loading(page)).toHaveCount(0);
-    expect(await state(page)).toBe(1);
+    await expect.poll(() => state(page)).toBe(1);
   });
 }
+
+test("the cover's words glow in place when the device asks for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page, "Rush", { slowStart: 60_000 });
+  await expect(loading(page)).toBeVisible();
+  const moves = await loading(page).evaluate((cover) =>
+    cover.getAnimations({ subtree: true }).map((animation) => {
+      const frames = (animation.effect as KeyframeEffect).getKeyframes();
+      return { running: animation.playState, moves: frames.some((frame) => "transform" in frame) };
+    }),
+  );
+  // It still shows that something is happening, though nothing moves.
+  expect(moves.length).toBeGreaterThan(3);
+  for (const word of moves) expect(word).toEqual({ running: "running", moves: false });
+});

@@ -37,6 +37,7 @@
   import { difficultyOf, withPace } from "../lib/difficulty";
   import { isNamed, loadParticles } from "../lib/particles";
   import { CLIP_CHOICES, modesFor, type Mode, type Settings } from "../lib/settings";
+  import { LAST_WORD_SCENE } from "../lib/scene";
   import Button from "../lib/ui/Button.svelte";
   import Field from "../lib/ui/Field.svelte";
   import ClipRating from "../lib/ui/ClipRating.svelte";
@@ -369,6 +370,9 @@
         size="xl"
         icon={Play}
         disabled={busy || !chosen || !(difficulty || byEar)}
+        data-part={byEar ? "gate" : undefined}
+        data-to={byEar ? LAST_WORD_SCENE : undefined}
+        data-going={(byEar && busy) || undefined}
       >
         {busy ? m.setup_starting() : m.setup_start()}
       </Button>

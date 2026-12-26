@@ -2,6 +2,7 @@
   The Last Word screen: the scene that leads up to a line, then the line with a blank for each
   of its endings. The player hears it as often as they like, types a reading (or uses the
   chart) to fill each blank, and checks. Wrong guesses leave clues. There is no clock.
+  A touch screen gets a keypad of its own, docked at the bottom, so the line stays in view.
 -->
 <script lang="ts">
   import AudioLines from "@lucide/svelte/icons/audio-lines";
@@ -9,8 +10,8 @@
   import Delete from "@lucide/svelte/icons/delete";
   import Flag from "@lucide/svelte/icons/flag";
   import Grid from "@lucide/svelte/icons/grid-3x3";
+  import KeyboardIcon from "@lucide/svelte/icons/keyboard";
   import History from "@lucide/svelte/icons/history";
-  import PlayIcon from "@lucide/svelte/icons/play";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Next from "@lucide/svelte/icons/arrow-right";
   import Square from "@lucide/svelte/icons/square";
@@ -37,6 +38,8 @@
   import { theme } from "../lib/theme";
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
+  import Keypad from "../lib/ui/Keypad.svelte";
+  import MediaCover from "../lib/ui/MediaCover.svelte";
   import ParticleChart from "../lib/ui/ParticleChart.svelte";
   import ReportNote from "../lib/ui/ReportNote.svelte";
   import Sign from "../lib/ui/Sign.svelte";
@@ -61,6 +64,7 @@
     loading: true,
     starting: false,
     needsTap: false,
+    begun: false,
     error: null,
     line: null,
     blanks: [],
@@ -82,16 +86,35 @@
   let said = $state("");
   /** The line on screen was reported. */
   let reported = $state.raw<Reported | null>(null);
-  /** Typing suits a keyboard, and the chart a touch screen. */
+  /** A touch screen gets the keypad, and types into the blank itself. */
   const touch = matchMedia("(pointer: coarse)").matches;
-  let showChart = $state(touch);
+  let showChart = $state(false);
 
   const chart = $derived(prepared.chart);
   const lang = $derived(prepared.pack.language.code);
+  const picture = $derived(showsPicture(prepared.source.media));
   const choices = $derived(matchParticles(typed, chart).slice(0, MOST_CHOICES));
   const readings = $derived(new Map(chart.particles.map((p) => [p.text, p.syllable + p.tone])));
   const read = (particles: readonly string[]) => particles.map((p) => readings.get(p)).join(" ");
   const ready = $derived(view.blanks.every((b, i) => b.result || picks[i]?.length));
+
+  /** The lines before scroll on a phone: keep the one being heard in view, or else the last. */
+  let before = $state<HTMLElement>();
+  $effect(() => {
+    if (!before) return;
+    const at = view.context.findIndex((line) => line.index === view.speaking);
+    const line = before.children[at < 0 ? view.context.length - 1 : at] as HTMLElement | undefined;
+    if (line) before.scrollTo({ top: line.offsetTop - 2 });
+  });
+
+  /** On a very short screen, the line and its clues matter more than the top of the picture. */
+  let plate = $state<HTMLElement>();
+  let hints = $state<HTMLElement>();
+  $effect(() => {
+    if (!touch || view.loading) return;
+    const clued = view.blanks.some((b) => !b.result && b.guesses.length);
+    (clued ? hints : plate)?.scrollIntoView({ block: "nearest" });
+  });
 
   const LIT = { caught: "on", found: "dim", missed: "off" } as const;
   /** Which half of a sign a clue lights. */
@@ -177,11 +200,30 @@
     picks[active]!.push(...particles);
     typed = "";
     cursor = 0;
+    settled(particles);
     if (!touch) field?.focus({ preventScroll: true });
   }
 
+  /** Tell the theme what went into the blank, once it is drawn there. */
+  function settled(particles: readonly string[]) {
+    const [line, blank] = [view.line?.number, active];
+    if (line === undefined) return;
+    const contours = particles.flatMap((text) => {
+      const tone = chart.particles.find((p) => p.text === text)?.tone;
+      const pitch = tone && chart.contours?.[tone];
+      return pitch ? [pitch] : [];
+    });
+    void tick().then(() => play?.round.events.emit("picked", { line, blank, contours }));
+  }
+
+  function typeKey(key: string) {
+    typed += key;
+    cursor = 0;
+  }
+
   function erase() {
-    picks[active] = (picks[active] ?? []).slice(0, -1);
+    if (touch && typed) typed = typed.slice(0, -1);
+    else picks[active] = (picks[active] ?? []).slice(0, -1);
   }
 
   function choose(blank: number) {
@@ -255,10 +297,15 @@
     // An input method is still composing: its keys are its own.
     if (event.isComposing || event.keyCode === 229) return;
     const target = event.target as HTMLElement;
-    const typing = target === field;
-    if (!typing && target?.closest?.("button, a, [role=region]")) return;
     const { key } = event;
-    if (key === " " && !(typing && typed)) {
+    // With no text box to type in, a keyboard plugged into a touch screen types all the same.
+    if (touch && !view.done && /^[a-z1-9]$/i.test(key)) return typeKey(key.toLowerCase());
+    const typing = target === field || (touch && key === "Backspace");
+    if (!typing && target?.closest?.("button, a, [role=region]")) return;
+    if (view.needsTap && (key === "Enter" || (key === " " && !typed))) {
+      event.preventDefault();
+      void play.hear("scene");
+    } else if (key === " " && !(typing && typed)) {
       event.preventDefault();
       play.toggle();
     } else if (key === "Enter") {
@@ -268,7 +315,7 @@
         const choice = choices[cursor];
         if (choice) pick(choice);
       } else submit();
-    } else if (typing && key === "Backspace" && !typed) {
+    } else if (typing && key === "Backspace" && (touch || !typed)) {
       event.preventDefault();
       erase();
     } else if (typing && choices.length && (key === "ArrowDown" || key === "ArrowUp")) {
@@ -283,153 +330,185 @@
         ? m.last_word_blank({ number: i + 1, total: view.blanks.length })
         : m.last_word_blank_only();
     const text = blank.result ? blank.ending.text : (picks[i] ?? []).join("");
-    return `${name}: ${text || m.last_word_empty()}`;
+    const reading = touch && i === active ? typed : "";
+    return `${name}: ${text + reading || m.last_word_empty()}`;
   };
 </script>
 
 <svelte:window {onkeydown} />
 
-<main class="last-word" data-part="screen">
+<main class="last-word" class:touch data-part="screen">
   <h1 class="sr-only">{prepared.daily ? dayTitle(prepared.daily) : m.mode_last_word()}</h1>
-  <header class="hud">
-    <span
-      class="progress"
-      role="img"
-      aria-label={m.last_word_progress({
-        current: Math.min(view.total, view.marks.length + (view.done ? 0 : 1)),
-        total: view.total,
-      })}
-    >
-      {#each { length: view.total } as _, i (i)}
-        {@const mark = view.marks[i]}
-        <span
-          class={["step", mark]}
-          class:now={!mark && view.line?.number === i}
-          data-tone={mark && mark !== "missed" ? lastTone(chart, view.ends[i]!) : undefined}
-          {lang}
-        >
-          {mark ? view.ends[i]!.slice(-2).join("") : ""}
-        </span>
-      {/each}
-    </span>
-    <span class="grow"></span>
-    <SoundToggle />
-    <Button variant="secondary" icon={X} label={m.last_word_end()} onclick={() => play?.quit()} />
-  </header>
-
-  <div class="stage" data-part="stage" bind:this={stage}>
-    <!-- Audio plays unseen; a video shows, as video sites require. -->
-    <div
-      class="host"
-      class:picture={showsPicture(prepared.source.media)}
-      data-part="media"
-      bind:this={mediaHost}
-      aria-hidden="true"
-    ></div>
-
-    {#if view.line}
-      <ol class="context" {lang}>
-        {#each view.context as before (before.index)}
-          <li class:speaking={view.speaking === before.index}>{before.text}</li>
+  <!-- On a phone this part shares the screen with the dock, and is the only part to scroll. -->
+  <div class="view">
+    <header class="hud">
+      <!-- Each finished line hangs its last particle as a sign, and a line to come is a dot. -->
+      <span
+        class="progress"
+        role="img"
+        style:--total={view.total}
+        aria-label={m.last_word_progress({
+          current: Math.min(view.total, view.marks.length + (view.done ? 0 : 1)),
+          total: view.total,
+        })}
+      >
+        {#each { length: view.total } as _, i (i)}
+          {@const mark = view.marks[i]}
+          <span
+            class={["step", mark]}
+            class:now={!mark && view.line?.number === i}
+            data-tone={mark && mark !== "missed" ? lastTone(chart, view.ends[i]!) : undefined}
+            {lang}
+          >
+            {mark ? view.ends[i]!.at(-1) : ""}
+          </span>
         {/each}
-      </ol>
-      <div class="plate">
-        <p
-          class="line"
-          class:speaking={view.speaking === view.line.index}
-          data-part="subtitle"
-          data-line={view.line.number}
-          {lang}
-        >
-          {#each pieces as piece, i (`${view.line.number}-${i}`)}{#if "blank" in piece}
-              {@const blank = view.blanks[piece.blank]!}
-              <button
-                type="button"
-                class={["blank", blank.result && markOf(blank)]}
-                class:active={!view.done && active === piece.blank}
-                data-blank={piece.blank}
-                data-tone={toneOf(blank, piece.blank)}
-                disabled={!!blank.result}
-                aria-label={blankName(blank, piece.blank)}
-                aria-pressed={blank.result ? undefined : active === piece.blank}
-                onclick={() => choose(piece.blank)}
-              >
+      </span>
+      <SoundToggle />
+      <Button variant="secondary" icon={X} label={m.last_word_end()} onclick={() => play?.quit()} />
+    </header>
+
+    {#snippet cover()}
+      {#if !view.error && (view.needsTap || view.loading || view.starting)}
+        <MediaCover ready={view.needsTap} quiet={view.begun} onstart={() => play?.hear("scene")} />
+      {/if}
+    {/snippet}
+
+    <div class="stage" data-part="stage" bind:this={stage}>
+      <!-- Audio plays unseen; a video shows, as video sites require. -->
+      <div class="frame" class:picture>
+        <div class="host" data-part="media" bind:this={mediaHost} aria-hidden="true"></div>
+        {#if picture}{@render cover()}{/if}
+      </div>
+
+      {#if view.line}
+        <!-- It may scroll, so it takes the focus for the arrow keys. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <ol class="context" {lang} tabindex={touch ? 0 : undefined} bind:this={before}>
+          {#each view.context as before (before.index)}
+            <li class:speaking={view.speaking === before.index}>{before.text}</li>
+          {/each}
+        </ol>
+        {#key view.line.number}<div class="plate" bind:this={plate}>
+            <p
+              class="line"
+              class:speaking={view.speaking === view.line.index}
+              data-part="subtitle"
+              data-line={view.line.number}
+              {lang}
+            >
+              {#each pieces as piece, i (`${view.line.number}-${i}`)}{#if "blank" in piece}
+                  {@const blank = view.blanks[piece.blank]!}
+                  <button
+                    type="button"
+                    class={["blank", blank.result && markOf(blank)]}
+                    class:active={!view.done && active === piece.blank}
+                    data-blank={piece.blank}
+                    data-tone={toneOf(blank, piece.blank)}
+                    disabled={!!blank.result}
+                    aria-label={blankName(blank, piece.blank)}
+                    aria-pressed={blank.result ? undefined : active === piece.blank}
+                    onclick={() => choose(piece.blank)}
+                  >
+                    <Sign
+                      particles={blank.result ? blank.ending.particles : (picks[piece.blank] ?? [])}
+                      lit={blank.result ? LIT[markOf(blank)] : "dim"}
+                      {chart}
+                      {lang}
+                    />{#if touch && !view.done && active === piece.blank}<span
+                        class="typing"
+                        aria-hidden="true"
+                      >
+                        <span>{typed}</span>
+                      </span>{/if}
+                  </button>
+                {:else}{piece.text}{/if}{/each}
+            </p>
+            <button
+              type="button"
+              class="flag"
+              aria-label={m.report_button()}
+              title={m.report_button()}
+              onclick={report}
+            >
+              <Flag size={18} aria-hidden="true" />
+            </button>
+          </div>{/key}
+        <div class="reported" class:none={!reported}>
+          <ReportNote {reported} early={!view.done} />
+        </div>
+      {/if}
+
+      {#if view.error}
+        <div class="overlay" role="alert">
+          <p class="message">{view.error}</p>
+          <Button onclick={onback}>{m.play_error_back()}</Button>
+        </div>
+      {:else if !picture}
+        {@render cover()}
+      {/if}
+    </div>
+
+    <div class="listen">
+      <Button
+        variant="secondary"
+        icon={view.playing ? Square : RotateCcw}
+        disabled={view.loading}
+        onclick={() => play?.toggle()}
+      >
+        {view.playing ? m.last_word_stop() : m.last_word_scene()}
+      </Button>
+      <Button
+        variant="secondary"
+        icon={AudioLines}
+        label={m.last_word_line()}
+        disabled={view.loading}
+        onclick={() => play?.hear("line")}
+      />
+      <Button
+        variant="secondary"
+        icon={Turtle}
+        label={m.last_word_slow()}
+        disabled={view.loading}
+        onclick={() => play?.hear("slow")}
+      />
+      <Button
+        variant="secondary"
+        icon={History}
+        label={m.last_word_earlier()}
+        disabled={view.loading || !view.more}
+        onclick={() => play?.earlier()}
+      />
+    </div>
+
+    <div class="hints" bind:this={hints}>
+      {#each view.blanks as blank, i (i)}
+        {@const last = blank.guesses.at(-1)}
+        {#if last && !blank.result && !view.done}
+          {@const count = COUNTS[last.clues.count]}
+          <ul class="clues">
+            {#each last.clues.particles as clue, k (k)}
+              <li class={clue.clue}>
                 <Sign
-                  particles={blank.result ? blank.ending.particles : (picks[piece.blank] ?? [])}
-                  lit={blank.result ? LIT[markOf(blank)] : "dim"}
+                  particles={[clue.text]}
+                  lit={clue.clue === "neither" ? "off" : "dim"}
+                  half={HALF[clue.clue]}
                   {chart}
                   {lang}
                 />
-              </button>
-            {:else}{piece.text}{/if}{/each}
-        </p>
-        <button
-          type="button"
-          class="flag"
-          aria-label={m.report_button()}
-          title={m.report_button()}
-          onclick={report}
-        >
-          <Flag size={18} aria-hidden="true" />
-        </button>
-      </div>
-      <div class="reported" class:none={!reported}>
-        <ReportNote {reported} early={!view.done} />
-      </div>
-    {/if}
-
-    {#if view.error}
-      <div class="overlay" role="alert">
-        <p class="message">{view.error}</p>
-        <Button onclick={onback}>{m.play_error_back()}</Button>
-      </div>
-    {:else if view.needsTap}
-      <div class="overlay">
-        <Button size="xl" icon={PlayIcon} onclick={() => play?.hear("scene")}>
-          {m.play_tap()}
-        </Button>
-      </div>
-    {:else if view.loading || view.starting}
-      <div class="overlay quiet" role="status" aria-label={m.play_loading()}>
-        <span class="spinner" aria-hidden="true"></span>
-      </div>
-    {/if}
-  </div>
-
-  <div class="listen">
-    <Button
-      variant="secondary"
-      icon={view.playing ? Square : RotateCcw}
-      disabled={view.loading}
-      onclick={() => play?.toggle()}
-    >
-      {view.playing ? m.last_word_stop() : m.last_word_scene()}
-    </Button>
-    <Button
-      variant="secondary"
-      icon={AudioLines}
-      label={m.last_word_line()}
-      disabled={view.loading}
-      onclick={() => play?.hear("line")}
-    />
-    <Button
-      variant="secondary"
-      icon={Turtle}
-      label={m.last_word_slow()}
-      disabled={view.loading}
-      onclick={() => play?.hear("slow")}
-    />
-    <Button
-      variant="secondary"
-      icon={History}
-      label={m.last_word_earlier()}
-      disabled={view.loading || !view.more}
-      onclick={() => play?.earlier()}
-    />
+                <!-- A phone has room for the clue alone, so two fit side by side. -->
+                <span>{touch ? "" : `${read([clue.text])}: `}{CLUES[clue.clue]()}</span>
+              </li>
+            {/each}
+            {#if count}<li class="count">{count()}</li>{/if}
+          </ul>
+        {/if}
+      {/each}
+    </div>
   </div>
 
   {#if view.done}
-    <section class="answer">
+    <section class="answer" class:dock={touch}>
       <ul class="told">
         {#each view.blanks as blank, i (i)}
           <li class={markOf(blank)}>
@@ -450,94 +529,107 @@
       </Button>
     </section>
   {:else}
-    <section class="answer">
-      {#each view.blanks as blank, i (i)}
-        {@const last = blank.guesses.at(-1)}
-        {#if last && !blank.result}
-          {@const count = COUNTS[last.clues.count]}
-          <ul class="clues">
-            {#each last.clues.particles as clue, k (k)}
-              <li class={clue.clue}>
-                <Sign
-                  particles={[clue.text]}
-                  lit={clue.clue === "neither" ? "off" : "dim"}
-                  half={HALF[clue.clue]}
-                  {chart}
-                  {lang}
-                />
-                <span>{read([clue.text])}: {CLUES[clue.clue]()}</span>
-              </li>
-            {/each}
-            {#if count}<li class="count">{count()}</li>{/if}
-          </ul>
-        {/if}
-      {/each}
-
-      <div class="entry">
-        <label class="field">
-          <span class="sr-only">{m.last_word_type()}</span>
-          <input
-            bind:this={field}
-            bind:value={typed}
-            oninput={() => (cursor = 0)}
-            placeholder={m.last_word_type_hint()}
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
+    <section class="answer" class:dock={touch}>
+      {#if !touch}
+        <div class="entry">
+          <label class="field">
+            <span class="sr-only">{m.last_word_type()}</span>
+            <input
+              bind:this={field}
+              bind:value={typed}
+              oninput={() => (cursor = 0)}
+              placeholder={m.last_word_type_hint()}
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+          </label>
+          <Button
+            variant="quiet"
+            icon={Delete}
+            label={m.last_word_erase()}
+            disabled={!picks[active]?.length}
+            onclick={erase}
           />
-        </label>
-        <Button
-          variant="quiet"
-          icon={Delete}
-          label={m.last_word_erase()}
-          disabled={!picks[active]?.length}
-          onclick={erase}
-        />
-        <Button
-          variant="quiet"
-          icon={Grid}
-          label={showChart ? m.last_word_chart_hide() : m.last_word_chart_show()}
-          aria-expanded={showChart}
-          onclick={() => (showChart = !showChart)}
-        />
-      </div>
-
-      <!-- The choices take the place of Check, so neither pushes the other off the screen. -->
-      {#if choices.length}
-        <ul class="choices" aria-label={m.last_word_choices()}>
-          {#each choices as choice, i (choice.join(" "))}
-            <li>
-              <button
-                type="button"
-                class="choice"
-                class:on={cursor === i}
-                onclick={() => pick(choice)}
-              >
-                <Sign particles={choice} {chart} {lang} />
-                <span>{read(choice)}</span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {:else if typed.trim()}
-        <p class="note">{m.last_word_no_match()}</p>
-      {:else}
-        <div class="go">
-          <Button size="lg" icon={Check} disabled={!ready || view.loading} onclick={check}>
-            {m.last_word_check()}
-          </Button>
-          <Button variant="quiet" disabled={view.loading} onclick={reveal}>
-            {m.last_word_reveal()}
-          </Button>
-          <span class="note">
-            {view.guessesLeft === 1
-              ? m.last_word_guesses_one()
-              : m.last_word_guesses_n({ count: view.guessesLeft })}
-          </span>
+          <Button
+            variant="quiet"
+            icon={Grid}
+            label={showChart ? m.last_word_chart_hide() : m.last_word_chart_show()}
+            aria-expanded={showChart}
+            onclick={() => (showChart = !showChart)}
+          />
         </div>
       {/if}
 
-      {#if showChart}
+      <!-- The choices take the place of Check, so neither pushes the other off the screen. -->
+      <div class="act">
+        {#if choices.length}
+          <!-- A new list for each thing typed, so it starts from the likeliest. -->
+          {#key typed}
+            <ul class="choices" aria-label={m.last_word_choices()}>
+              {#each choices as choice, i (choice.join(" "))}
+                <li>
+                  <button
+                    type="button"
+                    class="choice"
+                    class:on={cursor === i}
+                    onclick={() => pick(choice)}
+                  >
+                    <Sign particles={choice} {chart} {lang} />
+                    <span>{read(choice)}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/key}
+        {:else if typed.trim()}
+          <p class="note">{m.last_word_no_match()}</p>
+        {:else}
+          <div class="go">
+            <Button size="lg" icon={Check} disabled={!ready || view.loading} onclick={check}>
+              {m.last_word_check()}
+            </Button>
+            <Button variant="quiet" disabled={view.loading} onclick={reveal}>
+              {m.last_word_reveal()}
+            </Button>
+            <span class="note">
+              {view.guessesLeft === 1
+                ? m.last_word_guesses_one()
+                : m.last_word_guesses_n({ count: view.guessesLeft })}
+            </span>
+          </div>
+        {/if}
+      </div>
+
+      {#if touch && !showChart}
+        <Keypad
+          {chart}
+          {typed}
+          erasable={!!typed || !!picks[active]?.length}
+          onkey={typeKey}
+          onerase={erase}
+          onchart={() => (showChart = true)}
+        />
+      {:else if touch}
+        <div class="chart">
+          <ParticleChart {chart} {lang} onpick={(p) => pick([p])} />
+          <div class="tools">
+            <Button
+              variant="quiet"
+              icon={Delete}
+              label={m.last_word_erase()}
+              disabled={!picks[active]?.length}
+              onclick={erase}
+            />
+            <Button
+              variant="quiet"
+              icon={KeyboardIcon}
+              label={m.last_word_pad_show()}
+              onclick={() => (showChart = false)}
+            />
+          </div>
+        </div>
+      {:else if showChart}
         <ParticleChart {chart} {lang} onpick={(p) => pick([p])} />
       {/if}
 
@@ -559,7 +651,19 @@
     min-height: 100dvh;
     padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 1.5rem;
   }
-  .last-word > :not(:global(.sr-only)) {
+  .view {
+    display: contents;
+  }
+  .hints {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .hints:empty,
+  .hints:not(:has(ul)) {
+    display: none;
+  }
+  .last-word > :not(:global(.sr-only), .view),
+  .view > * {
     width: 100%;
     max-width: 44rem;
     margin-inline: auto;
@@ -572,27 +676,29 @@
   .hud > :global(.btn) {
     flex: none;
   }
-  .grow {
-    flex: 1;
-  }
 
-  /* The street so far: a dot for each line to come, and a small sign once it is done. */
+  /*
+   * The street so far: a dot for each line to come, and a small sign once it is done. Each has
+   * an equal share of the row, and the character is sized from it, so it always fits.
+   */
   .progress {
+    container-type: inline-size;
     display: flex;
+    flex: 1;
     align-items: center;
     min-width: 0;
     min-height: 3rem;
     gap: 0.2rem;
   }
   .step {
+    --size: min(1.75rem, (100cqw - (var(--total) - 1) * 0.2rem) / var(--total));
     display: grid;
-    flex: 0 1 1.6rem;
-    place-content: center;
-    width: 1.6rem;
-    min-width: 0;
-    font: 700 0.9375rem/1.05 var(--th-font-subtitle);
-    /* Signs hang downwards, a character under a character. */
-    writing-mode: vertical-rl;
+    flex: none;
+    place-items: center;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 0.35rem;
+    font: 700 calc(var(--size) * 0.68) / 1 var(--th-font-subtitle);
   }
   .step:empty::before {
     content: "";
@@ -602,26 +708,33 @@
     background: var(--th-line);
   }
   .step.now::before {
-    width: 0.9rem;
-    height: 0.9rem;
+    width: 0.8rem;
+    height: 0.8rem;
     background: var(--level);
   }
+  /* The frame is drawn inside the box, so it takes no room from the character. */
   .step:is(.caught, .found, .missed) {
-    padding: 0.2rem 0;
-    border: 1.5px solid var(--level);
-    border-radius: 0.35rem;
+    outline: 1.5px solid var(--level);
+    outline-offset: -1.5px;
     color: var(--level);
+    animation: hang 320ms ease-out backwards;
   }
   .step.caught {
     background: color-mix(in oklab, var(--level) 18%, transparent);
     box-shadow: 0 0 0.6rem color-mix(in oklab, var(--level) 45%, transparent);
   }
   .step.found {
-    border-color: color-mix(in oklab, var(--level) 45%, transparent);
+    outline-color: color-mix(in oklab, var(--level) 45%, transparent);
   }
   .step.missed {
-    border: 1.5px dashed var(--th-line);
+    outline: 1.5px dashed var(--th-line);
     color: var(--th-muted);
+  }
+  @keyframes hang {
+    from {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+    }
   }
 
   .stage {
@@ -635,16 +748,30 @@
     height: 0;
     overflow: hidden;
   }
-  .host.picture {
+  .frame.picture {
     position: relative;
     /* Smaller on a short screen, so the answer fits below. YouTube needs 200px of height. */
     width: min(100%, 26rem, max(356px, 50dvh));
-    height: auto;
     min-height: 200px;
     aspect-ratio: 16 / 9;
     margin: 0 auto;
+    border-radius: var(--th-radius);
+    overflow: clip;
+  }
+  /* Too narrow for 200px of height in this shape. */
+  @media (max-width: 24rem) {
+    .frame.picture {
+      height: 200px;
+      aspect-ratio: auto;
+    }
+  }
+  .picture .host {
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
   .context {
+    position: relative;
     display: grid;
     gap: 0.15rem;
     margin: 0;
@@ -657,6 +784,26 @@
   }
   .context li {
     transition: color var(--th-motion);
+  }
+  /* A new scene settles in from the top down. */
+  .context li,
+  .plate {
+    animation: settle 280ms ease-out backwards;
+  }
+  .context li:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .context li:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .plate {
+    animation-delay: 150ms;
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(0.4rem);
+    }
   }
   .context .speaking {
     color: var(--th-text);
@@ -731,6 +878,31 @@
     border: 2px solid #ffffff;
     background: rgb(255 255 255 / 0.2);
   }
+  /* What is being typed, in the blank itself, with a caret. */
+  .typing {
+    display: inline-flex;
+    align-items: center;
+    height: 1.65em;
+    vertical-align: top;
+  }
+  .typing span {
+    font: 600 0.7em/1 var(--th-font);
+    letter-spacing: 0.02em;
+  }
+  .typing::after {
+    content: "";
+    width: 2px;
+    height: 1em;
+    margin-left: 2px;
+    border-radius: 1px;
+    background: #ffffff;
+    animation: caret 1.1s ease-in-out infinite;
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0.15;
+    }
+  }
   .blank:disabled {
     cursor: default;
     opacity: 1;
@@ -765,36 +937,10 @@
     background: color-mix(in oklab, var(--th-bg) 88%, transparent);
     text-align: center;
   }
-  .overlay.quiet {
-    background: none;
-    pointer-events: none;
-  }
   .message {
     margin: 0;
     font-size: 1.125rem;
   }
-  .spinner {
-    width: 3rem;
-    height: 3rem;
-    border: 5px solid var(--th-line);
-    border-top-color: var(--th-accent);
-    border-radius: 50%;
-    /* Shown only when there is a wait to speak of. */
-    animation:
-      turn 900ms linear infinite,
-      appear 1ms 350ms backwards;
-  }
-  @keyframes appear {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes turn {
-    to {
-      transform: rotate(1turn);
-    }
-  }
-
   .listen,
   .go,
   .entry {
@@ -927,6 +1073,167 @@
   @media (pointer: coarse) {
     .keys {
       display: none;
+    }
+  }
+
+  /*
+   * On a touch screen what the thumb needs is docked at the bottom: one row for the choices or
+   * Check, then the keys. The rest shares what height is left. When that is short, the lines
+   * before give way first, down to one, and scroll to whichever is being heard.
+   */
+  .touch {
+    --side: clamp(0.5rem, 3vw, 2rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+  }
+  .touch .view {
+    display: grid;
+    flex: 1;
+    /* The bar, the picture, the lines before, the line, its report, the replays, the clues. */
+    grid-template-rows: auto auto minmax(1.5rem, max-content) auto auto auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.3rem;
+    min-height: 0;
+    padding: 0.3rem var(--side) 0.2rem;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .touch .stage {
+    grid-row: 2 / span 4;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: inherit;
+  }
+  .touch .context {
+    align-content: start;
+    gap: 0;
+    /* Whole lines only, so none is cut through the middle. */
+    height: round(down, 100%, 1.35em);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .touch .reported.none {
+    position: absolute;
+  }
+  .touch .progress {
+    min-height: 0;
+  }
+  .touch .hud :global(.round),
+  .touch .listen :global(.round) {
+    width: 46px;
+    height: 46px;
+  }
+  .touch .listen :global(.btn) {
+    min-height: 46px;
+  }
+  .touch .line {
+    line-height: 1.45;
+  }
+  .touch .clues li {
+    gap: 0 0.35rem;
+    padding: 0 0.55rem;
+    font-size: 0.8125rem;
+  }
+  .touch .clues :global(.sign) {
+    font-size: 1.25rem;
+  }
+
+  .last-word.touch > .dock {
+    max-width: none;
+    padding: 0.375rem max(var(--side), 50% - 22rem) max(0.5rem, env(safe-area-inset-bottom));
+    border-top: 1px solid color-mix(in oklab, var(--th-line) 35%, transparent);
+    background: color-mix(in oklab, var(--th-bg) 70%, transparent);
+  }
+  .dock {
+    gap: 0.375rem;
+  }
+  .dock .act {
+    display: grid;
+    /* As wide as the dock, however many choices there are to scroll to. */
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    min-height: 3.875rem;
+  }
+  .dock .choices {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Room for the shadow and the focus ring, which the scroller would cut off. */
+    margin: 0 -0.25rem;
+    padding: 0.25rem 0.25rem 0;
+  }
+  .dock .choice {
+    min-width: 3.75rem;
+    padding: 0.1rem 0.6rem 0.15rem;
+    line-height: 1.2;
+  }
+  .dock .choice :global(.sign) {
+    font-size: 1.5rem;
+  }
+  /* Check, and beside it Show me over the guesses left. */
+  .dock .go {
+    display: grid;
+    grid-template: auto auto / auto auto;
+    gap: 0 0.75rem;
+  }
+  .dock .go > :global(:first-child) {
+    grid-row: 1 / 3;
+    min-height: 52px;
+  }
+  .dock .go > :global(.quiet) {
+    min-height: 34px;
+    padding-block: 0;
+  }
+  .dock .go .note {
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+  .dock .choice > span {
+    white-space: nowrap;
+  }
+  /* The chart stands where the keys did, and is as tall, so nothing above it moves. */
+  .chart {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem;
+    height: 8.675rem;
+  }
+  .chart :global(.box) {
+    max-height: 100%;
+  }
+  .chart .tools {
+    display: grid;
+    align-content: space-between;
+  }
+  .tools :global(.round) {
+    width: 44px;
+    height: 60px;
+  }
+  /* A phone on its side has no room to dock anything, so the page scrolls. */
+  @media (max-height: 28rem) {
+    .touch {
+      height: auto;
+    }
+    .touch .view {
+      flex: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step:is(.caught, .found, .missed),
+    .context li,
+    .plate {
+      animation: none;
     }
   }
 </style>

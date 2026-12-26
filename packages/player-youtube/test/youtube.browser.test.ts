@@ -8,6 +8,7 @@ import youtubePlayer from "../src/index";
 interface FakePlayer {
   video: string | null;
   rate: number;
+  muted: boolean;
   unloaded: string[];
   frame: HTMLIFrameElement;
 }
@@ -59,6 +60,30 @@ describe("the YouTube player", () => {
     expect(player.time()).toBe(12);
     expect(player.playing()).toBe(false);
     expect(fake.players.at(-1)!.video).toBe("abc");
+  });
+
+  it("is ready only once the video has loaded, silently, and then starts at once", async () => {
+    fake.slowStart = 600;
+    const asked = performance.now();
+    const loading = player.load(video("abc"), 12);
+    await pause(300);
+    const yt = fake.players.at(-1)!;
+    expect(yt.muted).toBe(true);
+    await loading;
+    expect(performance.now() - asked).toBeGreaterThan(550);
+    expect(player.playing()).toBe(false);
+    expect(player.time()).toBe(12);
+    const pressed = performance.now();
+    await player.play();
+    expect(performance.now() - pressed).toBeLessThan(300);
+    expect(yt.muted).toBe(false);
+  });
+
+  it("is ready all the same when the browser will not play even a muted video", async () => {
+    fake.refusePlay = true;
+    await player.load(video("abc"), 12);
+    expect(player.playing()).toBe(false);
+    expect(player.time()).toBe(12);
   });
 
   it("keeps YouTube's iframe from taking taps, keys and captions", async () => {
@@ -117,7 +142,8 @@ describe("the YouTube player", () => {
     expect(fake.players).toHaveLength(1);
   });
 
-  it("seeks a cued video by cueing it again, so it does not start", async () => {
+  it("seeks a video that has not loaded by cueing it again, so it does not start", async () => {
+    fake.refusePlay = true;
     await player.load(video("abc"), 0);
     await player.seek(8);
     expect(player.time()).toBe(8);
@@ -160,8 +186,8 @@ describe("the YouTube player", () => {
   });
 
   it("waits for a video that is slow to load, which YouTube calls unstarted", async () => {
-    await player.load(video("abc"), 12);
     fake.slowStart = 3_600;
+    await player.load(video("abc"), 12);
     await player.play();
     expect(player.playing()).toBe(true);
     expect(player.time()).toBeLessThan(13);
@@ -169,9 +195,7 @@ describe("the YouTube player", () => {
 
   it("keeps what has loaded when asked to play from the same place again", async () => {
     await player.load(video("abc"), 12);
-    fake.slowStart = 400;
     const first = player.play();
-    await pause(200);
     const cues = fake.cues;
     await player.seek(12);
     const again = performance.now();

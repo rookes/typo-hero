@@ -53,8 +53,12 @@ export const tones = {
   "--th-tone-6": "#ff66ff",
 } satisfies Record<ToneToken, string>;
 
-/** At night the main button is an unlit white tube until a sign gives it a color. */
-export const night = { "--th-accent": "#ece6ff", "--th-on-accent": "#15121c" };
+/** At night the page is darker, and the main button white until a sign gives it a color. */
+export const night = {
+  "--th-bg": "#0f0c1a",
+  "--th-accent": "#ece6ff",
+  "--th-on-accent": "#15121c",
+};
 
 const shadow = "light-dark(rgb(60 30 90 / 0.28), rgb(0 0 0 / 0.6))";
 
@@ -95,7 +99,7 @@ export function tokenCss(): string {
     ...lines,
     ...Object.entries(tones).map(([token, color]) => `  ${token}: ${color};`),
     "}",
-    // Last Word is always at night: the dark scheme, with an accent of its own.
+    // Last Word is always at night: the dark scheme, with a few colors of its own.
     ':root[data-scene="last-word"] {',
     "  color-scheme: dark;",
     ...Object.entries(night).map(([token, color]) => `  ${token}: ${color};`),

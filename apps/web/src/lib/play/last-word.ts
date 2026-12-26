@@ -1,7 +1,8 @@
 /**
  * Playing Last Word: joins the round (in the core), the media player and the screen. Each
  * line's scene plays once by itself and stops where the line ends; after that it plays only
- * when the player asks. There is no clock.
+ * when the player asks. The first waits for a press, since the player has just arrived. There
+ * is no clock.
  */
 import {
   type Blank,
@@ -27,7 +28,10 @@ export interface LastWordState {
   loading: boolean;
   /** Something was asked for, and does not play yet. */
   starting: boolean;
+  /** Ready to start on a press: it has loaded, or the browser wants a tap before sound. */
   needsTap: boolean;
+  /** Something has played, so the picture is worth showing. */
+  begun: boolean;
   error: string | null;
   line: LastWordLine | null;
   blanks: readonly Blank[];
@@ -78,6 +82,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
   let loading = true;
   let starting = false;
   let needsTap = false;
+  let begun = false;
   let error: string | null = null;
   let closed = false;
   let over = false;
@@ -106,6 +111,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       loading,
       starting,
       needsTap,
+      begun,
       error,
       line,
       // Copies: the round updates its own blanks in place, which the screen cannot notice.
@@ -136,6 +142,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       // False when something else was asked for meanwhile, which is then what is starting.
       if (!(await stretcher.play({ from: start, to: line.end, rate: what === "slow" ? SLOW : 1 })))
         return;
+      begun = true;
     } catch {
       needsTap = true;
     }
@@ -167,7 +174,8 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       }
       if (closed) return;
       loading = false;
-      await hear("scene");
+      needsTap = true;
+      changed();
     },
 
     hear,

@@ -177,6 +177,41 @@ export function matchParticles(typed: string, chart: ParticleChart): string[][] 
   return [];
 }
 
+const starts = new WeakMap<ParticleChart, { whole: string[]; tones: Set<string> }>();
+
+/**
+ * Whether typing this much can still lead to a match: the same answer as asking
+ * `matchParticles` for any, but quick enough to ask of every key on a keyboard at once.
+ */
+export function canMatch(typed: string, chart: ParticleChart): boolean {
+  let known = starts.get(chart);
+  if (!known) {
+    const whole = new Set<string>();
+    for (const p of chart.particles)
+      for (const s of [p.text, p.syllable + p.tone, ...(p.also ?? [])]) {
+        whole.add(s);
+        if (s.length > p.tone.length && s.endsWith(p.tone)) whole.add(s.slice(0, -p.tone.length));
+      }
+    const tones = new Set(chart.particles.map((p) => p.tone));
+    starts.set(chart, (known = { whole: [...whole], tones }));
+  }
+  const text = typed.toLowerCase().trim().replace(/\s+/g, " ");
+  if (!text) return false;
+  if (known.tones.has(text)) return true;
+  // What can be left to read after one particle, then after two, and so on.
+  let left = new Set([text]);
+  for (let n = 1; n <= MOST_CHAINED && left.size; n++) {
+    const next = new Set<string>();
+    for (const t of left)
+      for (const s of known.whole) {
+        if (s.startsWith(t)) return true;
+        if (t.startsWith(s)) next.add(t.slice(s.length).trimStart());
+      }
+    left = next;
+  }
+  return false;
+}
+
 /** How one particle of a guess compares with what was said. */
 export interface ParticleClue {
   text: string;

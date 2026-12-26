@@ -18,6 +18,7 @@
  *   the spaces between words stay outside. A word may carry `data-mark="found"` (a typo
  *   there was caught, and the word reads as it should) or `data-mark="missed"`.
  * - `data-part="controls"`: the control bar
+ * - `data-part="loader"`: the bars that fill in, like a subtitle, while media loads
  * - `data-part="progress"`: the row of clip dots; each dot has `data-clip`, its index
  *
  * The app also sets `data-level` (1 to 5) on the page while a game is played, to the fruit
@@ -30,6 +31,9 @@
  * - `data-tone` (1 to 6) on the page and on anything with a tone: which tone color it takes
  * - `data-part="sign"`: a run of particles, with `data-lit`: `on` once named on a first
  *   guess, `dim` when typed or named later, `off` when not named
+ *
+ * A button that leads to a scene has `data-part="gate"`, and `data-to` with the scene's name,
+ * so it can hint at where it goes. `data-going` marks one that was pressed.
  */
 import type { GameEvents } from "./events";
 
@@ -109,6 +113,18 @@ export type ToneToken = (typeof TONE_TOKENS)[number];
 
 export type ThemeToken = (typeof THEME_TOKENS)[number];
 
+/** A scene the player is on the way to: a part of the app with a look of its own. */
+export interface SceneTrip {
+  /** The scene, as the page's `data-scene` will name it. */
+  scene: string;
+  /** The name of the place, to show on arrival. */
+  name: string;
+  /** Things to pass on the way, such as particles, each with its `data-tone` if it has one. */
+  sights: readonly { text: string; tone?: number }[];
+  /** The language of the sights. */
+  lang?: string;
+}
+
 export interface Theme<Host = unknown> {
   apiVersion: 2;
   id: string;
@@ -129,4 +145,13 @@ export interface Theme<Host = unknown> {
    * added. Movement must stop for players who prefer reduced motion.
    */
   attachTitle?(host: Host): () => void;
+  /**
+   * Optional: take the player to a scene. Cover the page (`host` is its body), call `change`
+   * once while it is covered, which puts the scene in place, then uncover it. Resolves when
+   * nothing covers the page. It may take up to three seconds, but a tap or a key must cut it
+   * short, and with reduced motion it must only fade.
+   */
+  enterScene?(host: Host, trip: SceneTrip, change: () => void): Promise<void>;
+  /** Optional: the way back out of a scene, which should be quick. It works as `enterScene`. */
+  leaveScene?(host: Host, scene: string, change: () => void): Promise<void>;
 }

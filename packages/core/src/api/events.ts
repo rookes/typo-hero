@@ -57,6 +57,11 @@ export type GameEventMap = {
    * among the line's endings, which the screen puts on the blank as `data-blank`.
    */
   named: { line: number; blank: number; first: boolean };
+  /**
+   * Last Word: the player put particles in a blank, which is not a guess yet. `contours` is
+   * how the tone of each moves, as the chart gives it: pitches from 1 (low) to 5.
+   */
+  picked: { line: number; blank: number; contours: (readonly number[])[] };
   /** Last Word: a guess at an ending was wrong. */
   misheard: { line: number; blank: number };
   /** A run, hunt or round of Last Word ended. */

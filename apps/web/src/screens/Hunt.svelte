@@ -21,6 +21,7 @@
   import Button from "../lib/ui/Button.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import LineText from "../lib/ui/LineText.svelte";
+  import MediaCover from "../lib/ui/MediaCover.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
   interface Props {
@@ -317,14 +318,12 @@
         <p class="message">{view.error}</p>
         <Button onclick={onback}>{m.play_error_back()}</Button>
       </div>
-    {:else if view.needsTap}
-      <div class="overlay">
-        <Button size="xl" icon={PlayIcon} onclick={() => play?.tapToStart()}>{m.play_tap()}</Button>
-      </div>
-    {:else if view.loading}
-      <div class="overlay quiet" role="status" aria-label={m.play_loading()}>
-        <span class="spinner" aria-hidden="true"></span>
-      </div>
+    {:else if view.needsTap || view.loading}
+      <MediaCover
+        ready={view.needsTap}
+        quiet={!showsPicture(source.media)}
+        onstart={() => play?.tapToStart()}
+      />
     {/if}
   </div>
 
@@ -442,6 +441,13 @@
     margin: 0 auto 0.75rem;
     border-radius: calc(var(--th-radius) * 0.6);
     background: #000;
+  }
+  /* Too narrow for 200px of height in this shape. */
+  @media (max-width: 26rem) {
+    .host.picture {
+      height: 200px;
+      aspect-ratio: auto;
+    }
   }
   .page-title {
     margin: 0 0 0.5rem 0.25rem;
@@ -564,34 +570,19 @@
     color: white;
     text-align: center;
   }
-  .overlay.quiet {
-    background: transparent;
+  /* A page is taller than a phone, so what covers it speaks from the top. */
+  .stage > :global(.loading),
+  .stage > :global(.ready) {
+    place-content: start center;
+    padding-top: 6rem;
   }
   .message {
     max-width: 30rem;
     margin: 0;
   }
-  .spinner {
-    width: 44px;
-    height: 44px;
-    border: 5px solid rgb(255 255 255 / 0.25);
-    border-top-color: var(--level);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(1turn);
-    }
-  }
   .hint {
     margin-block: 0;
     color: var(--th-muted);
     text-align: center;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation: none;
-    }
   }
 </style>

@@ -6,7 +6,7 @@
   const STEP = 0.25; // seconds between time reports
   const fake = (window.fakeYouTube = window.fakeYouTube || {
     players: [],
-    /** Set to keep playVideo from starting, as a browser's autoplay rules can. */
+    /** Set to keep playVideo from starting, muted or not, as a browser's strictest rules can. */
     refusePlay: false,
     /** Set to keep playVideo from doing anything at all. */
     ignorePlay: false,
@@ -24,6 +24,7 @@
       this.state = -1;
       this.cueing = false;
       this.rate = 1;
+      this.muted = false;
       this.at = 0; // video seconds when the clock last changed
       this.since = 0; // performance.now() then
       this.video = null;
@@ -79,7 +80,7 @@
       }
       if (fake.ignorePlay || this.state === 1) return;
       clearTimeout(this.starting);
-      if (this.state === 2) {
+      if (this.state === 2 && !fake.refusePlay) {
         this.set(3);
         this.starting = setTimeout(() => this.set(1), 30);
         return;
@@ -96,6 +97,12 @@
     pauseVideo() {
       clearTimeout(this.starting);
       this.set(2);
+    }
+    mute() {
+      this.muted = true;
+    }
+    unMute() {
+      this.muted = false;
     }
     seekTo(seconds) {
       const playing = this.state !== 2;

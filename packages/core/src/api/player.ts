@@ -8,7 +8,10 @@ import type { MediaRef } from "./library";
 
 /** A running player, attached to one host element. */
 export interface Player {
-  /** Load media and move to `start` seconds, ready to play. */
+  /**
+   * Load media and move to `start` seconds. Resolves when it is ready to play at once, or as
+   * near to that as the player can get, since the app offers to start it then.
+   */
   load(media: MediaRef, start: number): Promise<void>;
   /** Resolves once the media plays; rejects when it will not, or the browser wants a tap. */
   play(): Promise<void>;

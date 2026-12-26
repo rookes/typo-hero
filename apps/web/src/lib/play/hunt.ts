@@ -16,7 +16,7 @@ import {
   type PlayerPlugin,
 } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
-import type { Prepared } from "../prepare";
+import { showsPicture, type Prepared } from "../prepare";
 import type { Marks } from "./words";
 
 /** A fixed line's marks: the words each of its typos' fixes restored. */
@@ -44,6 +44,7 @@ export interface HuntRow {
 
 export interface HuntState {
   loading: boolean;
+  /** Ready to start on a press: a video has loaded, or the browser wants a tap before sound. */
   needsTap: boolean;
   error: string | null;
   /** Seconds left, and the share of a full clock they fill. */
@@ -95,6 +96,8 @@ export function createHuntPlay(options: HuntPlayOptions) {
   let next: ReturnType<typeof setTimeout> | undefined;
   /** Moving back to the page's first line, so the loop does not ask twice. */
   let restarting = false;
+  /** The clock runs, which it does from the first moment the media plays. */
+  let running = false;
 
   function restart(at: number, andPlay = false) {
     restarting = true;
@@ -134,6 +137,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
   const changed = () => onState(state());
 
   function loop() {
+    running = true;
     cancelAnimationFrame(frame);
     last = performance.now();
     const step = (now: number) => {
@@ -175,6 +179,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
     try {
       await player.play();
       needsTap = false;
+      if (!running && !closed && !over) loop();
       return true;
     } catch {
       needsTap = true;
@@ -228,10 +233,12 @@ export function createHuntPlay(options: HuntPlayOptions) {
       }
       if (closed) return;
       loading = false;
-      await begin();
-      if (!closed && !over) loop();
+      if (!showsPicture(media)) return begin();
+      needsTap = true;
+      changed();
     },
 
+    /** The start button. */
     tapToStart: begin,
 
     /** The player left line `number` reading `text`. */
@@ -255,6 +262,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
 
     /** Space, or the narration button. */
     toggleListening() {
+      if (needsTap) return void begin();
       listening = !listening;
       if (listening) void playMedia();
       else player.pause();
