@@ -16,7 +16,14 @@
     cues: 0,
     /** Set to an error code to make the next playVideo report it, and not play. */
     failNextPlay: 0,
+    /** Set to make a paused video keep giving its old time after a seek, until it plays. */
+    lateSeek: false,
+    /** Set to make a video that goes on after a pause stay at "buffering" for good. */
+    stuck: false,
+    /** How many seconds past the current time have loaded. */
+    loaded: 20,
   });
+  const LENGTH = 1000; // seconds
 
   class Player {
     constructor(element, options) {
@@ -81,7 +88,10 @@
       if (fake.ignorePlay || this.state === 1) return;
       clearTimeout(this.starting);
       if (this.state === 2 && !fake.refusePlay) {
+        this.at = this.coming ?? this.at;
+        this.coming = null;
         this.set(3);
+        if (fake.stuck) return;
         this.starting = setTimeout(() => this.set(1), 30);
         return;
       }
@@ -106,12 +116,30 @@
     }
     seekTo(seconds) {
       const playing = this.state !== 2;
+      if (!playing && fake.lateSeek) {
+        this.coming = seconds;
+        return;
+      }
       this.at = seconds;
       this.since = performance.now();
       if (playing) this.set(1);
     }
     getCurrentTime() {
       return Math.floor(this.now() / STEP) * STEP;
+    }
+    // Starts the video afresh, so it is no longer stuck.
+    loadVideoById({ videoId, startSeconds = 0 }) {
+      clearTimeout(this.starting);
+      this.video = videoId;
+      this.set(-1);
+      this.at = startSeconds;
+      this.starting = setTimeout(() => this.set(1), 30);
+    }
+    getVideoLoadedFraction() {
+      return (this.now() + fake.loaded) / LENGTH;
+    }
+    getDuration() {
+      return LENGTH;
     }
     getPlayerState() {
       return this.cueing ? 5 : this.state;

@@ -11,6 +11,7 @@ interface FakePlayer {
   muted: boolean;
   unloaded: string[];
   frame: HTMLIFrameElement;
+  set(state: number): void;
 }
 const fake = (
   window as unknown as {
@@ -21,6 +22,9 @@ const fake = (
       slowStart: number;
       cues: number;
       failNextPlay: number;
+      lateSeek: boolean;
+      stuck: boolean;
+      loaded: number;
     };
   }
 ).fakeYouTube;
@@ -36,6 +40,9 @@ beforeEach(() => {
   fake.ignorePlay = false;
   fake.slowStart = 30;
   fake.failNextPlay = 0;
+  fake.lateSeek = false;
+  fake.stuck = false;
+  fake.loaded = 20;
   host = document.createElement("div");
   Object.assign(host.style, { position: "relative", width: "320px", height: "180px" });
   document.body.append(host);
@@ -149,6 +156,85 @@ describe("the YouTube player", () => {
     expect(player.time()).toBe(8);
     expect(player.playing()).toBe(false);
   });
+
+  it("says it is waiting while a video stops part-way to load more, and then goes on", async () => {
+    await player.load(video("abc"), 5);
+    await player.play();
+    expect(player.waiting!()).toBe(false);
+    const yt = fake.players.at(-1)!;
+    yt.set(3);
+    expect(player.playing()).toBe(false);
+    expect(player.waiting!()).toBe(true);
+    const held = player.time();
+    await pause(200);
+    expect(player.time()).toBe(held);
+    yt.set(1);
+    expect(player.playing()).toBe(true);
+    expect(player.waiting!()).toBe(false);
+    // Once told to pause it waits for nothing, even if it was loading.
+    yt.set(3);
+    player.pause();
+    expect(player.waiting!()).toBe(false);
+  });
+
+  it("does not count a stop to load more as time played, even if no one asked meanwhile", async () => {
+    await player.load(video("abc"), 5);
+    await player.play();
+    await pause(100);
+    const before = player.time();
+    const yt = fake.players.at(-1)!;
+    yt.set(3);
+    await pause(900);
+    yt.set(1);
+    expect(player.time() - before).toBeLessThan(0.3);
+  });
+
+  it("goes to a part that has not loaded without waiting for YouTube to say so", async () => {
+    await player.load(video("abc"), 5);
+    await player.play();
+    player.pause();
+    fake.lateSeek = true;
+    const asked = performance.now();
+    await player.seek(300);
+    // YouTube loads nothing while paused, so each moment spent here is a moment lost.
+    expect(performance.now() - asked).toBeLessThan(700);
+    expect(player.time()).toBe(300);
+    await player.play();
+    expect(player.time()).toBeGreaterThanOrEqual(300);
+    expect(player.time()).toBeLessThan(301);
+  });
+
+  it("loads a video again when it is stuck, from the same place and at the same speed", async () => {
+    await player.load(video("abc"), 5);
+    player.setRate!(0.75);
+    await player.play();
+    player.pause();
+    await player.seek(50);
+    fake.stuck = true;
+    const asked = performance.now();
+    await player.play();
+    expect(performance.now() - asked).toBeLessThan(6_000);
+    expect(player.playing()).toBe(true);
+    expect(player.time()).toBeGreaterThanOrEqual(50);
+    expect(player.time()).toBeLessThan(51);
+    expect(fake.players.at(-1)!.rate).toBe(0.75);
+  }, 10_000);
+
+  it("leaves a video alone that is only slow, so nothing it has loaded is lost", async () => {
+    await player.load(video("abc"), 5);
+    await player.play();
+    player.pause();
+    await player.seek(50);
+    fake.stuck = true;
+    fake.loaded = 1;
+    const playing = player.play();
+    await pause(5_500);
+    expect(player.playing()).toBe(false);
+    expect(player.waiting!()).toBe(true);
+    fake.players.at(-1)!.set(1);
+    await playing;
+    expect(player.playing()).toBe(true);
+  }, 10_000);
 
   it("plays at the rate asked for, across loads", async () => {
     player.setRate!(1.25);

@@ -9,6 +9,8 @@
  *
  * YouTube only fetches a video once it plays. So loading one plays it muted, which browsers
  * allow without a tap, until its first moment shows, then stops it and goes back to the start.
+ * Now and then YouTube sits still with the part to play already there, so the player watches
+ * for that and loads the video again from the same place.
  */
 import { API_VERSION, definePlayer, type MediaRef, type Player } from "@typo-hero/core";
 import { LASTING, loadApi, PROBLEMS, State, type YouTubePlayer } from "./youtube";
@@ -22,10 +24,21 @@ const WAIT = {
   /** How long a play may bring no sign of life. */
   play: 3_000,
   /** How long a video may take to load once asked to play, which can be many seconds. */
-  buffering: 20_000,
+  buffering: 45_000,
   seek: 4_000,
+  /** The same while paused, when YouTube may not say it has moved until it plays. */
+  still: 400,
   /** How long to fetch a video before calling it ready anyway, to be fetched as it plays. */
   fetch: 20_000,
+};
+
+/** When a video that stands still is stuck, and not only loading. */
+const STUCK = {
+  /** This many seconds of what comes next have loaded, which is more than it needs to go on. */
+  loaded: 2,
+  /** It has stood still this long since, in milliseconds. Each new try waits twice as long. */
+  after: 4_000,
+  check: 250,
 };
 
 /** The most the player counts on past YouTube's last report, in seconds. */
@@ -62,6 +75,13 @@ function create(host: HTMLElement): Player {
   /** The time the video is cued at, or null before cueing finishes. */
   let cuedAt: number | null = null;
   let closed = false;
+  /** The game wants it to play, whether or not it does yet. */
+  let wanted = false;
+  /** Where a seek is going, until YouTube reports the new time. */
+  let heading: number | null = null;
+  /** Looks for a video that is stuck, while it does not play. */
+  let watch: ReturnType<typeof setInterval> | undefined;
+  let patience = STUCK.after;
   /** YouTube's last reported time, and when it changed, to count on from. */
   let report = { time: 0, at: 0 };
   /** False from a pause until the first look at the time once it plays again. */
@@ -140,13 +160,23 @@ function create(host: HTMLElement): Player {
               },
               onStateChange: (event) => {
                 state = event.data;
-                if (state !== State.playing) return;
+                watchLoading(made);
+                if (state !== State.playing) {
+                  // Time stands still from here, whether or not anyone asks for it.
+                  moving = false;
+                  return;
+                }
+                heading = null;
+                patience = STUCK.after;
+                // Loading a video again puts it back to normal speed.
+                made.setPlaybackRate(rate);
                 quiet(made);
                 begun(made);
               },
               onAutoplayBlocked: () => (blocked = true),
               onError: (event) => {
                 failure = failed(event.data);
+                wanted = false;
                 lasting = LASTING.includes(event.data);
                 reject(failure);
               },
@@ -156,6 +186,34 @@ function create(host: HTMLElement): Player {
         }),
     );
     return ready;
+  }
+
+  /** Meant to play, but loading. YouTube calls a video it has just loaded again unstarted. */
+  const waiting = () =>
+    wanted && started && (state === State.buffering || state === State.unstarted);
+
+  /** While the video loads, see that it is not stuck, and load it again when it is. */
+  function watchLoading(player: YouTubePlayer) {
+    clearInterval(watch);
+    if (!waiting()) return;
+    let last = -1;
+    let moved = performance.now();
+    watch = setInterval(() => {
+      if (closed || !waiting() || !video) return clearInterval(watch);
+      const now = performance.now();
+      const loaded = (player.getVideoLoadedFraction?.() ?? 0) * (player.getDuration?.() ?? 0);
+      const at = heading ?? player.getCurrentTime();
+      // More is coming, or there is nothing to play yet: a slow connection, which needs time.
+      if (loaded !== last || loaded < at + STUCK.loaded) {
+        last = loaded;
+        moved = now;
+      } else if (now - moved > patience) {
+        moved = now;
+        patience *= 2;
+        heading = at;
+        player.loadVideoById({ videoId: video, startSeconds: at });
+      }
+    }, STUCK.check);
   }
 
   /** The video plays for the first time, perhaps long after it was asked to. */
@@ -172,6 +230,7 @@ function create(host: HTMLElement): Player {
     state = State.unstarted;
     started = false;
     cuedAt = null;
+    heading = null;
     pending = Math.max(0, start);
     given = pending;
     player.cueVideoById({ videoId: id, startSeconds: pending });
@@ -217,9 +276,12 @@ function create(host: HTMLElement): Player {
     // Stopped just there: moving again would only throw away what has loaded.
     if (!wasPlaying && Math.abs(player.getCurrentTime() - to) < 0.01) return;
     player.seekTo(to, true);
+    heading = to;
     given = to;
     report = { time: to, at: performance.now() };
-    await until(() => Math.abs(player.getCurrentTime() - to) < 0.5, WAIT.seek);
+    // Nothing loads while the video is paused, so a part that has not loaded cannot show yet.
+    const limit = wasPlaying ? WAIT.seek : WAIT.still;
+    await until(() => Math.abs(player.getCurrentTime() - to) < 0.5, limit);
     if (!wasPlaying && player.getPlayerState() !== State.paused) player.pauseVideo();
   }
 
@@ -237,6 +299,7 @@ function create(host: HTMLElement): Player {
     async play() {
       const player = yt;
       if (!player || !video) throw new Error("Load a video before playing or seeking it.");
+      wanted = true;
       if (player.getPlayerState() === State.playing) return;
       // An error from an earlier attempt must not stop this one.
       failure = null;
@@ -247,21 +310,26 @@ function create(host: HTMLElement): Player {
       // While it loads a video YouTube says "unstarted", not only "buffering". That looks the
       // same as a refusal by the browser, which has an event of its own.
       const loading = [State.buffering, State.unstarted] as number[];
-      const slow = () => loading.includes(player.getPlayerState());
+      const slow = () => waiting() || loading.includes(player.getPlayerState());
       const problem = "YouTube did not start the video. Tap to play.";
       try {
         await until(() => playing() || blocked, WAIT.play, problem, slow);
       } catch (error) {
         // Given up on, so it must not start by itself later.
+        wanted = false;
         if (!closed) player.pauseVideo();
         throw error;
       }
-      if (!playing()) throw new Error(problem);
+      if (!playing()) {
+        wanted = false;
+        throw new Error(problem);
+      }
       begun(player);
       player.setPlaybackRate(rate);
     },
     pause() {
       moving = false;
+      wanted = false;
       yt?.pauseVideo();
     },
     seek,
@@ -269,6 +337,11 @@ function create(host: HTMLElement): Player {
       if (!yt || !started) return pending;
       const now = performance.now();
       const reported = yt.getCurrentTime();
+      if (heading !== null) {
+        // Still on its way: YouTube goes on giving the time it left.
+        if (Math.abs(reported - heading) >= 0.5) return (given = heading);
+        heading = null;
+      }
       if (reported !== report.time) report = { time: reported, at: now };
       if (yt.getPlayerState() !== State.playing) {
         moving = false;
@@ -280,6 +353,7 @@ function create(host: HTMLElement): Player {
       const ahead = Math.min(((now - report.at) / 1000) * rate, MOST_AHEAD);
       return (given = Math.max(given, report.time + ahead));
     },
+    waiting,
     playing: () => !!yt && started && yt.getPlayerState() === State.playing,
     setRate(next: number) {
       rate = next;
@@ -287,6 +361,7 @@ function create(host: HTMLElement): Player {
     },
     destroy() {
       closed = true;
+      clearInterval(watch);
       try {
         yt?.destroy();
       } catch {

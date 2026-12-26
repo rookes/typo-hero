@@ -168,7 +168,7 @@ export function createRushPlay(options: RushPlayOptions) {
       return;
     }
     // Waiting for the media to start, or start again: nothing moves until it does.
-    if (!expectPlaying) return;
+    if (!expectPlaying || player.waiting?.()) return;
     if (!player.playing()) {
       // The media ended, or the device paused it.
       const last = rush.lines.at(-1);

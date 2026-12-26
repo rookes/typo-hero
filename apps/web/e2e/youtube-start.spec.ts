@@ -11,7 +11,7 @@ const fakeYouTube = readFileSync(
   "utf8",
 );
 
-async function start(page: Page, mode: string, youtube: object) {
+async function start(page: Page, mode: string, youtube: object, seed?: string) {
   await page.addInitScript((switches) => {
     Object.assign(window, { fakeYouTube: { players: [], slowStart: 30, cues: 0, ...switches } });
   }, youtube);
@@ -22,6 +22,10 @@ async function start(page: Page, mode: string, youtube: object) {
   await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("radio", { name: mode, exact: true }).check({ force: true });
+  if (seed) {
+    await page.getByText("More options").click();
+    await page.getByLabel("Seed").fill(seed);
+  }
   await page.getByRole("button", { name: "Start" }).click();
 }
 
@@ -46,15 +50,19 @@ const asked = (page: Page) =>
     const player = fakeYouTube?.players.at(-1);
     return player?.starting !== undefined && player.state === -1;
   });
-/** The video has loaded, and plays. */
-const arrive = (page: Page) =>
-  page.evaluate(() =>
-    (
-      window as unknown as { fakeYouTube: { players: { set(state: number): void }[] } }
-    ).fakeYouTube.players
-      .at(-1)!
-      .set(1),
+/** Put YouTube's player in a state of its own accord. */
+const become = (page: Page, state: number) =>
+  page.evaluate(
+    (state) =>
+      (
+        window as unknown as { fakeYouTube: { players: { set(state: number): void }[] } }
+      ).fakeYouTube.players
+        .at(-1)!
+        .set(state),
+    state,
   );
+/** The video has loaded, and plays. */
+const arrive = (page: Page) => become(page, 1);
 
 for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
   test(`${mode} hides a slow video until it has loaded, then starts on a press`, async ({
@@ -101,6 +109,43 @@ for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
     await tap(page).click();
     await expect(tap(page)).toHaveCount(0);
     await expect.poll(() => state(page)).toBe(1);
+  });
+}
+
+for (const mode of ["Last Word", "Rush", "Hunt", "Clips"]) {
+  test(`${mode} goes on by itself after a video stops part-way to load more`, async ({ page }) => {
+    // The same lines each time, with no pause for reading in the first second.
+    await start(page, mode, {}, "1");
+    await tap(page).click();
+    await expect.poll(() => state(page)).toBe(1);
+    await page.waitForTimeout(300);
+    const players = await page.evaluate(() => {
+      const { fakeYouTube } = window as unknown as {
+        fakeYouTube: { players: { seekTo(to: number): void }[] };
+      };
+      const moves = { seeks: 0 };
+      Object.assign(window, { moves });
+      const player = fakeYouTube.players.at(-1)!;
+      const seek = player.seekTo.bind(player);
+      player.seekTo = (to) => {
+        moves.seeks++;
+        seek(to);
+      };
+      return fakeYouTube.players.length;
+    });
+    expect(players).toBe(1);
+    await become(page, 3);
+    // Longer than any mode once waited before it stopped the video for good.
+    await page.waitForTimeout(3_600);
+    expect(await state(page)).toBe(3);
+    await expect(tap(page)).toHaveCount(0);
+    await become(page, 1);
+    await page.waitForTimeout(300);
+    expect(await state(page)).toBe(1);
+    // Nor did it start again from somewhere else.
+    expect(await page.evaluate(() => (window as unknown as { moves: object }).moves)).toEqual({
+      seeks: 0,
+    });
   });
 }
 

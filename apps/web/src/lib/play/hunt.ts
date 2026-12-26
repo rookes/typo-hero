@@ -163,6 +163,9 @@ export function createHuntPlay(options: HuntPlayOptions) {
       const at = lines.findLast((l) => t >= l.start - 0.05);
       const until = at ? (lines[at.number + 1]?.start ?? at.end + 0.5) : 0;
       line = at && t < until ? at.number : null;
+    } else if (listening && player.waiting?.()) {
+      // The narration has stopped to load more, and goes on by itself.
+      line = reading;
     } else if (listening && !needsTap && !starting && first && !restarting) {
       // The media ended by itself, or the device paused it: start the page again.
       restart(first.start, true);

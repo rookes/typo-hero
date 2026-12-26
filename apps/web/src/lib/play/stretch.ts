@@ -8,7 +8,7 @@ import type { Player } from "@typo-hero/core";
 
 /** The soonest a stop is asked for before its time, in seconds. */
 const MOST_LEAD = 0.3;
-/** How long the media may stand still (buffering, say) before the stretch is given up, in ms. */
+/** How long the media may stand still, with nothing left to load, before it is given up, in ms. */
 const PATIENCE = 3000;
 /** How long after a stop to look where the media ended up, in milliseconds. */
 const SETTLE = 150;
@@ -56,8 +56,8 @@ export function createStretcher(player: Player, onMove: () => void) {
     const { to, rate = 1 } = current;
     const left = (to - player.time()) / rate - lead;
     if (left <= 0) return end(true);
-    // The media ended by itself, or the device paused it.
-    if (player.playing()) alive = performance.now();
+    // While it loads more it goes on by itself. Otherwise it ended, or the device paused it.
+    if (player.playing() || player.waiting?.()) alive = performance.now();
     else if (performance.now() - alive > PATIENCE) return end(false);
     onMove();
     frame = requestAnimationFrame(follow);
@@ -68,6 +68,10 @@ export function createStretcher(player: Player, onMove: () => void) {
   return {
     get playing() {
       return current !== null;
+    },
+    /** The stretch has stopped part-way to load more. */
+    get waiting() {
+      return current !== null && !!player.waiting?.();
     },
 
     /**

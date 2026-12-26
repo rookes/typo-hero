@@ -22,6 +22,12 @@ export interface Player {
   time(): number;
   playing(): boolean;
   /**
+   * Optional: true while the media is meant to play but has stopped to load more. It goes on by
+   * itself, so the game waits. When `playing` and this are both false, the media ended, or
+   * something outside the game stopped it. A player without it never waits.
+   */
+  waiting?(): boolean;
+  /**
    * Optional: play at `rate` times normal speed, keeping the pitch, until told otherwise.
    * A player without it always plays at normal speed.
    */
