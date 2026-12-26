@@ -80,7 +80,7 @@ async function answer(page: Page, endings: string[]) {
   for (const ending of endings) {
     await field(page).fill(typedFor(ending));
     // The likeliest choice is the ending itself, so Enter picks it.
-    await expect(page.locator(".choice b").first()).toHaveText(ending);
+    await expect(page.locator(".choice .sign").first()).toHaveText(ending);
     await field(page).press("Enter");
     // Enter again goes to the next blank, or checks the line after the last.
     await field(page).press("Enter");
@@ -98,6 +98,23 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await start(page);
   await expect(page.locator("iframe[data-fake-youtube]")).toBeVisible();
   const first = await answers(page);
+  // Nothing is wider than the screen, now or once signs hang along the top.
+  const fits = () =>
+    page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth <= clientWidth;
+    });
+  expect(await fits()).toBe(true);
+  // It is night here, whatever the device's scheme, and a dark sign gives nothing away.
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-scene", "last-word");
+  const scheme = await html.evaluate((e) => getComputedStyle(e).colorScheme);
+  expect(scheme).toBe("dark");
+  await expect(html).not.toHaveAttribute("data-tone");
+  for (const blank of await line(page).locator(".blank").all()) {
+    await expect(blank).not.toHaveAttribute("data-tone");
+    await expect(blank).toHaveText("");
+  }
   await expectAccessible(page);
 
   // Report the line where it is: the file is a link away, though it gives the answer.
@@ -134,6 +151,7 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
     if (n === 1) await page.getByRole("button", { name: "Show me" }).click();
     else await answer(page, await answers(page));
   }
+  expect(await fits()).toBe(true);
   await page.getByRole("button", { name: "See results" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
   await expect(page.getByRole("heading", { name: "Mix-ups" })).toBeVisible();
@@ -160,8 +178,12 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
     .click();
   await expect(page.locator("iframe[data-fake-youtube]")).toBeVisible();
 
+  await expect(html).toHaveAttribute("data-scene", "last-word");
+
   // The chart is remembered: setup counts fewer particles as new.
   await page.getByRole("button", { name: "New game" }).click();
+  await expect(html).not.toHaveAttribute("data-scene");
+  await expect(html).not.toHaveAttribute("data-tone");
   await expect(page.getByRole("radio", { name: "Last Word" })).toBeChecked();
   await expect(page.getByText(/particles? new to you/).first()).toBeVisible();
   expect(errors).toEqual([]);
@@ -263,7 +285,7 @@ test("a whole scene, a clue and Check fit on a laptop's screen", async ({ page, 
 
 test("several particles can be typed at once, with no tones or some", async ({ page }) => {
   await start(page);
-  const choices = page.locator(".choice b");
+  const choices = page.locator(".choice .sign");
   await field(page).fill("gaalaa");
   // The commonest first.
   await expect(choices.nth(0)).toHaveText("㗎喇");
@@ -271,11 +293,16 @@ test("several particles can be typed at once, with no tones or some", async ({ p
   await expect(choices.nth(2)).toHaveText("㗎嗱");
   await field(page).fill("aaho2");
   await expect(choices.first()).toHaveText("啊嗬");
-  for (const text of await choices.allInnerTexts()) expect(text).toMatch(/^.嗬$/u);
+  for (const text of await choices.allTextContents()) expect(text).toMatch(/^.嗬$/u);
   await field(page).fill("gaalaa1");
   await expect(choices).toHaveCount(6);
   await field(page).press("Enter");
-  await expect(line(page).locator(".blank").first()).toHaveText("㗎啦");
+  const blank = line(page).locator(".blank").first();
+  await expect(blank).toHaveText("㗎啦");
+  // Each sign takes the color of the tone the player typed: 㗎 the third, 啦 the first.
+  await expect(blank.locator(".glyph").nth(0)).toHaveAttribute("data-tone", "3");
+  await expect(blank.locator(".glyph").nth(1)).toHaveAttribute("data-tone", "1");
+  await expect(blank.locator("svg")).toHaveCount(2);
 });
 
 test("the chart picks particles by tapping, and Erase takes one back", async ({ page }) => {

@@ -198,7 +198,7 @@
   }
 </script>
 
-<main class="results" data-part="screen">
+<main class="results" class:neon={report.particles} data-part="screen">
   <h1 class="sr-only">{m.results_title()}</h1>
 
   <section class="lead">
@@ -273,7 +273,7 @@
                 onblur={() => (lit = null)}
                 onclick={() => choose(card.i, true)}
               >
-                <Splotch seed={card.i} level={card.level} mark={card.mark} />
+                <Splotch seed={card.i} level={card.level} tone={card.tone} mark={card.mark} />
               </button>
             {/each}
           </span>
@@ -292,7 +292,8 @@
               class={["card", card.mark]}
               class:lit={lit === card.i}
               class:chosen={chosen === card.i}
-              style:--sq={card.level ? `var(--th-level-${card.level})` : "var(--th-accent)"}
+              data-tone={card.tone}
+              style:--sq={card.level ? `var(--th-level-${card.level})` : "var(--level)"}
               onpointerenter={() => (lit = card.i)}
               onpointerleave={() => (lit = null)}
             >
@@ -307,7 +308,7 @@
                   onclick={(event) => toggle(event, card.i)}
                 >
                   <span class="spot small" aria-hidden="true">
-                    <Splotch seed={card.i} level={card.level} mark={card.mark} />
+                    <Splotch seed={card.i} level={card.level} tone={card.tone} mark={card.mark} />
                   </span>
                 </button>
                 <!-- A click opens the card; keys do it on the button. Once open, the text is
@@ -477,6 +478,19 @@
       0 calc(var(--th-depth) * 2) 0 var(--edge),
       inset 0 4px 0 rgb(255 255 255 / 0.35);
     animation: pop 520ms var(--th-ease) backwards;
+  }
+  /* Last Word's headline is a neon sign, as its particles are. */
+  .neon .badge {
+    border: 4px solid var(--level);
+    border-radius: 2rem;
+    background: color-mix(in oklab, var(--level) 9%, var(--th-bg));
+    color: color-mix(in oklab, var(--level) 78%, white);
+    box-shadow:
+      0 0 1.75rem color-mix(in oklab, var(--level) 50%, transparent),
+      inset 0 0 1.25rem color-mix(in oklab, var(--level) 32%, transparent);
+  }
+  .neon .share {
+    text-shadow: 0 0 0.25em color-mix(in oklab, var(--level) 70%, transparent);
   }
   .fruit {
     position: absolute;

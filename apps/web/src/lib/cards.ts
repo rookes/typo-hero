@@ -81,6 +81,8 @@ export interface LineTimes {
 export interface ResultCard {
   /** Its fruit, or null for an ending, which has none. */
   level: Level | null;
+  /** An ending's tone color, from 1 (see tones.ts). */
+  tone?: number | null;
   mark: Mark;
   /** The line as it should read, with the characters in question picked out. */
   line: MarkedLine;

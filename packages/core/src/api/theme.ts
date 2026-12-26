@@ -23,6 +23,13 @@
  * The app also sets `data-level` (1 to 5) on the page while a game is played, to the fruit
  * of the typo last caught, and on each found word, to its typo's own. It sets
  * `data-sound="off"` on the page when the player has turned sound off.
+ *
+ * In Last Word the page has `data-scene="last-word"`, which a theme may give a look of its
+ * own, and these marks:
+ *
+ * - `data-tone` (1 to 6) on the page and on anything with a tone: which tone color it takes
+ * - `data-part="sign"`: a run of particles, with `data-lit`: `on` once named on a first
+ *   guess, `dim` when typed or named later, `off` when not named
  */
 import type { GameEvents } from "./events";
 
@@ -83,6 +90,22 @@ export const THEME_TOKENS = [
   "--th-motion",
   "--th-ease",
 ] as const;
+
+/**
+ * Optional tokens: a color for each tone, in the order of a particle chart's columns. They
+ * are drawn as text and lines on the dark `bg`, `surface` and `raised`. Keep them apart from
+ * the fruit colors, which mean difficulty. Default: `accent` for every tone.
+ */
+export const TONE_TOKENS = [
+  "--th-tone-1",
+  "--th-tone-2",
+  "--th-tone-3",
+  "--th-tone-4",
+  "--th-tone-5",
+  "--th-tone-6",
+] as const;
+
+export type ToneToken = (typeof TONE_TOKENS)[number];
 
 export type ThemeToken = (typeof THEME_TOKENS)[number];
 

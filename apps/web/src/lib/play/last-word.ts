@@ -41,8 +41,9 @@ export interface LastWordState {
   /** The position of the line being heard, if any. */
   speaking: number | null;
   playing: boolean;
-  /** How each finished line went, in order. */
+  /** How each finished line went, in order, and the particles that end it. */
   marks: Mark[];
+  ends: string[][];
   total: number;
 }
 
@@ -118,6 +119,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       speaking,
       playing,
       marks: round.finished.map((f) => lineMark(f.blanks)),
+      ends: round.finished.map((f) => f.line.endings.at(-1)?.particles ?? []),
       total: round.lines.length,
     };
   };

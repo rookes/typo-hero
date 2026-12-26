@@ -34,6 +34,11 @@ export interface ParticleChart {
   /** Runs of the particles above that are used as one, such as "下哇". */
   compounds?: readonly string[];
   /**
+   * How each tone's pitch moves, from 1 (low) to 5 (high), such as { "2": [2, 5] } for one that
+   * rises. Screens draw it beside the particle. Default: no drawing.
+   */
+  contours?: Readonly<Record<string, readonly number[]>>;
+  /**
    * How often each ending closes a clause in real subtitles, such as { 喇: 7890, 㗎喇: 1520 }.
    * What a player types lists the commonest endings first. Default: the chart's own order.
    */

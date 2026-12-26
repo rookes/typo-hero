@@ -6,6 +6,7 @@
   import { m } from "../../paraglide/messages.js";
   import type { ParticleReport } from "../results";
   import ParticleChart from "./ParticleChart.svelte";
+  import Sign from "./Sign.svelte";
 
   let { report, note, lang }: { report: ParticleReport; note: string; lang: string } = $props();
   const reading = (text: string) => {
@@ -22,9 +23,11 @@
         <li>
           <span class="sr-only">{m.last_word_heard_as({ said, heard })}</span>
           <span class="pair" aria-hidden="true">
-            <b {lang}>{said}</b> <small>{reading(said)}</small>
+            <Sign particles={[said]} lit="on" chart={report.chart} {lang} />
+            <small>{reading(said)}</small>
             <span class="arrow">→</span>
-            <b class="heard" {lang}>{heard}</b> <small>{reading(heard)}</small>
+            <Sign particles={[heard]} chart={report.chart} {lang} />
+            <small>{reading(heard)}</small>
           </span>
           {#if count > 1}<span class="times">{m.last_word_times({ count })}</span>{/if}
         </li>
@@ -65,11 +68,14 @@
     border-radius: var(--th-radius);
     background: var(--th-raised);
   }
-  b {
-    font: 700 1.5rem/1.2 var(--th-font-subtitle);
+  .pair {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 1rem;
   }
-  .heard {
-    color: var(--th-bad);
+  .pair :global(.sign) {
+    font-size: 1.5rem;
   }
   small,
   .times,

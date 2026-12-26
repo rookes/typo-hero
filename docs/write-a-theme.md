@@ -14,6 +14,7 @@ The style sheet must set every token in `THEME_TOKENS` on `:root`. `defineTheme`
 
 - **Colors** for the page and panels, text, borders and the focus ring, the main button (`accent`), right and wrong (`good`, `bad`), and the fruit icons' leaves. Use CSS `light-dark()` so each works in both schemes.
 - **A fill color for each fruit**, Mango to Plum (`level-1` to `level-5`), and the text color on each (`on-level-1` to `on-level-5`). A fruit says how hard a typo is to spot, and nothing else. In a game, the main buttons and highlights take the color of the typo last caught.
+- **A color for each tone** (`tone-1` to `tone-6`, listed in `TONE_TOKENS`), which is optional. Last Word draws particles in them, on the dark `bg`, `surface` and `raised`. Keep them apart from the fruits.
 - **Fonts** for text, headings and subtitles. End each list in a system font, so scripts your fonts lack, such as Chinese, still show. The subtitle line carries its language's `lang`, so the browser picks the right one.
 - **Shape and depth:** corner radius, border width, a shadow for raised panels, how far buttons stand up (`depth`) and how far they rise under the pointer (`lift`).
 - **Motion:** the length of small movements and their easing. Under `prefers-reduced-motion: reduce`, set `lift` to `0px`.
@@ -25,6 +26,8 @@ Keep text readable: at least 4.5:1 for text against what is behind it, and 3:1 f
 The screens mark the parts a theme may decorate with `data-part`: each screen, the title, the title screen's five fruits (`title-fruit`, with `data-level`), the stage, the media area, the subtitle line, the controls and the progress dots. In a subtitle, each character is a `data-i` span, and each word's characters sit in a `data-word` span, so a word can hop as one. A word marked `data-mark="found"` had a typo the player caught and now reads as it should; `data-mark="missed"` marks one they missed. Rush and Hunt show several subtitle lines at once, each also marked with its number in `data-line`. The list is at the top of `theme.ts`.
 
 The page carries `data-level` during a game, set to the fruit of the typo last caught, and each found word carries its typo's own. The page carries `data-sound="off"` when the player has turned sound off.
+
+In Last Word and its results, the page carries `data-scene="last-word"`, so a theme can give the mode a look of its own. A particle is drawn as a sign (`data-part="sign"`), whose `data-lit` says whether it was named at once (`on`), named later or only typed (`dim`), or not named (`off`). `data-tone`, on each character and on the page, says which tone color it takes. Plain makes it night whatever the device's scheme, and the signs neon.
 
 A theme's style sheet may add backdrops, glows and plates to these parts, set the subtitle type, and style marked words. Layout belongs to the screens, so leave sizes and positions alone. Plain draws a dotted backdrop, a slow glow of fruit colors behind the title, a dark stage lit by the last fruit caught, bold subtitles on a dark plate, a juice splotch under each found word and a slate wavy line under each missed one.
 
@@ -41,7 +44,7 @@ A theme's style sheet may add backdrops, glows and plates to these parts, set th
 - The stop function must cancel running effects and remove everything added.
 - Make good and bad plainly different, and aim at the text: the events say which characters the typo or the wrong spot covers (`hitZone` turns a typo into characters), and each character is a `data-i` span.
 - In Rush and Hunt, the events `hit`, `wrong-tap` and `line-missed` name a line by number and give ranges of the characters it shows; find the line by its `data-line`. `stage` says when a run gets harder: `hot` marks a stage with several typos a line, and `spike` the first of them. `page-clear` says Hunt's page is done.
-- In Last Word, `named` and `misheard` give a line's number and which of its blanks was guessed; find it by `data-blank` inside the line. Particles have no difficulty, so use a neutral color, never a fruit.
+- In Last Word, `named` and `misheard` give a line's number and which of its blanks was guessed; find it by `data-blank` inside the line. Its `data-tone` gives the color of what was picked. Particles have no difficulty, so never use a fruit.
 
 Plain uses the browser's own animations (`element.animate`), draws with SVG and makes its sounds with Web Audio. Good moments are juicy, in the typo's fruit color: a catch splats juice on the typo's words with a pop, the words hop and the stage glows; a rare find splats several fruits and glints; a correct fix pops a check mark. Mistakes are cold and dry, in slate: a scribbled strike through the wrong spot, a head-shake for a false alarm, a grey sag when it is too late. At the difficulty spike, the stage shakes and embers fly out, then a few keep drifting up while the stages stay that hard.
 

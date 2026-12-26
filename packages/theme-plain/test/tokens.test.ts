@@ -1,8 +1,8 @@
-import { THEME_TOKENS } from "@typo-hero/core";
-import { wcagContrast } from "culori";
+import { THEME_TOKENS, TONE_TOKENS } from "@typo-hero/core";
+import { differenceEuclidean, wcagContrast } from "culori";
 import { describe, expect, it } from "vitest";
 import plainTheme from "../src/index";
-import { colors, levels, onLevel, tokenValues, type Pair } from "../src/tokens";
+import { colors, levels, night, onLevel, tokenValues, tones, type Pair } from "../src/tokens";
 
 type Color = keyof typeof colors;
 const schemes = ["light", "dark"] as const;
@@ -40,6 +40,27 @@ describe("the Plain theme", () => {
     expectContrast(["--th-line"], ["--th-bg", "--th-surface"], 3);
     expectContrast(["--th-focus"], surfaces, 3);
     expectContrast(["--th-accent"], ["--th-bg"], 3);
+  });
+
+  it("gives every tone a neon color that reads at night, apart from the others and the fruits", () => {
+    expect(Object.keys(tones)).toEqual([...TONE_TOKENS]);
+    const apart = differenceEuclidean("oklab");
+    const neon = Object.entries(tones);
+    for (const [token, color] of [...neon, ["accent", night["--th-accent"]] as const]) {
+      for (const back of surfaces)
+        expect(
+          wcagContrast(color, (colors[back] as Pair).dark),
+          `${token} on ${back}`,
+        ).toBeGreaterThan(4.5);
+      expect(wcagContrast(night["--th-on-accent"], color), token).toBeGreaterThan(4.5);
+    }
+    for (const [token, color] of neon) {
+      for (const [fruit, other] of Object.entries(levels))
+        expect(apart(color, other), `${token} and ${fruit}`).toBeGreaterThan(0.1);
+      for (const [other, second] of neon)
+        if (other !== token)
+          expect(apart(color, second), `${token} and ${other}`).toBeGreaterThan(0.15);
+    }
   });
 
   it("stops movement when the device asks for reduced motion", () => {

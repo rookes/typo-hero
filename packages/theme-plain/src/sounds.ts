@@ -8,7 +8,17 @@
 
 /** The sounds, by what happened. */
 export type SoundName =
-  "catch" | "stamp" | "wrong" | "miss" | "up" | "up-faster" | "spike" | "clear" | "end" | "bloop";
+  | "catch"
+  | "stamp"
+  | "wrong"
+  | "miss"
+  | "up"
+  | "up-faster"
+  | "spike"
+  | "clear"
+  | "end"
+  | "bloop"
+  | "neon";
 
 export interface Sounds {
   /** Play a sound. `step` raises a catch's pitch, one step of the scale per catch in a row. */
@@ -123,6 +133,15 @@ function createSounds(doc: Document): Sounds {
     stamp(step) {
       noise({ dur: 0.03, vol: 0.25, f: 3000, type: "highpass" });
       tone({ f: note(660, step), type: "triangle", dur: 0.07, vol: 0.18 });
+    },
+    // A neon tube catching: two clicks of the starter, a note, and the hum of the transformer.
+    neon(step) {
+      const f = note(392, step);
+      noise({ dur: 0.02, vol: 0.2, f: 4200, type: "highpass" });
+      noise({ dur: 0.02, vol: 0.24, f: 3600, type: "highpass", at: 0.11 });
+      tone({ f, f2: f * 1.01, type: "triangle", dur: 0.3, vol: 0.16, at: 0.16 });
+      tone({ f: f * 2, dur: 0.4, vol: 0.06, at: 0.18 });
+      tone({ f: 100, type: "sawtooth", dur: 0.45, vol: 0.035, at: 0.14 });
     },
     // A soft, round note for playing with the fruits on the title screen, a little higher
     // for each fruit.
