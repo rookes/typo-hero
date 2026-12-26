@@ -99,6 +99,21 @@ describe("the way to the street", () => {
     expect(night()).toBeNull();
   });
 
+  it("covers the page fully even when the device draws too slowly to finish the fade", async () => {
+    const animate = Element.prototype.animate;
+    vi.spyOn(Element.prototype, "animate").mockImplementation(function (this: Element, ...args) {
+      const stuck = animate.apply(this, args);
+      stuck.pause();
+      return stuck;
+    });
+    const covered: string[] = [];
+    const look = () => covered.push(getComputedStyle(night()!).opacity);
+    await enterScene(document.body, trip, look);
+    await leaveScene(document.body, "last-word", look);
+    expect(covered).toEqual(["1", "1"]);
+    expect(night()).toBeNull();
+  });
+
   it("is quick on the way back", async () => {
     const start = performance.now();
     const change = vi.fn();

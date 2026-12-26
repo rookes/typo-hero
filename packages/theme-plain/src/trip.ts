@@ -73,11 +73,13 @@ function cover(host: HTMLElement) {
         easing: "ease-in-out",
         fill: "both",
       });
-      // A page in the background may never finish it.
+      // A slow device may be behind, and a page in the background may never finish it, so it is
+      // brought to its end: the page under it must not change while it still shows.
       await Promise.race([
         animation.finished.catch(() => undefined),
         new Promise((resolve) => setTimeout(resolve, duration + 120)),
       ]);
+      animation.finish();
     },
     remove() {
       doc.removeEventListener("keydown", skip, true);
