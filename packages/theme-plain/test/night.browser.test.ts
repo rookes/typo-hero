@@ -41,8 +41,7 @@ async function render(play: (night: Night) => void, seconds = 5) {
 
 const SOUNDS: Record<string, { play: (night: Night) => void; over: number }> = {
   pick: { play: (n) => n.pick([[2, 5]]), over: 1.8 },
-  lit: { play: (n) => n.lit(0), over: 3.2 },
-  "lit, after many in a row": { play: (n) => n.lit(12), over: 3.2 },
+  lit: { play: (n) => n.lit(), over: 3.2 },
   glow: { play: (n) => n.glow(), over: 2.8 },
   knock: { play: (n) => n.knock(), over: 1.8 },
   arrive: { play: (n) => n.arrive(1.7), over: 5.8 },
@@ -98,7 +97,7 @@ describe("the sounds of the street", () => {
   it("plays nothing without audio, such as with sound off", () => {
     const night = createNight(() => null);
     expect(() => {
-      night.lit(0);
+      night.lit();
       night.arrive(1);
     }).not.toThrow();
   });

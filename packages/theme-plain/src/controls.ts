@@ -1,6 +1,6 @@
 /**
  * The sound of the app's own controls, on every screen: a soft tap for a button, a tick for a
- * choice, a quiet key for the keypad and a fuller hit for a button that starts something.
+ * choice, a quiet key for the keypad and a rounder tap with a bubble for one that starts something.
  *
  * A control whose action makes a sound of its own, such as Check in Last Word, gets no tap on
  * top of it.

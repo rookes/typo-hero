@@ -4,7 +4,6 @@
  * What happens in between is heard often, over speech, so it is a quiet note or two. A wrong
  * guess has no note at all.
  */
-import { crushed, type Hit } from "./crush";
 
 /** Where the sounds go. `out` is the page's own volume. */
 export interface Desk {
@@ -15,8 +14,8 @@ export interface Desk {
 export interface Night {
   /** A particle goes into a blank: a hum that moves as each one's tone does, low to high. */
   pick(contours: readonly (readonly number[])[]): void;
-  /** Named at once: two quiet notes, a step higher for each one in a row. */
-  lit(step: number): void;
+  /** Named at once: two quiet notes, the same every time. */
+  lit(): void;
   /** Named later: one quiet note. */
   glow(): void;
   /** A wrong guess: two dull knocks. */
@@ -179,20 +178,6 @@ export function createNight(desk: () => Desk | null): Night {
     }
   }
 
-  /** A hit of old console percussion, with the sharpest edge taken off. */
-  function hit(bus: Bus, sound: Hit, { at = 0, vol = 0.3, pan = 0, echo = 0.12 }: Voice) {
-    const { c } = bus;
-    const source = c.createBufferSource();
-    source.buffer = crushed(c, sound);
-    const soft = c.createBiquadFilter();
-    soft.type = "lowpass";
-    soft.frequency.value = 3200;
-    const gain = place(bus, pan, echo);
-    gain.gain.value = vol;
-    source.connect(soft).connect(gain);
-    source.start(c.currentTime + at);
-  }
-
   /** Moving air. */
   function air(bus: Bus, from: number, to: number, { at = 0, vol = 0.05, dur = 1.5 }: Voice) {
     const { c } = bus;
@@ -251,11 +236,10 @@ export function createNight(desk: () => Desk | null): Night {
         });
       }),
 
-    lit: (step) =>
+    lit: () =>
       on((bus) => {
-        const from = Math.min(step, 4);
         [0, 2].forEach((up, i) =>
-          glass(bus, degree(D5, from + up), {
+          glass(bus, degree(D5, up), {
             at: i * 0.065,
             vol: 0.15 - i * 0.03,
             dur: 0.7,
@@ -269,8 +253,28 @@ export function createNight(desk: () => Desk | null): Night {
 
     knock: () =>
       on((bus) => {
-        hit(bus, { from: 520, to: 290, dur: 0.09, noise: 0.25 }, { vol: 0.42 });
-        hit(bus, { from: 410, to: 220, dur: 0.11, noise: 0.25 }, { at: 0.1, vol: 0.36 });
+        // A knock on wood: a low body, and an overtone that a phone's small speaker can carry.
+        [330, 262].forEach((f, i) => {
+          const { c } = bus;
+          const t = c.currentTime + i * 0.1;
+          const gain = place(bus, 0, 0.25);
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.linearRampToValueAtTime(0.5 - i * 0.12, t + 0.003);
+          gain.gain.setTargetAtTime(0, t + 0.003, 0.035);
+          for (const [times, share] of [
+            [1, 1],
+            [2.76, 0.22],
+          ] as const) {
+            const o = c.createOscillator();
+            o.frequency.setValueAtTime(f * times * 1.25, t);
+            o.frequency.exponentialRampToValueAtTime(f * times, t + 0.02);
+            const part = c.createGain();
+            part.gain.value = share;
+            o.connect(part).connect(gain);
+            o.start(t);
+            o.stop(t + 0.3);
+          }
+        });
       }),
 
     arrive: (lights) =>

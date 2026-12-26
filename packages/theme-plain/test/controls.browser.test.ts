@@ -19,11 +19,11 @@ async function measure(name: SoundName, after: number) {
 }
 
 describe("how the controls sound", () => {
-  it("short, and louder the more a press does", async () => {
+  it("short, with nothing booming on, and louder the more a press does", async () => {
     const key = await measure("key", 0.06);
     const choose = await measure("choose", 0.06);
     const press = await measure("press", 0.1);
-    const start = await measure("start", 0.3);
+    const start = await measure("start", 0.16);
     for (const { left } of [key, choose, press, start]) expect(left).toBeLessThan(0.002);
     // The keypad is barely there, but there.
     expect(key.loudest).toBeGreaterThan(0.01);

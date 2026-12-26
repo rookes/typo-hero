@@ -703,11 +703,8 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     },
 
     named({ line: n, blank, first }) {
-      if (first) sounds.night.lit(streak++);
-      else {
-        streak = 0;
-        sounds.night.glow();
-      }
+      if (first) sounds.night.lit();
+      else sounds.night.glow();
       const line = lineNumber(n);
       const slot = blankOf(n, blank);
       if (!line || !slot) return;
@@ -720,7 +717,6 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     },
 
     misheard({ line: n, blank }) {
-      streak = 0;
       sounds.night.knock();
       const slot = blankOf(n, blank);
       if (!slot) return;
