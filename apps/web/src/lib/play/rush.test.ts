@@ -13,7 +13,6 @@ const lines: PlannedLine[] = Array.from({ length: 6 }, (_, i) => ({
   original: `line number ${i}`,
   section: 0,
   hot: false,
-  rate: 1,
   pause: 1,
   typos: [],
 }));
@@ -115,6 +114,60 @@ describe("a Rush paused after each line", () => {
   it("leaves media that stops at once alone", async () => {
     const held = await play({ slow: 0, overrun: 0 }, 14);
     for (const { line, stop } of held) expect(lines[line]!.end - stop).toBeLessThan(0.08);
+  });
+});
+
+describe("a Rush that waits after each line", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 16));
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("holds every line, the last included, until the player goes on", async () => {
+    const { player } = pretend({ slow: 0.1, overrun: 0.1 });
+    const plugin = { apiVersion: 2, id: "p", canPlay: () => true, create: () => player } as const;
+    let state: RushState | null = null;
+    const rush = createRush(lines.map((l) => ({ ...l, pause: Infinity })));
+    const onDone = vi.fn();
+    const run = createRushPlay({
+      prepared: { mode: "rush", rush, source: { media: { kind: "none" } } } as unknown as Extract<
+        Prepared,
+        { mode: "rush" }
+      >,
+      players: [plugin as PlayerPlugin<HTMLElement>],
+      mediaHost: null as unknown as HTMLElement,
+      onState: (s) => (state = s),
+      onDone,
+    });
+    void run.start();
+    for (let line = 0; line < lines.length; line++) {
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(rush.current).toBe(line);
+      expect(state).toMatchObject({ waiting: true, waits: true });
+      if (line === 2) {
+        // Pausing the game and playing on comes back to the same wait.
+        run.pause();
+        expect(state).toMatchObject({ waiting: false, paused: true });
+        await vi.advanceTimersByTimeAsync(5_000);
+        run.resume();
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(rush.current).toBe(line);
+        expect(state).toMatchObject({ waiting: true, paused: false });
+      }
+      expect(onDone).not.toHaveBeenCalled();
+      run.goOn();
+      expect(state).toMatchObject({ waiting: false });
+      // Asking again while the media starts changes nothing.
+      run.goOn();
+    }
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onDone).toHaveBeenCalledOnce();
+    run.destroy();
   });
 });
 

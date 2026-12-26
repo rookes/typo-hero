@@ -41,7 +41,7 @@ describe("settings", () => {
     const store = memory();
     saveSettings(
       {
-        version: 3,
+        version: 4,
         mode: "rush",
         clips: 10,
         difficulties: { english: "hard" },
@@ -51,7 +51,7 @@ describe("settings", () => {
       store,
     );
     expect(loadSettings(store)).toEqual({
-      version: 3,
+      version: 4,
       mode: "rush",
       clips: 10,
       difficulties: { english: "hard" },
@@ -62,7 +62,7 @@ describe("settings", () => {
 
   it("keep what still makes sense from older or damaged settings", () => {
     expect(upgrade({ level: 2, clips: 3, standards: {}, language: "cantonese" })).toEqual({
-      version: 3,
+      version: 4,
       mode: "rush",
       clips: 3,
       difficulties: {},
@@ -73,7 +73,7 @@ describe("settings", () => {
     expect(
       upgrade({ mode: "drill", level: 3, clips: 7, standards: { english: 5, french: null } }),
     ).toEqual({
-      version: 3,
+      version: 4,
       mode: "rush",
       clips: DEFAULTS.clips,
       difficulties: {},
@@ -95,7 +95,7 @@ describe("settings", () => {
         language: "cantonese",
       }),
     ).toEqual({
-      version: 3,
+      version: 4,
       mode: "rush",
       clips: 10,
       difficulties: {},
@@ -111,8 +111,8 @@ describe("settings", () => {
   });
 
   it("keep a difficulty for each language, and drop one that is gone", () => {
-    const difficulties = { english: "expert", cantonese: "plum", french: 3 };
-    expect(upgrade({ version: 3, difficulties }).difficulties).toEqual({ english: "expert" });
+    const difficulties = { english: "hard", cantonese: "expert", french: 3 };
+    expect(upgrade({ version: 4, difficulties }).difficulties).toEqual({ english: "hard" });
     // A level chosen before version 3 was a fruit, not a difficulty: the trial is offered.
     expect(upgrade({ version: 2, mode: "hunt", level: 4 })).toMatchObject({
       mode: "hunt",
@@ -120,9 +120,25 @@ describe("settings", () => {
     });
   });
 
+  it("turn version 3's four difficulties into the nearest of the three", () => {
+    const difficulties = { a: "easy", b: "normal", c: "hard", d: "hard", e: "expert", f: "plum" };
+    const now = upgrade({ version: 3, difficulties, paces: { b: -0.25, d: 1 } });
+    expect(now.difficulties).toEqual({
+      a: "easy",
+      b: "normal",
+      c: "normal",
+      d: "normal",
+      e: "hard",
+    });
+    // Hard was Normal's pauses at a faster speed, unless the player had set their own.
+    expect(now.paces).toEqual({ b: -0.25, c: 0.5, d: 1 });
+    // Saved again, they stay as they are.
+    expect(upgrade(now)).toEqual(now);
+  });
+
   it("keep a reading speed for each language, until a difficulty is chosen", () => {
     const paces = { english: -0.25, cantonese: 0.3, french: "fast" };
-    expect(upgrade({ version: 3, paces }).paces).toEqual({ english: -0.25 });
+    expect(upgrade({ version: 4, paces }).paces).toEqual({ english: -0.25 });
     const chosen = withDifficulty(
       { ...DEFAULTS, paces: { english: -0.25, cantonese: 1 } },
       "english",

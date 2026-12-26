@@ -126,7 +126,7 @@ export function defineGamePack(pack: GamePack): GamePack {
   }
   if (pack.reading != null) {
     const r = pack.reading;
-    const { unit = "letters", most = 3.5, maxRate = 1.25, minPause = 1, maxPause = 6 } = r;
+    const { unit = "letters", most = 3.5, minPause = 1, maxPause = 6 } = r;
     const positive = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x > 0;
     if (unit !== "letters" && unit !== "words")
       fail(`"reading.unit" must be "letters" or "words".`);
@@ -136,8 +136,6 @@ export function defineGamePack(pack: GamePack): GamePack {
     for (const key of ["typoShare", "levelShare"] as const)
       if (r[key] != null && !(r[key] >= 0 && r[key] <= 1))
         fail(`"reading.${key}" must be a share from 0 to 1.`);
-    if (!Number.isFinite(maxRate) || maxRate < 1 || maxRate > 4)
-      fail(`"reading.maxRate" must be a number from 1 to 4.`);
     if (!Number.isFinite(maxPause) || maxPause < 0 || maxPause > 10)
       fail(`"reading.maxPause" must be from 0 to 10 seconds.`);
     if (!Number.isFinite(minPause) || minPause < 0 || minPause > 10)

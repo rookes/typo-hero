@@ -5,6 +5,7 @@ const port = 4173;
 const folder = "/typo-hero/";
 /**
  * Tests start as a returning player, with a difficulty for each language, so Play goes to setup.
+ * Normal is read slowly, so its pauses leave the tests time.
  * The trial's own tests start with nothing stored.
  */
 const returning = {
@@ -16,8 +17,9 @@ const returning = {
         {
           name: "typo-hero:settings",
           value: JSON.stringify({
-            version: 3,
-            difficulties: { english: "easy", cantonese: "easy" },
+            version: 4,
+            difficulties: { english: "normal", cantonese: "normal" },
+            paces: { english: -0.5, cantonese: -0.5 },
           }),
         },
       ],

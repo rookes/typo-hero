@@ -4,7 +4,7 @@
  *   npm run typos -- <file.srt> [--pack english] [--standard <id>] [--difficulty normal]
  *                    [--count 20] [--seed 1] [--rule <id>] [--explain] [--list-rules]
  *
- * --difficulty is the player's (easy, normal, hard or expert): it paces the lines, and its
+ * --difficulty is the player's (easy, normal or hard): it paces the lines, and its
  * middle stage says how hard the typos are. The heading gives the clip's own rating.
  * --rule shows every suggestion one rule makes for each line; --explain shows how each
  * difficulty was worked out; --standard plays by a standard, such as english-us.
@@ -115,15 +115,13 @@ const level = readingLevel(setup, cues);
 const reader = createReader(pack.reading, setup.words);
 for (const i of [...chosen].sort((a, b) => a - b)) {
   const cue = cues[i]!;
-  // Paced as a clip of the eight lines around it would be, as the game paces it.
-  const pacing = reader.pace(cues.slice(Math.max(0, i - 4), i + 4), difficulty.pace);
   const load = reader.loadAt(cues, i);
   const reading = pack.reading ? { speed: load, level } : null;
   const all = candidates(cue, ctx, rng, rules ? { rules } : {});
   const picked = pick(all, { mix: mixFor(pack, target), target, rng });
   const shown = rules ? all : picked ? [withReading(picked, reading, pack.reading)] : [];
-  const pause = reader.pauseAfter(cue, pacing);
-  const paced = pause ? `, pause ${pause}s` : pacing.rate > 1 ? `, ${pacing.rate}×` : "";
+  const pause = reader.pauseAfter(cue, difficulty.pace);
+  const paced = pause === Infinity ? ", waits" : pause ? `, pause ${pause}s` : "";
   console.log(`#${i + 1}  ${one(cue.text)}   (reading load ${load}${paced})`);
   if (!shown.length) console.log("      (no typo fits this line)");
   for (const e of shown) {

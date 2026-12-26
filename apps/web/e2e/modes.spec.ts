@@ -95,7 +95,7 @@ test("Rush: tap a typo before its line leaves; mistakes never end the run", asyn
   await expect(page.locator(".card.caught")).toHaveCount(1);
   await expect(page.locator(".stat").filter({ hasText: "Accuracy" })).toContainText("%");
   await expect(page.getByRole("heading", { name: "Highlights" })).toBeVisible();
-  await expect(page.getByText(/ clip · Easy$/)).toBeVisible();
+  await expect(page.getByText(/ clip · Normal$/)).toBeVisible();
   // The share image is drawn, with the share text as its description.
   const image = page.locator("img.share-image");
   await expect(image).toHaveAttribute("alt", /^Typo Hero · Rush\n[^]*●/);
@@ -131,15 +131,85 @@ test("Rush climbs through the fruits, a stage at a time", { tag: "@once" }, asyn
   await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("radio", { name: "Expert", exact: true }).check({ force: true });
+  await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await startOwn(page, "Rush");
   const tier = page.locator(".tier");
   await expect(tier).toHaveText("Mango");
   await expect(page.locator("html")).toHaveAttribute("data-level", "1");
   await expect(page.locator(".track > span")).toHaveCount(5);
-  await playUntil(page, tier.filter({ hasText: "Persimmon" }));
-  await expect(page.locator(".banner")).toContainText("Persimmon");
+  // The news goes once it has been read, so it is looked for first.
+  await playUntil(page, page.locator(".banner").filter({ hasText: "Persimmon" }));
+  await expect(tier).toHaveText("Persimmon");
   await expect(page.locator("html")).toHaveAttribute("data-level", "2");
+});
+
+test("on Easy, Rush waits after every line, with a prompt to go on", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Easy", exact: true }).check({ force: true });
+  await expect(page.getByRole("slider", { name: "Reading speed" })).toHaveCount(0);
+  await startOwn(page, "Rush");
+  const next = page.locator('[data-part="next-line"] button');
+  await playUntil(page, next);
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await expectAccessible(page);
+  const newest = async () =>
+    Math.max(
+      ...(await lines(page).evaluateAll((all) =>
+        all.map((line) => Number((line as HTMLElement).dataset.line)),
+      )),
+    );
+  // However long the player takes, the next line does not come.
+  const line = await newest();
+  await page.clock.runFor(60_000);
+  expect(await newest()).toBe(line);
+  await next.click();
+  await expect(next).toHaveCount(0);
+  await playUntil(page, next);
+  expect(await newest()).toBe(line + 1);
+  await page.keyboard.press("Space");
+  await expect(next).toHaveCount(0);
+  await playUntil(page, next);
+  expect(await newest()).toBe(line + 2);
+  // Paused and resumed, it still waits.
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Paused")).toBeVisible();
+  await page.getByRole("button", { name: "Resume" }).last().click();
+  await expect(next).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(next).toHaveCount(0);
+});
+
+test("a stage's news stays clear of the lines, the frenzy's included", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
+  await startOwn(page, "Rush");
+  for (const news of ["Persimmon", "Lychee", "Cherry frenzy!", "Plum"]) {
+    const banner = page.locator(".banner").filter({ hasText: news });
+    await playUntil(page, banner);
+    // Measured where the news stands, not part-way through landing.
+    await banner.evaluate((element) => (element.style.animation = "none"));
+    // The smallest phone the app is checked on, the same held sideways, and a wide window.
+    for (const [width, height] of [
+      [360, 675],
+      [675, 360],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const room = await page.evaluate(() => {
+        const tops = [...document.querySelectorAll('.slots [data-part="subtitle"]')].map(
+          (line) => line.getBoundingClientRect().top,
+        );
+        return (
+          Math.min(...tops) - document.querySelector(".banner")!.getBoundingClientRect().bottom
+        );
+      });
+      expect(room, `${news} at ${width} by ${height}`).toBeGreaterThanOrEqual(0);
+    }
+  }
 });
 
 test("Hunt: fix a line in place; a wrong edit is struck out", async ({ page }) => {

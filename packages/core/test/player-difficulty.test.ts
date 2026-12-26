@@ -13,14 +13,19 @@ import {
 } from "../src/index";
 
 describe("the ladder of difficulties", () => {
-  it("gets harder at every step, in reading and in typos", () => {
-    for (let i = 1; i < DIFFICULTIES.length; i++) {
-      const [easier, harder] = [DIFFICULTIES[i - 1]!, DIFFICULTIES[i]!];
-      expect(harder.pace).toBeGreaterThan(easier.pace);
-      harder.stages.forEach((stage, k) =>
-        expect(stage.rating).toBeGreaterThan(easier.stages[k]!.rating),
+  it("waits for the player, then pauses to suit their reading, then plays in real time", () => {
+    expect(DIFFICULTIES.map((d) => [d.id, d.pace])).toEqual([
+      ["easy", "wait"],
+      ["normal", 0],
+      ["hard", "realtime"],
+    ]);
+  });
+
+  it("has harder typos at every step", () => {
+    for (let i = 1; i < DIFFICULTIES.length; i++)
+      DIFFICULTIES[i]!.stages.forEach((stage, k) =>
+        expect(stage.rating).toBeGreaterThan(DIFFICULTIES[i - 1]!.stages[k]!.rating),
       );
-    }
   });
 
   it("climbs through its stages, with several typos a line only in the last two", () => {
@@ -47,15 +52,15 @@ describe("the trial", () => {
   const suggested = (...scores: ReturnType<typeof score>[]) =>
     suggestDifficulty(scores, DIFFICULTIES).id;
 
-  it("has one section for each difficulty, read at its pace", () => {
+  it("has one section for each difficulty, at its pace", () => {
     expect(trialSections().map((s) => s.pace)).toEqual(DIFFICULTIES.map((d) => d.pace));
   });
 
   it("suggests the hardest difficulty passed, along with every easier one", () => {
-    expect(suggested(score(4, 4), score(3, 4), score(1, 4), score(0, 4))).toBe("normal");
-    expect(suggested(score(4, 4), score(4, 4), score(4, 4), score(4, 4))).toBe("expert");
+    expect(suggested(score(4, 4), score(3, 4), score(1, 4))).toBe("normal");
+    expect(suggested(score(4, 4), score(4, 4), score(4, 4))).toBe("hard");
     // A lucky hard section after a failed one does not count.
-    expect(suggested(score(4, 4), score(1, 4), score(4, 4), score(4, 4))).toBe("easy");
+    expect(suggested(score(4, 4), score(1, 4), score(4, 4))).toBe("easy");
     expect(suggested(score(0, 4), score(0, 4))).toBe("easy");
     expect(suggested()).toBe("easy");
   });
@@ -65,7 +70,7 @@ describe("the trial", () => {
     expect(suggested(score(4, 4), score(4, 4, 12), score(4, 4))).toBe("easy");
     // A section with nothing to catch decides nothing.
     expect(accuracyOf(score(0, 0))).toBeNull();
-    expect(suggested(score(4, 4), score(0, 0), score(4, 4), score(0, 4))).toBe("hard");
+    expect(suggested(score(4, 4), score(0, 0), score(4, 4))).toBe("hard");
   });
 });
 

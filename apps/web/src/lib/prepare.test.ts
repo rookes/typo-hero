@@ -128,18 +128,18 @@ describe("getting a game ready", () => {
     seed: 77,
     practice: false,
   } as const;
-  const [easy, , , expert] = DIFFICULTIES;
+  const [easy, , hard] = DIFFICULTIES;
 
   it("plants the same daily climb at every difficulty, paced for each", async () => {
     const lines = async (difficulty: (typeof DIFFICULTIES)[number]) => {
       const game = await prepareDaily([source], day, difficulty);
       return game.mode === "rush" ? game.rush.lines : [];
     };
-    const [slow, fast] = [await lines(easy), await lines(expert)];
+    const [slow, fast] = [await lines(easy), await lines(hard)];
     expect(slow).toHaveLength(40);
     expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
-    expect(slow.some((l) => l.pause > 0)).toBe(true);
-    expect(fast.every((l) => l.rate > 1)).toBe(true);
+    expect(slow.every((l) => l.pause === Infinity)).toBe(true);
+    expect(fast.every((l) => l.pause === 0)).toBe(true);
   });
 
   it("gives everyone the same final particle daily, whatever they have named", async () => {
@@ -207,7 +207,9 @@ describe("getting a game ready", () => {
     const game = await prepareTrial(source);
     if (game.mode !== "trial") throw new Error("not a trial");
     expect(game.rush.sections).toBe(DIFFICULTIES.length);
-    expect(new Set(game.rush.lines.map((l) => l.rate)).size).toBeGreaterThan(1);
+    const { lines } = game.rush;
+    expect(lines[0]!.pause).toBe(Infinity);
+    expect(lines.at(-1)!.pause).toBe(0);
   });
 
   it("rates the clip the same before and during a game", async () => {

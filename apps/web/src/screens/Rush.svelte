@@ -23,6 +23,7 @@
   import CatchPlate from "../lib/ui/CatchPlate.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import LineText from "../lib/ui/LineText.svelte";
+  import NextLine from "../lib/ui/NextLine.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
@@ -44,7 +45,8 @@
     error: null,
     caught: 0,
     streak: 0,
-    rate: 1,
+    waiting: false,
+    waits: false,
     progress: 0,
     sections: 1,
     section: 0,
@@ -71,6 +73,8 @@
         : dayTitle(prepared.daily),
   );
   const lang = $derived(prepared.pack.language.code);
+  /** Some lines wait for the player, so the prompt to go on needs a place. */
+  const prompts = $derived(prepared.rush.lines.some((l) => l.pause === Infinity));
 
   let keys = 0;
   /** Whether the last tap was on a space between words, to word the strip. */
@@ -86,11 +90,11 @@
   }
 
   /** What the banner says at a new stage: its fruit, or in the trial, the difficulty reached. */
-  function newsOf({ stage: number, of: total, spike, faster }: GameEventMap["stage"]) {
+  function newsOf({ stage: number, of: total, spike }: GameEventMap["stage"]) {
     if (prepared.mode === "trial")
       return {
         title: difficultyName(DIFFICULTIES[number - 1]?.id ?? ""),
-        sub: (faster ? m.rush_part_faster : m.rush_part_note)({ number, total }),
+        sub: m.rush_part_note({ number, total }),
       };
     const name = levelName(stageLevel(number, total));
     return spike
@@ -166,29 +170,26 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (!play || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === " " || event.key === "Escape") {
-      if ((event.target as HTMLElement)?.closest?.("button, a")) return;
-      event.preventDefault();
-      if (view.needsTap) void play.tapToStart();
-      else play.toggle();
-    }
+    if (![" ", "Enter", "Escape"].includes(event.key)) return;
+    if ((event.target as HTMLElement)?.closest?.("button, a")) return;
+    event.preventDefault();
+    if (view.needsTap) void play.tapToStart();
+    else if (view.waiting && event.key !== "Escape") play.goOn();
+    // Where lines wait, Space only goes on, so pressing it a little early does not pause.
+    else if (event.key === "Escape" || (event.key === " " && (view.paused || !view.waits)))
+      play.toggle();
   }
 </script>
 
 <svelte:window {onkeydown} />
 
-<main class="rush" data-part="screen">
+<main class="rush" class:prompts data-part="screen">
   <h1 class="sr-only">{label}</h1>
   <header class="hud">
     <CatchPlate caught={view.caught} streak={view.streak} level={fruit} />
     {#if stageFruit}
       <span class="tier">
         <Fruit level={stageFruit} size={22} /> <span>{levelName(stageFruit)}</span>
-      </span>
-    {/if}
-    {#if view.rate > 1}
-      <span class="speed" title={m.rush_speed_label()}>
-        {view.rate.toFixed(2).replace(/0$/, "")}×
       </span>
     {/if}
     <span class="grow"></span>
@@ -215,7 +216,7 @@
     <div class="media" class:video data-part="media">
       <div class="host" class:skipping={view.skipping} bind:this={mediaHost}></div>
       {#if !video}
-        <div class="card" aria-hidden="true">
+        <div class="card" class:aside={banner} aria-hidden="true">
           <p class="story">{source.title}</p>
           {#if source.byline}<p class="byline">{source.byline}</p>{/if}
           <p class="mode">{label}</p>
@@ -246,7 +247,12 @@
 
       {#if banner}
         {#key banner.key}
-          <div class="banner" class:spike={banner.spike} aria-hidden="true">
+          <div
+            class="banner"
+            class:spike={banner.spike}
+            aria-hidden="true"
+            onanimationend={() => (banner = null)}
+          >
             <b>{banner.title}</b>
             <span>{banner.sub}</span>
           </div>
@@ -279,8 +285,12 @@
     </div>
   </div>
 
+  {#if prompts}
+    <NextLine waiting={view.waiting && !view.paused} onnext={() => play?.goOn()} />
+  {/if}
   <p class="hint">
-    {m.rush_hint()} <span class="keys"><kbd>Space</kbd> {m.rush_hint_pauses()}</span>
+    {m.rush_hint()}
+    <span class="keys"><kbd>{view.waits ? "Esc" : "Space"}</kbd> {m.rush_hint_pauses()}</span>
   </p>
   <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
 </main>
@@ -304,12 +314,6 @@
     align-items: center;
     gap: 0.6rem;
     flex-wrap: wrap;
-  }
-  .speed {
-    padding: 0.4rem 0.6rem;
-    border: 2px solid var(--level);
-    border-radius: 999px;
-    font: 800 0.875rem / 1 var(--th-font-heading);
   }
   .grow {
     flex: 1;
@@ -350,11 +354,17 @@
   .media {
     position: relative;
     display: grid;
+    /* The lines take the room they need, and what is over them keeps to the rest. */
+    grid-template-rows: minmax(0, 1fr) auto;
     width: 100%;
     height: min(62dvh, max(21rem, 56.25vw), 33rem);
     place-items: center;
     overflow: clip;
     user-select: none;
+  }
+  /* Room for the prompt under the picture, on a phone held sideways. */
+  .prompts .media {
+    height: min(62dvh, max(21rem, 56.25vw), 33rem, max(10.5rem, 100dvh - 12.5rem));
   }
   /* The frenzy, with several typos a line, runs hot: a glow that breathes at the edges. */
   .stage.hot .media {
@@ -385,11 +395,16 @@
     visibility: hidden;
   }
   .card {
-    position: relative;
+    grid-area: 1 / 1;
     align-self: start;
+    transition: opacity 220ms;
     padding: 9% 1.5rem 0;
     text-align: center;
     pointer-events: none;
+  }
+  /* The title makes way for a stage's news. */
+  .card.aside {
+    opacity: 0;
   }
   .story {
     margin: 0;
@@ -411,12 +426,12 @@
    * moves while it is on screen. The newest is flagged in the stage's color.
    */
   .slots {
-    position: absolute;
-    inset: auto 0 1.4rem 0;
-    z-index: 1;
+    grid-area: 2 / 1;
+    z-index: 2;
     display: grid;
     gap: 0.6rem;
-    padding-inline: 0.9rem;
+    width: 100%;
+    padding: 0 0.9rem 1.4rem;
     font-size: clamp(1.1875rem, 3.6vw, 1.6875rem);
   }
   .slot {
@@ -468,11 +483,13 @@
     }
   }
 
-  /* Each stage lands big in its fruit's color; the frenzy slams in. */
+  /*
+   * Each stage lands big in its fruit's color; the frenzy slams in. It keeps to the space above
+   * the lines, and under them as it lands, so they can always be read.
+   */
   .banner {
-    position: absolute;
-    inset: 28% 0 auto;
-    z-index: 2;
+    grid-area: 1 / 1;
+    z-index: 1;
     display: grid;
     justify-items: center;
     padding-inline: 1rem;
@@ -494,7 +511,7 @@
     animation: slam 2400ms var(--th-ease) forwards;
   }
   .banner.spike b {
-    font-size: clamp(3.25rem, 13vw, 6rem);
+    font-size: clamp(2.5rem, 11vw, 6rem);
     text-shadow:
       0 0 28px var(--level),
       0 5px 0 rgb(0 0 0 / 0.55);
@@ -613,6 +630,21 @@
     border-radius: 0.375rem;
     font: 700 0.75rem / 1 var(--th-font);
     opacity: 0.8;
+  }
+
+  /* On a phone held sideways there is room above the lines for a few words at most. */
+  @media (max-height: 30rem) {
+    .card,
+    .banner span {
+      display: none;
+    }
+    .banner b,
+    .banner.spike b {
+      font-size: 1.75rem;
+    }
+    .strip {
+      left: 0.75rem;
+    }
   }
 
   @media (max-width: 35rem) {

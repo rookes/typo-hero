@@ -16,7 +16,6 @@ export type SoundName =
   | "wrong"
   | "miss"
   | "up"
-  | "up-faster"
   | "spike"
   | "clear"
   | "end"
@@ -203,10 +202,6 @@ export function createSounds(desk: () => Desk | null): Sounds {
       [0, 4, 7, 12].forEach((s, i) =>
         tone({ f: semitones(523, s), type: "triangle", dur: 0.14, vol: 0.18, at: i * 0.06 }),
       );
-    },
-    "up-faster"() {
-      sounds.up(0);
-      noise({ dur: 0.4, vol: 0.14, f: 500, f2: 5000, q: 2 });
     },
     // A rumble that rises into a rush of air, then a quick climb.
     spike() {

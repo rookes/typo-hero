@@ -669,8 +669,8 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       });
     },
 
-    stage({ spike, hot, faster }) {
-      sounds.play(spike ? "spike" : faster ? "up-faster" : "up");
+    stage({ spike, hot }) {
+      sounds.play(spike ? "spike" : "up");
       flare();
       // The theme is usually attached to the stage itself.
       const stage = host.matches('[data-part="stage"]') ? host : part("stage");

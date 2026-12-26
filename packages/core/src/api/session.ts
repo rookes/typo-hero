@@ -20,8 +20,8 @@ export interface SessionLine {
   shown: string;
   edit: Edit | null;
   /**
-   * Seconds to pause after the line, the line kept on screen: 0 for none, otherwise 2 to 3
-   * by default (see the game pack's `reading`).
+   * Seconds to pause after the line, the line kept on screen: 0 for none, and Infinity to
+   * wait until the player goes on (see `Pace` and the game pack's `reading`).
    */
   pause: number;
 }
@@ -33,8 +33,6 @@ export interface SessionClip {
   start: number;
   end: number;
   lines: SessionLine[];
-  /** How fast to play the clip: 1 for normal speed (see the game pack's `reading`). */
-  rate: number;
 }
 
 /** A built session: everything needed to play it, and to replay it from its seed. */

@@ -1,7 +1,7 @@
 /**
  * The player's difficulty: what they asked for, as plain data. See DESIGN.md, Difficulty.
  *
- * A difficulty says how fast the player reads, and what each stage of a run holds.
+ * A difficulty says what follows each line, and what each stage of a run holds.
  * It is not a typo's rating (the game pack's), nor a clip's (worked out in ./material). The
  * modes play the stages they are given and know nothing else about difficulty, so an app may
  * use its own ladder in place of `DIFFICULTIES`.
@@ -27,19 +27,25 @@ export interface Stage {
  * its easy speed and 1 its hard one, and below 0 is slower still. See `paceSpeed`, which
  * turns it into characters or words a second.
  */
-export type Pace = number;
+export type ReadingPace = number;
+
+/**
+ * What follows each line: `"wait"` holds it until the player goes on, a reading speed gives a
+ * line that goes by faster a pause to read it in, and `"realtime"` never pauses.
+ */
+export type Pace = "wait" | "realtime" | ReadingPace;
 
 /** One step of a ladder of difficulties. */
 export interface Difficulty {
   /** A short id, such as "easy". The app names it for players. */
   id: string;
-  /** The reading speed: what sets one difficulty apart from another most. */
+  /** What follows each line: what sets one difficulty apart from another most. */
   pace: Pace;
   /** From the start of a run to its end. */
   stages: readonly Stage[];
 }
 
-/** A stretch of a run: what its typos are like, and how fast it reads. */
+/** A stretch of a run: what its typos are like, and what follows its lines. */
 export interface Section extends Stage {
   pace: Pace;
 }
@@ -60,22 +66,22 @@ export const climb = (from: number, to: number, extra: number): Stage[] =>
   }));
 
 /**
- * The difficulties, easiest first. What sets them apart is the pace, measured on each game
- * pack's own scale, so these suit any language: Easy gives about twice the time of ordinary
- * speech. The typos are nearly the same at each, and as varied.
+ * The difficulties, easiest first. What sets them apart is the pace, which suits any language:
+ * Easy waits for the player after every line, Normal pauses to suit their reading speed (the
+ * pack's easy speed, unless they set their own), and Hard plays in real time. The typos are
+ * nearly the same at each, and as varied.
  */
 export const DIFFICULTIES = [
-  { id: "easy", pace: -0.5, stages: climb(1.25, 3.25, 0.3) },
+  { id: "easy", pace: "wait", stages: climb(1.25, 3.25, 0.3) },
   { id: "normal", pace: 0, stages: climb(1.5, 3.5, 0.35) },
-  { id: "hard", pace: 0.5, stages: climb(1.75, 3.75, 0.45) },
-  { id: "expert", pace: 1, stages: climb(2, 4, 0.55) },
+  { id: "hard", pace: "realtime", stages: climb(2, 4, 0.55) },
 ] as const satisfies readonly Difficulty[];
 
 /** The stage a share of the way through a run: 0 is the first, 1 the last. */
 export const stageAt = (stages: readonly Stage[], share: number): Stage =>
   stages[Math.round(clamp(share, 0, 1) * (stages.length - 1))]!;
 
-/** A run's sections: some stages, all read at one pace. */
+/** A run's sections: some stages, all at one pace. */
 export const sectionsOf = (stages: readonly Stage[], pace: Pace): Section[] =>
   stages.map((stage) => ({ ...stage, pace }));
 

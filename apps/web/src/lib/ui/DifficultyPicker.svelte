@@ -11,8 +11,10 @@
     /** The chosen difficulty's id, or "" for none. */
     value: string;
     label?: string;
+    /** What to say of the choice instead of its own note, where that would not be true. */
+    note?: string;
   }
-  let { value = $bindable(), label = m.difficulty_label() }: Props = $props();
+  let { value = $bindable(), label = m.difficulty_label(), note }: Props = $props();
 </script>
 
 <div>
@@ -22,7 +24,7 @@
     bind:value
     options={DIFFICULTIES.map(({ id }) => ({ value: id as string, label: difficultyName(id) }))}
   />
-  <p aria-live="polite">{difficultyNote(value)}</p>
+  <p aria-live="polite">{note ?? difficultyNote(value)}</p>
 </div>
 
 <style>

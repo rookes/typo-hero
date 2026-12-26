@@ -47,9 +47,9 @@ export type GameEventMap = {
   "line-missed": { line: number; ranges: Range[] };
   /**
    * The run reached a new stage, number `stage` (from 1) of `of`. `hot`: its lines may hold
-   * several typos; `spike`: it is the first that does. `faster`: speech sped up.
+   * several typos; `spike`: it is the first that does.
    */
-  stage: { stage: number; of: number; hot: boolean; spike: boolean; faster: boolean };
+  stage: { stage: number; of: number; hot: boolean; spike: boolean };
   /** Hunt's page has no typos left; `page` counts the pages cleared so far. */
   "page-clear": { page: number };
   /**

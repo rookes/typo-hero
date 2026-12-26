@@ -1,7 +1,7 @@
 /**
- * Pauses after lines: a paced clip or Rush holds the media for a moment after each line, the
- * line kept on screen, so there is less to read each second. The core says when and for how
- * long (`breakTimes`); this keeps track of which pause comes next and times it.
+ * Pauses after lines: a clip or Rush holds the media after a line, the line kept on screen, for
+ * a moment or until the player goes on. The core says when and for how long (`breakTimes`);
+ * this keeps track of which pause comes next and times it.
  *
  * Media runs on a little after it is told to pause: a few hundredths of a second in a file, and
  * more in a video from another site or on a slow device. Lines often follow each other with no
@@ -9,7 +9,7 @@
  * next is asked for that much sooner.
  */
 
-/** A pause: from media time `at`, for `seconds`. */
+/** A pause: from media time `at`, for `seconds`, or until the player goes on when Infinity. */
 export interface Break {
   at: number;
   seconds: number;
@@ -25,8 +25,8 @@ export function createBreaks(time: () => number) {
   let list: readonly Break[] = [];
   let next = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** The pause under way, and the media time when it was asked for. */
-  let current: { rest: Break; asked: number } | null = null;
+  /** The pause under way, the media time when it was asked for, and what follows it. */
+  let current: { rest: Break; asked: number; done: () => void } | null = null;
   /** How long before its time to ask for a pause: how far the media ran on after the last. */
   let lead = 0;
   /** Seconds rested in the pauses so far, and when the one under way began. */
@@ -44,6 +44,22 @@ export function createBreaks(time: () => number) {
     clearTimeout(timer);
     stop();
   }
+
+  /** Take a pause, asked for at media time `t`, then call `done` (unless cancelled first). */
+  function take(rest: Break, t: number, done: () => void) {
+    cancel();
+    current = { rest, asked: t, done };
+    since = performance.now();
+    if (Number.isFinite(rest.seconds)) timer = setTimeout(finish, rest.seconds * 1000);
+  }
+
+  function finish() {
+    const done = current?.done;
+    cancel();
+    done?.();
+  }
+
+  const waiting = () => current?.rest.seconds === Infinity;
 
   return {
     /**
@@ -79,15 +95,26 @@ export function createBreaks(time: () => number) {
       return null;
     },
 
-    /** Take a pause, asked for at media time `t`, then call `done` (unless cancelled first). */
-    rest(rest: Break, t: number, done: () => void) {
+    rest: take,
+
+    /** The pause under way lasts until the player goes on. */
+    get waiting(): boolean {
+      return waiting();
+    },
+
+    /** The player goes on from a pause that waits for them. */
+    goOn() {
+      if (waiting()) finish();
+    },
+
+    /**
+     * Cancel the pause under way because the player paused the game. One that waits for them
+     * comes back when they play on, by calling what this returns; otherwise it returns null.
+     */
+    hold(): (() => void) | null {
+      const held = waiting() ? current : null;
       cancel();
-      current = { rest, asked: t };
-      since = performance.now();
-      timer = setTimeout(() => {
-        stop();
-        done();
-      }, rest.seconds * 1000);
+      return held && (() => take(held.rest, held.asked, held.done));
     },
 
     cancel,

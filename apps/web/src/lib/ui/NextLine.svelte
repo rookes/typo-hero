@@ -1,0 +1,45 @@
+<!--
+  The prompt to go on to the next line, for a difficulty that waits for the player after each
+  one. It keeps its space while the line plays, so nothing moves when it appears.
+-->
+<script lang="ts">
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import { m } from "../../paraglide/messages.js";
+  import Button from "./Button.svelte";
+
+  interface Props {
+    /** A line waits for the player now. */
+    waiting: boolean;
+    onnext: () => void;
+  }
+  let { waiting, onnext }: Props = $props();
+</script>
+
+<div class="next" data-part="next-line" aria-live="polite">
+  {#if waiting}
+    <Button size="lg" icon={ArrowRight} onclick={onnext}>
+      {m.play_next_line()} <kbd>Enter</kbd>
+    </Button>
+  {/if}
+</div>
+
+<style>
+  .next {
+    display: grid;
+    min-height: calc(60px + var(--th-depth));
+    place-items: center;
+  }
+  kbd {
+    padding: 0.2rem 0.35rem;
+    border: 1.5px solid currentColor;
+    border-radius: 0.375rem;
+    font: 700 0.75rem / 1 var(--th-font);
+    opacity: 0.8;
+  }
+  /* A phone has no Enter key to name. */
+  @media (hover: none) {
+    kbd {
+      display: none;
+    }
+  }
+</style>

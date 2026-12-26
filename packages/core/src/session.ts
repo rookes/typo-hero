@@ -142,9 +142,6 @@ export async function buildSession(
     const cues = track.cues.slice(from, to + 1);
     // The clips share out the difficulty's stages; a game of one clip plays the middle one.
     const { rating } = stageAt(difficulty.stages, clips > 1 ? i / (clips - 1) : 0.5);
-    // The whole clip plays one way. A typo's rating counts its line at normal speed, so
-    // pacing changes neither the typos nor their ratings.
-    const pacing = reader.pace(cues, difficulty.pace);
     if (pack.reading && !levels.has(track)) levels.set(track, readingLevel(setup, track.cues));
     const level = levels.get(track);
     const plant = (cue: Cue, k: number) => {
@@ -180,8 +177,7 @@ export async function buildSession(
         original: cue.text,
         shown: edit ? applyEdit(cue.text, edit) : cue.text,
         edit,
-        // The last line has none: the clip ends there.
-        pause: k < cues.length - 1 ? reader.pauseAfter(cue, pacing) : 0,
+        pause: reader.pauseAfter(cue, difficulty.pace),
       };
     });
     return {
@@ -189,7 +185,6 @@ export async function buildSession(
       start: lines[0]!.start,
       end: lines[lines.length - 1]!.end,
       lines,
-      rate: pacing.rate,
     };
   });
   return session;

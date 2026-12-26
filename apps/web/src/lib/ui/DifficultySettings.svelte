@@ -7,7 +7,7 @@
   import Target from "@lucide/svelte/icons/target";
   import type { GamePack } from "@typo-hero/core";
   import { m } from "../../paraglide/messages.js";
-  import { difficultyOf, withPace } from "../difficulty";
+  import { difficultyOf, readingPace, withPace } from "../difficulty";
   import { withDifficulty, withReadingSpeed, type Settings } from "../settings";
   import Button from "./Button.svelte";
   import DifficultyPicker from "./DifficultyPicker.svelte";
@@ -19,23 +19,25 @@
     pack: GamePack;
     /** Play the trial, to find a difficulty. */
     ontrial: () => void;
-    /** Offer the reading speed too. */
-    speed?: boolean;
+    /** The game's lines follow the difficulty's pace. Not in Hunt, which has a clock. */
+    paced?: boolean;
     /** Say what the trial is. */
     explain?: boolean;
   }
-  let { settings = $bindable(), pack, ontrial, speed = true, explain = false }: Props = $props();
+  let { settings = $bindable(), pack, ontrial, paced = true, explain = false }: Props = $props();
 
   const language = $derived(pack.language.id);
   const difficulty = $derived(settings.difficulties[language] ?? "");
-  const playing = $derived.by(() => {
+  /** The reading speed in use, or null for a difficulty that has none. */
+  const speed = $derived.by(() => {
     const found = difficultyOf(difficulty);
-    return found && withPace(found, settings.paces[language]);
+    return found && readingPace(withPace(found, settings.paces[language]));
   });
 </script>
 
 <div class="difficulty">
   <DifficultyPicker
+    {...paced ? {} : { note: m.difficulty_hunt_note() }}
     bind:value={() => difficulty, (id) => (settings = withDifficulty(settings, language, id))}
   />
   <div>
@@ -44,12 +46,10 @@
     </Button>
     {#if explain}<p>{m.settings_trial_note()}</p>{/if}
   </div>
-  {#if speed && pack.reading && playing}
+  {#if paced && pack.reading && speed !== null}
     <PacePicker
       {pack}
-      bind:value={
-        () => playing.pace, (pace) => (settings = withReadingSpeed(settings, language, pace))
-      }
+      bind:value={() => speed, (pace) => (settings = withReadingSpeed(settings, language, pace))}
     />
   {/if}
 </div>

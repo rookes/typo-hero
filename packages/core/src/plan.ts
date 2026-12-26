@@ -23,7 +23,7 @@ import { apart } from "./marks";
 import { readingLevel } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed } from "./random";
-import { createReader, NORMAL, type Pacing, type ReadingLoad } from "./reading";
+import { createReader, type ReadingLoad } from "./reading";
 import { sceneRuns } from "./scenes";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import type { Cue } from "./subtitles";
@@ -42,8 +42,7 @@ export interface PlannedLine {
   section: number;
   /** Its section's lines may hold several typos: the frenzy. */
   hot: boolean;
-  /** How fast its stretch plays, and the seconds to pause after it (see `GamePack.reading`). */
-  rate: number;
+  /** The seconds to pause after it; Infinity to wait until the player goes on (see `Pace`). */
   pause: number;
   /** Edits to the original line, in order and never overlapping. */
   typos: Edit[];
@@ -125,11 +124,15 @@ export async function createPlanter(
   /** What Hunt's pages have held: they follow each other in one game. */
   const pages = createVariety(setup.words);
 
-  /** A line of a track, with no typos yet, played as `pacing` says. */
+  /** A line of a track, with no typos yet, paused after as `pace` says. */
   const bare = (
     track: TrackCues,
     k: number,
-    { section = 0, hot = false, pacing = NORMAL } = {},
+    {
+      section = 0,
+      hot = false,
+      pace = "realtime",
+    }: Partial<Section & { section: number; hot: boolean }> = {},
   ): PlannedLine => {
     const cue = track.cues[k]!;
     return {
@@ -140,8 +143,7 @@ export async function createPlanter(
       original: cue.text,
       section,
       hot,
-      rate: pacing.rate,
-      pause: reader.pauseAfter(cue, pacing),
+      pause: reader.pauseAfter(cue, pace),
       typos: [],
     };
   };
@@ -259,16 +261,6 @@ export async function createPlanter(
     return { track, at: inARow(Math.floor(rng() * (track.cues.length - count + 1)), count) };
   }
 
-  /**
-   * How each section plays. Sections with the same pace are paced together, so a run at one
-   * difficulty plays the same from start to end.
-   */
-  function pacings(sections: readonly Section[], at: readonly (readonly Cue[])[]): Pacing[] {
-    return sections.map(({ pace }) =>
-      reader.pace(at.filter((_, i) => sections[i]!.pace === pace).flat(), pace),
-    );
-  }
-
   return {
     seed,
     /** The words of a line as the player taps them, in the pack's language. */
@@ -291,15 +283,10 @@ export async function createPlanter(
       if (!chosen) return [];
       const { track, at } = chosen;
       const count = at.length;
-      const cues = at.map((k) => track.cues[k]!);
-      const pacing = pacings(
-        sections,
-        sections.map((_, s) => cues.slice(s * linesPerSection, (s + 1) * linesPerSection)),
-      );
-      const lines = cues.map((_, i) => {
+      const lines = at.map((k, i) => {
         const section = Math.floor(i / linesPerSection);
-        const hot = sections[section]!.extra > 0;
-        return bare(track, at[i]!, { section, hot, pacing: pacing[section]! });
+        const { extra, pace } = sections[section]!;
+        return bare(track, k, { section, hot: extra > 0, pace });
       });
       const variety = createVariety(setup.words);
       const put = (i: number, force: boolean) =>

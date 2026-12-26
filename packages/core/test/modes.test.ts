@@ -10,11 +10,10 @@ import {
   createReader,
   createRush,
   climb,
-  DIFFICULTIES,
   sectionsOf,
   paceSpeed,
-  NORMAL,
   breakTimes,
+  type Pace,
   tapAt,
   wordsOf,
   tapZone,
@@ -53,7 +52,6 @@ const planned = (
   original: text,
   section,
   hot: false,
-  rate: 1,
   pause: 0,
   typos,
 });
@@ -69,13 +67,6 @@ function recorder() {
 describe("reading load and pacing", () => {
   // Letters a second: no load at 10, all 3.5 at 20.
   const reader = createReader({ easy: 10, hard: 20 }, wordsOf);
-  /** Lines of 30 letters, each on screen for `seconds`. */
-  const stretch = (seconds: number, n = 4) =>
-    Array.from({ length: n }, (_, i) => ({
-      text: "abcdefghij abcdefghij abcdefghij",
-      start: i * 10,
-      end: i * 10 + seconds,
-    }));
 
   it("counts letters, or words, over time on screen", () => {
     const lines = [
@@ -85,10 +76,6 @@ describe("reading load and pacing", () => {
     expect(reader.speed(lines)).toBe(4); // 8 letters in 2 seconds; the gap is left out
     const words = createReader({ unit: "words", easy: 2, hard: 4 }, wordsOf);
     expect(words.speed(lines)).toBe(1.5); // 3 words, the "!" not one
-    expect(reader.speed(lines, { rate: 2, aim: 0 })).toBe(8);
-    // Aimed at 2 letters a second, the first line (5 letters in 1 second) needs 1.5 more and
-    // the second (3 in 1) needs 0.5, which a pause of 1 covers: 8 letters in 4.5 seconds.
-    expect(reader.speed(lines, { rate: 1, aim: 2 })).toBe(8 / 4.5);
   });
 
   it("weighs letters by their script, when the pack says so", () => {
@@ -112,18 +99,23 @@ describe("reading load and pacing", () => {
     expect(paceSpeed({ easy: 10, hard: 20 }, -9)).toBe(2); // never slower than a fifth of easy
   });
 
-  it("aims its pauses at the player's reading speed", () => {
-    // These lines run at 15 letters a second.
-    expect(reader.pace(stretch(2), -0.5)).toEqual({ rate: 1, aim: 5 });
-    expect(reader.pace(stretch(2), 0)).toEqual({ rate: 1, aim: 10 });
-    expect(reader.pace(stretch(2), 0.5)).toEqual({ rate: 1, aim: 15 });
-    // A pack with no reading speeds, or no lines, plays as it is.
-    expect(createReader(undefined, wordsOf).pace(stretch(2), 0)).toEqual(NORMAL);
-    expect(reader.pace([], 0)).toEqual(NORMAL);
+  it("waits for the player after every line, or never pauses at all", () => {
+    const [fast, slow] = [
+      { text: "abcdefghij", start: 0, end: 0.1 },
+      { text: "a", start: 0, end: 9 },
+    ];
+    for (const line of [fast, slow]) {
+      expect(reader.pauseAfter(line, "wait")).toBe(Infinity);
+      expect(reader.pauseAfter(line, "realtime")).toBe(0);
+    }
+    // A pack with no reading speeds can still wait, but times no pauses.
+    const plain = createReader(undefined, wordsOf);
+    expect(plain.pauseAfter(fast, "wait")).toBe(Infinity);
+    expect(plain.pauseAfter(fast, 0)).toBe(0);
   });
 
   it("pauses only after lines read too fast, for one to six seconds", () => {
-    const aimed = { rate: 1, aim: 10 };
+    const aimed = 0; // the easy speed: 10 letters a second
     const line = (text: string, seconds: number) => ({ text, start: 0, end: seconds });
     const thirty = "abcdefghij abcdefghij abcdefghij"; // 30 letters need 3 seconds at 10 a second
     // A line that needs a second more waits a second; one that needs 2.5 waits 2.5.
@@ -132,27 +124,18 @@ describe("reading load and pacing", () => {
     // Pauses grow in half seconds, and no line waits more than the longest pause.
     expect(reader.pauseAfter(line(thirty, 1.7), aimed)).toBe(1.5);
     expect(reader.pauseAfter(line(thirty, 0.01), aimed)).toBe(3);
-    expect(reader.pauseAfter(line(thirty, 0.5), { rate: 1, aim: 3 })).toBe(6); // needs 9.5
+    expect(reader.pauseAfter(line(thirty, 0.5), -0.7)).toBe(6); // needs 9.5, at 3 a second
     // A short or slow line is left alone, and so is one only a moment too fast (under half
     // the shortest pause); one a little more too fast gets the shortest.
     expect(reader.pauseAfter(line("abc", 3), aimed)).toBe(0);
     expect(reader.pauseAfter(line(thirty, 3), aimed)).toBe(0);
     expect(reader.pauseAfter(line(thirty, 2.6), aimed)).toBe(0);
     expect(reader.pauseAfter(line(thirty, 2.4), aimed)).toBe(1);
-    // With no aim, nothing pauses; a pack may change the range.
-    expect(reader.pauseAfter(line(thirty, 0.5), NORMAL)).toBe(0);
+    // A pack may change the range.
     const long = createReader({ easy: 10, hard: 20, minPause: 2, maxPause: 2.5 }, wordsOf);
     expect(long.pauseAfter(line(thirty, 0.5), aimed)).toBe(2.5);
     expect(long.pauseAfter(line(thirty, 2), aimed)).toBe(2); // needs 1: half the shortest
     expect(long.pauseAfter(line(thirty, 2.4), aimed)).toBe(0);
-  });
-
-  it("plays a stretch faster when it is clearly slower than the player reads", () => {
-    // 10 letters a second, for a player who reads 20: past the fastest rate.
-    expect(reader.pace(stretch(3), 1)).toEqual({ rate: 1.25, aim: 20 });
-    // At 15 a second it is only a little slow: 0.77 of 15 is 11.6.
-    expect(reader.pace(stretch(3), 0.5)).toEqual({ rate: 1.15, aim: 15 });
-    expect(reader.pace(stretch(2), 0.5).rate).toBe(1);
   });
 
   it("pauses while each line is still on screen", () => {
@@ -161,7 +144,7 @@ describe("reading load and pacing", () => {
       { start: 1.5, end: 3 },
       { start: 5, end: 6 },
     ];
-    expect(breakTimes(lines)).toEqual([1.45, 2.95]);
+    expect(breakTimes(lines)).toEqual([1.45, 2.95, 5.95]);
   });
 });
 
@@ -293,14 +276,13 @@ describe("Rush", () => {
     expect(rush.finish().typos).toHaveLength(1);
   });
 
-  it("times each catch from its line appearing, with pauses and the media's speed", () => {
-    const fast = lines.map((l) => ({ ...l, rate: 2 }));
-    const rush = createRush(fast);
+  it("times each catch from its line appearing, pauses included", () => {
+    const rush = createRush(lines);
     rush.tick(3);
-    rush.tick(4, 0); // 1 second of media, played in half
+    rush.tick(4, 0); // 1 second of media
     rush.tick(4, 1.5); // held at a pause for 1.5
     rush.tap(1, 5);
-    expect(rush.finish().typos[0]!.reaction).toBeCloseTo(2);
+    expect(rush.finish().typos[0]!.reaction).toBeCloseTo(2.5);
     // Pauses before the line appeared do not count.
     const later = createRush(lines);
     later.tick(2, 5);
@@ -328,23 +310,20 @@ describe("Rush", () => {
     ]);
   });
 
-  it("plays each section at its own pace, and says when it gets faster", () => {
+  it("pauses after each line for as long as the line says, the last included", () => {
     const { events, seen } = recorder();
-    const paced = lines.map((l) => ({ ...l, ...(l.section === 1 && { rate: 1.2, pause: 0.5 }) }));
+    const paced = lines.map((l) => ({ ...l, pause: l.section === 1 ? 0.5 : Infinity }));
     const rush = createRush(paced, { events });
-    expect(rush.rate).toBe(1);
     rush.tick(9.1);
-    expect(rush.rate).toBe(1.2);
     expect(seen.find((s) => s.type === "stage")!.e).toEqual({
       stage: 2,
       of: 2,
       hot: false,
       spike: false,
-      faster: true,
     });
-    // A pause after each line but the last, while the line is still on screen.
-    expect(rush.breaks.map((b) => b.seconds)).toEqual([0, 0, 0, 0.5]);
-    expect(rush.breaks[3]!.at).toBe(10.95);
+    expect(rush.breaks.map((b) => b.seconds)).toEqual(paced.map((l) => l.pause));
+    // Each comes while its line is still on screen.
+    rush.breaks.forEach((b, i) => expect(b.at).toBeLessThan(lines[i]!.end));
   });
 
   it("marks where the frenzy starts: the first section with several typos a line", () => {
@@ -518,32 +497,32 @@ describe("planting runs and pages", () => {
 
   it("plants the same typos, with the same ratings, at every pace", async () => {
     const paced = { ...generic, reading: { easy: 10, hard: 30 } };
-    const at = async (pace: number) => {
+    const at = async (pace: Pace) => {
       const planter = await createPlanter([{ id: "t", cues }], paced, { seed: 6 });
       return planter.run(sectionsOf(climb(1, 3.5, 0.3), pace));
     };
-    const [slow, fast] = [await at(-0.5), await at(1)];
-    expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
-    const rest = (lines: typeof slow) => lines.reduce((sum, l) => sum + l.pause, 0);
+    const [waits, slow, fast, realtime] = [
+      await at("wait"),
+      await at(-0.5),
+      await at(0),
+      await at("realtime"),
+    ];
+    for (const run of [slow, fast, realtime])
+      expect(run.map((l) => l.typos)).toEqual(waits.map((l) => l.typos));
+    const rest = (run: typeof slow) => run.reduce((sum, l) => sum + l.pause, 0);
+    expect(waits.every((l) => l.pause === Infinity)).toBe(true);
     expect(rest(slow)).toBeGreaterThan(rest(fast));
-    expect(slow.every((l) => l.rate === 1)).toBe(true);
-    expect(fast.every((l) => l.rate > 1)).toBe(true);
+    expect(rest(realtime)).toBe(0);
   });
 
-  it("keeps one pace through a run at one difficulty, but not through a trial", async () => {
-    const paced = { ...generic, reading: { easy: 10, hard: 30 } };
-    // Lines that get faster and faster.
-    const rushed = cues.map((c, i) => ({ ...c, end: c.start + 3 - i * 0.03 }));
-    const planter = await createPlanter([{ id: "t", cues: rushed }], paced, { seed: 6 });
-    const hard = DIFFICULTIES[3];
-    const run = planter.run(sectionsOf(hard.stages, hard.pace));
-    expect(new Set(run.map((l) => l.rate)).size).toBe(1);
-    const even = await createPlanter([{ id: "t", cues }], paced, { seed: 6 });
-    const mixed = even.run([
-      { rating: 1, crowd: 1, extra: 0, pace: 0 },
-      { rating: 1, crowd: 1, extra: 0, pace: 1 },
+  it("paces each section of a run as it says", async () => {
+    const planter = await createPlanter([{ id: "t", cues }], generic, { seed: 6 });
+    const stage = { rating: 1, crowd: 1, extra: 0 };
+    const mixed = planter.run([
+      { ...stage, pace: "wait" },
+      { ...stage, pace: "realtime" },
     ]);
-    expect(new Set(mixed.map((l) => l.rate)).size).toBe(2);
+    for (const line of mixed) expect(line.pause).toBe(line.section === 0 ? Infinity : 0);
   });
 
   it("makes pages with three to four typos, one a line, and repeats with a seed", async () => {
