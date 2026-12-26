@@ -1,8 +1,8 @@
 /**
- * The sounds of Last Word's street at night. Notes are kept for a particle's own tone, for
- * the way in and for the end of a round: struck glass, a low hum and a little echo, all in D
- * major pentatonic so any two of them agree. What happens in between is played on soft drums,
- * so the only tune in a round is the one the player is listening for.
+ * The sounds of Last Word's street at night: struck glass, a low hum and a little echo, all in
+ * D major pentatonic so any two of them agree. The way in and the end of a round are music.
+ * What happens in between is heard often, over speech, so it is a quiet note or two. A wrong
+ * guess has no note at all.
  */
 
 /** Where the sounds go. `out` is the page's own volume. */
@@ -14,15 +14,15 @@ export interface Desk {
 export interface Night {
   /** A particle goes into a blank: a hum that moves as each one's tone does, low to high. */
   pick(contours: readonly (readonly number[])[]): void;
-  /** Named at once: a drum and a clap, with a light tap more for each one in a row. */
-  lit(step: number): void;
-  /** Named later: one muted drum. */
+  /** Named at once: two quiet notes, the same every time. */
+  lit(): void;
+  /** Named later: one quiet note. */
   glow(): void;
   /** A wrong guess: two dull knocks. */
   knock(): void;
-  /** The walk in. `at` is when each sign passes, and `lights` when the last one comes on. */
-  arrive(passing: readonly { at: number; side: number }[], lights: number): void;
-  /** The way out: a door closing on the street. */
+  /** The walk in: a chord as the sign comes on, `lights` seconds from now. */
+  arrive(lights: number): void;
+  /** The way out. */
   leave(): void;
   /** The end of a round. */
   close(): void;
@@ -178,48 +178,6 @@ export function createNight(desk: () => Desk | null): Night {
     }
   }
 
-  /** A drum: a pure tone that drops too fast to be heard as a note. */
-  function drum(
-    bus: Bus,
-    from: number,
-    to: number,
-    { at = 0, vol = 0.4, dur = 0.18, pan = 0, echo = 0.12 }: Voice,
-  ) {
-    const { c } = bus;
-    const t = c.currentTime + at;
-    const gain = place(bus, pan, echo);
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.002);
-    gain.gain.setTargetAtTime(0, t + 0.002, dur / 5);
-    const o = c.createOscillator();
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + dur * 0.6);
-    o.connect(gain);
-    o.start(t);
-    o.stop(t + dur * 1.6);
-  }
-
-  /** A burst of noise around `f`: the snap of a clap, or the tick of a cymbal. */
-  function snap(
-    bus: Bus,
-    f: number,
-    { at = 0, vol = 0.2, dur = 0.05, pan = 0, echo = 0.12 }: Voice,
-  ) {
-    const { c } = bus;
-    const t = c.currentTime + at;
-    const source = c.createBufferSource();
-    source.buffer = hiss(c, dur);
-    const band = c.createBiquadFilter();
-    band.type = "bandpass";
-    band.Q.value = 0.9;
-    band.frequency.value = f;
-    const gain = place(bus, pan, echo);
-    gain.gain.setValueAtTime(vol, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    source.connect(band).connect(gain);
-    source.start(t);
-  }
-
   /** Moving air. */
   function air(bus: Bus, from: number, to: number, { at = 0, vol = 0.05, dur = 1.5 }: Voice) {
     const { c } = bus;
@@ -278,28 +236,20 @@ export function createNight(desk: () => Desk | null): Night {
         });
       }),
 
-    lit: (step) =>
+    lit: () =>
       on((bus) => {
-        drum(bus, 420, 75, { vol: 0.6, dur: 0.22 });
-        // A clap is a few hands, not quite together.
-        const clap = 0.1;
-        [0, 0.011, 0.023].forEach((late, i) =>
-          snap(bus, 1700, { at: clap + late, vol: 0.3, dur: i < 2 ? 0.012 : 0.11, echo: 0.3 }),
+        [0, 2].forEach((up, i) =>
+          glass(bus, degree(D5, up), {
+            at: i * 0.065,
+            vol: 0.15 - i * 0.03,
+            dur: 0.7,
+            pan: (i - 0.5) * 0.3,
+            echo: 0.4,
+          }),
         );
-        for (let i = 0; i < Math.min(step, 3); i++)
-          snap(bus, 6000, {
-            at: clap + 0.09 + i * 0.065,
-            vol: 0.2 - i * 0.04,
-            dur: 0.03,
-            pan: i % 2 ? 0.4 : -0.4,
-          });
       }),
 
-    glow: () =>
-      on((bus) => {
-        drum(bus, 520, 190, { vol: 0.28, dur: 0.16 });
-        snap(bus, 1100, { vol: 0.16, dur: 0.05 });
-      }),
+    glow: () => on((bus) => glass(bus, degree(D5 / 2, 3), { vol: 0.17, dur: 0.6, echo: 0.4 })),
 
     knock: () =>
       on((bus) => {
@@ -327,43 +277,26 @@ export function createNight(desk: () => Desk | null): Night {
         });
       }),
 
-    arrive: (passing, lights) =>
+    arrive: (lights) =>
       on((bus) => {
-        air(bus, 300, 1600, { vol: 0.12, dur: lights + 0.3 });
-        // D, A and E: open, and a little expectant.
-        [0, 7, 14].forEach((s, i) =>
-          hum(bus, semitones(D3, s), {
-            at: i * 0.18,
-            vol: 0.075 - i * 0.015,
-            dur: lights + 1.1 - i * 0.18,
-            pan: (i - 1) * 0.4,
-          }),
-        );
-        passing.forEach(({ at, side }, i) =>
-          glass(bus, degree(D5, [2, 5, 3, 6, 4, 7][i % 6]!), {
-            at,
-            vol: 0.075,
-            dur: 0.6,
-            pan: side * 0.75,
-            echo: 1,
-          }),
-        );
-        [0, 3, 5, 7].forEach((up, i) =>
+        // The street comes closer, and a low note with it.
+        if (lights > 0.5) air(bus, 300, 1600, { vol: 0.09, dur: lights + 0.3 });
+        hum(bus, D3, { vol: 0.09, dur: lights + 0.9 });
+        [0, 2, 4].forEach((up, i) =>
           glass(bus, degree(D5, up), {
-            at: lights + i * 0.07,
-            vol: 0.2 - i * 0.035,
-            dur: 1.8,
-            pan: (i - 1.5) * 0.25,
-            echo: 0.8,
+            at: lights + i * 0.065,
+            vol: 0.28 - i * 0.05,
+            dur: 1.2 + i * 0.15,
+            pan: (i - 1) * 0.3,
+            echo: 0.6,
           }),
         );
       }),
 
     leave: () =>
       on((bus) => {
-        air(bus, 1400, 400, { vol: 0.1, dur: 0.3 });
-        drum(bus, 440, 80, { at: 0.16, vol: 0.5, dur: 0.26, echo: 0.25 });
-        snap(bus, 900, { at: 0.16, vol: 0.24, dur: 0.06, echo: 0.25 });
+        air(bus, 1400, 400, { vol: 0.07, dur: 0.5 });
+        glass(bus, D5 / 2, { vol: 0.19, dur: 0.7 });
       }),
 
     close: () =>

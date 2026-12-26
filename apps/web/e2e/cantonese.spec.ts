@@ -35,7 +35,8 @@ async function startSample(page: Page, mode: "Clips" | "Rush" | "Hunt") {
   await page.getByRole("button", { name: "Start" }).click();
   const tap = page.getByRole("button", { name: "Tap to start" });
   const shown = page.locator('[data-part="subtitle"] [data-i]').first();
-  await expect(tap.or(shown)).toBeAttached({ timeout: 20_000 });
+  // Hunt's lines are there before its media starts, so both can show at once.
+  await expect(tap.or(shown).first()).toBeAttached({ timeout: 20_000 });
   if (await tap.isVisible()) await tap.click();
   await expect(shown).toBeAttached({ timeout: 15_000 });
 }

@@ -1,7 +1,7 @@
 /**
  * The Plain theme's sounds, made on the fly with Web Audio, so there are no files to load.
  * Good moments are bright and climb in pitch with a streak; mistakes are low and dull. The
- * app's controls sound like small drums, with no notes, since they are heard so often.
+ * app's controls are small taps and clicks, with no notes, since they are heard so often.
  *
  * Sound starts only after the player has tapped or pressed something (browsers require it),
  * and stays silent while the page has `data-sound="off"`.
@@ -49,7 +49,7 @@ interface Tone {
   type?: OscillatorType;
   dur?: number;
   vol?: number;
-  /** Seconds until it is loudest. Drums are quicker than notes. */
+  /** Seconds until it is loudest. Taps are quicker than notes. */
   attack?: number;
   /** Start this many seconds from now. */
   at?: number;
@@ -166,7 +166,7 @@ export function createSounds(desk: () => Desk | null): Sounds {
       tone({ f: f * 0.96, f2: f, dur: 0.45, vol: 0.12 });
       tone({ f: f * 2, dur: 0.3, vol: 0.03, at: 0.02 });
     },
-    // A button: a fingertip on a small drum.
+    // A button: a fingertip on something hollow.
     press() {
       tone({ f: 620, f2: 190, dur: 0.06, vol: 0.2, attack: 0.002 });
       noise({ dur: 0.02, vol: 0.1, f: 2600, q: 0.8 });
@@ -176,11 +176,11 @@ export function createSounds(desk: () => Desk | null): Sounds {
       tone({ f: 980, f2: 480, dur: 0.035, vol: 0.09, attack: 0.002 });
       noise({ dur: 0.016, vol: 0.12, f: 4200 });
     },
-    // Starting something: a full drum with a snap on top, and a breath of air after it.
+    // Starting something: a rounder tap than a button's, with a light click and a bubble.
     start() {
-      tone({ f: 460, f2: 70, dur: 0.24, vol: 0.5, attack: 0.002 });
-      noise({ dur: 0.05, vol: 0.22, f: 1900, q: 0.8 });
-      noise({ dur: 0.16, vol: 0.06, f: 5200, type: "highpass", at: 0.05 });
+      tone({ f: 480, f2: 210, dur: 0.1, vol: 0.32, attack: 0.002 });
+      noise({ dur: 0.018, vol: 0.14, f: 3200, q: 0.8 });
+      tone({ f: 430, f2: 900, dur: 0.085, vol: 0.16, at: 0.045 });
     },
     // The keypad: barely there, and never quite the same twice, as real keys are.
     key() {

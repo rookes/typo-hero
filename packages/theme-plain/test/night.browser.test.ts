@@ -41,18 +41,11 @@ async function render(play: (night: Night) => void, seconds = 5) {
 
 const SOUNDS: Record<string, { play: (night: Night) => void; over: number }> = {
   pick: { play: (n) => n.pick([[2, 5]]), over: 1.8 },
-  lit: { play: (n) => n.lit(0), over: 3.2 },
-  "lit, after many in a row": { play: (n) => n.lit(12), over: 3.2 },
+  lit: { play: (n) => n.lit(), over: 3.2 },
   glow: { play: (n) => n.glow(), over: 2.8 },
   knock: { play: (n) => n.knock(), over: 1.8 },
-  arrive: {
-    play: (n) =>
-      n.arrive(
-        [0.5, 0.7, 0.9, 1.1, 1.3, 1.5].map((at, i) => ({ at, side: i % 2 ? 1 : -1 })),
-        1.7,
-      ),
-    over: 5.8,
-  },
+  arrive: { play: (n) => n.arrive(1.7), over: 5.8 },
+  "arrive, with reduced motion": { play: (n) => n.arrive(0.22), over: 4 },
   leave: { play: (n) => n.leave(), over: 2.8 },
   close: { play: (n) => n.close(), over: 4.6 },
 };
@@ -68,14 +61,18 @@ describe("the sounds of the street", () => {
       expect(peak(over, over + 0.5)).toBeLessThan(0.004);
     });
 
-  it("answers and the way out are drums: over at once, with no note left ringing", async () => {
+  it("answers are quieter and shorter than the chord of the way in", async () => {
+    const chord = await render((n) => n.arrive(0), 2);
     for (const play of [SOUNDS.lit!.play, SOUNDS.glow!.play, SOUNDS.leave!.play]) {
       const { peak } = await render(play, 2);
-      expect(peak(0.45, 2)).toBeLessThan(peak(0, 0.45) * 0.12);
+      expect(peak(0, 2)).toBeLessThan(chord.peak(0, 2) * 0.75);
+      expect(peak(0.7, 2)).toBeLessThan(chord.peak(0.7, 2) * 0.4);
     }
-    // The end of a round is still music.
-    const { peak } = await render(SOUNDS.close!.play, 2);
-    expect(peak(0.7, 2)).toBeGreaterThan(peak(0, 0.7) * 0.3);
+  });
+
+  it("the chord of the way in waits for the sign to light", async () => {
+    const { peak } = await render(SOUNDS.arrive!.play, 3);
+    expect(peak(1.7, 2.2)).toBeGreaterThan(peak(0, 1.65) * 1.5);
   });
 
   it("starts without a click", async () => {
@@ -100,8 +97,8 @@ describe("the sounds of the street", () => {
   it("plays nothing without audio, such as with sound off", () => {
     const night = createNight(() => null);
     expect(() => {
-      night.lit(0);
-      night.arrive([], 1);
+      night.lit();
+      night.arrive(1);
     }).not.toThrow();
   });
 });
