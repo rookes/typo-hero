@@ -604,4 +604,61 @@
     color: var(--th-muted);
     text-align: center;
   }
+
+  /* On a phone held sideways the picture stays put beside the page, which alone may scroll. */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .hunt {
+      grid-template-rows: auto minmax(0, 1fr);
+      align-content: stretch;
+      gap: 0.4rem;
+      height: var(--screen-height);
+      min-height: 0;
+      padding: 0.4rem 0.75rem;
+    }
+    .hunt > :not(:global(.sr-only)) {
+      max-width: 64rem;
+    }
+    .hud {
+      flex-wrap: nowrap;
+    }
+    .hud > :global(.btn) {
+      flex: none;
+      width: 46px;
+      height: 46px;
+    }
+    .stage {
+      display: grid;
+      padding: 0.4rem 0.6rem;
+    }
+    .stage:has(> .picture) {
+      grid-template-columns: minmax(200px, 2fr) 3fr;
+      gap: 0.6rem;
+    }
+    .host.picture {
+      align-self: center;
+      width: 100%;
+      margin: 0;
+    }
+    .page {
+      align-content: safe center;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .row {
+      grid-template-columns: 3.5rem minmax(0, 1fr);
+    }
+    .line {
+      padding-block: 0.25rem;
+      font-size: 1.0625rem;
+    }
+    .page-title,
+    .hint {
+      display: none;
+    }
+    .stage > :global(.loading),
+    .stage > :global(.ready) {
+      place-content: center;
+      padding-top: 0;
+    }
+  }
 </style>

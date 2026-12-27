@@ -81,6 +81,13 @@
         : dayTitle(prepared.daily),
   );
   const lang = $derived(prepared.pack.language.code);
+  /**
+   * What the lower slot will hold, unseen in it from the start: the slot is then as tall as its
+   * tallest line needs, and the line above never moves.
+   */
+  const sizers = $derived([
+    ...new Set(prepared.rush.lines.flatMap((l) => (l.number % 2 ? [l.original, l.shown] : []))),
+  ]);
   /** Some lines, or a scene's end, wait for the player, so the prompt to go on needs a place. */
   const prompts = $derived(prepared.rush.breaks.some((b) => b.seconds === Infinity));
 
@@ -197,22 +204,26 @@
 <main class="rush" class:prompts data-part="screen">
   <h1 class="sr-only">{label}</h1>
   <header class="hud">
-    <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
-    <CatchPlate caught={view.caught} streak={view.streak} level={fruit} />
-    {#if stageFruit}
-      <span class="tier">
-        <Fruit level={stageFruit} size={22} /> <span>{levelName(stageFruit)}</span>
-      </span>
-    {/if}
-    <span class="grow"></span>
-    <SoundToggle />
-    <Button
-      variant="secondary"
-      icon={Pause}
-      label={m.rush_pause()}
-      disabled={view.loading || view.needsTap}
-      onclick={() => play?.pause()}
-    />
+    <div class="side start">
+      <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
+      <span class="grow"></span>
+      <CatchPlate caught={view.caught} streak={view.streak} level={fruit} />
+      {#if stageFruit}
+        <span class="tier">
+          <Fruit level={stageFruit} size={22} /> <span>{levelName(stageFruit)}</span>
+        </span>
+      {/if}
+    </div>
+    <div class="side end">
+      <SoundToggle />
+      <Button
+        variant="secondary"
+        icon={Pause}
+        label={m.rush_pause()}
+        disabled={view.loading || view.needsTap}
+        onclick={() => play?.pause()}
+      />
+    </div>
   </header>
   <!-- How far through the run: a piece for each stage, filled in its fruit's color. -->
   <div class="track" aria-hidden="true">
@@ -257,6 +268,11 @@
                   <LineText text={slot.text} marks={slot.marks} words={prepared.words} />
                 </p>
               {/key}
+            {/if}
+            {#if k === 1}
+              {#each sizers as text (text)}
+                <p class="line sizer" data-part="subtitle" {lang} aria-hidden="true">{text}</p>
+              {/each}
             {/if}
           </div>
         {/each}
@@ -332,8 +348,17 @@
     gap: 0.6rem;
     flex-wrap: wrap;
   }
-  .grow {
+  .side {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+  }
+  .side.start {
     flex: 1;
+    flex-wrap: wrap;
+  }
+  .grow {
+    display: none;
   }
   .tier {
     display: inline-flex;
@@ -443,8 +468,9 @@
   }
 
   /*
-   * Two fixed slots, low on the picture, sitting together: lines take turns, so a line never
-   * moves while it is on screen. The newest is flagged in the stage's color.
+   * Two fixed slots at the picture's foot, sitting together: lines take turns, so a line never
+   * moves while it is on screen. A line of two rows in the upper slot reaches up. The newest is
+   * flagged in the stage's color.
    */
   .slots {
     grid-area: 2 / 1;
@@ -456,15 +482,21 @@
     font-size: clamp(1.1875rem, 3.6vw, 1.6875rem);
   }
   .slot {
-    display: flex;
-    justify-content: center;
-    min-height: calc(2 * 1.35em + 0.8rem);
+    display: grid;
+    justify-items: center;
+    min-height: 1.85em;
   }
   .slot:first-child {
-    align-items: flex-end;
+    align-items: end;
   }
   .slot:last-child {
-    align-items: flex-start;
+    align-items: start;
+  }
+  .slot > * {
+    grid-area: 1 / 1;
+  }
+  .sizer {
+    visibility: hidden;
   }
   .line {
     max-width: 100%;
@@ -643,6 +675,98 @@
     opacity: 0.8;
   }
 
+  /*
+   * On a phone held sideways the picture takes the full height, and everything else stands in
+   * the margins beside it: home and the score on one side, the controls on the other.
+   */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .rush {
+      --pad: 0.5rem;
+      --margin: 5.25rem;
+      --high: calc(var(--screen-height) - 2 * var(--pad) - 11px);
+      --wide: min(var(--high) * 16 / 9, var(--screen-width) - 2 * var(--margin) - 4 * var(--pad));
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--wide) minmax(0, 1fr);
+      align-content: stretch;
+      gap: 6px var(--pad);
+      height: var(--screen-height);
+      min-height: 0;
+      padding: var(--pad);
+    }
+    .hud {
+      display: contents;
+    }
+    .side,
+    .rush > :global([data-part="next-line"]) {
+      width: 100%;
+      max-width: 7rem;
+      margin-inline: auto;
+    }
+    .side {
+      grid-row: 1 / -1;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .side.start {
+      flex-wrap: nowrap;
+      grid-column: 1;
+    }
+    .side.end {
+      grid-column: 3;
+    }
+    .side > :global(.btn) {
+      flex: none;
+      width: 48px;
+      height: 48px;
+    }
+    .grow {
+      display: block;
+      flex: 1;
+    }
+    .side > :global(.plate) {
+      flex-direction: column;
+      gap: 0.2rem;
+      min-height: 0;
+    }
+    .tier {
+      flex-direction: column;
+      gap: 0.15rem;
+      padding: 0;
+      border: 0;
+      font-size: 0.9375rem;
+    }
+    .track {
+      grid-area: 1 / 2;
+    }
+    .track span {
+      height: 5px;
+    }
+    .stage {
+      grid-area: 2 / 2;
+    }
+    .media,
+    .prompts .media {
+      height: 100%;
+    }
+    .slots {
+      gap: 0.3rem;
+      padding: 0 0.5rem 0.5rem;
+      font-size: clamp(1.125rem, 6.2dvh, 1.5rem);
+    }
+    .line {
+      padding-block: 0.15em;
+    }
+    .slot {
+      min-height: 1.65em;
+    }
+    .rush > :global([data-part="next-line"]) {
+      grid-area: 2 / 3;
+      align-self: end;
+    }
+    .hint {
+      display: none;
+    }
+  }
+
   /* On a phone held sideways there is room above the lines for a few words at most. */
   @media (max-height: 30rem) {
     .card,
@@ -660,14 +784,17 @@
 
   @media (max-width: 35rem) {
     .hud {
-      flex-wrap: nowrap;
       gap: 0.4rem;
+    }
+    .hud,
+    .side.start {
+      flex-wrap: nowrap;
     }
     /*
      * The bar stays on one row, even with a streak in it: smaller buttons, and no fruit, which
      * the banner has just named and the track below shows in color.
      */
-    .hud > :global(.btn) {
+    .side > :global(.btn) {
       flex: none;
       width: 48px;
       height: 48px;

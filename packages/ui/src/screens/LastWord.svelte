@@ -404,7 +404,7 @@
 
     <div class="stage" data-part="stage" bind:this={stage}>
       <!-- Audio plays unseen; a video shows, as video sites require. -->
-      <div class="frame" class:picture>
+      <div class="frame" class:picture class:site={prepared.source.media.kind !== "url"}>
         <div class="host" data-part="media" bind:this={mediaHost} aria-hidden="true"></div>
         {#if picture}{@render cover()}{/if}
       </div>
@@ -1178,8 +1178,8 @@
   .touch .context {
     align-content: start;
     gap: 0;
-    /* Whole lines only, so none is cut through the middle. */
-    height: round(down, 100%, 1.35em);
+    /* Whole lines only, so none is cut through the middle. The pixel is for rows a hair short. */
+    height: round(down, 100% + 1px, 1.35em);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -1285,13 +1285,100 @@
     width: 44px;
     height: 60px;
   }
-  /* A phone on its side has no room to dock anything, so the page scrolls. */
-  @media (max-height: 28rem) {
+  /*
+   * A phone on its side has the picture and the lines on one side, and what the thumb needs on
+   * the other. The picture gives way first, then the lines before.
+   */
+  @media (orientation: landscape) and (max-height: 30rem) {
     .touch {
-      height: auto;
+      /* The least height of the picture. */
+      --least: 5rem;
+      display: grid;
+      grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(18.5rem, 42%, 25rem);
+      align-content: stretch;
+      gap: 0.4rem 0.75rem;
+      /* Shorter than this, not even the keys fit, and the page scrolls. */
+      height: max(var(--screen-height), 18.5rem);
+      padding: 0.4rem 0.6rem;
     }
     .touch .view {
-      flex: none;
+      display: contents;
+    }
+    .last-word.touch > :not(:global(.sr-only)),
+    .touch .view > * {
+      max-width: none;
+      margin: 0;
+    }
+    .touch .hud {
+      grid-area: 1 / 2;
+      padding: 0;
+    }
+    .touch .listen {
+      grid-area: 2 / 2;
+      flex-wrap: nowrap;
+    }
+    .touch .stage {
+      grid-area: 1 / 1 / 4 / 2;
+      grid-template-rows: minmax(var(--least), 1fr) minmax(1.35rem, max-content) auto auto;
+      gap: 0.3rem;
+      min-height: 0;
+    }
+    .touch .hints {
+      grid-area: 4 / 1;
+    }
+    .last-word.touch > .dock {
+      grid-area: 3 / 2 / 5 / 3;
+      align-self: end;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .touch .frame.picture {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      aspect-ratio: auto;
+    }
+    .touch .stage:not(:has(> .picture)) {
+      --least: 0;
+    }
+    /* A video site asks for more, so there the clues take the place of the lines before. */
+    .touch .stage:has(> .site.picture) {
+      --least: 200px;
+    }
+    .touch:has(.site.picture) .clues {
+      flex-wrap: nowrap;
+      justify-content: safe center;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .touch:has(.site.picture):has(.clues) .context {
+      display: none;
+    }
+    .touch:has(.site.picture):has(.clues) .stage {
+      grid-template-rows: minmax(var(--least), 1fr) auto auto;
+    }
+    .touch .line {
+      font-size: clamp(1.25rem, 7dvh, 1.75rem);
+      line-height: 1.35;
+    }
+    .touch .hud :global(.round),
+    .touch .listen :global(.round) {
+      width: 42px;
+      height: 42px;
+    }
+    .touch .listen :global(.btn) {
+      min-height: 42px;
+    }
+    .dock .go > :global(.btn) {
+      padding-inline: 1.1em;
+      white-space: nowrap;
+    }
+    .dock :global(.pad) {
+      gap: 0.3rem;
+    }
+    .dock :global(.key) {
+      height: clamp(2rem, 10.8dvh, 2.625rem);
     }
   }
 

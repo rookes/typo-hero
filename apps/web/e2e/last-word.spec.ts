@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { endGame, expectAccessible, skipWalk } from "./helpers";
+import { endGame, expectAccessible, expectFitsSideways, skipWalk } from "./helpers";
 
 /**
  * Last Word, on a Cantonese sample: naming the particles that end each line. YouTube's script is
@@ -413,6 +413,38 @@ test("on a phone the line, the choices and the keys share the screen, with no ot
   expect(text[3]).toBeLessThanOrEqual(box[3] + 1);
   await expectAccessible(page);
 });
+
+for (const size of [
+  { width: 640, height: 300 },
+  { width: 844, height: 361 },
+])
+  test(`held sideways at ${size.width} by ${size.height}, the picture and lines stand beside the keys`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "a computer has a keyboard");
+    await page.setViewportSize(size);
+    await start(page);
+    const controls = page.locator(
+      'main button:not(.blank, .choice, [aria-label="Report this line"])',
+    );
+    await expectFitsSideways(page, line(page), controls);
+    // With choices, and then with a clue: the two tallest screens of a round.
+    await type(page, "gaalaa");
+    await expect(page.locator(".choice").first()).toBeInViewport({ ratio: 1 });
+    await expectFitsSideways(page, line(page), controls);
+    const blanks = await line(page).locator(".blank").all();
+    for (const [k, blank] of blanks.entries()) {
+      if (k) {
+        await blank.click();
+        await type(page, "gaalaa");
+      }
+      await page.locator(".choice").first().click();
+    }
+    await page.getByRole("button", { name: "Check" }).click();
+    await expect(page.locator(".clues")).toBeInViewport({ ratio: 1 });
+    await expectFitsSideways(page, line(page), controls);
+  });
 
 test("on a very short phone screen, the way home stays in view as well as the line", async ({
   page,
