@@ -25,6 +25,13 @@ export interface Particle {
    * Default: false.
    */
   alwaysLast?: boolean;
+  /**
+   * True when it only ends questions, so it counts only before a question mark. 咩 is one, so
+   * in 我想做啲咩 it is the word "what". Default: false.
+   */
+  asks?: boolean;
+  /** Text it is never a particle after, such as ["做"]: 做咩 is "do what". Default: none. */
+  notAfter?: readonly string[];
 }
 
 /** The particles that end sentences, arranged by syllable and tone. */

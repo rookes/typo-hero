@@ -127,12 +127,27 @@ const shown = ({ start, end }: Pick<TimedText, "start" | "end">) => Math.max(0, 
 const BEFORE_END = 0.05;
 
 /**
- * When to pause after each line, in media seconds: just before the line ends, or before the
- * next one starts if that is sooner, so the line is still on screen.
+ * The room to leave around a line, in seconds. Subtitles are cut close to the speech, so a line
+ * that starts on its first moment sounds clipped.
  */
-export function breakTimes(lines: readonly { start: number; end: number }[]): number[] {
+export const PADDING = 0.2;
+
+/**
+ * When to pause after each line, in media seconds, and where to play on `from`. The pause comes
+ * just before the line ends, or before the next one starts if that is sooner, so the line is
+ * still on screen. Media runs on a little after it is told to pause, so it may have passed
+ * `from` by then: go back there, and the next line is heard whole.
+ *
+ * `tail` lets the media run on for so long after the line, where the next one leaves room. It
+ * suits a screen that keeps the line up meanwhile.
+ */
+export function breakTimes(
+  lines: readonly { start: number; end: number }[],
+  tail = -BEFORE_END,
+): { at: number; from: number }[] {
   return lines.map((line, i) => {
-    const until = Math.min(line.end, lines[i + 1]?.start ?? Infinity);
-    return Math.max(line.start, until - BEFORE_END);
+    const next = lines[i + 1]?.start ?? Infinity;
+    const at = Math.min(line.end + tail, next - BEFORE_END);
+    return { at: Math.max(line.start, at), from: Math.max(line.start, next - PADDING) };
   });
 }

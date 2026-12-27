@@ -49,6 +49,10 @@ export function particlesProblem(chart: ParticleChart | undefined): string | nul
   return null;
 }
 
+/** Marks that open a quotation or a bracket. What comes before one goes on through it. */
+const OPENS = /[\p{Ps}\p{Pi}]/u;
+const ASKS = /[?？؟]/;
+
 /** Split a run of particles into each one ("㗎喇" into 㗎 and 喇), or null if it is not one. */
 export function readEnding(text: string, chart: ParticleChart): string[] | null {
   const { byText, longest } = indexOf(chart);
@@ -67,7 +71,8 @@ export function readEnding(text: string, chart: ParticleChart): string[] | null 
 /**
  * Every ending in a line: the particles that close each of its clauses. A clause of nothing
  * but particles is an interjection ("啊！"), so it has none. `breaks` matches the characters
- * that end a clause: pass the language's `clauseBreaks`.
+ * that end a clause: pass the language's `clauseBreaks`. An opening quotation mark does not
+ * close one: in 我嘅「推」, 嘅 joins two words.
  */
 export function findEndings(
   text: string,
@@ -79,6 +84,15 @@ export function findEndings(
   const c = chars(text);
   const out: Ending[] = [];
 
+  /** Whether a question mark is among the marks that come right after `to`. */
+  const asksAt = (to: number): boolean => {
+    for (let i = to; i < c.length && breaks.test(c[i]!) && !isSpace(c[i]); i++)
+      if (ASKS.test(c[i]!)) return true;
+    return false;
+  };
+  const isAfter = (from: number, at: number, texts: readonly string[] = []) =>
+    texts.some((t) => c.slice(Math.max(from, at - chars(t).length), at).join("") === t);
+
   /** The particles that end at `to`, in a clause that starts at `from`. */
   const lastAt = (from: number, to: number, followed: boolean): string[] | null => {
     for (const compound of compounds) {
@@ -88,7 +102,9 @@ export function findEndings(
     }
     for (let n = Math.min(longest, to - from); n > 0; n--) {
       const p = byText.get(c.slice(to - n, to).join(""));
-      if (p && !p.onlyInCompounds && !(followed && p.alwaysLast)) return [p.text];
+      if (!p || p.onlyInCompounds || (followed && p.alwaysLast)) continue;
+      if (p.asks && !asksAt(to)) continue;
+      if (!isAfter(from, to - n, p.notAfter)) return [p.text];
     }
     return null;
   };
@@ -112,7 +128,7 @@ export function findEndings(
   let from = 0;
   for (let i = 0; i <= c.length; i++) {
     if (i < c.length && !breaks.test(c[i]!)) continue;
-    readClause(from, i);
+    if (i === c.length || !OPENS.test(c[i]!)) readClause(from, i);
     from = i + 1;
   }
   return out;
@@ -284,6 +300,8 @@ const SCENE = {
   seconds: 12,
   /** A silence this long, in seconds, starts a new scene. */
   gap: 2,
+  /** Less than this many seconds is too short to follow, so then it reaches over a silence. */
+  least: 3,
 };
 
 /**
@@ -296,9 +314,14 @@ export function contextStart(cues: readonly Cue[], index: number, first = 0): nu
   let from = index;
   while (from > first && index - from < SCENE.lines) {
     const before = cues[from - 1]!;
-    if (cues[from]!.start - before.end > SCENE.gap) break;
+    const short = line.end - cues[from]!.start < SCENE.least;
+    if (cues[from]!.start - before.end > SCENE.gap && !short) break;
     if (line.end - before.start > SCENE.seconds) break;
     from--;
   }
   return from;
 }
+
+/** Whether there is enough before line `index` to follow it: a short line needs a lead-up. */
+export const hasLeadUp = (cues: readonly Cue[], index: number, first = 0): boolean =>
+  cues[index]!.end - cues[contextStart(cues, index, first)]!.start >= SCENE.least;

@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBreaks } from "../../src/lib/play/breaks";
 
+/** Media that has stopped at `time`. */
+const still = (time: () => number, seek = vi.fn(async (_to: number) => undefined)) => ({
+  time,
+  seek,
+  playing: () => false,
+});
+
 describe("pauses after lines", () => {
   afterEach(() => vi.useRealTimers());
 
   it("are each given once, in order, and skipped when jumped past", () => {
-    const breaks = createBreaks(() => 0);
+    const breaks = createBreaks(still(() => 0));
     const [first, none, last] = [
       { at: 2, seconds: 1 },
       { at: 5, seconds: 0 },
@@ -24,7 +31,7 @@ describe("pauses after lines", () => {
   it("are asked for sooner once the media is seen to run on, but never far too soon", () => {
     vi.useFakeTimers();
     let time = 0;
-    const breaks = createBreaks(() => time);
+    const breaks = createBreaks(still(() => time));
     breaks.set(
       [2, 4, 6, 8].map((at) => ({ at, seconds: 1 })),
       0,
@@ -46,7 +53,7 @@ describe("pauses after lines", () => {
 
   it("rest for their time, unless cancelled", () => {
     vi.useFakeTimers();
-    const breaks = createBreaks(() => 0);
+    const breaks = createBreaks(still(() => 0));
     const done = vi.fn();
     const rest = { at: 3, seconds: 1.5 };
     breaks.rest(rest, 3, done);
@@ -68,7 +75,7 @@ describe("pauses after lines", () => {
 
   it("wait for the player when they have no end, and come back after the player's own pause", () => {
     vi.useFakeTimers();
-    const breaks = createBreaks(() => 3.1);
+    const breaks = createBreaks(still(() => 3.1));
     const done = vi.fn();
     const rest = { at: 3, seconds: Infinity };
     breaks.rest(rest, 3, done);
@@ -91,5 +98,45 @@ describe("pauses after lines", () => {
     breaks.goOn();
     expect(done).toHaveBeenCalledOnce();
     expect(breaks.hold()).toBe(null);
+  });
+
+  it("go back to just before the next line, when the media ran on into it", async () => {
+    vi.useFakeTimers();
+    let time = 0;
+    const seek = vi.fn(async (to: number) => void (time = to));
+    const breaks = createBreaks(still(() => time, seek));
+    breaks.set(
+      [2, 4, 6, 8].map((at) => ({ at, from: at - 0.15, seconds: 1 })),
+      0,
+    );
+    // Straight after a pause it still has to go back, so there is something to wait for.
+    breaks.rest(breaks.due(2)!, 2, () => undefined);
+    time = 2.12;
+    breaks.cancel();
+    await breaks.ready();
+    expect(seek).toHaveBeenLastCalledWith(1.85);
+    expect(breaks.ready()).toBeNull();
+    // During a longer one it goes by itself, and how far it ran on is still known.
+    breaks.rest(breaks.due(4)!, 4, () => undefined);
+    time = 4.1;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(seek).toHaveBeenLastCalledWith(3.85);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(breaks.ready()).toBeNull();
+    expect(breaks.due(5.85)).toBeNull();
+    // Media that stopped in time stays where it is.
+    const rest = breaks.due(5.91)!;
+    expect(rest.at).toBe(6);
+    breaks.rest({ ...rest, from: 6.5 }, 5.91, () => undefined);
+    time = 6;
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(breaks.ready()).toBeNull();
+    expect(seek).toHaveBeenCalledTimes(2);
+    // A jump elsewhere leaves nothing to go back for.
+    breaks.rest({ at: 8, from: 7.85, seconds: 1 }, 8, () => undefined);
+    time = 1;
+    breaks.from(1);
+    time = 8.2;
+    expect(breaks.ready()).toBeNull();
   });
 });

@@ -6,16 +6,20 @@
  * Media runs on a little after it is told to pause: a few hundredths of a second in a file, and
  * more in a video from another site or on a slow device. Lines often follow each other with no
  * gap, so that is enough to hear the next one start. Each pause is therefore measured, and the
- * next is asked for that much sooner.
+ * next is asked for that much sooner. The media also goes back, during the pause, to just before
+ * the next line, so that one is always heard from its start.
  */
+import type { Player } from "@typo-hero/core";
 
 /**
- * A pause: from media time `at`, for `seconds`, or until the player goes on when Infinity. With
- * `to`, a scene ends here, and the media goes on from there.
+ * A pause: from media time `at`, for `seconds`, or until the player goes on when Infinity. The
+ * media then plays on from no later than `from`. With `to`, a scene ends here, and the media goes
+ * on from there.
  */
 export interface Break {
   at: number;
   seconds: number;
+  from?: number;
   to?: number;
 }
 
@@ -23,36 +27,78 @@ export interface Break {
 const LATE = 0.5;
 /** The soonest a pause is asked for before its time, in seconds. */
 const MOST_LEAD = 0.3;
+/** How often to look whether the media has stopped, and where, in milliseconds. */
+const SETTLE = 150;
 
-/** `time` gives the media's time, to see where it really stopped. */
-export function createBreaks(time: () => number) {
+/** `player` plays the media: this looks where it really stopped, and moves it back if need be. */
+export function createBreaks(player: Pick<Player, "time" | "playing" | "seek">) {
   let list: readonly Break[] = [];
   let next = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The pause under way, the media time when it was asked for, and what follows it. */
   let current: { rest: Break; asked: number; done: () => void } | null = null;
+  /** Its overrun has been measured. After that the media may move back. */
+  let measured = false;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  /** Where the media must play on from, at the latest, until it has been seen to. */
+  let back: number | null = null;
+  /** The media is on its way back. */
+  let moving: Promise<void> | null = null;
   /** How long before its time to ask for a pause: how far the media ran on after the last. */
   let lead = 0;
   /** Seconds rested in the pauses so far, and when the one under way began. */
   let total = 0;
   let since = 0;
 
+  function measure() {
+    if (!current || measured) return;
+    measured = true;
+    lead = Math.min(MOST_LEAD, Math.max(0, player.time() - current.asked));
+  }
+
   function stop() {
     if (!current) return;
     total += (performance.now() - since) / 1000;
-    lead = Math.min(MOST_LEAD, Math.max(0, time() - current.asked));
+    measure();
     current = null;
   }
 
   function cancel() {
     clearTimeout(timer);
+    clearTimeout(settling);
     stop();
   }
 
+  /** Once the media has really stopped, go back during the pause, so playing on is quick. */
+  function settle() {
+    if (player.playing()) settling = setTimeout(settle, SETTLE);
+    else goBack();
+  }
+
+  /** Move the media back to where the next line starts, if it ran past that. */
+  function goBack() {
+    measure();
+    if (back === null || player.time() <= back) return;
+    const to = back;
+    back = null;
+    // If it cannot get there, it plays on from where it is.
+    const move = player.seek(to).then(
+      () => undefined,
+      () => undefined,
+    );
+    moving = move;
+    void move.then(() => {
+      if (moving === move) moving = null;
+    });
+  }
+
   /** Take a pause, asked for at media time `t`, then call `done` (unless cancelled first). */
-  function take(rest: Break, t: number, done: () => void) {
+  function take(rest: Break, t: number, done: () => void, again = false) {
     cancel();
     current = { rest, asked: t, done };
+    measured = again;
+    if (!again) back = rest.from ?? null;
+    settling = setTimeout(settle, SETTLE);
     since = performance.now();
     if (Number.isFinite(rest.seconds)) timer = setTimeout(finish, rest.seconds * 1000);
   }
@@ -80,6 +126,7 @@ export function createBreaks(time: () => number) {
     /** Use these pauses, from media time `t` on. Any pause under way ends. */
     set(breaks: readonly Break[], t: number) {
       cancel();
+      back = null;
       list = breaks;
       next = list.findIndex((b) => b.at >= t);
       if (next < 0) next = list.length;
@@ -100,7 +147,18 @@ export function createBreaks(time: () => number) {
       return null;
     },
 
-    rest: take,
+    rest: (rest: Break, t: number, done: () => void) => take(rest, t, done),
+
+    /**
+     * Call this before the media plays on. After a pause it may still have to go back to the
+     * start of the next line: then this gives a promise to wait for, and otherwise null.
+     */
+    ready(): Promise<void> | null {
+      clearTimeout(settling);
+      goBack();
+      back = null;
+      return moving;
+    },
 
     /** The pause under way lasts until the player goes on. */
     get waiting(): boolean {
@@ -119,7 +177,7 @@ export function createBreaks(time: () => number) {
     hold(): (() => void) | null {
       const held = waiting() ? current : null;
       cancel();
-      return held && (() => take(held.rest, held.asked, held.done));
+      return held && (() => take(held.rest, held.asked, held.done, true));
     },
 
     cancel,

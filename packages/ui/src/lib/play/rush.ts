@@ -91,7 +91,7 @@ export function createRushPlay(options: RushPlayOptions) {
   const held = new Map<number, { slot: Slot; until: number }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   /** Pauses after lines, as the player's difficulty says. */
-  const breaks = createBreaks(() => player.time());
+  const breaks = createBreaks(player);
 
   /** Takes up a pause that waits for the player, if they paused the game during one. */
   let waitAgain: (() => void) | null = null;
@@ -236,6 +236,12 @@ export function createRushPlay(options: RushPlayOptions) {
   }
 
   async function playMedia(): Promise<boolean> {
+    const back = breaks.ready();
+    if (back) {
+      await back;
+      // Paused meanwhile, or over: playing on asks again.
+      if (paused || ending || closed) return false;
+    }
     try {
       await player.play();
       needsTap = false;

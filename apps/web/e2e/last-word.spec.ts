@@ -161,7 +161,9 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await answer(page, wrong);
   await expect(page.getByText("2 guesses left")).toBeVisible();
   await expect(page.locator(".clues li").first()).toContainText(wrong[0]!);
-  await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
+  // On a laptop the report's note takes that room: see the test of a whole scene.
+  if (await isTouch(page))
+    await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
   await expect(heardAloud(page)).toContainText("Not quite.");
   await answer(page, first);
   await expect(heardAloud(page)).toContainText("Right!");
@@ -214,6 +216,38 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await expect(page.getByRole("radio", { name: "Last Word" })).toBeChecked();
   await expect(page.getByText(/particles? new to you/).first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("a line just played shows again with its ending lit, but does not play again", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await start(page, "8");
+  const lit = page.locator(".context b");
+  await expect(line(page)).toHaveAttribute("data-line", "0");
+  await expect(lit).toHaveCount(0);
+  let before = "";
+  for (let n = 1; n < 4 && !(await lit.count()); n++) {
+    before = (await answers(page)).at(-1)!;
+    await answer(page, await answers(page));
+    // Every line heard from here on, by its text.
+    await page.evaluate(() => {
+      const heard: string[] = ((window as { heard?: string[] }).heard = []);
+      new MutationObserver(() => {
+        const now = document.querySelector(".context .speaking")?.textContent;
+        if (now) heard.push(now);
+      }).observe(document.body, { subtree: true, attributes: true, childList: true });
+    });
+    await page.getByRole("button", { name: "Next line" }).click();
+    await expect(line(page)).toHaveAttribute("data-line", String(n));
+  }
+  await expect(lit.last()).toHaveText(before);
+  await expect(lit.last()).toHaveAttribute("data-tone", /^[1-6]$/);
+  await expect(line(page)).toHaveClass(/speaking/, { timeout: 15_000 });
+  const played = await page.locator(".context li", { has: lit }).allInnerTexts();
+  const heard = await page.evaluate(() => (window as { heard?: string[] }).heard!);
+  for (const text of played) expect(heard).not.toContain(text);
+  await expectAccessible(page);
 });
 
 test("the final particle daily is the same for everyone, and a second play is practice", async ({

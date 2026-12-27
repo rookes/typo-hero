@@ -216,6 +216,17 @@ describe("the CantoCaptions particle chart", () => {
     expect(endings("啊！")).toEqual([]);
   });
 
+  it("tells the particle 咩 from the word for what, and joining 嘅 from the particle", () => {
+    expect(endings("乜你唔知咩？")).toEqual(["咩"]);
+    expect(endings("你走㗎咩？")).toEqual(["㗎咩"]);
+    expect(endings("如果我哋想啲咩…")).toEqual([]);
+    expect(endings("以後我去邊度做啲咩")).toEqual([]);
+    expect(endings("你哋喺度做咩？")).toEqual([]);
+    expect(endings("你到底知道啲咩？")).toEqual([]);
+    expect(endings("鬼殺隊嘅「柱」？")).toEqual([]);
+    expect(endings("佢教頭嚟嘅")).toEqual(["嘅"]);
+  });
+
   it("says how the pitch of every tone moves", async () => {
     const chart = (await standardRules(cantoCaptions)).particles!;
     for (const { tone } of chart.particles) expect(chart.contours![tone], tone).toHaveLength(2);

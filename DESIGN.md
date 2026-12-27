@@ -67,7 +67,7 @@ A library is a set of tracks to play. The app ships with samples for each langua
 
 A session is a run of clips picked at random from a track, each of whole lines within set lengths. The builder asks the typo engine for a typo in each line at the typo rate. A clip that drew fewer than its minimum (three with seven lines or more, else one) gets more.
 
-**Pacing.** A line's pause follows the player's difficulty. At Normal, a line that goes by faster than their reading speed gets the time it is short of, from 1 to 6 seconds; one short of under half a second is left alone. At Easy a pause lasts until the player goes on. Pacing never changes which typos are planted. Media runs on a little after it is told to pause, so each pause is measured and the next asked for that much sooner; meanwhile the line stays on screen.
+**Pacing.** A line's pause follows the player's difficulty. At Normal, a line that goes by faster than their reading speed gets the time it is short of, from 1 to 6 seconds; one short of under half a second is left alone. At Easy a pause lasts until the player goes on. Pacing never changes which typos are planted. Media runs on a little after it is told to pause, so each pause is measured and the next asked for that much sooner; meanwhile the line stays on screen. During the pause it goes back to 0.2 seconds before the next line, so no line starts midway. In Rush it also plays 0.2 seconds past a line, where there is room.
 
 **Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, Normal's reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
@@ -94,15 +94,15 @@ Each mode is a core state machine with its own screen.
 
 Last Word trains the ear for sentence-final particles. It has no typos, clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards).
 
-**A line.** Its scene plays, from up to three lines back, and stops where the line ends. It shows a blank for each of its endings. The player can replay it, slow it or reach further back.
+**A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it or reach further back. Lines just played show again, their endings lit, but only what is new plays by itself. A very short line gets a lead-in.
 
-**Endings.** An ending is the particles that close a clause, at the line's end or before a comma: perhaps several (㗎喇). A clause of only particles (啊！) gets no blank.
+**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
 
-**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone on any syllable narrows it. A chart does it by tapping. There are three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦. A chart does it by tapping. A wrong guess, of three, gives clues: right syllable, right tone, one more or fewer.
 
-**On a phone** the device's keyboard would hide the line, so the game docks its own at the bottom: only the chart's letters and tones, with keys that lead nowhere switched off. Typing shows in the blank, with the matches in a row above the keys. A key swaps the pad for the chart.
+**On a phone** the game docks its own keyboard, so the line stays in view, with only the keys that lead somewhere. Typing shows in the blank. A key swaps the pad for the chart.
 
-**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain. A track made of scenes gives the last ending of each scene first.
+**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain, and a short line with nothing before it waits until last. A track made of scenes gives the last ending of each scene first.
 
 **The final particle daily** is one round a day. The stories take turns and the date picks the lines. Practice does not fill the chart.
 

@@ -120,6 +120,7 @@ export { createRandom, newSeed, weightedPick, type Rng } from "./random";
 export { buildSession, pickClip, shuffle, type SessionOptions, type TrackCues } from "./session";
 export {
   breakTimes,
+  PADDING,
   createReader,
   MAX_PAUSE,
   MIN_PAUSE,

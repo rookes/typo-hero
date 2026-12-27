@@ -123,9 +123,9 @@ describe("the break between two scenes", () => {
   it("waits for the player, in place of the last line's own pause", () => {
     const rush = createRush([planned(0, 0, 0), planned(1, 3, 0), planned(2, 30, 1)]);
     expect(rush.breaks).toEqual([
-      { at: 1.95, seconds: 1 },
+      { at: 2.2, from: 2.8, seconds: 1 },
       { at: 5 + SCENE.tail, seconds: Infinity, to: 30 - SCENE.lead },
-      { at: 31.95, seconds: 1 },
+      { at: 32.2, from: Infinity, seconds: 1 },
     ]);
   });
 

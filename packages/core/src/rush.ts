@@ -16,7 +16,7 @@ import type { Range } from "./edits";
 import { GRACE } from "./game";
 import { compose, overlap, tapAt, type PlacedTypo, type WordFinder, wordsOf } from "./marks";
 import type { PlannedLine } from "./plan";
-import { breakTimes } from "./reading";
+import { breakTimes, PADDING } from "./reading";
 import { sceneBreaks } from "./scenes";
 import { chars, isLetter } from "./text";
 
@@ -271,13 +271,18 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     },
     /**
      * When to pause after each line, in media seconds (see `breakTimes`), and for how long:
-     * Infinity to wait until the player goes on. The last line of a scene has `to` as well,
-     * where the next scene starts: once the player goes on, call `leaveScene` and seek there.
+     * Infinity to wait until the player goes on. The media goes back to `from` if it has passed
+     * it. The last line of a scene has `to` instead, where the next scene starts: once the
+     * player goes on, call `leaveScene` and seek there.
      */
-    breaks: breakTimes(lines).map((at, i): { at: number; seconds: number; to?: number } => {
-      const end = sceneEnds.get(i);
-      return end ? { at: end.at, seconds: Infinity, to: end.to } : { at, seconds: lines[i]!.pause };
-    }),
+    breaks: breakTimes(lines, PADDING).map(
+      (rest, i): { at: number; seconds: number; from?: number; to?: number } => {
+        const end = sceneEnds.get(i);
+        return end
+          ? { at: end.at, seconds: Infinity, to: end.to }
+          : { ...rest, seconds: lines[i]!.pause };
+      },
+    ),
     /** The player goes on to the next scene, so the lines on screen leave. */
     leaveScene() {
       if (!over && sceneEnds.has(current)) clearUpTo(current);

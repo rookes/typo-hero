@@ -12,11 +12,12 @@ import {
   compareEnding,
   contextStart,
   findEndings,
+  hasLeadUp,
   type Ending,
   type EndingClues,
 } from "./particles";
 import { weightedPick, type Rng } from "./random";
-import { sceneSpans } from "./scenes";
+import { sceneAt, sceneSpans } from "./scenes";
 import type { Cue } from "./subtitles";
 
 /** The mode's settings. */
@@ -51,6 +52,8 @@ export interface LastWordLine {
   context: number;
   /** The first line of its scene: as far back as the player can reach. */
   scene: number;
+  /** The soonest its media may play from, in seconds: where its scene is cut in, or 0. */
+  earliest: number;
   start: number;
   end: number;
   original: string;
@@ -72,7 +75,8 @@ export interface LastWordRoundOptions {
 /**
  * Pick a round. Each line is chosen by its particle first, so the commonest ones do not
  * crowd out the rest, and the round is then put in the order of the story. It is shorter
- * when the subtitles have too few lines that end in a particle. A track that lists its scenes
+ * when the subtitles have too few lines that end in a particle. A short line with nothing
+ * before it is hard to follow, so it is left for when there is nothing else. A track that lists its scenes
  * gives the last such line of each scene first.
  */
 export function buildLastWord(
@@ -89,10 +93,10 @@ export function buildLastWord(
     }),
   );
   const spans = sceneSpans(cues, options.scenes);
+  const roomy = [...left.keys()].filter((i) => hasLeadUp(cues, i, spans[i]!.first));
+  const isRoomy = new Set(roomy);
   /** The last line to choose from in each scene, by the scene's first line. */
-  const closing = new Map(
-    options.scenes ? [...left.keys()].map((index) => [spans[index]!.first, index]) : [],
-  );
+  const closing = new Map(options.scenes ? roomy.map((index) => [spans[index]!.first, index]) : []);
   const closers = new Set(closing.values());
   const uses = new Map<string, number>();
   const texts = new Set<string>();
@@ -101,7 +105,8 @@ export function buildLastWord(
   while (chosen.length < wanted && left.size) {
     // The scenes' last lines first. Among them, new endings in new lines; then a line already
     // used; then whatever is left.
-    const every = [...left];
+    const led = [...left].filter(([index]) => isRoomy.has(index));
+    const every = led.length ? led : [...left];
     const last = every.filter(([index]) => closers.has(index));
     const all = last.length ? last : every;
     const spare = all.filter(([, ends]) =>
@@ -135,6 +140,7 @@ export function buildLastWord(
       index,
       context: contextStart(cues, index, spans[index]!.first),
       scene: spans[index]!.first,
+      earliest: sceneAt(options.scenes, cues[index]!.start)?.start ?? 0,
       start: cues[index]!.start,
       end: cues[index]!.end,
       original: cues[index]!.text,

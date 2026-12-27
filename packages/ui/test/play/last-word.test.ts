@@ -27,6 +27,7 @@ const lines = [5, 6].map((index, number) => ({
   index,
   context: index - 2,
   scene: 0,
+  earliest: 0,
   start: cues[index]!.start,
   end: cues[index]!.end,
   original: cues[index]!.text,
@@ -76,7 +77,7 @@ describe("playing Last Word", () => {
     vi.useRealTimers();
   });
 
-  function begin(overrun = 0, scene = 0) {
+  function begin(overrun = 0, scene = 0, round = lines) {
     const { player, heard } = pretend(overrun);
     const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     const seen: LastWordState[] = [];
@@ -85,10 +86,13 @@ describe("playing Last Word", () => {
       prepared: {
         mode: "last-word",
         round: createLastWord(
-          lines.map((line) => ({ ...line, scene })),
+          round.map((line) => ({ ...line, scene })),
           chart,
         ),
-        cues,
+        cues: cues.map((c, i) => ({
+          ...c,
+          start: round.find((line) => line.index === i)?.start ?? c.start,
+        })),
         source: { media: { kind: "url" } },
       } as unknown as Extract<Prepared, { mode: "last-word" }>,
       players: [plugin as PlayerPlugin<HTMLElement>],
@@ -122,7 +126,8 @@ describe("playing Last Word", () => {
     begun(play);
     await wait(10);
     expect(heard).toHaveLength(1);
-    expect(heard[0]!.from).toBe(6);
+    // It starts a moment early, so the first line is not clipped.
+    expect(heard[0]!.from).toBeCloseTo(5.8);
     expect(heard[0]!.to).toBeCloseTo(12, 1);
     // Each line is marked as it is heard, and none once it stops.
     expect([...new Set(seen.map((s) => s.speaking))]).toEqual([null, 3, 4, 5]);
@@ -202,7 +207,7 @@ describe("playing Last Word", () => {
     play.hold(false);
     await wait(10);
     expect(heard).toHaveLength(2);
-    expect(heard[1]).toMatchObject({ from: 6 });
+    expect(heard[1]!.from).toBeCloseTo(5.8);
     // Nothing was playing this time, so nothing starts.
     play.hold(true);
     play.hold(false);
@@ -223,9 +228,9 @@ describe("playing Last Word", () => {
     play.earlier();
     await wait(14);
     expect(heard.map((h) => [h.from, h.rate])).toEqual([
-      [6, 1],
-      [10, 1],
-      [10, 0.75],
+      [5.8, 1],
+      [9.8, 1],
+      [9.8, 0.75],
       [0, 1],
     ]);
     for (const h of heard) expect(h.to).toBeCloseTo(12, 1);
@@ -256,12 +261,50 @@ describe("playing Last Word", () => {
     expect(play.state).toMatchObject({ done: true, marks: ["caught"], ends: [["啦"]] });
     play.next();
     await wait(10);
-    expect(heard.at(-1)!.from).toBe(8);
+    // The line before was only just heard, so it shows, with its ending lit, but does not play.
+    expect(heard.at(-1)!.from).toBeCloseTo(11.8);
+    expect(play.state.context).toEqual([
+      { index: 4, text: "五", endings: [] },
+      {
+        index: 5,
+        text: "快啲啦",
+        endings: [{ from: 2, to: 3, text: "啦", particles: ["啦"], mark: "caught" }],
+      },
+    ]);
+    play.toggle();
+    await wait(10);
+    expect(heard.at(-1)!.from).toBeCloseTo(7.8);
     play.reveal();
     expect(play.state.marks).toEqual(["caught", "missed"]);
     play.next();
     expect(done).toHaveBeenCalledOnce();
     expect(done.mock.calls[0]![0]).toMatchObject({ first: 1, missed: 1 });
+    play.destroy();
+  });
+
+  it("gives a very short line a lead-in, as far as its scene goes back", async () => {
+    const short = { ...lines[0]!, start: 11.2, context: 5, scene: 5 };
+    for (const [earliest, from] of [
+      [0, 10],
+      [10.6, 10.6],
+    ] as const) {
+      const { play, heard } = begin(0, 5, [{ ...short, earliest }]);
+      begun(play);
+      await wait(5);
+      expect(heard[0]!.from).toBeCloseTo(from);
+      expect(heard[0]!.to).toBeCloseTo(12, 1);
+      play.destroy();
+    }
+  });
+
+  it("marks only the lines asked for, not the one the lead-in touches", async () => {
+    const { play, seen } = begin();
+    begun(play);
+    await wait(10);
+    seen.length = 0;
+    void play.hear("line");
+    await wait(4);
+    expect([...new Set(seen.map((s) => s.speaking))]).toEqual([null, 5]);
     play.destroy();
   });
 
