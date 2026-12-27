@@ -387,7 +387,7 @@ App text is kept apart from language packs. Language packs describe the subtitle
 
 **Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 
-**Settings screen.** It opens from the title and setup screens, and goes back to where it was opened. It holds what lasts from game to game: the language, that language's difficulty, reading speed and house style, the trial, to take at any time, and sound. Each change is kept at once. Setup shows the difficulty and the house style too, for the game at hand; they are the same settings, not copies.
+**Settings screen.** It opens from the title and setup screens, and goes back to where it was opened. It holds what lasts from game to game: the language, that language's difficulty, reading speed and house style, the trial, to take at any time, and sound. Each change is kept at once. The version is at its foot. Setup shows the difficulty and the house style too, for the game at hand; they are the same settings, not copies.
 
 **Saving.** Choices such as the language, the mode, each language's difficulty and the number of clips are remembered on the device in local storage (which does a cookie's job on a site with no server). The stored settings carry a version number, so a later release can update old settings instead of losing them.
 
@@ -401,5 +401,7 @@ Every change goes through a pull request, and CI must pass before it merges. CI 
 - the session-building speed budget, on a CPU slowed four times.
 
 Main deploys to GitHub Pages once its checks pass, publishing the same build the browser tests used. The app uses relative paths, so it runs from any folder.
+
+**Versions.** The app's version is the one in `apps/web/package.json`. A pull request that players would notice raises it: the last number for a fix, the middle one for anything more. Once that is live, CI tags it (`v0.2.0`) and writes a GitHub release, with notes from its pull requests. The settings screen shows the version and links to the releases. The site also serves `version.json`, with the version and the commit it was built from, so other apps built from these packages can tell whether they are behind.
 
 Hand-written code is kept for things no well-tested library does. When code is hand-written, this document says why.

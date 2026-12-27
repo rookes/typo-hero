@@ -4,6 +4,7 @@ import { minimal2023Preset } from "@vite-pwa/assets-generator/config";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { MEDIA_CACHE } from "./src/lib/media-cache.ts";
+import { versionFile } from "./version.ts";
 
 /** The page color, behind the icon and while the installed app opens. */
 const background = { light: "#fbf6ee", dark: "#15121c" };
@@ -13,6 +14,7 @@ export default defineConfig({
   base: "./",
   plugins: [
     svelte(),
+    versionFile(),
     // Compiles the app text, in packages/ui/messages, into functions (see DESIGN.md, App text).
     paraglideVitePlugin({
       project: "../../packages/ui/project.inlang",

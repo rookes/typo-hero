@@ -12,6 +12,7 @@
   "settings_sound": "Sound",
   "settings_sound_on": "On",
   "settings_sound_off": "Off",
+  "settings_version": "Version {version}",
   "title_source": "Open source on GitHub",
   "title_update_ready": "A new version is ready.",
   "title_update": "Update",
