@@ -12,9 +12,23 @@ Each track has:
 - `media`: `{ kind: "url", url, type: "audio" }` (or `"video"`); `{ kind: "hosted", site: "youtube", id }` for a video on a site, played by that site's own player, which needs a connection; or `{ kind: "none" }` for subtitles that play on a timer;
 - `subtitles()`, which loads the subtitle text, and an optional `subtitleFormat` such as `"srt"`;
 - an optional `subtitleLink(seconds)`, the web address of a line in the subtitle file it came from, which a player's report of a wrong line includes (the Cantonese samples point to GitHub);
+- an optional `scenes` list, for a track cut from several shows (see below);
 - `credits`: who made it, with a link and a licence where there is one.
 
 A library imports only `@typo-hero/core`. A check in CI enforces this.
+
+## A track cut from several shows
+
+One track may hold scenes from several shows, joined into one file. List them, so each is played whole and named:
+
+```ts
+scenes: [
+  { start: 0, title: "The Open Window", byline: "Saki" },
+  { start: 41.5, title: "The Gift of the Magi", byline: "O. Henry" },
+],
+```
+
+A scene lasts until the next one starts. `start` is in seconds of the track; `title` and `byline` replace the track's own on the title card, in the results and in reports. The game then keeps each clip, page and section inside one scene where it is long enough. A Rush plays five sections of eight lines, so five scenes of eight lines give one each. Last Word asks about the last ending of each scene first, so end a scene on the line to ask about.
 
 ## Where the files live
 

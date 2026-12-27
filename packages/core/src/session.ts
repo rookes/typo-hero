@@ -12,6 +12,7 @@ import { readingLevel } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed, type Rng } from "./random";
 import { createReader } from "./reading";
+import { sceneSpans, type Span } from "./scenes";
 import type { Cue } from "./subtitles";
 import { createVariety } from "./variety";
 
@@ -19,6 +20,8 @@ import { createVariety } from "./variety";
 export interface TrackCues {
   id: string;
   cues: readonly Cue[];
+  /** Where its scenes start, if it lists them (see `Track.scenes`). */
+  scenes?: readonly { start: number }[];
 }
 
 export interface SessionOptions {
@@ -57,19 +60,24 @@ export const MIN_TYPOS = 3;
 export const fewestTypos = (lines: number, fewer: number) =>
   lines >= FULL_STRETCH ? MIN_TYPOS : fewer;
 
-/** A run of whole lines lasting about `seconds`, starting at a random line. */
+/**
+ * A run of whole lines lasting about `seconds`, starting at a random line. It stays inside
+ * that line's scene, so it is shorter where the scene is.
+ */
 export function pickClip(
   cues: readonly Cue[],
   seconds: number,
   rng: Rng,
+  spans: readonly Span[] = sceneSpans(cues),
 ): { from: number; to: number } {
   const first = Math.floor(rng() * cues.length);
+  const scene = spans[first]!;
   const span = (a: number, b: number) => cues[b]!.end - cues[a]!.start;
   let last = first;
-  while (last + 1 < cues.length && span(first, last) < seconds) last++;
-  // Near the end of the track, grow the clip backwards instead.
+  while (last < scene.last && span(first, last) < seconds) last++;
+  // Near the end of the scene, grow the clip backwards instead.
   let start = first;
-  while (start > 0 && span(start, last) < seconds) start--;
+  while (start > scene.first && span(start, last) < seconds) start--;
   return { from: start, to: last };
 }
 
@@ -120,6 +128,7 @@ export async function buildSession(
     .filter((t) => t.cues.length > 0)
     .map((t) => ({ ...t, cues: fitScript(setup, t.cues) }));
   const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
+  const spans = new Map(usable.map((t) => [t, sceneSpans(t.cues, t.scenes)]));
   const reader = createReader(pack.reading, setup.words);
 
   const chosen: Chosen[] = [];
@@ -129,7 +138,7 @@ export async function buildSession(
     for (let attempt = 0; attempt < 10; attempt++) {
       const track = usable[Math.floor(rng() * usable.length)]!;
       const seconds = minSeconds + rng() * (maxSeconds - minSeconds);
-      clip = { track, ...pickClip(track.cues, seconds, rng) };
+      clip = { track, ...pickClip(track.cues, seconds, rng, spans.get(track)) };
       if (!chosen.some((c) => overlaps(c, clip!))) break;
     }
     chosen.push(clip!);

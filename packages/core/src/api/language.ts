@@ -41,7 +41,7 @@ export interface Script {
 
 /** A language. Create one with `defineLanguage`. */
 export interface Language {
-  apiVersion: 2;
+  apiVersion: 3;
   /** A short id, such as "english". Standards name the language by this id. */
   id: string;
   /** The name shown to players, such as "English". */

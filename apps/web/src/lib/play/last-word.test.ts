@@ -26,6 +26,7 @@ const lines = [5, 6].map((index, number) => ({
   number,
   index,
   context: index - 2,
+  scene: 0,
   start: cues[index]!.start,
   end: cues[index]!.end,
   original: cues[index]!.text,
@@ -75,15 +76,18 @@ describe("playing Last Word", () => {
     vi.useRealTimers();
   });
 
-  function begin(overrun = 0) {
+  function begin(overrun = 0, scene = 0) {
     const { player, heard } = pretend(overrun);
-    const plugin = { apiVersion: 2, id: "p", canPlay: () => true, create: () => player } as const;
+    const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     const seen: LastWordState[] = [];
     const done = vi.fn();
     const play = createLastWordPlay({
       prepared: {
         mode: "last-word",
-        round: createLastWord(lines, chart),
+        round: createLastWord(
+          lines.map((line) => ({ ...line, scene })),
+          chart,
+        ),
         cues,
         source: { media: { kind: "url" } },
       } as unknown as Extract<Prepared, { mode: "last-word" }>,
@@ -125,6 +129,25 @@ describe("playing Last Word", () => {
     expect(play.state).toMatchObject({ playing: false, speaking: null });
     expect(play.state.context.map((c) => c.text)).toEqual(["四", "五"]);
     play.destroy();
+  });
+
+  it("reaches further back, but not past the start of the line's scene", async () => {
+    const { play } = begin();
+    begun(play);
+    await wait(10);
+    play.earlier();
+    expect(play.state.context.map((c) => c.text)).toEqual(["一", "二", "三", "四", "五"]);
+    expect(play.state.more).toBe(false);
+    play.destroy();
+
+    const cut = begin(0, 2).play;
+    begun(cut);
+    await wait(10);
+    expect(cut.state.more).toBe(true);
+    cut.earlier();
+    expect(cut.state.context.map((c) => c.text)).toEqual(["三", "四", "五"]);
+    expect(cut.state.more).toBe(false);
+    cut.destroy();
   });
 
   it("goes on after the media stops part-way to load more, however long it takes", async () => {

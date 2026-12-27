@@ -24,7 +24,7 @@ import { readingLevel } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed } from "./random";
 import { createReader, type ReadingLoad } from "./reading";
-import { sceneRuns } from "./scenes";
+import { sceneRuns, sceneSpans } from "./scenes";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
@@ -229,10 +229,12 @@ export async function createPlanter(
     }
   }
 
+  const pickFrom = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
+
   /** A random track with at least `count` lines, or else the longest. */
   function trackFor(count: number): TrackCues | null {
     const long = usable.filter((t) => t.cues.length >= count);
-    if (long.length) return long[Math.floor(rng() * long.length)]!;
+    if (long.length) return pickFrom(long);
     return usable.reduce<TrackCues | null>(
       (a, t) => (!a || t.cues.length > a.cues.length ? t : a),
       null,
@@ -241,18 +243,24 @@ export async function createPlanter(
 
   /**
    * The lines for a run, by their positions in a random track: a scene for each section where
-   * a track has them, or else lines in a row.
+   * a track has them, or else lines in a row. A track that lists its scenes was cut with care,
+   * so where they are not up to the usual rules they still play, rather than run together.
    */
   function scenesFor(sections: number, lines: number): { track: TrackCues; at: number[] } | null {
     const dull = (cue: Cue) => letters(cue.text) < density.fewestToTopUp;
+    const runsOf = ({ cues, scenes }: TrackCues) => {
+      const wanted = { scenes: sections, lines, spans: sceneSpans(cues, scenes) };
+      const runs = sceneRuns(cues, { ...wanted, dull });
+      return runs.length || !scenes ? runs : sceneRuns(cues, { ...wanted, gap: Infinity });
+    };
     const staged = usable
-      .map((track) => ({ track, runs: sceneRuns(track.cues, { scenes: sections, lines, dull }) }))
+      .map((track) => ({ track, runs: runsOf(track) }))
       .filter(({ runs }) => runs.length);
     const inARow = (from: number, count: number) =>
       Array.from({ length: count }, (_, i) => from + i);
     if (staged.length) {
-      const { track, runs } = staged[Math.floor(rng() * staged.length)]!;
-      const run = runs[Math.floor(rng() * runs.length)]!;
+      const { track, runs } = pickFrom(staged);
+      const run = pickFrom(runs);
       return { track, at: run.flatMap((from) => inARow(from, lines)) };
     }
     const track = trackFor(sections * lines);
@@ -313,7 +321,7 @@ export async function createPlanter(
     },
 
     /**
-     * A page of `size` lines in a row from a random track, with typos near one rating (about
+     * A page of `size` lines in a row from a random track, in one of its scenes, with typos near one rating (about
      * one per `lettersPerTypo` letters, from the fewest a page holds to four), one per line.
      * They keep their own ratings, whatever the reading: Hunt's clock is its pressure.
      */
@@ -321,7 +329,10 @@ export async function createPlanter(
       const track = trackFor(size);
       if (!track) return [];
       const count = Math.min(size, track.cues.length);
-      const from = Math.floor(rng() * (track.cues.length - count + 1));
+      const starts = [...Array(track.cues.length - count + 1).keys()];
+      const spans = sceneSpans(track.cues, track.scenes);
+      const inOne = starts.filter((from) => from + count - 1 <= spans[from]!.last);
+      const from = pickFrom(inOne.length ? inOne : starts);
       const lines = Array.from({ length: count }, (_, i) => bare(track, from + i));
       const total = lines.reduce((sum, line) => sum + letters(line.original), 0);
       const want = clamp(Math.round(total / lettersPerTypo), fewestTypos(count, 2), 4);

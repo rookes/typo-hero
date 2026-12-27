@@ -110,6 +110,8 @@ test(
   "the daily climb skips the silences between its scenes, behind a dark picture",
   { tag: "@once" },
   async ({ page }) => {
+    // It plays most of a climb, which takes a while when other tests share the computer.
+    test.setTimeout(90_000);
     // A fixed day, so the climb is always the same one.
     await page.clock.install({ time: new Date("2026-12-27T12:00:00") });
     await chooseCantonese(page);

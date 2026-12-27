@@ -130,7 +130,7 @@ export interface SceneTrip {
 }
 
 export interface Theme<Host = unknown> {
-  apiVersion: 2;
+  apiVersion: 3;
   id: string;
   name: string;
   /** A style sheet that sets every token in THEME_TOKENS, and may decorate the parts. */

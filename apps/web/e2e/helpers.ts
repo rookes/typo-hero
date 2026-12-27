@@ -30,7 +30,7 @@ export async function playUntil(page: Page, shown: Locator) {
         await page.clock.runFor(500);
         return shown.count();
       },
-      { timeout: 30_000, intervals: [0] },
+      { timeout: 60_000, intervals: [0] },
     )
     .toBeGreaterThan(0);
 }

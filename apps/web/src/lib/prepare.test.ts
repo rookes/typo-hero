@@ -10,6 +10,7 @@ import english from "@typo-hero/pack-english";
 import { describe, expect, it, vi } from "vitest";
 import {
   chosenPack,
+  namedAt,
   prepare,
   prepareDaily,
   prepareParticleDaily,
@@ -23,6 +24,7 @@ import {
   needsConnection,
   showsPicture,
   startingStandard,
+  trackSource,
 } from "./prepare";
 
 const cantonese = defineGamePack({
@@ -196,6 +198,35 @@ describe("getting a game ready", () => {
     // The stories take turns.
     const turns = [1, 2, 3, 4, 5, 0].map(async (number) => (await daily(77, number)).source.id);
     expect(await Promise.all(turns)).toEqual(["a", "b", "c", "d", "a", "d"]);
+  });
+
+  it("keeps to a track's scenes in every mode, from the library to the game", async () => {
+    // Six scenes of ten lines.
+    const scenes = Array.from({ length: 6 }, (_, i) => ({ start: i * 40, title: `Show ${i}` }));
+    const library = { language: "en" } as Parameters<typeof trackSource>[0];
+    const { format, language, ...track } = source;
+    const reel = trackSource(library, { ...track, subtitleFormat: format!, scenes });
+    expect(reel).toMatchObject({ language, scenes });
+    const shows = (lines: readonly { start: number }[]) =>
+      new Set(lines.map((l) => namedAt(reel, l.start).title)).size;
+
+    const choices = { difficulty: hard, clips: 5, standard: null, seed: 3 };
+    const runs = [
+      await prepare(reel, { ...choices, mode: "rush" }),
+      await prepareDaily([reel], day, hard),
+      await prepareTrial(reel),
+    ];
+    for (const game of runs) {
+      if (game.mode !== "rush" && game.mode !== "trial") throw new Error("not a run");
+      for (let i = 0; i < game.rush.sections; i++)
+        expect(shows(game.rush.lines.filter((l) => l.section === i))).toBe(1);
+    }
+    const clips = await prepare(reel, { ...choices, mode: "clips" });
+    if (clips.mode !== "clips") throw new Error("not Clips");
+    for (const clip of clips.game.clips) expect(shows(clip.lines)).toBe(1);
+    const hunt = await prepare(reel, { ...choices, mode: "hunt" });
+    if (hunt.mode !== "hunt") throw new Error("not a Hunt");
+    expect(shows(hunt.hunt.page.lines)).toBe(1);
   });
 
   it("offers the final particle daily where the house style has a particle chart", async () => {

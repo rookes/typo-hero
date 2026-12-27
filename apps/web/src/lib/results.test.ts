@@ -224,6 +224,7 @@ describe("lastWordReport", () => {
     number,
     index: number,
     context: number,
+    scene: 0,
     start: number * 5 + 1,
     end: number * 5 + 3,
     original,

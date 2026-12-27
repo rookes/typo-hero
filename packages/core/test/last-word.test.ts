@@ -174,6 +174,8 @@ describe("the scene before a line", () => {
       { start: 10, end: 14, text: "二啊" },
     ];
     expect(contextStart(slow, 1)).toBe(1);
+    // Nor over the start of the scene, where the track gives it.
+    expect(contextStart(cues, 4, 3)).toBe(3);
   });
 });
 
@@ -231,6 +233,32 @@ describe("building a round", () => {
     expect(first({ ...rest, 咩: { named: 5, missed: true } })).toBeGreaterThan(usual * 1.5);
   });
 
+  describe("on a track that lists its scenes", () => {
+    // Ten scenes of four lines. Each scene's second and fourth lines end in a particle.
+    const cut = cuesOf(
+      Array.from({ length: 10 }, (_, i) => ["唔知", `第${i}句啊`, "唔知", `第${i}句喇`]).flat(),
+    );
+    const scenes = Array.from({ length: 10 }, (_, i) => ({ start: cut[i * 4]!.start }));
+    const round = (lines: number, seed = 1) =>
+      buildLastWord(cut, chart, { rng: createRandom(seed), scenes, lines });
+
+    it("asks about the last ending of each scene, whatever the seed", () => {
+      for (const seed of [1, 2, 3]) {
+        const lines = round(10, seed);
+        expect(lines.map((l) => l.index)).toEqual(scenes.map((_, i) => i * 4 + 3));
+        // What leads up to a line never comes from the scene before.
+        expect(lines.map((l) => l.scene)).toEqual(scenes.map((_, i) => i * 4));
+        for (const l of lines) expect(l.context).toBe(l.scene);
+      }
+    });
+
+    it("turns to the other endings once it has used those", () => {
+      const at = round(12).map((l) => l.index);
+      expect(at.filter((i) => i % 4 === 3)).toHaveLength(10);
+      expect(at).toHaveLength(12);
+    });
+  });
+
   it("is empty when no line ends in a particle", () => {
     expect(buildLastWord(cuesOf(["唔知"]), chart, { rng: createRandom(1) })).toEqual([]);
   });
@@ -241,6 +269,7 @@ describe("playing a round", () => {
     number,
     index: number,
     context: number,
+    scene: 0,
     start: number,
     end: number + 1,
     original: text,

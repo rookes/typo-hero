@@ -24,6 +24,14 @@ describe("reporting a line", () => {
     ]);
   });
 
+  it("names the show a line comes from, on a track cut from several", () => {
+    const scenes = [{ start: 0 }, { start: 80, title: "慢慢嚟", byline: "第4集" }, { start: 90 }];
+    const source = { id: "reel", title: "Today", byline: "Five scenes", scenes };
+    expect(reportText(source, line)).toContain("Source: 慢慢嚟 · 第4集\nID: reel");
+    const later = { ...line, at: { start: 95, end: 97 } };
+    expect(reportText(source, later)).toContain("Source: Today · Five scenes\n");
+  });
+
   it("leaves out a link nobody else could open", () => {
     expect(reportText({ id: "own", title: "my file" }, line)).not.toMatch(/Link|File/);
   });
@@ -40,7 +48,7 @@ describe("reporting a line", () => {
     };
     const players = [
       {
-        apiVersion: 2 as const,
+        apiVersion: 3 as const,
         id: "tv",
         canPlay: () => true,
         create: () => ({}) as never,

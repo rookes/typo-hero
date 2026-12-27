@@ -40,7 +40,7 @@ export interface LastWordState {
   done: boolean;
   /** The lines before it that show, in order. */
   context: { index: number; text: string }[];
-  /** There are lines before those. */
+  /** There are lines before those, in the same scene. */
   more: boolean;
   /** The position of the line being heard, if any. */
   speaking: number | null;
@@ -123,7 +123,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       context: line
         ? cues.slice(from, line.index).map(({ text }, i) => ({ index: from + i, text }))
         : [],
-      more: from > 0,
+      more: from > (line?.scene ?? 0),
       speaking,
       playing,
       marks: round.finished.map((f) => lineMark(f.blanks)),
@@ -190,7 +190,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
 
     /** Reach a few lines further back, and play from there. */
     earlier() {
-      from = Math.max(0, from - EARLIER);
+      from = Math.max(round.line?.scene ?? 0, from - EARLIER);
       changed();
       void hear("scene");
     },

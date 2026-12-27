@@ -40,7 +40,7 @@ Every plug-in interface is in `packages/core/src/api/`, with comments on each fi
 - `GameEventMap` in `events.ts`
 - `Session`, `PlayLine`, `LogEntry` and `Summary` in `session.ts`
 
-**Version.** Each interface carries `apiVersion: 2`. Each plug-in is created with a `define…` function (`defineLanguage`, `defineStandard`, `defineGamePack`, `defineMeasure`, `defineLibrary`, `definePlayer`, `defineTheme`). These check the plug-in when the app starts and explain any problem in plain words. A change to an interface that could break existing plug-ins raises the version.
+**Version.** Each interface carries `apiVersion: 3`. Each plug-in is created with a `define…` function (`defineLanguage`, `defineStandard`, `defineGamePack`, `defineMeasure`, `defineLibrary`, `definePlayer`, `defineTheme`). These check the plug-in when the app starts and explain any problem in plain words. A change to an interface that could break existing plug-ins raises the version.
 
 **Browser types.** The core has no browser types, so it runs in Node and in tests. Players and themes need a page element to draw into, so their interfaces take the element's type as a parameter (`PlayerPlugin<HTMLElement>`). Media reaches players as URLs; the app turns a player's own file into an object URL first.
 
