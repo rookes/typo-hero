@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, playUntil } from "./helpers";
+import { endGame, expectAccessible, expectNoSidewaysScroll, playUntil } from "./helpers";
 
 /**
  * Whole games. Most use the player's own subtitle file with no media, so the timer player
@@ -97,7 +97,7 @@ test("a typo is caught and fixed with the keyboard, and the results show it", as
   // Play carries on by itself after a catch.
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
 
-  await page.getByRole("button", { name: "End the game" }).click();
+  await endGame(page, "game");
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
   await expect(page.getByText(/ clip · Normal$/)).toBeVisible();
   await expect(page.locator(".stat.good dd")).toHaveText("1");
@@ -256,6 +256,14 @@ test("the setup screen remembers the last choices, and passes the accessibility 
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Hard", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "10", exact: true })).toBeChecked();
+});
+
+test("choosing your own files fits a narrow phone", { tag: "@once" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 675 });
+  await openSetup(page);
+  await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
+  await expect(page.getByLabel(/^Subtitles/)).toBeVisible();
+  await expectNoSidewaysScroll(page);
 });
 
 test("own files need a subtitle file", async ({ page }) => {

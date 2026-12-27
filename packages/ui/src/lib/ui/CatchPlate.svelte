@@ -74,6 +74,20 @@
     font: 800 1rem / 1 var(--th-font-heading);
     white-space: nowrap;
   }
+  /* A phone's bar has room for little else. */
+  @media (max-width: 35rem) {
+    .plate {
+      gap: 0.3rem;
+    }
+    .badge {
+      width: 3.25rem;
+      height: 3.25rem;
+    }
+    .streak {
+      padding: 0.35rem 0.6rem;
+      font-size: 0.875rem;
+    }
+  }
   .jump {
     animation: jump 320ms var(--th-ease);
   }

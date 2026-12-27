@@ -10,13 +10,13 @@
   import Delete from "@lucide/svelte/icons/delete";
   import Flag from "@lucide/svelte/icons/flag";
   import Grid from "@lucide/svelte/icons/grid-3x3";
+  import House from "@lucide/svelte/icons/house";
   import KeyboardIcon from "@lucide/svelte/icons/keyboard";
   import History from "@lucide/svelte/icons/history";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Next from "@lucide/svelte/icons/arrow-right";
   import Square from "@lucide/svelte/icons/square";
   import Turtle from "@lucide/svelte/icons/turtle";
-  import X from "@lucide/svelte/icons/x";
   import {
     chars,
     matchParticles,
@@ -38,6 +38,7 @@
   import { theme } from "../lib/theme";
   import { app } from "../lib/app";
   import Button from "../lib/ui/Button.svelte";
+  import GameMenu from "../lib/ui/GameMenu.svelte";
   import Keypad from "../lib/ui/Keypad.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import ParticleChart from "../lib/ui/ParticleChart.svelte";
@@ -50,8 +51,9 @@
     prepared: Extract<Prepared, { mode: "last-word" }>;
     ondone: (result: LastWordResult) => void;
     onback: () => void;
+    onhome: () => void;
   }
-  let { prepared, ondone, onback }: Props = $props();
+  let { prepared, ondone, onback, onhome }: Props = $props();
 
   /** The most choices shown for what was typed. */
   const MOST_CHOICES = 12;
@@ -74,6 +76,7 @@
     more: false,
     speaking: null,
     playing: false,
+    held: false,
     marks: [],
     ends: [],
     total: 0,
@@ -286,13 +289,21 @@
     if (!touch) field?.focus({ preventScroll: true });
   }
 
+  function resume() {
+    play?.hold(false);
+    if (!touch) field?.focus({ preventScroll: true });
+  }
+
   function next() {
     play?.next();
     if (play && !play.round.over) fresh();
   }
 
+  /** Home asks first, through the menu, unless nothing has been heard or answered yet. */
+  const goHome = () => (view.begun || view.done || view.marks.length ? play?.hold(true) : onhome());
+
   function onkeydown(event: KeyboardEvent) {
-    if (!play || view.loading || view.error) return;
+    if (!play || view.loading || view.error || view.held) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     // An input method is still composing: its keys are its own.
     if (event.isComposing || event.keyCode === 229) return;
@@ -305,6 +316,9 @@
     if (view.needsTap && (key === "Enter" || (key === " " && !typed))) {
       event.preventDefault();
       void play.hear("scene");
+    } else if (key === "Escape") {
+      event.preventDefault();
+      goHome();
     } else if (key === " " && !(typing && typed)) {
       event.preventDefault();
       play.toggle();
@@ -342,6 +356,7 @@
   <!-- On a phone this part shares the screen with the dock, and is the only part to scroll. -->
   <div class="view">
     <header class="hud">
+      <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
       <!-- Each finished line hangs its last particle as a sign, and a line to come is a dot. -->
       <span
         class="progress"
@@ -365,7 +380,6 @@
         {/each}
       </span>
       <SoundToggle />
-      <Button variant="secondary" icon={X} label={m.last_word_end()} onclick={() => play?.quit()} />
     </header>
 
     {#snippet cover()}
@@ -640,6 +654,14 @@
   {/if}
   <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
 </main>
+
+<GameMenu
+  open={view.held}
+  end={m.last_word_end()}
+  onresume={resume}
+  onend={() => play?.quit()}
+  {onhome}
+/>
 
 <style>
   .last-word {

@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { endGame } from "./helpers";
 
 /**
  * Offline play: once the app has been opened, it starts and plays with no connection. A
@@ -37,7 +38,7 @@ test(
     // A first game with a sample story saves its audio when it ends.
     await startSample(page);
     expect(await savedMedia(page)).toBe(0);
-    await page.getByRole("button", { name: "End the game" }).click();
+    await endGame(page, "game");
     await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
     await expect.poll(() => savedMedia(page)).toBe(1);
 
@@ -50,7 +51,7 @@ test(
     const audio = page.waitForResponse((r) => r.url().endsWith(".mp3"));
     await startSample(page);
     expect((await audio).fromServiceWorker()).toBe(true);
-    await page.getByRole("button", { name: "End the game" }).click();
+    await endGame(page, "game");
 
     // The player's own files play offline too: they never left the device.
     await page.getByRole("button", { name: "New game" }).click();

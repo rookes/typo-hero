@@ -133,6 +133,11 @@ export function createGame(session: Session, options: GameOptions = {}) {
     since = on ? now() : null;
   }
 
+  /** The player stepped away (to a menu), or came back. No time is counted meanwhile. */
+  function hold(on: boolean) {
+    if (mode === "playing" || mode === "stopped") timing(!on);
+  }
+
   // ---- Lines --------------------------------------------------------------------------------
 
   /** What a line shows now: the original once its typo has been caught. */
@@ -432,6 +437,7 @@ export function createGame(session: Session, options: GameOptions = {}) {
     startClip,
     tick,
     stopAt,
+    hold,
     submit,
     resume,
     jumpTo,

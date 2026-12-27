@@ -191,6 +191,27 @@ describe("playing Last Word", () => {
     play.destroy();
   });
 
+  it("stops for the menu, and plays again what the menu cut off", async () => {
+    const { play, heard } = begin();
+    begun(play);
+    await wait(3);
+    play.hold(true);
+    await wait(30);
+    expect(play.state).toMatchObject({ held: true, playing: false, starting: false });
+    expect(heard).toHaveLength(1);
+    play.hold(false);
+    await wait(10);
+    expect(heard).toHaveLength(2);
+    expect(heard[1]).toMatchObject({ from: 6 });
+    // Nothing was playing this time, so nothing starts.
+    play.hold(true);
+    play.hold(false);
+    await wait(10);
+    expect(play.state.held).toBe(false);
+    expect(heard).toHaveLength(2);
+    play.destroy();
+  });
+
   it("replays the line, slowly, and from earlier, as often as asked", async () => {
     const { play, heard } = begin();
     begun(play);

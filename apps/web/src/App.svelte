@@ -322,15 +322,15 @@
 {:else if screen === "play" && prepared}
   {#key prepared}
     {#if prepared.mode === "clips"}
-      <PlayScreen {prepared} ondone={() => finished()} onback={toSetup} />
+      <PlayScreen {prepared} ondone={() => finished()} onback={toSetup} onhome={toTitle} />
     {:else if prepared.mode === "trial"}
-      <RushScreen {prepared} ondone={trialDone} onback={() => show("trial")} />
+      <RushScreen {prepared} ondone={trialDone} onback={() => show("trial")} onhome={toTitle} />
     {:else if prepared.mode === "rush"}
-      <RushScreen {prepared} ondone={finished} onback={toSetup} />
+      <RushScreen {prepared} ondone={finished} onback={toSetup} onhome={toTitle} />
     {:else if prepared.mode === "hunt"}
-      <HuntScreen {prepared} ondone={finished} onback={toSetup} />
+      <HuntScreen {prepared} ondone={finished} onback={toSetup} onhome={toTitle} />
     {:else}
-      <LastWordScreen {prepared} ondone={finished} onback={toSetup} />
+      <LastWordScreen {prepared} ondone={finished} onback={toSetup} onhome={toTitle} />
     {/if}
   {/key}
 {:else if screen === "results" && prepared && report}

@@ -251,6 +251,23 @@ describe("the game", () => {
     expect(lines.reduce((s, l) => s + l.time, 0)).toBeCloseTo(game.spent);
   });
 
+  it("time in the menu is not counted", () => {
+    const { game, playTo, wait } = setup();
+    game.startClip();
+    playTo(4);
+    game.hold(true);
+    wait(60);
+    game.hold(false);
+    playTo(5);
+    game.stopAt(5);
+    game.hold(true);
+    wait(60);
+    game.hold(false);
+    wait(2);
+    game.resume();
+    expect(Math.round(game.spent)).toBe(7000);
+  });
+
   it("a catch rated at the very top is a rare find", () => {
     const { game, heard, playTo, seek } = setup();
     game.startClip();
