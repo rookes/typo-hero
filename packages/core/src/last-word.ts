@@ -16,6 +16,7 @@ import {
   type EndingClues,
 } from "./particles";
 import { weightedPick, type Rng } from "./random";
+import { sceneSpans } from "./scenes";
 import type { Cue } from "./subtitles";
 
 /** The mode's settings. */
@@ -45,9 +46,11 @@ export type ParticleHistory = Record<
 export interface LastWordLine {
   /** Its position in the round, from 0. */
   number: number;
-  /** Its position in the subtitles, and that of the first line of its scene. */
+  /** Its position in the subtitles, and that of the first line to play before it. */
   index: number;
   context: number;
+  /** The first line of its scene: as far back as the player can reach. */
+  scene: number;
   start: number;
   end: number;
   original: string;
@@ -60,6 +63,8 @@ export interface LastWordRoundOptions {
   breaks?: RegExp;
   /** How the player has done so far. */
   history?: ParticleHistory;
+  /** Where the track's scenes start, if it lists them (see `Track.scenes`). */
+  scenes?: readonly { start: number }[];
   /** Lines in the round. Default 10. */
   lines?: number;
 }
@@ -67,7 +72,8 @@ export interface LastWordRoundOptions {
 /**
  * Pick a round. Each line is chosen by its particle first, so the commonest ones do not
  * crowd out the rest, and the round is then put in the order of the story. It is shorter
- * when the subtitles have too few lines that end in a particle.
+ * when the subtitles have too few lines that end in a particle. A track that lists its scenes
+ * gives the last such line of each scene first.
  */
 export function buildLastWord(
   cues: readonly Cue[],
@@ -82,13 +88,22 @@ export function buildLastWord(
       return endings.length ? [[index, endings] as const] : [];
     }),
   );
+  const spans = sceneSpans(cues, options.scenes);
+  /** The last line to choose from in each scene, by the scene's first line. */
+  const closing = new Map(
+    options.scenes ? [...left.keys()].map((index) => [spans[index]!.first, index]) : [],
+  );
+  const closers = new Set(closing.values());
   const uses = new Map<string, number>();
   const texts = new Set<string>();
   const chosen: [number, Ending[]][] = [];
 
   while (chosen.length < wanted && left.size) {
-    // New endings in new lines first; then a line already used; then whatever is left.
-    const all = [...left];
+    // The scenes' last lines first. Among them, new endings in new lines; then a line already
+    // used; then whatever is left.
+    const every = [...left];
+    const last = every.filter(([index]) => closers.has(index));
+    const all = last.length ? last : every;
     const spare = all.filter(([, ends]) =>
       ends.every((e) => (uses.get(e.text) ?? 0) < LAST_WORD.repeats),
     );
@@ -118,7 +133,8 @@ export function buildLastWord(
     .map(([index, endings], number) => ({
       number,
       index,
-      context: contextStart(cues, index),
+      context: contextStart(cues, index, spans[index]!.first),
+      scene: spans[index]!.first,
       start: cues[index]!.start,
       end: cues[index]!.end,
       original: cues[index]!.text,

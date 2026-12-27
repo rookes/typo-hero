@@ -88,7 +88,7 @@ export interface StandardRules {
 
 /** A subtitle standard. Create one with `defineStandard`. */
 export interface Standard extends StandardRules {
-  apiVersion: 2;
+  apiVersion: 3;
   /** A short id, such as "english-us". */
   id: string;
   /** The name shown to players, such as "American spelling". */

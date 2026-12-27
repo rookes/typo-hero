@@ -14,7 +14,7 @@
   import { levelName, stageLevel } from "../lib/levels";
   import { createRushPlay, type RushPlay, type RushState } from "../lib/play/rush";
   import { dayTitle } from "../lib/daily";
-  import { showsPicture, type Prepared } from "../lib/prepare";
+  import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
   import { changeText } from "../lib/cards";
   import { theme } from "../lib/theme";
   import { followCatches, followStages } from "../lib/tint";
@@ -65,6 +65,10 @@
 
   const source = $derived(prepared.source);
   const video = $derived(showsPicture(source.media));
+  /** What the section being played comes from. */
+  const story = $derived(
+    namedAt(source, prepared.rush.lines.find((l) => l.section === view.section)?.start ?? 0),
+  );
   const label = $derived(
     prepared.mode === "trial"
       ? m.trial_name()
@@ -217,8 +221,8 @@
       <div class="host" class:skipping={view.skipping} bind:this={mediaHost}></div>
       {#if !video}
         <div class="card" class:aside={banner} aria-hidden="true">
-          <p class="story">{source.title}</p>
-          {#if source.byline}<p class="byline">{source.byline}</p>{/if}
+          <p class="story">{story.title}</p>
+          {#if story.byline}<p class="byline">{story.byline}</p>{/if}
           <p class="mode">{label}</p>
         </div>
       {/if}

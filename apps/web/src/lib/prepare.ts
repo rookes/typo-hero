@@ -19,6 +19,7 @@ import {
   newSeed,
   parseSubtitles,
   rateMaterial,
+  sceneAt,
   sectionsOf,
   standardRules,
   trialSections,
@@ -38,6 +39,8 @@ import {
   type Standard,
   type SubtitleFormat,
   type Track,
+  type TrackCues,
+  type TrackScene,
   type WordFinder,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
@@ -58,7 +61,32 @@ export interface Source {
   format?: SubtitleFormat;
   /** Where a line is in the subtitles' own file on the web (see the core's `Track`). */
   subtitleLink?: (seconds: number) => string | null;
+  /** The scenes it was cut from, if it lists them (see the core's `Track`). */
+  scenes?: readonly TrackScene[];
 }
+
+/** A title, and a second line if there is one. */
+export interface Named {
+  title: string;
+  byline?: string;
+}
+
+/** What is playing at a moment: its scene's own title, where it has one, or the source's. */
+export function namedAt(
+  { title, byline, scenes }: Pick<Source, "title" | "byline" | "scenes">,
+  seconds: number,
+): Named {
+  const scene = sceneAt(scenes, seconds);
+  const named = scene?.title ? { title: scene.title, byline: scene.byline } : { title, byline };
+  return { title: named.title, ...(named.byline && { byline: named.byline }) };
+}
+
+/** A source's lines, as the core's builders take them. */
+const trackOf = ({ id, scenes }: Source, cues: readonly Cue[]): TrackCues => ({
+  id,
+  cues,
+  ...(scenes && { scenes }),
+});
 
 export const trackSource = (library: ContentLibrary, track: Track): Source => ({
   id: track.id,
@@ -69,6 +97,7 @@ export const trackSource = (library: ContentLibrary, track: Track): Source => ({
   subtitles: () => track.subtitles(),
   ...(track.subtitleFormat && { format: track.subtitleFormat }),
   ...(track.subtitleLink && { subtitleLink: (seconds) => track.subtitleLink!(seconds) }),
+  ...(track.scenes && { scenes: track.scenes }),
 });
 
 /**
@@ -270,7 +299,7 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   if (choices.mode === "last-word") return lastWordRound(source, choices, null);
   const { pack, standard, cues } = await open(source, choices.standard);
   const fonts = loadFonts(cues.map((c) => c.text).join("\n"));
-  const tracks = [{ id: source.id, cues }];
+  const tracks = [trackOf(source, cues)];
   const seed = choices.seed !== undefined ? { seed: choices.seed } : {};
   // Loaded once and kept, so asking again is quick. A fix in any accepted form counts.
   const setup = () => loadPack(pack, { standard });
@@ -333,6 +362,7 @@ async function lastWordRound(
     rng: createRandom(played.seed),
     ...(!daily && { history }),
     ...(breaks && { breaks }),
+    ...(source.scenes && { scenes: source.scenes }),
   });
   if (!planned.length) throw new Error(m.error_no_endings());
   const round = createLastWord(planned, chart, { history });
@@ -356,7 +386,7 @@ export async function prepareTrial(source: Source): Promise<Prepared> {
   if (!pack) throw new Error(m.error_no_pack({ language: source.language }));
   const standard = defaultStandardFor(pack);
   const { cues } = await open(source, standard?.id ?? null);
-  const planter = await createPlanter([{ id: source.id, cues }], pack, { standard });
+  const planter = await createPlanter([trackOf(source, cues)], pack, { standard });
   const lines = planter.run(trialSections(DIFFICULTIES), {
     linesPerSection: TRIAL_LINES,
     minTypos: TRIAL_TYPOS,
@@ -402,7 +432,7 @@ export async function prepareDaily(
   const mine = sources.filter((s) => packFor(s.language) === pack);
   const standard = defaultStandardFor(pack);
   const tracks = await Promise.all(
-    mine.map(async (s) => ({ id: s.id, cues: (await open(s, standard?.id ?? null)).cues })),
+    mine.map(async (s) => trackOf(s, (await open(s, standard?.id ?? null)).cues)),
   );
   const planter = await createPlanter(tracks, pack, { seed: day.seed, standard });
   const lines = planter.run(sectionsOf(DAILY_STAGES, difficulty.pace));

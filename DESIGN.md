@@ -40,7 +40,7 @@ The tools are TypeScript, Svelte 5 for the screens, Vite to build, Vitest for un
 The interfaces live in `packages/core/src/api/`, and each is documented where it is defined. A guide in `docs/` walks through each one.
 
 - **Language pack**, in three layers: a **Language** (dictionary, parser and measures), any number of **Standards** (house styles), and a **GamePack** (kinds of typo, rules and ratings). See Language packs.
-- **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media and its subtitle text.
+- **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media, its subtitle text and, if it was cut from several shows, its scenes.
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
 - **Theme:** a style sheet that sets every design token, and a function that listens to game events. The screens mark the parts a theme may decorate (`data-part`).
 
@@ -48,13 +48,15 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 ## Content libraries
 
-A library is a set of tracks to play. The app ships with a sample library for each language and also plays the player's own files. The title screen's language choice picks the libraries shown.
+A library is a set of tracks to play. The app ships with samples for each language and also plays the player's own files. The title screen's language choice picks the libraries shown.
 
-**Sample library.** New players can play at once, with no files and no setup. The setup screen opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the known text against the recording with stable-ts, groups the words into lines of at most 42 characters and 6 seconds, trims the spoken LibriVox introduction, and checks the timing by transcribing a sample of lines. The audio (mono MP3, 48 kbps, 7 MB for both) and subtitles are stored in the library package. While a story plays, the screen shows its title card with the subtitles over it.
+**Sample library.** New players can play at once: setup opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the known text against the recording with stable-ts, groups the words into lines of at most 42 characters and 6 seconds, trims the spoken LibriVox introduction, and checks the timing by transcribing a sample of lines. The audio (mono MP3, 48 kbps, 7 MB for both) and subtitles are stored in the library package. While a story plays, its title card shows behind the subtitles.
 
-**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; the subtitles are stored, the video is not.
+**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; only the subtitles are stored.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library, which also handles `.ass`) with an optional audio or video file. A subtitle with no media plays on a timer. They are read in the language chosen on the title screen.
+**Tracks made of scenes.** One track may be cut from several shows. It lists its **scenes**: where each starts, and its own title. Clips, pages and sections stay inside one scene where it is long enough, and the screens and reports name its show.
+
+**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. A subtitle with no media plays on a timer. They are read in the language chosen on the title screen.
 
 **Later:** remembering the player's files between visits, and pairing many files at once by name.
 
@@ -93,13 +95,13 @@ Last Word trains the ear for sentence-final particles. It has no typos, clock, d
 
 **Endings.** An ending is the particles that close a clause, at the line's end or before a comma: perhaps several (㗎喇). A clause of only particles (啊！) gets no blank.
 
-**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone on any syllable narrows it. A chart does it by tapping. Three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦, 㗎嗱. A tone on any syllable narrows it. A chart does it by tapping. There are three guesses. A wrong one gives clues: right syllable, right tone, one more or fewer.
 
-**On a phone** the device's keyboard would hide the line, so the game docks its own at the bottom: only the letters and tones in the chart, with keys that lead nowhere switched off. Typing shows in the blank itself, with the matches in one row above the keys. A key swaps the pad for the chart.
+**On a phone** the device's keyboard would hide the line, so the game docks its own at the bottom: only the chart's letters and tones, with keys that lead nowhere switched off. Typing shows in the blank, with the matches in a row above the keys. A key swaps the pad for the chart.
 
-**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain.
+**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain. A track made of scenes gives the last ending of each scene first.
 
-**The final particle daily** is one round a day. The stories take turns and the date picks the lines, so everyone gets the same. Practice does not fill the chart.
+**The final particle daily** is one round a day. The stories take turns and the date picks the lines. Practice does not fill the chart.
 
 **The chart** is the collection: a sign lights once its particle is named on a first guess. The results show which particles were heard as others.
 

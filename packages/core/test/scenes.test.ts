@@ -1,11 +1,15 @@
 // Scenes: which stretches of a story a run plays, and what it skips between them.
 import { describe, expect, it } from "vitest";
 import {
+  buildSession,
   climb,
   createPlanter,
   createRush,
+  DIFFICULTIES,
   SCENE,
+  sceneAt,
   sceneRuns,
+  sceneSpans,
   sectionsOf,
   skipsBetween,
   type Cue,
@@ -137,5 +141,74 @@ describe("a run made of scenes", () => {
     const alone = await run([{ id: "broken", cues: broken }], 1);
     expect(alone.map((l) => l.index)).toEqual(alone.map((_, i) => alone[0]!.index + i));
     expect(alone).toHaveLength(25);
+  });
+});
+
+describe("a track that lists its scenes", () => {
+  const text = (i: number) => `this is subtitle line number ${i} with plenty of letters`;
+  /** Scenes of `size` lines each, one straight after another. */
+  const cut = (count: number, size: number, after: Record<number, number> = {}) => {
+    const cues = story(count * size, after, text);
+    const scenes = Array.from({ length: count }, (_, i) => ({ start: cues[i * size]!.start }));
+    return { id: "cut", cues, scenes };
+  };
+  const sceneOf = (index: number, size: number) => Math.floor(index / size);
+
+  it("says which scene a moment is in", () => {
+    const scenes = [
+      { start: 2, title: "one" },
+      { start: 10, title: "two" },
+    ];
+    expect([0, 2, 9.9, 10, 99].map((t) => sceneAt(scenes, t)?.title)).toEqual([
+      ...[undefined, "one", "one", "two", "two"],
+    ]);
+    expect(sceneAt([...scenes].reverse(), 5)?.title).toBe("one");
+    expect(sceneAt(undefined, 5)).toBeNull();
+  });
+
+  it("says which lines share a scene, with any before the first in one of their own", () => {
+    const cues = story(6);
+    const scenes = [{ start: cues[1]!.start }, { start: cues[4]!.start }];
+    const spans = sceneSpans(cues, scenes).map(({ first, last }) => [first, last]);
+    expect(spans).toEqual([[0, 0], ...Array(3).fill([1, 3]), ...Array(2).fill([4, 5])]);
+    expect(sceneSpans(cues)).toEqual(Array(6).fill({ first: 0, last: 5 }));
+    expect(sceneSpans([])).toEqual([]);
+  });
+
+  it("gives a run's sections one scene each, and never one from two", async () => {
+    const sections = sectionsOf(climb(1.5, 4, 0), "realtime");
+    const run = async (track: ReturnType<typeof cut>, seed: number) =>
+      (await createPlanter([track], generic, { seed })).run(sections, { linesPerSection: 5 });
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const whole = await run(cut(5, 5), seed);
+      expect(whole.map((l) => l.index)).toEqual([...Array(25).keys()]);
+      for (const track of [cut(9, 7), cut(5, 7, { 2: 9, 9: 9, 16: 9, 23: 9, 30: 9 })]) {
+        const lines = await run(track, seed);
+        expect(lines).toHaveLength(25);
+        for (const { section, index } of lines) {
+          const first = lines.find((l) => l.section === section)!;
+          expect(sceneOf(index, 7)).toBe(sceneOf(first.index, 7));
+        }
+      }
+    }
+  });
+
+  it("keeps a clip and a page inside one scene", async () => {
+    const track = cut(6, 8);
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const session = await buildSession([track], generic, { difficulty: DIFFICULTIES[1], seed });
+      const planter = await createPlanter([track], generic, { seed });
+      const pages = [1, 2, 3].map(() => planter.page({ rating: 2 }));
+      for (const lines of [...session.clips.map((c) => c.lines), ...pages]) {
+        expect(lines.length).toBeGreaterThan(0);
+        expect(new Set(lines.map((l) => sceneOf(l.index, 8))).size).toBe(1);
+      }
+      for (const page of pages) expect(page).toHaveLength(7);
+    }
+  });
+
+  it("still fills a page when every scene is too short for one", async () => {
+    const planter = await createPlanter([cut(10, 3)], generic, { seed: 1 });
+    expect(planter.page({ rating: 2 })).toHaveLength(7);
   });
 });

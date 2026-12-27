@@ -18,7 +18,7 @@
   import Share from "@lucide/svelte/icons/share-2";
   import { onDestroy, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { showsPicture, type Prepared } from "../lib/prepare";
+  import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
   import type { ResultCard } from "../lib/cards";
   import { createStretcher, type Stretcher } from "../lib/play/stretch";
   import { reportLine, type Reported } from "../lib/report-line";
@@ -368,6 +368,9 @@
                   {/if}
                   {#if card.typed}
                     · {m.results_typed({ text: card.typed })}
+                  {/if}
+                  {#if prepared.source.scenes}
+                    · <span {lang}>{namedAt(prepared.source, card.at.start).title}</span>
                   {/if}
                 </p>
               {/if}

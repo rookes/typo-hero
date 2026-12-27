@@ -68,7 +68,7 @@ describe("a Rush paused after each line", () => {
 
   async function play(media: { slow: number; overrun: number }, seconds: number) {
     const { player, stops } = pretend(media);
-    const plugin = { apiVersion: 2, id: "p", canPlay: () => true, create: () => player } as const;
+    const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     /** The newest line on screen while the media was held. */
     const held: { line: number; stop: number }[] = [];
     let state: RushState | null = null;
@@ -130,7 +130,7 @@ describe("a Rush that waits after each line", () => {
 
   it("holds every line, the last included, until the player goes on", async () => {
     const { player } = pretend({ slow: 0.1, overrun: 0.1 });
-    const plugin = { apiVersion: 2, id: "p", canPlay: () => true, create: () => player } as const;
+    const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     let state: RushState | null = null;
     const rush = createRush(lines.map((l) => ({ ...l, pause: Infinity })));
     const onDone = vi.fn();
@@ -191,7 +191,7 @@ describe("a Rush made of scenes", () => {
 
   function start() {
     const { player, seeks } = pretend({ slow: 0, overrun: 0 });
-    const plugin = { apiVersion: 2, id: "p", canPlay: () => true, create: () => player } as const;
+    const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     const states: RushState[] = [];
     const rush = createRush(scenes);
     const onDone = vi.fn();

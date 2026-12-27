@@ -6,7 +6,7 @@
 import type { PlayerPlugin } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import type { LineTimes } from "./cards";
-import type { Source } from "./prepare";
+import { namedAt, type Source } from "./prepare";
 
 /** A media time as subtitle files write it, such as "00:01:23,400". */
 export function stamp(seconds: number): string {
@@ -24,13 +24,14 @@ export interface LineLinks {
 
 /** The text of a report: the source, the links there are, the time and the line. */
 export function reportText(
-  source: Pick<Source, "id" | "title" | "byline">,
+  source: Pick<Source, "id" | "title" | "byline" | "scenes">,
   line: { text: string; at: LineTimes },
   links: LineLinks = {},
 ): string {
+  const { title, byline } = namedAt(source, line.at.start);
   return [
     m.report_heading(),
-    m.report_source({ title: [source.title, source.byline].filter(Boolean).join(" · ") }),
+    m.report_source({ title: [title, byline].filter(Boolean).join(" · ") }),
     m.report_id({ id: source.id }),
     ...(links.moment ? [m.report_link({ link: links.moment })] : []),
     ...(links.file ? [m.report_file({ link: links.file })] : []),

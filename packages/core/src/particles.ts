@@ -286,12 +286,15 @@ const SCENE = {
   gap: 2,
 };
 
-/** The position of the first line of the scene that leads up to line `index`. */
-export function contextStart(cues: readonly Cue[], index: number): number {
+/**
+ * The position of the first line of the scene that leads up to line `index`: no earlier than
+ * `first`, where the track says its scene starts.
+ */
+export function contextStart(cues: readonly Cue[], index: number, first = 0): number {
   const line = cues[index];
   if (!line) return index;
   let from = index;
-  while (from > 0 && index - from < SCENE.lines) {
+  while (from > first && index - from < SCENE.lines) {
     const before = cues[from - 1]!;
     if (cues[from]!.start - before.end > SCENE.gap) break;
     if (line.end - before.start > SCENE.seconds) break;

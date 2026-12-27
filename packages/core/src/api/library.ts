@@ -25,6 +25,15 @@ export interface Credit {
   licence?: string;
 }
 
+/** A scene of a track that was cut from several shows. */
+export interface TrackScene {
+  /** When it starts, in seconds of the track. It lasts until the next one starts. */
+  start: number;
+  /** Where it comes from, for the screens and reports; the track's own title when left out. */
+  title?: string;
+  byline?: string;
+}
+
 /** One playable item: media and its subtitles. */
 export interface Track {
   /** Unique within its library. */
@@ -38,6 +47,11 @@ export interface Track {
   /** The subtitle format; guessed from the content when left out. */
   subtitleFormat?: SubtitleFormat;
   /**
+   * The scenes of a track cut from several shows. A clip or a section stays inside one of them
+   * where it is long enough. Leave it out for a track that tells one story.
+   */
+  scenes?: readonly TrackScene[];
+  /**
    * A web address that shows the line starting at `seconds` in the subtitle file it came from,
    * for pointing someone to a mistake. It is called once the subtitles have loaded. Leave it
    * out when the file is not on the web.
@@ -48,7 +62,7 @@ export interface Track {
 
 /** A content library. Create one with `defineLibrary`. */
 export interface ContentLibrary {
-  apiVersion: 2;
+  apiVersion: 3;
   id: string;
   name: string;
   /** The subtitles' language, as a BCP 47 code. The app picks a language pack to match. */

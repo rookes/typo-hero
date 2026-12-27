@@ -38,7 +38,7 @@ export interface Player {
 
 /** A kind of player. The app asks each one in turn whether it can play a track's media. */
 export interface PlayerPlugin<Host = unknown> {
-  apiVersion: 2;
+  apiVersion: 3;
   id: string;
   canPlay(media: MediaRef): boolean;
   create(host: Host): Player;

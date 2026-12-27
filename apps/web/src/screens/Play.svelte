@@ -16,7 +16,7 @@
   import { m } from "../paraglide/messages.js";
   import { createPlay, type PlayController, type PlayState } from "../lib/play/controller";
   import { SubtitleLine } from "../lib/play/line";
-  import { showsPicture, type Prepared } from "../lib/prepare";
+  import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
   import { theme } from "../lib/theme";
   import { followCatches } from "../lib/tint";
   import { players } from "../plugins";
@@ -55,6 +55,8 @@
 
   const source = $derived(prepared.source);
   const video = $derived(showsPicture(source.media));
+  /** What the clip being played comes from. */
+  const story = $derived(namedAt(source, prepared.game.clips[view.clip]?.start ?? 0));
   const last = $derived(view.clip + 1 >= view.clips);
   /** Lines wait for the player, so the prompt to go on needs a place. */
   const prompts = $derived(
@@ -195,8 +197,8 @@
       <div class="host" bind:this={mediaHost}></div>
       {#if !video}
         <div class="card" aria-hidden="true">
-          <p class="story">{source.title}</p>
-          {#if source.byline}<p class="byline">{source.byline}</p>{/if}
+          <p class="story">{story.title}</p>
+          {#if story.byline}<p class="byline">{story.byline}</p>{/if}
         </div>
       {/if}
       <!-- A tap on the picture stops or plays. The Stop button does the same from the keyboard. -->

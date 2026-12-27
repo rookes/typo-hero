@@ -247,7 +247,7 @@ export interface Rule {
 
 /** A game pack. Create one with `defineGamePack`. */
 export interface GamePack {
-  apiVersion: 2;
+  apiVersion: 3;
   /** A short id, such as "english". */
   id: string;
   /** The name shown to players, such as "English". */
