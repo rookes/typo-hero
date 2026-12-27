@@ -65,6 +65,25 @@ describe("finding endings", () => {
     expect(endings("你走㗎咩？")).toEqual(["㗎咩"]);
   });
 
+  it("counts a particle that asks only before a question mark, and never after a given word", () => {
+    const asking = { text: "咩", syllable: "me", tone: "1", alwaysLast: true, asks: true };
+    const particles = chart.particles.map((p) =>
+      p.text === "咩" ? { ...asking, notAfter: ["做"] } : p,
+    );
+    const found = (text: string) => findEndings(text, { particles }).map((e) => e.text);
+    expect(found("你唔信咩？")).toEqual(["咩"]);
+    expect(found("你走㗎咩！？」")).toEqual(["㗎咩"]);
+    expect(found("唔係咩?\n係啊")).toEqual(["咩", "啊"]);
+    expect(found("如果我想啲咩…")).toEqual([]);
+    expect(found("想啲咩 係咪？")).toEqual([]);
+    expect(found("你想做咩？")).toEqual([]);
+  });
+
+  it("does not end a clause where a quotation opens", () => {
+    expect(endings("借畀你㗎《書》呢")).toEqual([]);
+    expect(endings("我講「快啲啦」，得喇")).toEqual(["啦", "喇"]);
+  });
+
   it("ends clauses where the language does", () => {
     expect(findEndings("好啦 走喇", chart, /[\s，]/u).map((e) => e.text)).toEqual(["啦", "喇"]);
     expect(findEndings("好啦 ", chart).map((e) => [e.from, e.to])).toEqual([[1, 2]]);
@@ -174,6 +193,13 @@ describe("the scene before a line", () => {
       { start: 10, end: 14, text: "二啊" },
     ];
     expect(contextStart(slow, 1)).toBe(1);
+    // A very short line needs more before it, even from over a silence.
+    const short = [
+      { start: 0, end: 2, text: "一" },
+      { start: 5, end: 5.8, text: "二啊" },
+    ];
+    expect(contextStart(short, 1)).toBe(0);
+    expect(contextStart(short, 1, 1)).toBe(1);
     // Nor over the start of the scene, where the track gives it.
     expect(contextStart(cues, 4, 3)).toBe(3);
   });
@@ -252,6 +278,24 @@ describe("building a round", () => {
       }
     });
 
+    it("leaves a short line that opens a scene until there is nothing else", () => {
+      // The first scene has one line that ends in a particle, and it is over in a moment.
+      const lines = cuesOf(["三張啊", "唔知", "唔知", "我知啊", "唔知", "快啲啦"]).map((c, i) =>
+        i ? c : { ...c, start: c.end - 0.8 },
+      );
+      const scenes = [{ start: 0 }, { start: lines[1]!.start }];
+      const pick = (n: number) =>
+        buildLastWord(lines, chart, { rng: createRandom(1), scenes, lines: n }).map((l) => l.index);
+      expect(pick(2)).toEqual([3, 5]);
+      expect(pick(3)).toEqual([0, 3, 5]);
+    });
+
+    it("says how early each line's media may start: where its scene is cut in", () => {
+      expect(round(10).map((l) => l.earliest)).toEqual(scenes.map((s) => s.start));
+      const whole = buildLastWord(cut, chart, { rng: createRandom(1) });
+      expect(new Set(whole.map((l) => l.earliest))).toEqual(new Set([0]));
+    });
+
     it("turns to the other endings once it has used those", () => {
       const at = round(12).map((l) => l.index);
       expect(at.filter((i) => i % 4 === 3)).toHaveLength(10);
@@ -270,6 +314,7 @@ describe("playing a round", () => {
     index: number,
     context: number,
     scene: 0,
+    earliest: 0,
     start: number,
     end: number + 1,
     original: text,

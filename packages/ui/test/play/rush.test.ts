@@ -113,6 +113,45 @@ describe("a Rush paused after each line", () => {
     }
   });
 
+  it("plays on from just before the next line, whichever way the pause ends", async () => {
+    const { player, seeks } = pretend({ slow: 0, overrun: 0.15 });
+    /** Where the media was each time it started. */
+    const starts: number[] = [];
+    const { play } = player;
+    player.play = () => {
+      starts.push(player.time());
+      return play();
+    };
+    const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
+    // The third line comes after a silence, and the media may run on through it.
+    const spaced = lines.map((l, i) => (i > 1 ? { ...l, start: l.start + 3, end: l.end + 3 } : l));
+    const rush = createRush(spaced);
+    const run = createRushPlay({
+      prepared: { mode: "rush", rush, source: { media: { kind: "none" } } } as unknown as Extract<
+        Prepared,
+        { mode: "rush" }
+      >,
+      players: [plugin as PlayerPlugin<HTMLElement>],
+      mediaHost: null as unknown as HTMLElement,
+      onState: () => undefined,
+      onDone: () => undefined,
+    });
+    void run.start();
+    await vi.advanceTimersByTimeAsync(2_900);
+    // Paused by the player during the first pause, then on again.
+    run.pause();
+    await vi.advanceTimersByTimeAsync(1_000);
+    run.resume();
+    await vi.advanceTimersByTimeAsync(14_000);
+    run.destroy();
+    expect(starts[1]).toBeCloseTo(spaced[1]!.start - 0.2);
+    // It stopped a little after the line, and so has nowhere to go back to.
+    expect(starts[2]).toBeGreaterThan(spaced[1]!.end + 0.1);
+    expect(starts[2]).toBeLessThan(spaced[1]!.end + 0.4);
+    expect(starts[3]).toBeCloseTo(spaced[3]!.start - 0.2);
+    expect(seeks).toHaveLength(starts.length - 2);
+  });
+
   it("leaves media that stops at once alone", async () => {
     const held = await play({ slow: 0, overrun: 0 }, 14);
     for (const { line, stop } of held) expect(lines[line]!.end - stop).toBeLessThan(0.08);
@@ -285,7 +324,11 @@ describe("a Rush made of scenes", () => {
   });
 
   it("still stops at a scene's end when the device was too slow to see it in time", async () => {
-    const breaks = createBreaks(() => 0);
+    const breaks = createBreaks({
+      time: () => 0,
+      playing: () => false,
+      seek: async () => undefined,
+    });
     breaks.set([{ at: 5, seconds: Infinity, to: 40 }], 0);
     expect(breaks.due(20)).toMatchObject({ to: 40 });
     breaks.set([{ at: 5, seconds: 1 }], 0);

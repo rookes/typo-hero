@@ -31,6 +31,7 @@
     markOf,
     type LastWordPlay,
     type LastWordState,
+    type PastEnding,
   } from "../lib/play/last-word";
   import { dayTitle } from "../lib/daily";
   import { showsPicture, type Prepared } from "../lib/prepare";
@@ -147,6 +148,19 @@
     });
     return [...out, { text: c.slice(at).join("") }];
   });
+
+  /** An earlier line in pieces, with the endings that were played in it lit as they went. */
+  function lit({ text, endings }: LastWordState["context"][number]) {
+    const c = chars(text);
+    const out: { text: string; ending?: PastEnding }[] = [];
+    let at = 0;
+    for (const ending of endings) {
+      out.push({ text: c.slice(at, ending.from).join("") });
+      out.push({ text: c.slice(ending.from, ending.to).join(""), ending });
+      at = ending.to;
+    }
+    return [...out, { text: c.slice(at).join("") }];
+  }
 
   const CLUES: Record<ParticleClue["clue"], () => string> = {
     right: m.last_word_clue_right,
@@ -400,7 +414,16 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ol class="context" {lang} tabindex={touch ? 0 : undefined} bind:this={before}>
           {#each view.context as before (before.index)}
-            <li class:speaking={view.speaking === before.index}>{before.text}</li>
+            <li class:speaking={view.speaking === before.index}>
+              {#each lit(before) as { text, ending }, i (i)}{#if ending}<b
+                    class={ending.mark}
+                    data-tone={ending.mark === "missed"
+                      ? undefined
+                      : lastTone(chart, ending.particles)}
+                  >
+                    {text}
+                  </b>{:else}{text}{/if}{/each}
+            </li>
           {/each}
         </ol>
         {#key view.line.number}<div class="plate" bind:this={plate}>
@@ -831,6 +854,19 @@
   }
   .context .speaking {
     color: var(--th-text);
+  }
+  /* An ending already played keeps its light, as its sign at the top does. */
+  .context b {
+    color: var(--level);
+    font-weight: 700;
+  }
+  .context .caught {
+    text-shadow: 0 0 0.6em color-mix(in oklab, var(--level) 70%, transparent);
+  }
+  .context .missed {
+    color: inherit;
+    text-decoration: underline dashed var(--th-line);
+    text-underline-offset: 0.25em;
   }
   .plate {
     position: relative;

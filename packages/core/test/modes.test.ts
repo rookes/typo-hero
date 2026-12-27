@@ -13,6 +13,7 @@ import {
   sectionsOf,
   paceSpeed,
   breakTimes,
+  PADDING,
   type Pace,
   tapAt,
   wordsOf,
@@ -145,7 +146,18 @@ describe("reading load and pacing", () => {
       { start: 1.5, end: 3 },
       { start: 5, end: 6 },
     ];
-    expect(breakTimes(lines)).toEqual([1.45, 2.95, 5.95]);
+    expect(breakTimes(lines).map((b) => b.at)).toEqual([1.45, 2.95, 5.95]);
+    // With a tail, it runs on after a line as far as the next one leaves room.
+    expect(breakTimes(lines, 0.2).map((b) => b.at)).toEqual([1.45, 3.2, 6.2]);
+  });
+
+  it("plays on from just before the next line, but not from before the line itself", () => {
+    const lines = [
+      { start: 0, end: 2 },
+      { start: 2, end: 2.1 },
+      { start: 2.1, end: 4 },
+    ];
+    expect(breakTimes(lines).map((b) => b.from)).toEqual([1.8, 2, Infinity]);
   });
 });
 
@@ -323,8 +335,12 @@ describe("Rush", () => {
       spike: false,
     });
     expect(rush.breaks.map((b) => b.seconds)).toEqual(paced.map((l) => l.pause));
-    // Each comes while its line is still on screen.
-    rush.breaks.forEach((b, i) => expect(b.at).toBeLessThan(lines[i]!.end));
+    // Each comes a moment after its line, which stays up, and before the next one starts.
+    rush.breaks.forEach((b, i) => {
+      expect(b.at).toBeLessThanOrEqual(lines[i]!.end + PADDING);
+      expect(b.at).toBeLessThan(lines[i + 1]?.start ?? Infinity);
+      if (lines[i + 1]) expect(b.from).toBeCloseTo(lines[i + 1]!.start - PADDING);
+    });
   });
 
   it("marks where the frenzy starts: the first section with several typos a line", () => {

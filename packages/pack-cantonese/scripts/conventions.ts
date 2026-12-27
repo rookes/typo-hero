@@ -5,7 +5,7 @@
  * CantoCaptions standard, and adds the particle grid to the dictionary.
  */
 import { readFileSync } from "node:fs";
-import { chars, isHan, type ParticleChart } from "@typo-hero/core";
+import { chars, isHan, type Particle, type ParticleChart } from "@typo-hero/core";
 import { parse as parseToml } from "smol-toml";
 
 export interface Conventions {
@@ -46,10 +46,14 @@ const formsIn = (cell: string) =>
 
 /**
  * The question word 咩 ("what") is written like the particle, so 做咩啊 looks as if it ends in
- * two particles. The particle 咩 always comes last, which tells them apart. The README's
- * tables do not say so.
+ * two particles. The particle always comes last, and in a question, which tells most of them
+ * apart: 860 of the 944 in the subtitles come before a question mark. A few questions still end
+ * in the word, nearly all of them after 做 (do), 啲 (some) or 有 (have). The README's tables do
+ * not say so.
  */
-const ALWAYS_LAST = new Set(["咩"]);
+const WORDS_TOO: Record<string, Pick<Particle, "alwaysLast" | "asks" | "notAfter">> = {
+  咩: { alwaysLast: true, asks: true, notAfter: ["做", "啲", "有"] },
+};
 
 /** How the pitch of each Jyutping tone moves, in Chao's tone numbers: 5 is high, 1 is low. */
 const CONTOURS = {
@@ -98,7 +102,7 @@ function readChart(readme: string): ParticleChart {
       tone,
       ...(also.size && { also: [...also] }),
       ...(affixes.has(text) && { onlyInCompounds: true }),
-      ...(ALWAYS_LAST.has(text) && { alwaysLast: true }),
+      ...WORDS_TOO[text],
     };
   });
   return { particles, compounds: compounds.map((c) => c.text), contours: CONTOURS };

@@ -69,7 +69,7 @@ export function createPlay(options: PlayOptions) {
   let showing: PlayLine | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   /** Pauses after lines, as the player's difficulty says. */
-  const breaks = createBreaks(() => player.time());
+  const breaks = createBreaks(player);
   let held = false;
   /** Takes up a pause that waits for the player, if they opened the menu during one. */
   let waitAgain: (() => void) | null = null;
@@ -145,6 +145,12 @@ export function createPlay(options: PlayOptions) {
   }
 
   async function playMedia(): Promise<boolean> {
+    const back = breaks.ready();
+    if (back) {
+      await back;
+      // Stopped meanwhile: playing on asks again.
+      if (held || closed || game.mode !== "playing") return false;
+    }
     try {
       await player.play();
       needsTap = false;
@@ -167,8 +173,11 @@ export function createPlay(options: PlayOptions) {
     try {
       const clip = game.clip();
       await player.load(media, clip.start);
-      const at = breakTimes(clip.lines).map((t, i) => ({ at: t, seconds: clip.lines[i]!.pause }));
-      breaks.set(at, clip.start);
+      const rests = breakTimes(clip.lines);
+      breaks.set(
+        rests.map((rest, i) => ({ ...rest, seconds: clip.lines[i]!.pause })),
+        clip.start,
+      );
     } catch (problem) {
       error = problem instanceof Error ? problem.message : String(problem);
       loading = false;

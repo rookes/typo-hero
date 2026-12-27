@@ -181,6 +181,50 @@ test("on Easy, Rush waits after every line, with a prompt to go on", async ({ pa
   await expect(next).toHaveCount(0);
 });
 
+test(
+  "after a pause, a real recording plays on from just before the next line",
+  { tag: "@once" },
+  async ({ page }) => {
+    test.setTimeout(60_000);
+    // Where the media is each time it starts.
+    await page.addInitScript(() => {
+      const starts: number[] = ((window as { starts?: number[] }).starts = []);
+      const { play } = HTMLMediaElement.prototype;
+      HTMLMediaElement.prototype.play = function () {
+        starts.push(this.currentTime);
+        return play.call(this);
+      };
+    });
+    await page.goto("./");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
+    await page.getByRole("radio", { name: /Gift of the Magi/ }).check({ force: true });
+    await page.getByRole("radio", { name: "Easy", exact: true }).check({ force: true });
+    await page.getByRole("button", { name: "Start" }).click();
+    const PAUSES = 5;
+    const read = () => page.evaluate(() => (window as { starts?: number[] }).starts!);
+    for (let i = 1; i <= PAUSES; i++) {
+      await page.getByRole("button", { name: "Next line" }).click({ timeout: 15_000 });
+      await expect.poll(async () => (await read()).length).toBe(i + 1);
+    }
+    const starts = await read();
+
+    const sample = "../../../packages/library-english-samples/media/gift-of-the-magi.srt";
+    const begins = readFileSync(new URL(sample, import.meta.url), "utf8")
+      .split(/\r?\n/)
+      .flatMap((row) => {
+        const time = /^(\d+):(\d+):(\d+),(\d+) -->/.exec(row);
+        return time ? [+time[1]! * 3600 + +time[2]! * 60 + +time[3]! + +time[4]! / 1000] : [];
+      });
+    // The run starts a little before its first line, and each later line has its lead-in too.
+    const first = begins.findIndex((at) => at > starts[0]!);
+    for (const [i, at] of starts.entries()) {
+      expect(at, `line ${i}`).toBeLessThan(begins[first + i]! - 0.19);
+      if (i) expect(at, `line ${i}`).toBeGreaterThan(begins[first + i - 1]!);
+    }
+  },
+);
+
 test("a stage's news stays clear of the lines, the frenzy's included", async ({ page }) => {
   await page.clock.install();
   await page.goto("./");

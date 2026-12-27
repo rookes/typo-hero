@@ -9,6 +9,7 @@ import {
   type LastWordGuess,
   type LastWordLine,
   type LastWordResult,
+  PADDING,
   type PlayerPlugin,
 } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
@@ -21,8 +22,22 @@ const SLOW = 0.75;
 /** How many more lines "Earlier" reaches back. */
 const EARLIER = 3;
 
-/** What to hear: the scene up to the line, the line alone, or the line slowly. */
-export type Heard = "scene" | "line" | "slow";
+/** A stretch shorter than this is hard to follow, so it starts sooner, in seconds. */
+const LEAST = 2;
+
+/**
+ * What to hear: the scene up to the line, only what is new in it since the line before, the line
+ * alone, or the line slowly.
+ */
+export type Heard = "scene" | "new" | "line" | "slow";
+
+/** An ending named earlier in the round, or missed, in a line that shows again. */
+export interface PastEnding {
+  from: number;
+  to: number;
+  particles: string[];
+  mark: Mark;
+}
 
 export interface LastWordState {
   loading: boolean;
@@ -38,8 +53,8 @@ export interface LastWordState {
   guessesLeft: number;
   /** The line is finished, and its endings show. */
   done: boolean;
-  /** The lines before it that show, in order. */
-  context: { index: number; text: string }[];
+  /** The lines before it that show, in order, each with its endings if it was played. */
+  context: { index: number; text: string; endings: PastEnding[] }[];
   /** There are lines before those, in the same scene. */
   more: boolean;
   /** The position of the line being heard, if any. */
@@ -90,6 +105,8 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
   let over = false;
   let from = round.line?.context ?? 0;
   let speaking: number | null = null;
+  /** The first line of what was asked for. The lead-in may touch the one before it. */
+  let first = from;
   let playing = false;
   let waiting = false;
   let held = false;
@@ -103,7 +120,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     let now: number | null = null;
     if (stretcher.playing && line) {
       const t = player.time();
-      for (let i = from; i <= line.index; i++)
+      for (let i = first; i <= line.index; i++)
         if (t >= cues[i]!.start - 0.05 && t < cues[i]!.end) now = i;
     }
     if (now === speaking && stretcher.playing === playing && stretcher.waiting === waiting) return;
@@ -127,7 +144,11 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       guessesLeft: round.guessesLeft,
       done: round.done,
       context: line
-        ? cues.slice(from, line.index).map(({ text }, i) => ({ index: from + i, text }))
+        ? cues.slice(from, line.index).map(({ text }, i) => ({
+            index: from + i,
+            text,
+            endings: endingsPlayed(from + i),
+          }))
         : [],
       more: from > (line?.scene ?? 0),
       speaking,
@@ -140,10 +161,27 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
   };
   const changed = () => onState(state());
 
+  function endingsPlayed(index: number): PastEnding[] {
+    const blanks = round.finished.find((f) => f.line.index === index)?.blanks ?? [];
+    return blanks.map((blank) => ({ ...blank.ending, mark: markOf(blank) }));
+  }
+
+  /** The first line to hear. The lines up to the last one played were heard then. */
+  function firstOf(what: Heard, line: LastWordLine): number {
+    if (what === "scene") return from;
+    if (what !== "new") return line.index;
+    return Math.max(from, (round.finished.at(-1)?.line.index ?? -1) + 1);
+  }
+
+  /** Where to play from: a little before the first line, and sooner if there is little to hear. */
+  const startAt = (index: number, line: LastWordLine) =>
+    Math.max(line.earliest, Math.min(cues[index]!.start - PADDING, line.end - LEAST));
+
   async function hear(what: Heard) {
     const line = round.line;
     if (!line || over || closed || loading) return;
-    const start = what === "scene" ? cues[from]!.start : line.start;
+    first = firstOf(what, line);
+    const start = startAt(first, line);
     asked = what;
     starting = true;
     needsTap = false;
@@ -175,7 +213,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     async start() {
       changed();
       try {
-        await player.load(media, cues[from]?.start ?? 0);
+        await player.load(media, round.line ? startAt(from, round.line) : 0);
       } catch (problem) {
         if (closed) return;
         error = problem instanceof Error ? problem.message : String(problem);
@@ -216,14 +254,17 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       reviewed();
     },
 
-    /** Go on to the next line, or to the results after the last. */
+    /**
+     * Go on to the next line, or to the results after the last. Lines that were just heard show
+     * again, and can be played, but only what comes after them plays by itself.
+     */
     next() {
       const line = round.next();
       if (!line) return this.quit();
       from = line.context;
       speaking = null;
       changed();
-      void hear("scene");
+      void hear("new");
     },
 
     /** The menu opened, and what plays stops, or it closed, and that plays again. */
