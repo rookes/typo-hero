@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, playUntil } from "./helpers";
+import { expectAccessible, expectNoSidewaysScroll, playUntil } from "./helpers";
 
 /**
  * Cantonese: the language choice on the title screen, and the Doraemon samples, which play
@@ -103,17 +103,18 @@ test("Hunt plays a Cantonese sample, and shows its video", async ({ page }) => {
   // YouTube asks that its player be at least 200 by 200 pixels.
   expect(box!.height).toBeGreaterThanOrEqual(200);
   expect(box!.width).toBeGreaterThanOrEqual(200);
+  await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 });
 
 test(
-  "the daily climb skips the silences between its scenes, behind a dark picture",
+  "the daily climb plays two scenes, and asks before the second",
   { tag: "@once" },
   async ({ page }) => {
     // It plays most of a climb, which takes a while when other tests share the computer.
     test.setTimeout(90_000);
-    // A fixed day, so the climb is always the same one.
-    await page.clock.install({ time: new Date("2026-12-27T12:00:00") });
+    // A fixed day, so the climb is always the same one: a story with a break between its scenes.
+    await page.clock.install({ time: new Date("2026-12-28T12:00:00") });
     await chooseCantonese(page);
     await page.getByRole("button", { name: /^Daily climb #\d+$/ }).click();
     const tap = page.getByRole("button", { name: "Tap to start" });
@@ -133,16 +134,26 @@ test(
       Object.assign(window, { jumps });
     });
     await tap.click();
+    const jumpsSoFar = () =>
+      page.evaluate(() => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps);
+    const next = page.getByRole("button", { name: "Next scene" });
+    await playUntil(page, next);
+    // The first three stages played straight through, and the last lines are still up.
+    expect(await jumpsSoFar()).toEqual([]);
+    await expect(page.locator(".tier")).toHaveText(/Lychee/);
+    await expect(page.locator("[data-line]")).toHaveCount(2);
+    // It waits, however long that takes.
+    await page.clock.runFor(30_000);
+    await expect(next).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+    await page.keyboard.press("Enter");
+    await expect(next).toHaveCount(0);
     await playUntil(page, page.locator(".tier").filter({ hasText: "Plum" }));
-    const jumps = await page.evaluate(
-      () => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps,
-    );
-    expect(jumps.length).toBeGreaterThan(0);
-    expect(jumps.length).toBeLessThanOrEqual(4); // at most one between each two stages
-    for (const { by, dark } of jumps) {
-      expect(by).toBeGreaterThan(0);
-      expect(dark).toBe(true);
-    }
+    const jumps = await jumpsSoFar();
+    expect(jumps).toHaveLength(1);
+    expect(jumps[0]!.by).toBeGreaterThan(0);
+    expect(jumps[0]!.dark).toBe(true);
     // The next scene shows once it plays.
     await expect(page.locator(".host.skipping")).toHaveCount(0);
   },

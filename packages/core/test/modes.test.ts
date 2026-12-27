@@ -51,6 +51,7 @@ const planned = (
   end: start + 2,
   original: text,
   section,
+  scene: 0,
   hot: false,
   pause: 0,
   typos,

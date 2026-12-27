@@ -57,7 +57,7 @@ A library is a set of tracks to play. The app ships with samples for each langua
 
 **Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; only the subtitles are stored.
 
-**Tracks made of scenes.** One track may be cut from several shows. It lists its **scenes**: where each starts, and its own title. Clips, pages and sections stay inside one scene where it is long enough, and the screens and reports name its show.
+**Tracks made of scenes.** One track may be cut from several shows. It lists its **scenes**: where each starts, and its own title. Clips, pages and runs stay inside scenes long enough for them, and the screens and reports name its show.
 
 **Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. A subtitle with no media plays on a timer. They are read in the language chosen on the title screen.
 
@@ -78,15 +78,15 @@ A session is a run of clips picked at random from a track, each of whole lines w
 Each mode is a core state machine with its own screen.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** five scenes of a story play in order, and nobody can fail: the aim is to hit many typos, accurately. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Its five stages are each harder than the last and colored by a fruit, Mango to Plum.
-- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes and cleared pages earn time; wrong edits cost it. Each page is a stage on.
-- **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same typos; their difficulty only sets the pace. Its seed hashes the date (FNV-1a, hand-written), so no server is needed. Each language's first play counts; later ones are practice.
+- **Rush:** five stages of a story play in order, and nobody can fail. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, Mango to Plum.
+- **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes earn time; wrong edits cost it.
+- **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same typos, at their own pace: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
 - **Last Word:** name the particles that end a line, by ear.
 
-**Scenes.** Each stage is a scene: eight lines, with no silence over three seconds and no line too short for a typo. A run skips between them behind a dark picture. A story with too few plays one stretch.
+**Scenes.** Jumps are jarring, so a run has at most two scenes: three stages, then the frenzy. A scene is lines in a row, with no silence over five seconds and few lines too short for a typo, or as near as the story allows. At its end the media stops and a **Next scene** button waits; its last lines can still be tapped. Where the story carries straight on there is no break.
 
-**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a shake and drifting embers (a hand-written canvas). Its news stays above the lines.
+**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, a whole word apart. The first opens with a **frenzy**: a shake and drifting embers (a hand-written canvas). Its news stays above the lines.
 
 **Later:** rank titles for streaks of daily climbs, and history across days.
 
@@ -291,7 +291,7 @@ The app draws the subtitles itself, so it can edit them. Each player is asked wh
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
-**Going on.** When a line waits for the player (Easy), a Next line button appears under the picture. Enter does the same; in Rush, so does Space.
+**Going on.** When a line waits for the player (Easy), or a scene ends, a button to go on appears under the picture. Enter does the same; in Rush, so does Space.
 
 **Speed.** A player may offer `setRate`, for Last Word's slow replays.
 

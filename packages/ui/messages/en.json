@@ -160,6 +160,7 @@
   "rush_paused": "Paused",
   "rush_resume": "Resume",
   "rush_end": "End the run",
+  "rush_next_scene": "Next scene",
   "rush_hint": "Tap a typo, or the gap where a word is missing, before its line leaves.",
   "rush_hint_pauses": "pauses.",
   "rush_not_typo": "Not a typo",

@@ -8,10 +8,11 @@ import {
   DIFFICULTIES,
   SCENE,
   sceneAt,
+  sceneBreaks,
   sceneRuns,
   sceneSpans,
   sectionsOf,
-  skipsBetween,
+  shareOut,
   type Cue,
   type PlannedLine,
 } from "../src/index";
@@ -31,16 +32,16 @@ function story(
     return cue;
   });
 }
-const dull = (cue: Cue) => cue.text === "Oh!";
+const isDull = (cue: Cue) => cue.text === "Oh!";
 
 describe("the scenes of a story", () => {
   it("carry straight on where nothing is in the way", () => {
-    const runs = sceneRuns(story(12), { scenes: 2, lines: 4 });
+    const runs = sceneRuns(story(12), { lengths: [4, 4] });
     expect(runs).toEqual([0, 1, 2, 3, 4].map((i) => [i, i + 4]));
   });
 
   it("never hold a long silence, and skip ahead over one", () => {
-    const runs = sceneRuns(story(12, { 6: 20 }), { scenes: 2, lines: 4 });
+    const runs = sceneRuns(story(12, { 6: 20 }), { lengths: [4, 4] });
     // From line 0, line 4's scene would hold the silence before line 6.
     expect(runs).toEqual([
       [0, 6],
@@ -51,7 +52,7 @@ describe("the scenes of a story", () => {
 
   it("never hold a dull line, and skip ahead over them", () => {
     const cues = story(16, {}, (i) => (i === 4 || i === 6 ? "Oh!" : `line ${i}`));
-    const runs = sceneRuns(cues, { scenes: 2, lines: 4, dull });
+    const runs = sceneRuns(cues, { lengths: [4, 4], isDull });
     expect(runs).toEqual([
       [0, 7],
       [7, 11],
@@ -59,74 +60,154 @@ describe("the scenes of a story", () => {
     ]);
   });
 
-  it("are none when the story has too few", () => {
-    expect(sceneRuns(story(7), { scenes: 2, lines: 4 })).toEqual([]);
-    expect(sceneRuns([], { scenes: 1, lines: 4 })).toEqual([]);
-    expect(sceneRuns(story(12), { scenes: 1, lines: 4, dull: () => true })).toEqual([]);
+  it("hold as much silence, and as many dull lines, as they are allowed", () => {
+    const cues = story(8, { 2: 4, 5: 7 }, (i) => (i === 1 ? "Oh!" : `line ${i}`));
+    const from = (gap: number, dull: number) =>
+      sceneRuns(cues, { lengths: [4], isDull, gap, dull }).flat();
+    expect(from(5, 0)).toEqual([]);
+    expect(from(5, 1 / 4)).toEqual([0, 1]);
+    expect(from(7, 0)).toEqual([2, 3, 4]);
+    expect(from(Infinity, 1)).toEqual([0, 1, 2, 3, 4]);
   });
-});
 
-describe("skips between scenes", () => {
-  const line = (start: number, section: number) => ({ start, end: start + 2, section });
-
-  it("cover long silences between sections, with a moment either side", () => {
-    expect(skipsBetween([line(0, 0), line(30, 1), line(33, 1)])).toEqual([
-      { at: 2 + SCENE.tail, to: 30 - SCENE.lead },
+  it("may each have a length of their own", () => {
+    const runs = sceneRuns(story(10, { 6: 20 }), { lengths: [5, 3] });
+    expect(runs).toEqual([
+      [0, 6],
+      [1, 6],
     ]);
   });
 
-  it("leave short silences, and those inside a section, alone", () => {
-    expect(skipsBetween([line(0, 0), line(4, 1), line(30, 1)])).toEqual([]);
-    expect(skipsBetween([])).toEqual([]);
+  it("are none when the story has too few", () => {
+    expect(sceneRuns(story(7), { lengths: [4, 4] })).toEqual([]);
+    expect(sceneRuns([], { lengths: [4] })).toEqual([]);
+    expect(sceneRuns(story(12), { lengths: [4], isDull: () => true })).toEqual([]);
+  });
+});
+
+describe("sharing sections out between scenes", () => {
+  it("is as even as can be, with the longer scenes first", () => {
+    expect(shareOut(5, 2)).toEqual([3, 2]);
+    expect(shareOut(3, 2)).toEqual([2, 1]);
+    expect(shareOut(5, 5)).toEqual([1, 1, 1, 1, 1]);
+    expect(shareOut(2, 5)).toEqual([1, 1]);
+    expect(shareOut(5, 1)).toEqual([5]);
+  });
+});
+
+describe("the break between two scenes", () => {
+  const line = (start: number, scene: number) => ({ start, end: start + 2, scene });
+  const typo = {
+    ...{ start: 4, end: 7, replacement: "cot", kind: "k", rule: "r", note: "", weight: 1 },
+    ...{ features: {}, difficulty: 2, difficultyParts: [], factorValues: {} },
+  };
+  const planned = (index: number, start: number, scene: number, typos = [typo]): PlannedLine => ({
+    ...line(start, scene),
+    ...{ track: "t", index, original: "the cat sat", section: scene, hot: false, pause: 1, typos },
   });
 
-  it("take none of the player's time to react", () => {
-    const planned = (index: number, start: number, section: number): PlannedLine => ({
-      ...line(start, section),
-      ...{ track: "t", index, original: "the cat sat", hot: false, pause: 0, typos: [] },
-    });
-    const [first, second] = [planned(0, 0, 0), planned(1, 30, 1)];
-    first.typos = [
-      {
-        ...{ start: 4, end: 7, replacement: "cot", kind: "k", rule: "r", note: "", weight: 1 },
-        ...{ features: {}, difficulty: 2, difficultyParts: [], factorValues: {} },
-      },
-    ];
-    const rush = createRush([first, second]);
-    rush.tick(0);
-    rush.tick(30.2);
+  it("comes a moment after one, and a moment before the next", () => {
+    expect(sceneBreaks([line(0, 0), line(30, 1), line(33, 1)])).toEqual([
+      { after: 0, at: 2 + SCENE.tail, to: 30 - SCENE.lead },
+    ]);
+    expect(sceneBreaks([line(0, 0), line(30, 0)])).toEqual([]);
+    expect(sceneBreaks([])).toEqual([]);
+  });
+
+  it("never runs into the next scene where they are joined together", () => {
+    const [found] = sceneBreaks([line(0, 0), line(2, 1)]);
+    expect(found!.at).toBeLessThan(2);
+    expect(found!.to).toBeGreaterThanOrEqual(found!.at);
+  });
+
+  it("waits for the player, in place of the last line's own pause", () => {
+    const rush = createRush([planned(0, 0, 0), planned(1, 3, 0), planned(2, 30, 1)]);
+    expect(rush.breaks).toEqual([
+      { at: 1.95, seconds: 1 },
+      { at: 5 + SCENE.tail, seconds: Infinity, to: 30 - SCENE.lead },
+      { at: 31.95, seconds: 1 },
+    ]);
+  });
+
+  it("leaves the last lines open to a tap, until the player goes on", () => {
+    const rush = createRush([planned(0, 0, 0), planned(1, 3, 0), planned(2, 30, 1)]);
+    const missed: number[] = [];
+    rush.events.on("line-missed", ({ line: number }) => missed.push(number));
+    rush.tick(1);
+    rush.leaveScene(); // Not the end of a scene, so nothing leaves.
+    expect(rush.showing().map((l) => l.number)).toEqual([0]);
+    rush.tick(5.4);
+    expect(rush.showing().map((l) => l.number)).toEqual([0, 1]);
     expect(rush.tap(0, 5)).toBe("hit");
-    // Two seconds of the line and the tail, then the lead and 0.2 of the next line.
-    expect(rush.finish().typos[0]!.reaction).toBeCloseTo(2 + SCENE.tail + SCENE.lead + 0.2);
+    rush.leaveScene();
+    expect(rush.showing()).toEqual([]);
+    expect(missed).toEqual([1]);
+    expect(rush.tap(1, 5)).toBe("ignored");
+    rush.tick(30.1);
+    expect(rush.showing().map((l) => l.number)).toEqual([2]);
+    expect(rush.finish().typos.map((t) => t.outcome)).toEqual(["caught", "missed", "missed"]);
+  });
+
+  it("clears the last lines even if nobody said the scene was left", () => {
+    const rush = createRush([planned(0, 0, 0), planned(1, 3, 0), planned(2, 30, 1)]);
+    rush.tick(5);
+    rush.tick(30.1);
+    expect(rush.showing().map((l) => l.number)).toEqual([2]);
+    expect(rush.lines.map((l) => l.state)).toEqual(["missed", "missed", "showing"]);
   });
 });
 
 describe("a run made of scenes", () => {
   const text = (i: number) => `this is subtitle line number ${i} with plenty of letters`;
   const sections = sectionsOf(climb(1.5, 4, 0), 0);
-  const run = async (tracks: { id: string; cues: Cue[] }[], seed: number) =>
-    (await createPlanter(tracks, generic, { seed })).run(sections, { linesPerSection: 5 });
+  const run = async (tracks: { id: string; cues: Cue[] }[], seed: number, scenes?: number) =>
+    (await createPlanter(tracks, generic, { seed })).run(sections, { linesPerSection: 5, scenes });
+  /** Where lines are not in a row, or a new scene starts. */
+  const jumps = (lines: PlannedLine[]) =>
+    lines.filter((l, i) => i > 0 && l.index !== lines[i - 1]!.index + 1).length;
+  const scenesIn = (lines: PlannedLine[]) => lines.at(-1)!.scene + 1;
 
-  it("gives each section a scene of its own, in story order, the same for a seed", async () => {
-    const cues = story(80, { 13: 20, 31: 9, 52: 40 }, text);
-    for (const seed of [1, 2, 3, 4, 5]) {
+  it("has at most two, three sections and then two, the same for a seed", async () => {
+    const cues = story(90, { 20: 20, 41: 9, 62: 40 }, text);
+    let broken = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
       const lines = await run([{ id: "t", cues }], seed);
       expect(lines).toHaveLength(25);
+      expect(jumps(lines)).toBeLessThanOrEqual(1);
+      expect(scenesIn(lines)).toBeLessThanOrEqual(2);
       for (const [i, line] of lines.entries()) {
         expect(line.original).toBe(cues[line.index]!.text);
         const before = lines[i - 1];
         if (!before) continue;
         expect(line.index).toBeGreaterThan(before.index);
-        if (line.section !== before.section) continue;
-        expect(line.index).toBe(before.index + 1);
-        expect(line.start - before.end).toBeLessThanOrEqual(SCENE.gap);
+        const silence = line.start - before.end;
+        if (line.scene === before.scene) expect(silence).toBeLessThanOrEqual(SCENE.gap);
+        else {
+          expect([before.section, line.section]).toEqual([2, 3]);
+          broken++;
+        }
       }
       expect(await run([{ id: "t", cues }], seed)).toEqual(lines);
     }
+    expect(broken).toBeGreaterThan(0);
   });
 
-  it("prefers a story with enough scenes, and else plays one stretch", async () => {
-    // A silence before every third line leaves no room for a scene of five.
+  it("carries straight on, as one scene, where the story does", async () => {
+    for (const seed of [1, 2, 3]) {
+      const lines = await run([{ id: "t", cues: story(40, {}, text) }], seed);
+      expect(jumps(lines)).toBe(0);
+      expect(scenesIn(lines)).toBe(1);
+    }
+  });
+
+  it("can be asked for more, or for only one", async () => {
+    const cues = story(120, Object.fromEntries([...Array(20)].map((_, i) => [i * 6, 9])), text);
+    expect(scenesIn(await run([{ id: "t", cues }], 1, 5))).toBe(5);
+    expect(scenesIn(await run([{ id: "t", cues }], 1, 1))).toBe(1);
+  });
+
+  it("prefers a story with good scenes, and else settles for longer silences", async () => {
+    // A silence before every third line leaves no room for a scene without one.
     const broken = story(80, Object.fromEntries([...Array(27)].map((_, i) => [i * 3, 9])), text);
     for (const seed of [1, 2, 3, 4]) {
       const both = await run(
@@ -137,10 +218,16 @@ describe("a run made of scenes", () => {
         seed,
       );
       expect(new Set(both.map((l) => l.track))).toEqual(new Set(["whole"]));
+      const alone = await run([{ id: "broken", cues: broken }], seed);
+      expect(alone).toHaveLength(25);
+      expect(scenesIn(alone)).toBeLessThanOrEqual(2);
     }
-    const alone = await run([{ id: "broken", cues: broken }], 1);
-    expect(alone.map((l) => l.index)).toEqual(alone.map((_, i) => alone[0]!.index + i));
-    expect(alone).toHaveLength(25);
+  });
+
+  it("gives a short story one stretch of lines, and a shorter run", async () => {
+    const lines = await run([{ id: "t", cues: story(18, { 9: 30 }, text) }], 1);
+    expect(lines.map((l) => l.index)).toEqual([...Array(18).keys()]);
+    expect(scenesIn(lines)).toBe(1);
   });
 });
 
@@ -175,7 +262,18 @@ describe("a track that lists its scenes", () => {
     expect(sceneSpans([])).toEqual([]);
   });
 
-  it("gives a run's sections one scene each, and never one from two", async () => {
+  it("plays two of its scenes, whole, when they are long enough", async () => {
+    const sections = sectionsOf(climb(1.5, 4, 0), "realtime");
+    for (const seed of [1, 2, 3]) {
+      const planter = await createPlanter([cut(2, 24)], generic, { seed });
+      const lines = planter.run(sections);
+      expect(lines).toHaveLength(40);
+      expect(lines.map((l) => l.scene)).toEqual(lines.map((l) => (l.section < 3 ? 0 : 1)));
+      for (const { index, scene } of lines) expect(sceneOf(index, 24)).toBe(scene);
+    }
+  });
+
+  it("gives a run's sections one scene each when they are short, and never one from two", async () => {
     const sections = sectionsOf(climb(1.5, 4, 0), "realtime");
     const run = async (track: ReturnType<typeof cut>, seed: number) =>
       (await createPlanter([track], generic, { seed })).run(sections, { linesPerSection: 5 });
@@ -189,6 +287,8 @@ describe("a track that lists its scenes", () => {
           const first = lines.find((l) => l.section === section)!;
           expect(sceneOf(index, 7)).toBe(sceneOf(first.index, 7));
         }
+        // The player is asked to go on to each.
+        expect(lines.map((l) => l.scene)).toEqual(lines.map((l) => l.section));
       }
     }
   });

@@ -1,7 +1,8 @@
 <!--
   The Rush screen, also used for the daily climb and the trial: typos caught and the streak,
   how far through the run it is, then the story's card with two fixed line slots. Lines take
-  turns in the slots, so a line never moves under the pointer. A tap on a word or a gap goes
+  turns in the slots, so a line never moves under the pointer. When a scene ends, a button
+  leads to the next one. A tap on a word or a gap goes
   to the run; the theme draws the feedback, and a strip says what a mistake was.
 -->
 <script lang="ts">
@@ -42,6 +43,7 @@
     needsTap: false,
     paused: false,
     skipping: false,
+    sceneOver: false,
     error: null,
     caught: 0,
     streak: 0,
@@ -77,8 +79,8 @@
         : dayTitle(prepared.daily),
   );
   const lang = $derived(prepared.pack.language.code);
-  /** Some lines wait for the player, so the prompt to go on needs a place. */
-  const prompts = $derived(prepared.rush.lines.some((l) => l.pause === Infinity));
+  /** Some lines, or a scene's end, wait for the player, so the prompt to go on needs a place. */
+  const prompts = $derived(prepared.rush.breaks.some((b) => b.seconds === Infinity));
 
   let keys = 0;
   /** Whether the last tap was on a space between words, to word the strip. */
@@ -178,7 +180,7 @@
     if ((event.target as HTMLElement)?.closest?.("button, a")) return;
     event.preventDefault();
     if (view.needsTap) void play.tapToStart();
-    else if (view.waiting && event.key !== "Escape") play.goOn();
+    else if ((view.waiting || view.sceneOver) && event.key !== "Escape") play.goOn();
     // Where lines wait, Space only goes on, so pressing it a little early does not pause.
     else if (event.key === "Escape" || (event.key === " " && (view.paused || !view.waits)))
       play.toggle();
@@ -218,7 +220,12 @@
 
   <div class="stage" class:hot data-part="stage" bind:this={stage}>
     <div class="media" class:video data-part="media">
-      <div class="host" class:skipping={view.skipping} bind:this={mediaHost}></div>
+      <div
+        class="host"
+        class:skipping={view.skipping}
+        class:over={view.sceneOver}
+        bind:this={mediaHost}
+      ></div>
       {#if !video}
         <div class="card" class:aside={banner} aria-hidden="true">
           <p class="story">{story.title}</p>
@@ -290,7 +297,11 @@
   </div>
 
   {#if prompts}
-    <NextLine waiting={view.waiting && !view.paused} onnext={() => play?.goOn()} />
+    <NextLine
+      waiting={(view.waiting || view.sceneOver) && !view.paused}
+      label={view.sceneOver ? m.rush_next_scene() : m.play_next_line()}
+      onnext={() => play?.goOn()}
+    />
   {/if}
   <p class="hint">
     {m.rush_hint()}
@@ -307,7 +318,7 @@
     min-height: 100dvh;
     padding: 1rem clamp(0.5rem, 3vw, 2rem) 1rem;
   }
-  .rush > * {
+  .rush > :not(:global(.sr-only)) {
     width: 100%;
     max-width: 54rem;
     margin-inline: auto;
@@ -394,6 +405,10 @@
   /* Between two scenes the picture dips to dark, so the jump does not show. */
   .host.skipping {
     opacity: 0;
+  }
+  /* A scene is over: the picture steps back, and the prompt to go on stands out. */
+  .host.over {
+    opacity: 0.4;
   }
   .media:not(.video) .host {
     visibility: hidden;

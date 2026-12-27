@@ -24,7 +24,7 @@ import { readingLevel } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed } from "./random";
 import { createReader, type ReadingLoad } from "./reading";
-import { sceneRuns, sceneSpans } from "./scenes";
+import { SCENE, SCENE_LIMITS, sceneRuns, sceneSpans, shareOut } from "./scenes";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
@@ -40,6 +40,8 @@ export interface PlannedLine {
   original: string;
   /** Which section of the run it is in, from 0. A page is all one section. */
   section: number;
+  /** Which scene of the run it is in, from 0. The player is asked to go on to each new one. */
+  scene: number;
   /** Its section's lines may hold several typos: the frenzy. */
   hot: boolean;
   /** The seconds to pause after it; Infinity to wait until the player goes on (see `Pace`). */
@@ -69,6 +71,11 @@ export interface PlanterOptions extends PlantOptions {
 export interface RunOptions {
   /** Lines in each section. Default 8. */
   linesPerSection?: number;
+  /**
+   * The most scenes to play, each a stretch of lines in a row: every jump to another breaks
+   * the flow. The sections are shared out between them, the earlier scenes the longer. Default 2.
+   */
+  scenes?: number;
   /**
    * The fewest typos each section holds, where its lines allow. Default: 3 for a section of
    * at least 7 lines (see `fewestTypos`), and 2 for a shorter one.
@@ -130,9 +137,10 @@ export async function createPlanter(
     k: number,
     {
       section = 0,
+      scene = 0,
       hot = false,
       pace = "realtime",
-    }: Partial<Section & { section: number; hot: boolean }> = {},
+    }: Partial<Section & Pick<PlannedLine, "section" | "scene" | "hot">> = {},
   ): PlannedLine => {
     const cue = track.cues[k]!;
     return {
@@ -142,6 +150,7 @@ export async function createPlanter(
       end: cue.end,
       original: cue.text,
       section,
+      scene,
       hot,
       pause: reader.pauseAfter(cue, pace),
       typos: [],
@@ -242,31 +251,55 @@ export async function createPlanter(
   }
 
   /**
-   * The lines for a run, by their positions in a random track: a scene for each section where
-   * a track has them, or else lines in a row. A track that lists its scenes was cut with care,
-   * so where they are not up to the usual rules they still play, rather than run together.
+   * The lines for a run, by their positions in a random track, in as few scenes as asked.
+   * A track cut into scenes too short for that gives each section one of its own. `scene` says
+   * which scene of the run each line is in, from 0.
    */
-  function scenesFor(sections: number, lines: number): { track: TrackCues; at: number[] } | null {
-    const dull = (cue: Cue) => letters(cue.text) < density.fewestToTopUp;
-    const runsOf = ({ cues, scenes }: TrackCues) => {
-      const wanted = { scenes: sections, lines, spans: sceneSpans(cues, scenes) };
-      const runs = sceneRuns(cues, { ...wanted, dull });
-      return runs.length || !scenes ? runs : sceneRuns(cues, { ...wanted, gap: Infinity });
-    };
-    const staged = usable
-      .map((track) => ({ track, runs: runsOf(track) }))
-      .filter(({ runs }) => runs.length);
+  function scenesFor(
+    sections: number,
+    lines: number,
+    scenes: number,
+  ): { track: TrackCues; at: { k: number; scene: number }[] } | null {
+    const isDull = (cue: Cue) => letters(cue.text) < density.fewestToTopUp;
     const inARow = (from: number, count: number) =>
       Array.from({ length: count }, (_, i) => from + i);
-    if (staged.length) {
-      const { track, runs } = pickFrom(staged);
-      const run = pickFrom(runs);
-      return { track, at: run.flatMap((from) => inARow(from, lines)) };
+    const spansOf = new Map(usable.map((t) => [t, sceneSpans(t.cues, t.scenes)]));
+    /** A new scene starts where the track's own does, or after a silence between two parts. */
+    const numbered = (track: TrackCues, parts: number[][]) => {
+      const spans = spansOf.get(track)!;
+      let scene = 0;
+      let before: number | null = null;
+      return parts.flatMap((part) =>
+        part.map((k, i) => {
+          if (before !== null) {
+            const silence = track.cues[k]!.start - track.cues[before]!.end;
+            if (spans[k] !== spans[before] || (i === 0 && silence > SCENE.gap)) scene++;
+          }
+          before = k;
+          return { k, scene };
+        }),
+      );
+    };
+    for (const layout of [shareOut(sections, scenes), shareOut(sections, sections)]) {
+      const lengths = layout.map((n) => n * lines);
+      for (const limits of SCENE_LIMITS) {
+        const staged = usable
+          .map((track) => {
+            const spans = spansOf.get(track)!;
+            return { track, runs: sceneRuns(track.cues, { lengths, isDull, spans, ...limits }) };
+          })
+          .filter(({ runs }) => runs.length);
+        if (!staged.length) continue;
+        const { track, runs } = pickFrom(staged);
+        const parts = pickFrom(runs).map((from, i) => inARow(from, lengths[i]!));
+        return { track, at: numbered(track, parts) };
+      }
     }
     const track = trackFor(sections * lines);
     if (!track) return null;
     const count = Math.min(sections * lines, track.cues.length);
-    return { track, at: inARow(Math.floor(rng() * (track.cues.length - count + 1)), count) };
+    const from = Math.floor(rng() * (track.cues.length - count + 1));
+    return { track, at: numbered(track, [inARow(from, count)]) };
   }
 
   return {
@@ -277,30 +310,30 @@ export async function createPlanter(
     setup,
 
     /**
-     * A run of lines from one track, `linesPerSection` in each section. Each section is a
-     * scene of its own (see `sceneRuns`), in story order; a track without enough scenes gives
-     * one stretch of lines in a row, and a short track a shorter run. The first line is a
+     * A run of lines from one track, `linesPerSection` in each section, in story order. It
+     * plays in one scene or a few (see `RunOptions.scenes` and `sceneRuns`), and a short track
+     * gives one stretch of lines in a row, and a shorter run. The first line is a
      * warm-up with no typo. The same seed plants the same typos whatever the sections' paces,
      * which only say how it plays.
      */
     run(
       sections: readonly Section[],
-      { linesPerSection = 8, minTypos }: RunOptions = {},
+      { linesPerSection = 8, scenes = 2, minTypos }: RunOptions = {},
     ): PlannedLine[] {
-      const chosen = scenesFor(sections.length, linesPerSection);
+      const chosen = scenesFor(sections.length, linesPerSection, scenes);
       if (!chosen) return [];
       const { track, at } = chosen;
       const count = at.length;
-      const lines = at.map((k, i) => {
+      const lines = at.map(({ k, scene }, i) => {
         const section = Math.floor(i / linesPerSection);
         const { extra, pace } = sections[section]!;
-        return bare(track, k, { section, hot: extra > 0, pace });
+        return bare(track, k, { section, scene, hot: extra > 0, pace });
       });
       const variety = createVariety(setup.words);
       const put = (i: number, force: boolean) =>
         plant(lines[i]!, track, sections[lines[i]!.section]!, variety, {
           force,
-          reading: readingAt(track, at[i]!),
+          reading: readingAt(track, at[i]!.k),
         });
       for (let i = 1; i < count; i++) lines[i] = put(i, false);
       // A section that drew too few typos gets more, on lines long enough to take one.

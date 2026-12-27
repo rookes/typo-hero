@@ -3,7 +3,8 @@
  * with no screen attached.
  *
  * A stretch of lines plays from start to end, whatever the player does: nobody can fail. Each
- * line shows until two more have started, in one of two fixed slots. The player taps a typo,
+ * line shows until two more have started, in one of two fixed slots. All leave at the end of a
+ * scene, once the player goes on to the next. The player taps a typo,
  * or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the
  * streak and counts against the score. The app calls `tick` with the media's time on every
  * frame and `tap` when the player taps a character.
@@ -16,7 +17,7 @@ import { GRACE } from "./game";
 import { compose, overlap, tapAt, type PlacedTypo, type WordFinder, wordsOf } from "./marks";
 import type { PlannedLine } from "./plan";
 import { breakTimes } from "./reading";
-import { skipsBetween } from "./scenes";
+import { sceneBreaks } from "./scenes";
 import { chars, isLetter } from "./text";
 
 /** How a line ended up. */
@@ -92,7 +93,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     const marks = p.typos.map((edit) => ({ edit, on: true, hit: false, reaction: null }));
     return { ...p, number, marks, ...shownOf(p.original, marks), state: "waiting" };
   });
-  const skips = skipsBetween(lines);
+  const sceneEnds = new Map(sceneBreaks(lines).map((b) => [b.after, b]));
   const sectionCount = (lines.at(-1)?.section ?? 0) + 1;
   const scores: SectionScore[] = Array.from({ length: sectionCount }, () => ({
     typos: 0,
@@ -102,6 +103,8 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
 
   let current = -1;
   let section = 0;
+  /** The last line of the scene that ended last: it and those before it have left. */
+  let cleared = -1;
   /** The media's time, and the seconds it has been held at pauses, as of the last tick. */
   let clock = { at: 0, held: 0 };
   /** The seconds held when each line on screen appeared, by line number. */
@@ -142,6 +145,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
   function advance() {
     current++;
     const line = lines[current]!;
+    if (sceneEnds.has(current - 1)) clearUpTo(current - 1);
     line.state = "showing";
     heldAt.set(current, clock.held);
     settle(lines[current - SLOTS]);
@@ -149,7 +153,13 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
   }
 
   /** Lines on screen now, oldest first: at most two. */
-  const showing = () => lines.slice(Math.max(0, current - SLOTS + 1), current + 1);
+  const showing = () => lines.slice(Math.max(cleared + 1, current - SLOTS + 1), current + 1);
+
+  /** Every line up to this one leaves the screen. */
+  function clearUpTo(number: number) {
+    for (const line of showing()) if (line.number <= number) settle(line);
+    cleared = Math.max(cleared, number);
+  }
 
   function finish(): RushResult {
     if (!over) {
@@ -196,11 +206,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     const range = line.zones[k]!;
     mark.on = false;
     mark.hit = true;
-    // Media skipped while the line was up took the player no time.
-    const skipped = skips
-      .filter((s) => s.at >= line.start && s.to <= clock.at)
-      .reduce((sum, s) => sum + s.to - s.at, 0);
-    const shownFor = clock.at - line.start - skipped;
+    const shownFor = clock.at - line.start;
     const held = clock.held - (heldAt.get(line.number) ?? 0);
     mark.reaction = Math.max(0, shownFor + held);
     Object.assign(line, shownOf(line.original, line.marks));
@@ -265,11 +271,17 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     },
     /**
      * When to pause after each line, in media seconds (see `breakTimes`), and for how long:
-     * Infinity to wait until the player goes on.
+     * Infinity to wait until the player goes on. The last line of a scene has `to` as well,
+     * where the next scene starts: once the player goes on, call `leaveScene` and seek there.
      */
-    breaks: breakTimes(lines).map((at, i) => ({ at, seconds: lines[i]!.pause })),
-    /** The stretches between scenes for the app to skip, in media seconds (see `skipsBetween`). */
-    skips,
+    breaks: breakTimes(lines).map((at, i): { at: number; seconds: number; to?: number } => {
+      const end = sceneEnds.get(i);
+      return end ? { at: end.at, seconds: Infinity, to: end.to } : { at, seconds: lines[i]!.pause };
+    }),
+    /** The player goes on to the next scene, so the lines on screen leave. */
+    leaveScene() {
+      if (!over && sceneEnds.has(current)) clearUpTo(current);
+    },
     get streak() {
       return streak;
     },

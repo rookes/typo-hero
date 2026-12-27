@@ -1,7 +1,7 @@
 /**
  * Pauses after lines: a clip or Rush holds the media after a line, the line kept on screen, for
- * a moment or until the player goes on. The core says when and for how long (`breakTimes`);
- * this keeps track of which pause comes next and times it.
+ * a moment or until the player goes on, perhaps to another part of the media. The core says
+ * when and for how long (`breakTimes`); this keeps track of which pause comes next and times it.
  *
  * Media runs on a little after it is told to pause: a few hundredths of a second in a file, and
  * more in a video from another site or on a slow device. Lines often follow each other with no
@@ -9,13 +9,17 @@
  * next is asked for that much sooner.
  */
 
-/** A pause: from media time `at`, for `seconds`, or until the player goes on when Infinity. */
+/**
+ * A pause: from media time `at`, for `seconds`, or until the player goes on when Infinity. With
+ * `to`, a scene ends here, and the media goes on from there.
+ */
 export interface Break {
   at: number;
   seconds: number;
+  to?: number;
 }
 
-/** How late a pause may still be taken: a jump past one skips it instead. */
+/** How late a pause may still be taken: a jump past one skips it instead. A scene's end keeps. */
 const LATE = 0.5;
 /** The soonest a pause is asked for before its time, in seconds. */
 const MOST_LEAD = 0.3;
@@ -90,7 +94,8 @@ export function createBreaks(time: () => number) {
     due(t: number): Break | null {
       while (next < list.length && t >= list[next]!.at - lead) {
         const rest = list[next++]!;
-        if (rest.seconds > 0 && t - rest.at < LATE) return rest;
+        const late = rest.to === undefined ? t - rest.at >= LATE : t >= rest.to + LATE;
+        if (rest.seconds > 0 && !late) return rest;
       }
       return null;
     },

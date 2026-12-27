@@ -2,6 +2,7 @@
 import { createRush, type PlannedLine, type Player, type PlayerPlugin } from "@typo-hero/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prepared } from "../../src/lib/prepare";
+import { createBreaks } from "../../src/lib/play/breaks";
 import { createRushPlay, type RushState } from "../../src/lib/play/rush";
 
 /** Six lines of a second and a half, each starting the moment the last one ends. */
@@ -12,6 +13,7 @@ const lines: PlannedLine[] = Array.from({ length: 6 }, (_, i) => ({
   end: 2.5 + i * 1.5,
   original: `line number ${i}`,
   section: 0,
+  scene: 0,
   hot: false,
   pause: 1,
   typos: [],
@@ -185,15 +187,15 @@ describe("a Rush made of scenes", () => {
   /** Three lines, a silence of 40 seconds, then the second scene's three. */
   const scenes = lines.map((l, i) => ({
     ...l,
-    ...(i > 2 && { section: 1, start: l.start + 40, end: l.end + 40 }),
+    ...(i > 2 && { section: 1, scene: 1, start: l.start + 40, end: l.end + 40 }),
     pause: 0,
   }));
 
-  function start() {
+  function start(planned: readonly PlannedLine[] = scenes) {
     const { player, seeks } = pretend({ slow: 0, overrun: 0 });
     const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     const states: RushState[] = [];
-    const rush = createRush(scenes);
+    const rush = createRush(planned);
     const onDone = vi.fn();
     const run = createRushPlay({
       prepared: { mode: "rush", rush, source: { media: { kind: "none" } } } as unknown as Extract<
@@ -209,29 +211,68 @@ describe("a Rush made of scenes", () => {
     return { rush, run, seeks, states, onDone };
   }
 
-  it("skips the silence between them once, dark until the next scene plays", async () => {
+  const numbers = (state: RushState) => state.slots.flatMap((s) => (s ? [s.number] : [])).sort();
+
+  it("stops at the end of the first, and waits for the player to go on", async () => {
     const { rush, run, seeks, states, onDone } = start();
-    await vi.advanceTimersByTimeAsync(5_600);
-    expect(states.at(-1)!.skipping).toBe(true);
-    // The last lines stay up through the skip.
-    expect(
-      states
-        .at(-1)!
-        .slots.map((s) => s?.number)
-        .sort(),
-    ).toEqual([1, 2]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(states.at(-1)).toMatchObject({ sceneOver: false, skipping: false });
+    await vi.advanceTimersByTimeAsync(60_000);
+    // The last lines stay up, to be looked over and tapped.
+    expect(states.at(-1)).toMatchObject({ sceneOver: true, waiting: false, skipping: false });
+    expect(numbers(states.at(-1)!)).toEqual([1, 2]);
+    expect(seeks).toEqual([]);
+
+    run.goOn();
+    // It is dark, with the last scene's lines gone, until the next one plays.
+    expect(states.at(-1)).toMatchObject({ sceneOver: false, skipping: true });
+    expect(numbers(states.at(-1)!)).toEqual([]);
+    run.goOn();
     await vi.advanceTimersByTimeAsync(400);
     expect(states.at(-1)!.skipping).toBe(false);
-    expect(seeks).toEqual([rush.skips[0]!.to]);
+    expect(seeks).toEqual([rush.breaks[2]!.to]);
     await vi.advanceTimersByTimeAsync(9_000);
     expect(onDone).toHaveBeenCalledOnce();
     expect(onDone.mock.calls[0]![0]).toMatchObject({ complete: true });
     run.destroy();
   });
 
-  it("can be paused in the middle of a skip, and plays on from the next scene", async () => {
+  it("asks once, not after the last line as well, when every line waits", async () => {
+    const { rush, run, states } = start(scenes.map((l) => ({ ...l, pause: Infinity })));
+    for (const line of [0, 1]) {
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(rush.current).toBe(line);
+      expect(states.at(-1)).toMatchObject({ waiting: true, sceneOver: false });
+      run.goOn();
+    }
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(rush.current).toBe(2);
+    expect(states.at(-1)).toMatchObject({ waiting: false, sceneOver: true });
+    run.goOn();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(rush.current).toBe(3);
+    expect(states.at(-1)).toMatchObject({ waiting: true, sceneOver: false });
+    run.destroy();
+  });
+
+  it("can be paused while it waits, and comes back to the same prompt", async () => {
     const { rush, run, seeks, states } = start();
-    await vi.advanceTimersByTimeAsync(5_600);
+    await vi.advanceTimersByTimeAsync(8_000);
+    run.pause();
+    expect(states.at(-1)).toMatchObject({ paused: true, sceneOver: false });
+    run.resume();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(states.at(-1)).toMatchObject({ paused: false, sceneOver: true });
+    expect(rush.current).toBe(2);
+    expect(seeks).toEqual([]);
+    run.destroy();
+  });
+
+  it("can be paused on the way, and plays on from the next scene", async () => {
+    const { rush, run, seeks, states } = start();
+    await vi.advanceTimersByTimeAsync(8_000);
+    run.goOn();
+    await vi.advanceTimersByTimeAsync(100);
     run.pause();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(rush.current).toBe(2);
@@ -241,5 +282,13 @@ describe("a Rush made of scenes", () => {
     expect(states.at(-1)).toMatchObject({ paused: false, skipping: false });
     expect(rush.current).toBe(3);
     run.destroy();
+  });
+
+  it("still stops at a scene's end when the device was too slow to see it in time", async () => {
+    const breaks = createBreaks(() => 0);
+    breaks.set([{ at: 5, seconds: Infinity, to: 40 }], 0);
+    expect(breaks.due(20)).toMatchObject({ to: 40 });
+    breaks.set([{ at: 5, seconds: 1 }], 0);
+    expect(breaks.due(20)).toBeNull();
   });
 });
