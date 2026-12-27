@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./helpers";
 
@@ -106,5 +107,22 @@ test(
     await radio(page, "Cantonese").check({ force: true });
     await button(page, "Back").click();
     await expect(page.getByText("These play from YouTube")).toBeVisible();
+  },
+);
+
+test(
+  "the settings show the app's version, and the site says it too",
+  { tag: "@once" },
+  async ({ page, request }) => {
+    const { version } = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ) as { version: string };
+    await page.goto("./");
+    await button(page, "Settings").click();
+    await expect(page.getByRole("link", { name: `Version ${version}`, exact: true })).toBeVisible();
+
+    const live = (await (await request.get("./version.json")).json()) as Record<string, unknown>;
+    expect(live.version).toBe(version);
+    expect(live.commit).toMatch(/^[0-9a-f]{40}$/);
   },
 );

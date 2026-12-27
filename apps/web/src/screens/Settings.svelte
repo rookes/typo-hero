@@ -1,6 +1,7 @@
 <!--
   The settings screen: what lasts from game to game. The language, then that language's
   difficulty, trial, reading speed and house style, then sound. Every change is kept at once.
+  The app's version is at the foot, with a link to what changed.
 -->
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -16,6 +17,7 @@
     type Settings,
   } from "@typo-hero/ui";
   import { m } from "@typo-hero/ui/messages";
+  import { version } from "../../package.json";
 
   interface Props {
     settings: Settings;
@@ -63,6 +65,10 @@
       ]}
     />
   </div>
+
+  <footer>
+    <a href="https://github.com/rookes/typo-hero/releases">{m.settings_version({ version })}</a>
+  </footer>
 </main>
 
 <style>
@@ -71,7 +77,8 @@
     padding: 1rem clamp(1rem, 4vw, 3rem) 3rem;
   }
   header,
-  .groups {
+  .groups,
+  footer {
     max-width: 44rem;
     margin-inline: auto;
   }
@@ -92,6 +99,12 @@
   }
   p {
     margin: 0.5rem 0 0;
+    color: var(--th-muted);
+  }
+  footer {
+    margin-top: 2.5rem;
+  }
+  footer a {
     color: var(--th-muted);
   }
 </style>

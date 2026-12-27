@@ -8,6 +8,7 @@ An open-source web app that trains people to read and correct subtitles quickly.
 - **DESIGN.md comes first.** It is the single outline of the app. Update it before changing how the app behaves. Keep each section to 300 words or fewer; trim old text when adding new text.
 - **Use proven tools.** Prefer well-tested, widely used libraries over custom code. If you must hand-write a utility, say why in DESIGN.md.
 - **Branches and pull requests.** Work on a branch and open a pull request; never push to `main`. CI must pass before merging.
+- **Versions.** Raise the version when players would notice a change: `npm version minor -w @typo-hero/web --no-git-tag-version` (or `patch` for a fix). Merging releases it.
 
 ## How the code fits together
 
