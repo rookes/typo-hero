@@ -12,19 +12,26 @@
   import Gear from "@lucide/svelte/icons/settings";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { onMount } from "svelte";
-  import { m } from "../paraglide/messages.js";
-  import { dayOf, dayTitle, loadDays, type Daily } from "../lib/daily";
-  import { LEVELS } from "../lib/levels";
-  import { chosenPack, hasParticleDaily, languagePacks } from "../lib/prepare";
+  import {
+    Button,
+    chosenPack,
+    dayOf,
+    dayTitle,
+    Fruit,
+    hasParticleDaily,
+    HowToPlay,
+    languagePacks,
+    LAST_WORD_SCENE,
+    LEVELS,
+    loadDays,
+    Segmented,
+    SoundToggle,
+    theme,
+    Wordmark,
+    type Daily,
+  } from "@typo-hero/ui";
+  import { m } from "@typo-hero/ui/messages";
   import { offline, takeUpdate } from "../lib/offline.svelte";
-  import { LAST_WORD_SCENE } from "../lib/scene";
-  import { theme } from "../lib/theme";
-  import Button from "../lib/ui/Button.svelte";
-  import Fruit from "../lib/ui/Fruit.svelte";
-  import HowToPlay from "../lib/ui/HowToPlay.svelte";
-  import Segmented from "../lib/ui/Segmented.svelte";
-  import SoundToggle from "../lib/ui/SoundToggle.svelte";
-  import Wordmark from "../lib/ui/Wordmark.svelte";
 
   interface Props {
     /** The chosen language's id. */
@@ -41,7 +48,7 @@
   let screen: HTMLElement;
 
   // The theme may animate the backdrop and let the fruits be played with.
-  onMount(() => theme.attachTitle?.(screen));
+  onMount(() => theme().attachTitle?.(screen));
   let busy = $state(false);
   /** The daily that was pressed, on its way to starting. */
   let going = $state<Daily | null>(null);

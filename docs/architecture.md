@@ -13,9 +13,10 @@ Typo Hero is a set of small packages in one repository. Each kind of plug-in has
 | `packages/library-*` | Content libraries: tracks of media with subtitles.                                                       |
 | `packages/player-*`  | Players: play one kind of media.                                                                         |
 | `packages/theme-*`   | Themes: how the game looks and sounds.                                                                   |
-| `apps/web`           | The web app: the screens, settings and offline support.                                                  |
+| `packages/ui`        | The screens any app needs: playing each mode, the trial and the results, with the app text.              |
+| `apps/web`           | The web app: the title, setup and settings screens, and offline support.                                 |
 
-**Who may use what.** The core uses no plug-in. A plug-in uses only the core. Only the app puts plug-ins together, in `apps/web/src/plugins.ts`. `npm run boundaries` checks these rules on every pull request, so they cannot wear down over time.
+**Who may use what.** The core uses no plug-in. A plug-in uses only the core. The shared screens use only the core too. Only the app puts plug-ins together, in `apps/web/src/plugins.ts`. `npm run boundaries` checks these rules on every pull request, so they cannot wear down over time.
 
 ## From subtitles to results
 
@@ -24,7 +25,7 @@ A game passes through these steps.
 1. **A library lists tracks.** Each track has media and subtitle text (`ContentLibrary`, `Track`).
 2. **The core reads the subtitles** into lines with start and end times (`parseSubtitles`).
 3. **The session builder picks clips** and asks the typo engine for typos (`buildSession`). The engine runs the language pack's rules on each line, rates what they suggest, and picks one near the rating its stage aims at, passing over any change that is still correct under the chosen standard.
-4. **The game runs the session** (`createGame`). Rush and the daily climb use `createPlanter` and `createRush` instead, Hunt `createHunt`, and Last Word `buildLastWord` and `createLastWord`; each works the same way, with its own actions. On every frame the app calls `game.tick(time)` with the media's time. When the player stops, edits or jumps, the app calls `stopAt`, `submit`, `resume` or `jumpTo`. The game decides what each action means, keeps time, and records what happened.
+4. **The game runs the session** (`createGame`). Rush and the daily climb use `createPlanter` and `createRush` instead, Hunt `createHunt`, and Last Word `buildLastWord` and `createLastWord`; each works the same way, with its own actions. On every frame the screen calls `game.tick(time)` with the media's time. When the player stops, edits or jumps, the screen calls `stopAt`, `submit`, `resume` or `jumpTo`. The game decides what each action means, keeps time, and records what happened.
 5. **Events announce what happened.** The game emits events such as `catch` and `miss` on a typed event bus (`GameEvents`). The theme and the screens listen; nothing calls the theme directly.
 6. **The results add up the log** (`summarize`). The full log can be exported for tuning.
 
@@ -53,3 +54,21 @@ Every plug-in interface is in `packages/core/src/api/`, with comments on each fi
 5. List it in `apps/web/src/plugins.ts`.
 
 Each kind of plug-in has a guide: [write-a-language-pack.md](write-a-language-pack.md), [add-a-library.md](add-a-library.md), [write-a-player.md](write-a-player.md) and [write-a-theme.md](write-a-theme.md).
+
+## Building another app
+
+Another app can use the same screens with its own plug-ins and its own way in. `apps/web/src/main.ts` and `App.svelte` are the example to follow.
+
+1. **Set up once,** before drawing anything: call `setUpApp` with the lists of packs, standards, libraries, players and themes, then `applyTheme` and `applySound`. Load `@typo-hero/ui/base.css`.
+2. **Get a game ready** with `prepare`, or `prepareDaily`, `prepareParticleDaily` or `prepareTrial`. Each gives a `Prepared` game.
+3. **Show its screen,** such as `RushScreen`, and then `ResultsScreen` with a report (`rushReport` and the like).
+
+`setUpApp` also takes three optional things, for an app that does them its own way:
+
+- `report` sends a report of a line somewhere, instead of copying it for the player to paste;
+- `share` shares a game's results, instead of the share sheet or the clipboard;
+- `site` is the address shown on shared pictures.
+
+If `report` or `share` fails, the usual way is used, so nothing is lost.
+
+The app text is compiled by Paraglide when the app is built. Point its Vite plug-in at `packages/ui/project.inlang`, as `apps/web/vite.config.ts` does.

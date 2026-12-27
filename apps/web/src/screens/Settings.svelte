@@ -4,14 +4,18 @@
 -->
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import { m } from "../paraglide/messages.js";
-  import { chosenPack, languagePacks } from "../lib/prepare";
-  import type { Settings } from "../lib/settings";
-  import { setSound, sound } from "../lib/sound.svelte";
-  import Button from "../lib/ui/Button.svelte";
-  import DifficultySettings from "../lib/ui/DifficultySettings.svelte";
-  import Segmented from "../lib/ui/Segmented.svelte";
-  import StylePicker from "../lib/ui/StylePicker.svelte";
+  import {
+    Button,
+    chosenPack,
+    DifficultySettings,
+    languagePacks,
+    Segmented,
+    setSound,
+    sound,
+    StylePicker,
+    type Settings,
+  } from "@typo-hero/ui";
+  import { m } from "@typo-hero/ui/messages";
 
   interface Props {
     settings: Settings;

@@ -13,6 +13,7 @@ An open-source web app that trains people to read and correct subtitles quickly.
 
 - `packages/core` is pure TypeScript with no browser or Node features. It never imports a plug-in or the app.
 - Plug-ins (`packages/pack-*`, `library-*`, `player-*`, `theme-*`) import only `@typo-hero/core`, never each other.
+- `packages/ui` holds the screens any app needs. It imports only the core; the app hands it the plug-ins with `setUpApp`.
 - `apps/web/src/plugins.ts` is the one place plug-ins are put together.
 - Interfaces live in `packages/core/src/api/` and carry an `apiVersion`. Changing one is a breaking change: update the guides in `docs/` too.
 - **No hand-written workarounds in the core or the language layers.** Behavior should come from well-defined interfaces and the configuration and data they already offer (dictionaries, variant groups, measures, standards), not from special cases in code. Needing a manual override usually means an interface is missing a field: add the field, with a sensible default, instead.

@@ -11,7 +11,7 @@ export default ts.config(
       "coverage/",
       "test-results/",
       "playwright-report/",
-      "apps/web/src/paraglide/",
+      "packages/ui/src/paraglide/",
     ],
   },
   js.configs.recommended,

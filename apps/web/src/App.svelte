@@ -5,37 +5,49 @@
   The gallery (#/gallery) shows every control and effect, for reviews.
 -->
 <script lang="ts">
-  import { dayOf, dayTitle, saveDay } from "./lib/daily";
   import { keepMedia } from "./lib/offline.svelte";
   import {
     chosenPack,
+    clipsReport,
+    dayOf,
+    dayTitle,
+    difficultyOf,
+    enterScene,
+    huntReport,
+    HuntScreen,
+    LAST_WORD_SCENE,
+    lastWordReport,
+    LastWordScreen,
+    leaveScene,
     librariesFor,
+    loadSettings,
+    PlayScreen,
     prepare,
     prepareDaily,
     prepareParticleDaily,
     prepareTrial,
+    ResultsScreen,
+    rushReport,
+    RushScreen,
+    saveDay,
+    saveParticles,
+    saveSettings,
+    sightsOf,
+    theme,
     trackSource,
+    TrialScreen,
+    withDifficulty,
+    withPace,
     type Choices,
     type Prepared,
+    type Report,
     type Source,
-  } from "./lib/prepare";
-  import { difficultyOf, withPace } from "./lib/difficulty";
-  import { saveParticles } from "./lib/particles";
-  import { clipsReport, huntReport, lastWordReport, rushReport, type Report } from "./lib/results";
-  import { enterScene, LAST_WORD_SCENE, leaveScene, sightsOf } from "./lib/scene";
-  import { loadSettings, saveSettings, withDifficulty } from "./lib/settings";
-  import { theme } from "./lib/theme";
-  import { m } from "./paraglide/messages.js";
+  } from "@typo-hero/ui";
+  import { m } from "@typo-hero/ui/messages";
   import Gallery from "./screens/Gallery.svelte";
-  import Hunt from "./screens/Hunt.svelte";
-  import LastWord from "./screens/LastWord.svelte";
-  import Play from "./screens/Play.svelte";
-  import Results from "./screens/Results.svelte";
-  import Rush from "./screens/Rush.svelte";
   import Settings from "./screens/Settings.svelte";
   import Setup from "./screens/Setup.svelte";
   import Title from "./screens/Title.svelte";
-  import Trial from "./screens/Trial.svelte";
   import {
     DIFFICULTIES,
     suggestDifficulty,
@@ -65,7 +77,7 @@
   $effect(() => saveSettings(settings));
 
   // The theme gives every control on every screen its sound.
-  $effect(() => theme.attachControls?.(document.body));
+  $effect(() => theme().attachControls?.(document.body));
 
   /** How the last trial went, where the player goes after it, and where Back leads. */
   let trialScores = $state.raw<readonly SectionScore[] | null>(null);
@@ -140,7 +152,7 @@
       sights: sightsOf(chart),
       lang: pack.language.code,
     };
-    await enterScene(theme, trip, change);
+    await enterScene(theme(), trip, change);
   }
 
   /** Go back to a screen of the app's own, out of a scene if the player is in one. */
@@ -151,7 +163,7 @@
       prepared = null;
       show(to);
     };
-    if (scene) void leaveScene(theme, scene, change);
+    if (scene) void leaveScene(theme(), scene, change);
     else change();
   }
 
@@ -299,7 +311,7 @@
     </div>
   {/if}
 {:else if screen === "trial"}
-  <Trial
+  <TrialScreen
     bind:difficulty={() => difficulty?.id ?? "", setDifficulty}
     scores={trialScores}
     onstart={trial}
@@ -310,19 +322,26 @@
 {:else if screen === "play" && prepared}
   {#key prepared}
     {#if prepared.mode === "clips"}
-      <Play {prepared} ondone={() => finished()} onback={toSetup} />
+      <PlayScreen {prepared} ondone={() => finished()} onback={toSetup} />
     {:else if prepared.mode === "trial"}
-      <Rush {prepared} ondone={trialDone} onback={() => show("trial")} />
+      <RushScreen {prepared} ondone={trialDone} onback={() => show("trial")} />
     {:else if prepared.mode === "rush"}
-      <Rush {prepared} ondone={finished} onback={toSetup} />
+      <RushScreen {prepared} ondone={finished} onback={toSetup} />
     {:else if prepared.mode === "hunt"}
-      <Hunt {prepared} ondone={finished} onback={toSetup} />
+      <HuntScreen {prepared} ondone={finished} onback={toSetup} />
     {:else}
-      <LastWord {prepared} ondone={finished} onback={toSetup} />
+      <LastWordScreen {prepared} ondone={finished} onback={toSetup} />
     {/if}
   {/key}
 {:else if screen === "results" && prepared && report}
-  <Results {report} {prepared} {againLabel} onagain={again} onnew={toSetup} onhome={toTitle} />
+  <ResultsScreen
+    {report}
+    {prepared}
+    {againLabel}
+    onagain={again}
+    onnew={toSetup}
+    onhome={toTitle}
+  />
 {:else}
   <Title
     bind:language={() => language, (id) => (settings = { ...settings, language: id })}

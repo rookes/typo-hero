@@ -9,8 +9,8 @@ shots/
 .env
 .DS_Store
 # Paraglide writes its compiled messages, and a cache, here.
-apps/web/src/paraglide/
-apps/web/project.inlang/cache/
+packages/ui/src/paraglide/
+packages/ui/project.inlang/cache/
 # Downloads and scratch files from the content tools.
 tools/.cache/
 # Downloads cached by package build scripts.

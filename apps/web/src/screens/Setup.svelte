@@ -18,32 +18,37 @@
     type Track,
   } from "@typo-hero/core";
   import { onMount, untrack } from "svelte";
-  import { m } from "../paraglide/messages.js";
   import {
+    Button,
     chartOf,
     chosenPack,
+    CLIP_CHOICES,
+    ClipRating,
+    difficultyOf,
+    DifficultySettings,
+    Field,
+    isNamed,
+    LAST_WORD_SCENE,
     librariesFor,
+    loadParticles,
+    modesFor,
     needsConnection,
     ownSource,
     packFor,
     particlesIn,
     rateSource,
+    Segmented,
     startingStandard,
+    StylePicker,
     trackSource,
     warmUp,
+    withPace,
     type Choices,
+    type Mode,
+    type Settings,
     type Source,
-  } from "../lib/prepare";
-  import { difficultyOf, withPace } from "../lib/difficulty";
-  import { isNamed, loadParticles } from "../lib/particles";
-  import { CLIP_CHOICES, modesFor, type Mode, type Settings } from "../lib/settings";
-  import { LAST_WORD_SCENE } from "../lib/scene";
-  import Button from "../lib/ui/Button.svelte";
-  import Field from "../lib/ui/Field.svelte";
-  import ClipRating from "../lib/ui/ClipRating.svelte";
-  import DifficultySettings from "../lib/ui/DifficultySettings.svelte";
-  import Segmented from "../lib/ui/Segmented.svelte";
-  import StylePicker from "../lib/ui/StylePicker.svelte";
+  } from "@typo-hero/ui";
+  import { m } from "@typo-hero/ui/messages";
 
   interface Props {
     settings: Settings;

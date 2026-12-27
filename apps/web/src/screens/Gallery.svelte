@@ -19,18 +19,24 @@
     type PlayLine,
   } from "@typo-hero/core";
   import { onMount } from "svelte";
-  import { m } from "../paraglide/messages.js";
-  import { LEVELS, levelName } from "../lib/levels";
-  import { enterScene, LAST_WORD_SCENE, leaveScene, sightsOf } from "../lib/scene";
-  import { theme } from "../lib/theme";
-  import Button from "../lib/ui/Button.svelte";
-  import Field from "../lib/ui/Field.svelte";
-  import CatchPlate from "../lib/ui/CatchPlate.svelte";
-  import DifficultyPicker from "../lib/ui/DifficultyPicker.svelte";
-  import LineText from "../lib/ui/LineText.svelte";
-  import ProgressDots from "../lib/ui/ProgressDots.svelte";
-  import Segmented from "../lib/ui/Segmented.svelte";
-  import Sign from "../lib/ui/Sign.svelte";
+  import {
+    Button,
+    CatchPlate,
+    DifficultyPicker,
+    enterScene,
+    Field,
+    LAST_WORD_SCENE,
+    leaveScene,
+    levelName,
+    LEVELS,
+    LineText,
+    ProgressDots,
+    Segmented,
+    sightsOf,
+    Sign,
+    theme,
+  } from "@typo-hero/ui";
+  import { m } from "@typo-hero/ui/messages";
 
   let { onback }: { onback: () => void } = $props();
 
@@ -63,7 +69,7 @@
   });
 
   const events = createGameEvents();
-  onMount(() => theme.attach(events, stage));
+  onMount(() => theme().attach(events, stage));
 
   // A sample line with a typo: "presently" shown as "presnetly". The stage only draws, so
   // the events carry just the parts of a line and typo that the effects look at.
@@ -107,7 +113,7 @@
   // Last Word's own effects, and the way there and back.
   let street: HTMLElement;
   const nightEvents = createGameEvents();
-  onMount(() => theme.attach(nightEvents, street));
+  onMount(() => theme().attach(nightEvents, street));
   let tone = 0;
   const at = { line: 0, blank: 0 };
   const nights = [
@@ -115,12 +121,12 @@
       label: m.effect_enter,
       run: () =>
         enterScene(
-          theme,
+          theme(),
           { scene: LAST_WORD_SCENE, name: m.mode_last_word(), sights: sightsOf(signs) },
           () => undefined,
         ),
     },
-    { label: m.effect_leave, run: () => leaveScene(theme, LAST_WORD_SCENE, () => undefined) },
+    { label: m.effect_leave, run: () => leaveScene(theme(), LAST_WORD_SCENE, () => undefined) },
     {
       // Each press hums the next tone.
       label: m.effect_picked,

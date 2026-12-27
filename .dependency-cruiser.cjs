@@ -2,8 +2,9 @@
  * Rules that keep the code loosely coupled. CI fails if any is broken.
  *
  * The shape: the core depends on nothing. Each plug-in (language pack, library,
- * player, theme) depends only on the core. Only the app puts plug-ins together. Inside a
- * language pack, the layers depend one way: game, then standards, then language.
+ * player, theme) depends only on the core, and so do the shared screens (packages/ui). Only an
+ * app puts plug-ins and screens together. Inside a language pack, the layers depend one way:
+ * game, then standards, then language.
  */
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -39,7 +40,8 @@ module.exports = {
     {
       name: "plugins-use-only-core",
       severity: "error",
-      comment: "A plug-in may use the core, but never another plug-in or the app.",
+      comment:
+        "A plug-in may use the core, but never another plug-in, the shared screens or the app. The shared screens may use only the core too: the app hands them its plug-ins.",
       from: { path: "^packages/(?!core/)([^/]+)/src" },
       to: {
         path: "^(packages|apps)/",
