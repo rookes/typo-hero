@@ -474,15 +474,14 @@
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      opacity 220ms,
-      box-shadow 220ms;
+    transition: box-shadow 220ms;
     animation: enter 140ms ease-out;
   }
   .line:not(.leaving) {
     box-shadow: inset 4px 0 0 var(--level);
   }
-  .line.leaving {
+  /* Its words fade but its plate stays solid, so the picture's own text never shows through. */
+  .line.leaving > :global(*) {
     opacity: 0.55;
   }
   .line.done {

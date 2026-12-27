@@ -212,6 +212,22 @@ test("a stage's news stays clear of the lines, the frenzy's included", async ({ 
   }
 });
 
+test("a line's plate hides text in the picture, even as the line leaves", async ({ page }) => {
+  await page.clock.install();
+  await startOwn(page, "Rush");
+  const leaving = page.locator(".line.leaving").first();
+  await playUntil(page, leaving);
+  const look = await leaving.evaluate((line) => ({
+    plate: getComputedStyle(line).backgroundColor,
+    line: getComputedStyle(line).opacity,
+    words: Number(getComputedStyle(line.firstElementChild!).opacity),
+  }));
+  // A color with any see-through part would read as rgba.
+  expect(look.plate).toMatch(/^rgb\(/);
+  expect(look.line).toBe("1");
+  expect(look.words).toBeLessThan(1);
+});
+
 test("Hunt: fix a line in place; a wrong edit is struck out", async ({ page }) => {
   await startOwn(page, "Hunt");
   await expect(lines(page)).toHaveCount(7);
