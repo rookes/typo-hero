@@ -134,8 +134,13 @@ test(
       Object.assign(window, { jumps });
     });
     await tap.click();
-    const jumpsSoFar = () =>
-      page.evaluate(() => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps);
+    // After a pause it steps back a moment, so the next line is whole. That is no jump.
+    const jumpsSoFar = async () => {
+      const all = await page.evaluate(
+        () => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps,
+      );
+      return all.filter(({ by }) => by > 0 || by < -0.5);
+    };
     const next = page.getByRole("button", { name: "Next scene" });
     await playUntil(page, next);
     // The first three stages played straight through, and the last lines are still up.
