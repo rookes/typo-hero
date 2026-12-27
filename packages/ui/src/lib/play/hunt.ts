@@ -58,6 +58,8 @@ export interface HuntState {
   reading: number | null;
   listening: boolean;
   cleared: boolean;
+  /** The player opened the menu, and the clock and the narration wait. */
+  held: boolean;
 }
 
 export interface HuntPlayOptions {
@@ -89,6 +91,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
   let needsTap = false;
   let error: string | null = null;
   let listening = true;
+  let held = false;
   let closed = false;
   let over = false;
   let reading: number | null = null;
@@ -103,7 +106,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
     restarting = true;
     void player
       .seek(at)
-      .then(() => (andPlay && listening ? playMedia() : true))
+      .then(() => (andPlay && listening && !held ? playMedia() : true))
       .finally(() => (restarting = false));
   }
 
@@ -132,6 +135,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
       reading,
       listening,
       cleared: hunt.cleared,
+      held,
     };
   };
   const changed = () => onState(state());
@@ -150,7 +154,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
   function tick(now: number) {
     const seconds = (now - last) / 1000;
     last = now;
-    if (loading || over || closed) return;
+    if (loading || over || closed || held) return;
     if (hunt.tick(seconds)) return finish();
     // Follow the narration, and loop the page when it ends.
     const lines = hunt.page.lines;
@@ -210,6 +214,17 @@ export function createHuntPlay(options: HuntPlayOptions) {
     changed();
   }
 
+  /** Turn a cleared page, once it has shown for a moment. */
+  function turnSoon() {
+    clearTimeout(next);
+    next = setTimeout(() => {
+      if (over || closed) return;
+      const page = hunt.nextPage();
+      changed();
+      if (listening && page.lines[0]) void hear(0);
+    }, CLEARED_MS);
+  }
+
   function finish() {
     if (over) return;
     over = true;
@@ -247,15 +262,7 @@ export function createHuntPlay(options: HuntPlayOptions) {
     /** The player left line `number` reading `text`. */
     submit(number: number, text: string): HuntVerdict {
       const verdict = hunt.submit(number, text);
-      if (verdict.cleared) {
-        clearTimeout(next);
-        next = setTimeout(() => {
-          if (over || closed) return;
-          const page = hunt.nextPage();
-          changed();
-          if (listening && page.lines[0]) void hear(0);
-        }, CLEARED_MS);
-      }
+      if (verdict.cleared) turnSoon();
       changed();
       return verdict;
     },
@@ -269,6 +276,18 @@ export function createHuntPlay(options: HuntPlayOptions) {
       listening = !listening;
       if (listening) void playMedia();
       else player.pause();
+      changed();
+    },
+
+    /** The menu opened, and everything waits, or it closed, and play goes on as it was. */
+    hold(on: boolean) {
+      if (held === on || over) return;
+      held = on;
+      if (on) {
+        clearTimeout(next);
+        player.pause();
+      } else if (hunt.cleared) turnSoon();
+      else if (listening) void playMedia();
       changed();
     },
 

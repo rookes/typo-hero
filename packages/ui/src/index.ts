@@ -48,6 +48,7 @@ export { default as DifficultyPicker } from "./lib/ui/DifficultyPicker.svelte";
 export { default as DifficultySettings } from "./lib/ui/DifficultySettings.svelte";
 export { default as Field } from "./lib/ui/Field.svelte";
 export { default as Fruit } from "./lib/ui/Fruit.svelte";
+export { default as GameMenu } from "./lib/ui/GameMenu.svelte";
 export { default as HowToPlay } from "./lib/ui/HowToPlay.svelte";
 export { default as LineText } from "./lib/ui/LineText.svelte";
 export { default as ParticleChartView } from "./lib/ui/ParticleChart.svelte";

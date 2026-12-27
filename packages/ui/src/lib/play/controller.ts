@@ -28,6 +28,8 @@ export interface PlayState {
   editing: boolean;
   /** Held after a line until the player goes on (see `goOn`). */
   waiting: boolean;
+  /** The player opened the menu, and the game waits. */
+  held: boolean;
   /** A problem that stops play, in plain words. */
   error: string | null;
 }
@@ -68,6 +70,9 @@ export function createPlay(options: PlayOptions) {
   let retry: ReturnType<typeof setTimeout> | undefined;
   /** Pauses after lines, as the player's difficulty says. */
   const breaks = createBreaks(() => player.time());
+  let held = false;
+  /** Takes up a pause that waits for the player, if they opened the menu during one. */
+  let waitAgain: (() => void) | null = null;
 
   /**
    * The media's time, for finding the line on screen. During a pause that is when the pause was
@@ -83,6 +88,7 @@ export function createPlay(options: PlayOptions) {
     needsTap,
     editing: line.editing,
     waiting: breaks.waiting,
+    held,
     error,
   });
   const changed = () => onState(state());
@@ -99,7 +105,7 @@ export function createPlay(options: PlayOptions) {
   }
 
   function tick() {
-    if (game.mode !== "playing" || loading || breaks.resting) return;
+    if (game.mode !== "playing" || loading || held || breaks.resting) return;
     // It goes on by itself once it has loaded more.
     if (expectPlaying && player.waiting?.()) return;
     let t = player.time();
@@ -170,7 +176,7 @@ export function createPlay(options: PlayOptions) {
     }
     if (closed) return;
     loading = false;
-    if (!begun && showsPicture(media)) {
+    if (held || (!begun && showsPicture(media))) {
       needsTap = true;
       return changed();
     }
@@ -188,6 +194,10 @@ export function createPlay(options: PlayOptions) {
     if (!plays) return changed();
     begun = true;
     game.startClip();
+    if (held) {
+      game.hold(true);
+      pause();
+    }
     runLoop();
     changed();
   }
@@ -219,6 +229,19 @@ export function createPlay(options: PlayOptions) {
     pause();
     game.stopAt(at, select === null ? undefined : showing);
     openStopped(select);
+    changed();
+  }
+
+  /** The menu opened, and everything waits, or it closed, and play goes on as it was. */
+  function hold(on: boolean) {
+    if (held === on || closed) return;
+    held = on;
+    game.hold(on);
+    if (on) {
+      waitAgain = game.mode === "playing" ? breaks.hold() : null;
+      if (game.mode === "playing") pause();
+    } else if (waitAgain) waitAgain();
+    else if (game.mode === "playing") void playMedia();
     changed();
   }
 
@@ -346,6 +369,7 @@ export function createPlay(options: PlayOptions) {
     toggle,
     stop,
     resume,
+    hold,
     goOn,
     confirm,
     escape,

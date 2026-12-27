@@ -6,9 +6,9 @@
   narration from it, and Space pauses or plays the narration.
 -->
 <script lang="ts">
+  import House from "@lucide/svelte/icons/house";
   import Pause from "@lucide/svelte/icons/pause";
   import PlayIcon from "@lucide/svelte/icons/play";
-  import X from "@lucide/svelte/icons/x";
   import { chars, tapAt, type GameEventMap, type HuntResult } from "@typo-hero/core";
   import { onMount, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
@@ -19,6 +19,7 @@
   import { followCatches } from "../lib/tint";
   import { app } from "../lib/app";
   import Button from "../lib/ui/Button.svelte";
+  import GameMenu from "../lib/ui/GameMenu.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import LineText from "../lib/ui/LineText.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
@@ -28,8 +29,9 @@
     prepared: Extract<Prepared, { mode: "hunt" }>;
     ondone: (result: HuntResult) => void;
     onback: () => void;
+    onhome: () => void;
   }
-  let { prepared, ondone, onback }: Props = $props();
+  let { prepared, ondone, onback, onhome }: Props = $props();
 
   let stage: HTMLElement;
   let mediaHost: HTMLElement;
@@ -46,6 +48,7 @@
     reading: null,
     listening: true,
     cleared: false,
+    held: false,
   });
   let editing = $state<{ number: number; text: string } | null>(null);
   let area = $state<HTMLTextAreaElement>();
@@ -179,11 +182,17 @@
     }
   }
 
+  /** Home asks first, through the menu, unless nothing has been played yet. */
+  const goHome = () => (view.error || view.loading || view.needsTap ? onhome() : play?.hold(true));
+
   function onkeydown(event: KeyboardEvent) {
-    if (!play || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!play || view.held || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target as HTMLElement;
     if (target?.localName === "textarea" || target?.closest?.("button, a")) return;
-    if (event.key === " ") {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      goHome();
+    } else if (event.key === " ") {
       event.preventDefault();
       if (view.needsTap) void play.tapToStart();
       else play.toggleListening();
@@ -207,6 +216,7 @@
 <main class="hunt" data-part="screen">
   <h1 class="sr-only">{m.mode_hunt()}</h1>
   <header class="hud">
+    <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
     <span class="tier">{m.hunt_page({ number: view.page + 1 })}</span>
     <span
       class="slots"
@@ -237,7 +247,6 @@
       label={view.listening ? m.hunt_listen_pause() : m.hunt_listen_play()}
       onclick={() => play?.toggleListening()}
     />
-    <Button variant="secondary" icon={X} label={m.hunt_end()} onclick={() => play?.quit()} />
   </header>
 
   <div class="stage" data-part="stage" bind:this={stage}>
@@ -329,6 +338,14 @@
   <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
 </main>
 
+<GameMenu
+  open={view.held}
+  end={m.hunt_end()}
+  onresume={() => play?.hold(false)}
+  onend={() => play?.quit()}
+  {onhome}
+/>
+
 <style>
   .hunt {
     display: grid;
@@ -351,10 +368,14 @@
   .grow {
     flex: 1;
   }
-  /* On a phone, the clock takes a row of its own under the page number and buttons. */
+  /* On a phone, the clock takes a row of its own under the buttons. */
   @media (max-width: 40rem) {
     .hud {
       column-gap: 0.4rem;
+    }
+    /* The page names itself below, so the buttons and typos fit on one row. */
+    .tier {
+      display: none;
     }
     .clock {
       order: 1;

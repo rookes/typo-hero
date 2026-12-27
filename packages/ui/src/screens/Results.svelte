@@ -202,6 +202,8 @@
 
 <main class="results" class:neon={report.particles} data-part="screen">
   <h1 class="sr-only">{m.results_title()}</h1>
+  <!-- In the same place as in a game, since the button at the end is a long way down. -->
+  <header><Button variant="secondary" icon={Home} label={m.menu_home()} onclick={onhome} /></header>
 
   <section class="lead">
     <p class="kicker">{report.kicker}</p>
@@ -414,7 +416,7 @@
       {againLabel}
     </Button>
     {#if "daily" in prepared && prepared.daily}
-      <Button variant="secondary" size="lg" icon={Home} onclick={onhome}>{m.results_home()}</Button>
+      <Button variant="secondary" size="lg" icon={Home} onclick={onhome}>{m.menu_home()}</Button>
     {:else}
       <Button variant="secondary" size="lg" icon={Plus} onclick={onnew}>
         {m.results_new()}
@@ -448,7 +450,7 @@
 <style>
   .results {
     min-height: 100dvh;
-    padding: 2rem clamp(1rem, 4vw, 3rem) 4rem;
+    padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 4rem;
   }
   .results > * {
     max-width: 44rem;

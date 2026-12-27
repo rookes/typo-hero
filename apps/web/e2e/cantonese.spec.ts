@@ -172,7 +172,7 @@ test("each language keeps its own daily climb", { tag: "@once" }, async ({ page 
   await page.getByRole("button", { name: "End the run" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
 
-  await page.getByRole("button", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Home" }).first().click();
   await expect(page.getByText(/^Today: \d+ of \d+ caught\.$/)).toBeVisible();
   // English has its own climb, not played yet today.
   await page.getByRole("radio", { name: "English" }).check({ force: true });

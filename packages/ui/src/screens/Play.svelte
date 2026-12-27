@@ -6,11 +6,11 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import ChevronsRight from "@lucide/svelte/icons/chevrons-right";
+  import House from "@lucide/svelte/icons/house";
   import Pause from "@lucide/svelte/icons/pause";
   import PlayIcon from "@lucide/svelte/icons/play";
   import SkipBack from "@lucide/svelte/icons/skip-back";
   import SkipForward from "@lucide/svelte/icons/skip-forward";
-  import X from "@lucide/svelte/icons/x";
   import type { GameEventMap } from "@typo-hero/core";
   import { onMount, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
@@ -21,6 +21,7 @@
   import { followCatches } from "../lib/tint";
   import { app } from "../lib/app";
   import Button from "../lib/ui/Button.svelte";
+  import GameMenu from "../lib/ui/GameMenu.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
   import NextLine from "../lib/ui/NextLine.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
@@ -30,10 +31,12 @@
     prepared,
     ondone,
     onback,
+    onhome,
   }: {
     prepared: Extract<Prepared, { mode: "clips" }>;
     ondone: () => void;
     onback: () => void;
+    onhome: () => void;
   } = $props();
 
   let stage: HTMLElement;
@@ -49,6 +52,7 @@
     needsTap: false,
     editing: false,
     waiting: false,
+    held: false,
     error: null,
   });
   let said = $state("");
@@ -142,8 +146,12 @@
   const onButton = (target: EventTarget | null) =>
     target instanceof HTMLElement && !!target.closest("button, a, summary");
 
+  /** Home asks first, through the menu, unless nothing has been played yet. */
+  const goHome = () =>
+    view.error || (view.clip === 0 && view.mode === "ready") ? onhome() : play?.hold(true);
+
   function onkeydown(event: KeyboardEvent) {
-    if (!play || event.isComposing || event.keyCode === 229) return;
+    if (!play || view.held || event.isComposing || event.keyCode === 229) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     switch (event.key) {
       case " ":
@@ -159,9 +167,9 @@
         else if (view.mode === "between") void play.next();
         break;
       case "Escape":
-        if (view.mode !== "stopped") return;
         event.preventDefault();
-        play.escape();
+        if (view.mode === "stopped") play.escape();
+        else goHome();
         break;
       case "ArrowUp":
       case "ArrowDown":
@@ -178,7 +186,7 @@
 <main class="play" data-part="screen">
   <h1 class="sr-only">{source.title}</h1>
   <header class="bar">
-    <Button variant="quiet" icon={X} label={m.play_quit()} onclick={() => play?.quit()} />
+    <Button variant="quiet" icon={House} label={m.menu_home()} onclick={goHome} />
     <ProgressDots total={view.clips} current={view.clip} />
     <span class="bar-end">
       <SoundToggle variant="quiet" />
@@ -278,6 +286,14 @@
 
   <p class="sr-only said" aria-live="assertive" aria-atomic="true">{said}</p>
 </main>
+
+<GameMenu
+  open={view.held}
+  end={m.play_quit()}
+  onresume={() => play?.hold(false)}
+  onend={() => play?.quit()}
+  {onhome}
+/>
 
 <style>
   .play {

@@ -35,6 +35,15 @@ export async function playUntil(page: Page, shown: Locator) {
     .toBeGreaterThan(0);
 }
 
+/** Open the menu with the Home button, and end the game from it. */
+export async function endGame(page: Page, words: "game" | "hunt" | "round") {
+  await page.getByRole("button", { name: "Home" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: `End the ${words}` })
+    .click();
+}
+
 /** Nothing is wider than the screen, so the page cannot slip sideways. */
 export async function expectNoSidewaysScroll(page: Page) {
   const over = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;

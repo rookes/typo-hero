@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectAccessible, playUntil } from "./helpers";
+import { endGame, expectAccessible, playUntil } from "./helpers";
 
 /**
  * Rush, Hunt and the daily climb. Rush and Hunt play the story file with no media, so the
@@ -37,7 +37,7 @@ function typoAt(shown: string): { at: number; original: string } | null {
   return best;
 }
 
-async function startOwn(page: Page, mode: "Rush" | "Hunt", seed = "7") {
+async function startOwn(page: Page, mode: "Rush" | "Hunt" | "Clips", seed = "7") {
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("radio", { name: mode, exact: true }).check({ force: true });
@@ -262,10 +262,64 @@ test("Hunt: fix a line in place; a wrong edit is struck out", async ({ page }) =
   await expect(page.locator('[data-effect="strike"]')).not.toHaveCount(0);
 
   await expectAccessible(page);
-  await page.getByRole("button", { name: "End the hunt" }).click();
+  await endGame(page, "hunt");
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
   await expect(page.locator(".stat").filter({ hasText: "Fixed" }).locator("dd")).toHaveText("1");
   await expect(page.locator("img.share-image")).toHaveAttribute("alt", /1 wrong edit/);
+});
+
+test("every game leads home, and waits while the menu is open", async ({ page }) => {
+  await page.clock.install();
+  const menu = page.getByRole("dialog");
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  const home = page.getByRole("button", { name: "Home" });
+
+  // Hunt runs against a clock, which stops.
+  await startOwn(page, "Hunt");
+  const clock = page.getByRole("timer");
+  const start = await clock.getAttribute("aria-label");
+  await page.clock.runFor(3000);
+  await expect(clock).not.toHaveAttribute("aria-label", start!);
+  await home.click();
+  await expect(menu).toBeVisible();
+  const time = await clock.getAttribute("aria-label");
+  await page.clock.runFor(10_000);
+  await expect(clock).toHaveAttribute("aria-label", time!);
+  // Esc plays on.
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await page.clock.runFor(3000);
+  await expect(clock).not.toHaveAttribute("aria-label", time!);
+  await home.click();
+  await menu.getByRole("button", { name: "Home" }).click();
+  await expect(play).toBeVisible();
+
+  // Clips: the line on screen is still there after the menu.
+  await startOwn(page, "Clips");
+  const line = page.locator('[data-part="subtitle"]');
+  await playUntil(page, line.filter({ hasText: /\w/ }));
+  await home.click();
+  await expect(menu).toBeVisible();
+  const text = await line.innerText();
+  await page.clock.runFor(20_000);
+  await expect(line).toHaveText(text);
+  await menu.getByRole("button", { name: "Resume" }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+  await page.clock.runFor(20_000);
+  await expect(line).not.toHaveText(text);
+
+  // The results lead home from the top of the page too.
+  await endGame(page, "game");
+  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
+  await home.click();
+  await expect(play).toBeVisible();
+
+  await startOwn(page, "Rush");
+  await playUntil(page, lines(page).first());
+  await home.click();
+  await menu.getByRole("button", { name: "Home" }).click();
+  await expect(play).toBeVisible();
 });
 
 test("the daily climb starts from the title, and a second play is practice", async ({ page }) => {
@@ -284,7 +338,7 @@ test("the daily climb starts from the title, and a second play is practice", asy
     /^Typo Hero · Daily climb #\d+\n/,
   );
 
-  await page.getByRole("button", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Home" }).first().click();
   await expect(page.getByText(/^Today: \d+ of \d+ caught\.$/)).toBeVisible();
   await daily.click();
   await expect(page.getByText(/Daily climb #\d+ · practice/).first()).toBeAttached({

@@ -287,7 +287,7 @@ The app draws the subtitles itself, so it can edit them. Each player is asked wh
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
 
-**Clips.** A clip stops at its end and waits, showing a Next button, before the next one starts. The player can skip a clip or quit.
+**Clips.** A clip stops at its end and waits, showing a Next button, before the next one starts. The player can skip a clip.
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
@@ -349,13 +349,15 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 Typo Hero should feel like a game: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
 
-**Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. The backdrop's dots drift slowly; tapping a fruit plays a soft note and tints the page for a while. Play goes to setup; Daily climb starts today's climb.
+**Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. Tapping a fruit plays a soft note and tints the page for a while.
+
+**The way home.** A Home button sits at the top left of every game and its results. In a game it opens a menu, as Esc does: resume, end and see the results, or go home without saving. Everything waits meanwhile. Before anything has played, it leads straight home.
 
 **Themes.** A theme sets design tokens, decorates the parts screens mark (`data-part`), and plays feedback for game events.
 
 **Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a solid dark plate that hides any text in the picture, over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy. Controls make small taps (a tick for a choice, a tap with a bubble for a start), unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy. Controls make small taps, unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
 
 **Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
 

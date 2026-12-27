@@ -535,6 +535,8 @@
   }
   .file {
     display: grid;
+    /* No wider than the screen, however wide the browser draws the button and file name. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .file-label {

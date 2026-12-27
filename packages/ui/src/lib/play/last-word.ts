@@ -45,6 +45,8 @@ export interface LastWordState {
   /** The position of the line being heard, if any. */
   speaking: number | null;
   playing: boolean;
+  /** The player opened the menu, and nothing plays. */
+  held: boolean;
   /** How each finished line went, in order, and the particles that end it. */
   marks: Mark[];
   ends: string[][];
@@ -90,6 +92,10 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
   let speaking: number | null = null;
   let playing = false;
   let waiting = false;
+  let held = false;
+  /** What was asked for last, and whether the menu cut it off. */
+  let asked: Heard = "scene";
+  let cut = false;
 
   const stretcher = createStretcher(player, () => {
     if (closed) return;
@@ -126,6 +132,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       more: from > (line?.scene ?? 0),
       speaking,
       playing,
+      held,
       marks: round.finished.map((f) => lineMark(f.blanks)),
       ends: round.finished.map((f) => f.line.endings.at(-1)?.particles ?? []),
       total: round.lines.length,
@@ -137,6 +144,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     const line = round.line;
     if (!line || over || closed || loading) return;
     const start = what === "scene" ? cues[from]!.start : line.start;
+    asked = what;
     starting = true;
     needsTap = false;
     changed();
@@ -216,6 +224,18 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
       speaking = null;
       changed();
       void hear("scene");
+    },
+
+    /** The menu opened, and what plays stops, or it closed, and that plays again. */
+    hold(on: boolean) {
+      if (held === on || over) return;
+      held = on;
+      if (on) {
+        cut = starting || stretcher.playing;
+        starting = false;
+        stretcher.stop();
+      } else if (cut) void hear(asked);
+      changed();
     },
 
     quit() {

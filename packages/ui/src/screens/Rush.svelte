@@ -6,8 +6,8 @@
   to the run; the theme draws the feedback, and a strip says what a mistake was.
 -->
 <script lang="ts">
+  import House from "@lucide/svelte/icons/house";
   import Pause from "@lucide/svelte/icons/pause";
-  import PlayIcon from "@lucide/svelte/icons/play";
   import type { GameEventMap, Level, RushResult } from "@typo-hero/core";
   import { onMount, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
@@ -21,6 +21,7 @@
   import { followCatches, followStages } from "../lib/tint";
   import { app } from "../lib/app";
   import Button from "../lib/ui/Button.svelte";
+  import GameMenu from "../lib/ui/GameMenu.svelte";
   import CatchPlate from "../lib/ui/CatchPlate.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import LineText from "../lib/ui/LineText.svelte";
@@ -32,8 +33,9 @@
     prepared: Extract<Prepared, { mode: "rush" | "trial" }>;
     ondone: (result: RushResult) => void;
     onback: () => void;
+    onhome: () => void;
   }
-  let { prepared, ondone, onback }: Props = $props();
+  let { prepared, ondone, onback, onhome }: Props = $props();
 
   let stage: HTMLElement;
   let mediaHost: HTMLElement;
@@ -174,6 +176,9 @@
     play.tap(number, Number(letter.dataset.i));
   }
 
+  /** Home asks first, through the menu, unless nothing has been played yet. */
+  const goHome = () => (view.error || !view.progress ? onhome() : play?.pause());
+
   function onkeydown(event: KeyboardEvent) {
     if (!play || event.altKey || event.ctrlKey || event.metaKey) return;
     if (![" ", "Enter", "Escape"].includes(event.key)) return;
@@ -192,6 +197,7 @@
 <main class="rush" class:prompts data-part="screen">
   <h1 class="sr-only">{label}</h1>
   <header class="hud">
+    <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
     <CatchPlate caught={view.caught} streak={view.streak} level={fruit} />
     {#if stageFruit}
       <span class="tier">
@@ -202,10 +208,10 @@
     <SoundToggle />
     <Button
       variant="secondary"
-      icon={view.paused ? PlayIcon : Pause}
-      label={view.paused ? m.rush_resume() : m.rush_pause()}
+      icon={Pause}
+      label={m.rush_pause()}
       disabled={view.loading || view.needsTap}
-      onclick={() => play?.toggle()}
+      onclick={() => play?.pause()}
     />
   </header>
   <!-- How far through the run: a piece for each stage, filled in its fruit's color. -->
@@ -280,18 +286,6 @@
         </div>
       {:else if view.needsTap || view.loading}
         <MediaCover ready={view.needsTap} quiet={!video} onstart={() => play?.tapToStart()} />
-      {:else if view.paused}
-        <div class="overlay">
-          <p class="message big">{m.rush_paused()}</p>
-          <div class="row">
-            <Button size="lg" icon={PlayIcon} onclick={() => play?.resume()}>
-              {m.rush_resume()}
-            </Button>
-            <Button variant="secondary" size="lg" onclick={() => play?.quit()}>
-              {m.rush_end()}
-            </Button>
-          </div>
-        </div>
       {/if}
     </div>
   </div>
@@ -310,13 +304,21 @@
   <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
 </main>
 
+<GameMenu
+  open={view.paused}
+  end={m.rush_end()}
+  onresume={() => play?.resume()}
+  onend={() => play?.quit()}
+  {onhome}
+/>
+
 <style>
   .rush {
     display: grid;
     align-content: start;
     gap: 0.75rem;
     min-height: 100dvh;
-    padding: 1rem clamp(0.5rem, 3vw, 2rem) 1rem;
+    padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 1rem;
   }
   .rush > :not(:global(.sr-only)) {
     width: 100%;
@@ -621,19 +623,10 @@
     color: white;
     text-align: center;
   }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1rem;
-  }
   .message {
     max-width: 30rem;
     margin: 0;
     font-size: 1.125rem;
-  }
-  .message.big {
-    font: 800 clamp(2rem, 6vw, 2.5rem) / 1 var(--th-font-heading);
   }
 
   .hint {
@@ -667,18 +660,20 @@
 
   @media (max-width: 35rem) {
     .hud {
+      flex-wrap: nowrap;
       gap: 0.4rem;
     }
-    /* The fruit alone, so the bar stays on one row; the banner has just named it. */
-    .tier {
-      padding: 0.35rem;
+    /*
+     * The bar stays on one row, even with a streak in it: smaller buttons, and no fruit, which
+     * the banner has just named and the track below shows in color.
+     */
+    .hud > :global(.btn) {
+      flex: none;
+      width: 48px;
+      height: 48px;
     }
-    .tier span {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+    .tier {
+      display: none;
     }
   }
 

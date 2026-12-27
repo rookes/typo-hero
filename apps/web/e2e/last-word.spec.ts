@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, skipWalk } from "./helpers";
+import { endGame, expectAccessible, skipWalk } from "./helpers";
 
 /**
  * Last Word, on a Cantonese sample: naming the particles that end each line. YouTube's script is
@@ -274,7 +274,7 @@ test("the final particle daily is the same for everyone, and a second play is pr
   // One line named, and the round ended: every ending of the day counts.
   await answer(page, await answers(page));
   await expect(heardAloud(page)).toContainText("Right!");
-  await page.getByRole("button", { name: "End the round" }).click();
+  await endGame(page, "round");
   await expect(page.locator("img.share-image")).toHaveAttribute(
     "alt",
     /^Typo Hero · Final particle daily #\d+\n/,
@@ -282,7 +282,7 @@ test("the final particle daily is the same for everyone, and a second play is pr
   await expect(page.getByRole("button", { name: "Practice this round" })).toBeVisible();
   const named = page.getByText(/^\d+ of 52 particles named$/).first();
   const chartBefore = await named.innerText();
-  await page.getByRole("button", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Home" }).first().click();
   const today = page.getByText(/^Today: [1-9] of \d{2} on the first guess\.$/);
   await expect(today).toBeVisible();
   const kept = await today.innerText();
@@ -290,10 +290,10 @@ test("the final particle daily is the same for everyone, and a second play is pr
   // The same round again is practice: it changes neither the day's result nor the chart.
   expect(await begin(page)).toBe(first);
   await page.getByRole("button", { name: "Show me" }).click();
-  await page.getByRole("button", { name: "End the round" }).click();
+  await endGame(page, "round");
   await expect(page.getByText(/^Final particle daily #\d+ · practice$/).first()).toBeVisible();
   await expect(named).toHaveText(chartBefore);
-  await page.getByRole("button", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Home" }).first().click();
   await expect(page.getByText(kept)).toBeVisible();
 });
 
@@ -408,7 +408,7 @@ test("the button to the street lights up under the pointer, and leaving goes bac
   await expect(night.locator('[data-trip="name"]')).toHaveText(/^Final particle daily #\d+$/);
   await expect(night).toHaveCount(0, { timeout: 8_000 });
   await expect(page.locator("html")).toHaveAttribute("data-scene", "last-word");
-  await page.getByRole("button", { name: "End the round" }).click();
+  // Nothing has been played yet, so Home leads straight back.
   await page.getByRole("button", { name: "Home" }).click();
   await expect(gate).toBeVisible();
   await expect(night).toHaveCount(0);
