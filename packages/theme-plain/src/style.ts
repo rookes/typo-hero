@@ -170,8 +170,8 @@ ${[1, 2, 3, 4, 5, 6]
 }
 
 /*
- * Subtitles are bold and a little widely spaced, on a dark plate, so they read the same
- * over any picture. The line holds its own drawing layer, so juice can splat behind its
+ * Subtitles are bold and a little widely spaced, on a solid dark plate, so they read the
+ * same over any picture, even one with subtitles of its own. The line holds its own drawing layer, so juice can splat behind its
  * words but above its plate. Each word is one box, so it hops and shakes as a whole.
  */
 :where([data-part="subtitle"]) {
@@ -183,7 +183,7 @@ ${[1, 2, 3, 4, 5, 6]
   font-weight: 700;
   word-spacing: 0.1em;
   color: #ffffff;
-  background: rgb(12 10 18 / 0.88);
+  background: #0c0a12;
   border-radius: calc(var(--th-radius) * 0.6);
 }
 [data-part="subtitle"] [data-i] {
