@@ -351,7 +351,7 @@ Typo Hero should feel like a game: uncluttered screens, one main action, large t
 
 **Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. Tapping a fruit plays a soft note and tints the page for a while.
 
-**The way home.** A Home button sits at the top left of every game and its results. In a game it opens a menu, as Esc does: resume, end and see the results, or go home without saving. Everything waits meanwhile. Before anything has played, it leads straight home.
+**The way home.** A Home button sits at the top left of every game and its results; where a game scrolls by itself, the button stays put. In a game it opens a menu, as Esc does: resume, end and see the results, or go home without saving. Everything waits meanwhile. Before anything has played, it leads straight home.
 
 **Themes.** A theme sets design tokens, decorates the parts screens mark (`data-part`), and plays feedback for game events.
 

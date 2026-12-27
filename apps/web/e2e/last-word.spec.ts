@@ -380,6 +380,22 @@ test("on a phone the line, the choices and the keys share the screen, with no ot
   await expectAccessible(page);
 });
 
+test("on a very short phone screen, the way home stays in view as well as the line", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "a computer has a keyboard");
+  // As when another app frames the game and keeps a bar of its own.
+  await page.setViewportSize({ width: 360, height: 520 });
+  await start(page);
+  const home = page.getByRole("button", { name: "Home" });
+  for (const part of [home, line(page)]) await expect(part).toBeInViewport({ ratio: 1 });
+  // However far the rest is scrolled.
+  await page.getByRole("button", { name: "Replay" }).hover();
+  await page.mouse.wheel(0, 500);
+  await expect(home).toBeInViewport({ ratio: 1 });
+});
+
 test("the button to the street lights up under the pointer, and leaving goes back to day", async ({
   page,
   isMobile,

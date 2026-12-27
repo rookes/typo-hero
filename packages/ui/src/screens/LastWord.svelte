@@ -353,35 +353,35 @@
 
 <main class="last-word" class:touch data-part="screen">
   <h1 class="sr-only">{prepared.daily ? dayTitle(prepared.daily) : m.mode_last_word()}</h1>
+  <header class="hud">
+    <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
+    <!-- Each finished line hangs its last particle as a sign, and a line to come is a dot. -->
+    <span
+      class="progress"
+      role="img"
+      style:--total={view.total}
+      aria-label={m.last_word_progress({
+        current: Math.min(view.total, view.marks.length + (view.done ? 0 : 1)),
+        total: view.total,
+      })}
+    >
+      {#each { length: view.total } as _, i (i)}
+        {@const mark = view.marks[i]}
+        <span
+          class={["step", mark]}
+          class:now={!mark && view.line?.number === i}
+          data-tone={mark && mark !== "missed" ? lastTone(chart, view.ends[i]!) : undefined}
+          {lang}
+        >
+          {mark ? view.ends[i]!.at(-1) : ""}
+        </span>
+      {/each}
+    </span>
+    <SoundToggle />
+  </header>
+
   <!-- On a phone this part shares the screen with the dock, and is the only part to scroll. -->
   <div class="view">
-    <header class="hud">
-      <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
-      <!-- Each finished line hangs its last particle as a sign, and a line to come is a dot. -->
-      <span
-        class="progress"
-        role="img"
-        style:--total={view.total}
-        aria-label={m.last_word_progress({
-          current: Math.min(view.total, view.marks.length + (view.done ? 0 : 1)),
-          total: view.total,
-        })}
-      >
-        {#each { length: view.total } as _, i (i)}
-          {@const mark = view.marks[i]}
-          <span
-            class={["step", mark]}
-            class:now={!mark && view.line?.number === i}
-            data-tone={mark && mark !== "missed" ? lastTone(chart, view.ends[i]!) : undefined}
-            {lang}
-          >
-            {mark ? view.ends[i]!.at(-1) : ""}
-          </span>
-        {/each}
-      </span>
-      <SoundToggle />
-    </header>
-
     {#snippet cover()}
       {#if !view.error && (view.needsTap || view.loading || view.starting)}
         <MediaCover ready={view.needsTap} quiet={view.begun} onstart={() => play?.hear("scene")} />
@@ -1114,11 +1114,17 @@
     min-height: 0;
     padding: 0;
   }
+  /* Above the part that scrolls, so the way home is always in view. */
+  .touch .hud {
+    flex: none;
+    max-width: none;
+    padding: 0.3rem max(var(--side), 50% - 22rem) 0;
+  }
   .touch .view {
     display: grid;
     flex: 1;
-    /* The bar, the picture, the lines before, the line, its report, the replays, the clues. */
-    grid-template-rows: auto auto minmax(1.5rem, max-content) auto auto auto auto;
+    /* The picture, the lines before, the line, its report, the replays, the clues. */
+    grid-template-rows: auto minmax(1.5rem, max-content) auto auto auto auto;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 0.3rem;
@@ -1128,7 +1134,7 @@
     scrollbar-width: none;
   }
   .touch .stage {
-    grid-row: 2 / span 4;
+    grid-row: 1 / span 4;
     grid-template-rows: subgrid;
     grid-template-columns: minmax(0, 1fr);
     gap: inherit;
