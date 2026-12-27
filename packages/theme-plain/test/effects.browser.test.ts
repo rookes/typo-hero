@@ -277,7 +277,7 @@ describe("modes with several lines", () => {
   });
 
   it("throws embers at the spike, keeps a few while hot, and stops at the end", () => {
-    events.emit("stage", { stage: 4, of: 5, spike: true, hot: true, faster: true });
+    events.emit("stage", { stage: 4, of: 5, spike: true, hot: true });
     expect(host.querySelector('canvas[data-effect="embers"]')).not.toBeNull();
     events.emit("run-end", {});
     detach();
@@ -286,7 +286,7 @@ describe("modes with several lines", () => {
 
   it("throws no embers with reduced motion", () => {
     reduceMotion(true);
-    events.emit("stage", { stage: 4, of: 5, spike: true, hot: true, faster: false });
+    events.emit("stage", { stage: 4, of: 5, spike: true, hot: true });
     expect(host.querySelector("canvas")).toBeNull();
   });
 });
@@ -328,7 +328,7 @@ describe("timing and manners", () => {
     emit("stop");
     emit("miss");
     emit("clip-end", { clip: 0 });
-    events.emit("stage", { stage: 4, of: 5, spike: true, hot: false, faster: true });
+    events.emit("stage", { stage: 4, of: 5, spike: true, hot: false });
     events.emit("page-clear", { page: 1 });
     const all = animationsOf(host);
     expect(all.length).toBeGreaterThan(20);

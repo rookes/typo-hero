@@ -9,7 +9,7 @@
 import type { DifficultyAmount } from "./api/game-pack";
 import { fitScript } from "./engine";
 import type { PackSetup } from "./load";
-import { createReader, NORMAL } from "./reading";
+import { createReader } from "./reading";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
 
@@ -48,14 +48,14 @@ export function readingLevel(setup: PackSetup, lines: readonly Cue[]): number {
   return tenths(share * words.reduce((sum, part) => sum + part.amount, 0));
 }
 
-/** Rate a clip's lines as they are written, at normal speed. */
+/** Rate a clip's lines as they are written. */
 export function rateMaterial(setup: PackSetup, lines: readonly Cue[]): MaterialRating {
   const cues = fitScript(setup, lines);
   const reader = createReader(setup.pack.reading, setup.words);
   const words = cues.flatMap((cue) => wordsIn(cue.text, setup));
   const ranges = { ...MATERIAL, ...setup.pack.material };
 
-  const load = mean(cues.map((_, k) => reader.loadAt(cues, k, NORMAL)));
+  const load = mean(cues.map((_, k) => reader.loadAt(cues, k)));
   const variety = varietyOf(words);
   // Without word frequencies, every word would seem rare, so none counts.
   const isRare = (word: string) => {

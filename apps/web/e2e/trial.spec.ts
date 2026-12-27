@@ -47,7 +47,13 @@ test("the trial suggests a difficulty, then goes on to the daily climb", async (
   await expect(tap.or(lines.first())).toBeVisible({ timeout: 20_000 });
   if (await tap.isVisible()) await tap.click();
 
-  // Miss everything for a few lines, then stop: Easy it is.
+  // Miss everything for a few lines, going on from each, then stop: Easy it is.
+  const next = page.locator('[data-part="next-line"] button');
+  for (let line = 0; line < 4; line++) {
+    await playUntil(page, next);
+    await next.click();
+    await expect(next).toHaveCount(0);
+  }
   await playUntil(page, page.locator('[data-line="4"]'));
   await page.getByRole("button", { name: "Pause" }).click();
   await page.getByRole("button", { name: "End the run" }).click();
@@ -63,22 +69,29 @@ test("the trial suggests a difficulty, then goes on to the daily climb", async (
   });
 });
 
-test("the reading speed can be set by hand, until a difficulty is chosen", async ({ page }) => {
+test("Normal's reading speed can be set by hand, until a difficulty is chosen", async ({
+  page,
+}) => {
   await page.goto("./");
   await play(page).click();
-  await page.getByRole("button", { name: /^Easy/ }).click();
+  await page.getByRole("button", { name: /^Normal/ }).click();
   const speed = page.getByRole("slider", { name: "Reading speed" });
-  await expect(speed).toHaveAttribute("aria-valuetext", "1.5 words a second");
-  await speed.press("ArrowRight");
+  await expect(speed).toHaveAttribute("aria-valuetext", "2.5 words a second");
+  await speed.press("ArrowLeft");
   await expect(speed).toHaveAttribute("aria-valuetext", "2 words a second");
-  await expect(page.getByRole("radio", { name: "Easy", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Normal", exact: true })).toBeChecked();
   await expectAccessible(page);
 
   await page.reload();
   await play(page).click();
   await expect(speed).toHaveAttribute("aria-valuetext", "2 words a second");
+  // Easy waits for the player and Hard never pauses, so neither has a speed to set.
   await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
-  await expect(speed).toHaveAttribute("aria-valuetext", "3.5 words a second");
+  await expect(speed).toHaveCount(0);
+  await page.getByRole("radio", { name: "Easy", exact: true }).check({ force: true });
+  await expect(speed).toHaveCount(0);
+  await page.getByRole("radio", { name: "Normal", exact: true }).check({ force: true });
+  await expect(speed).toHaveAttribute("aria-valuetext", "2.5 words a second");
   // Hunt has a clock of its own, so the speed is not offered there.
   await page.getByRole("radio", { name: "Hunt", exact: true }).check({ force: true });
   await expect(speed).toHaveCount(0);

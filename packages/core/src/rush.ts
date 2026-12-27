@@ -67,7 +67,7 @@ export interface RushResult {
   wrongTaps: number;
   /** The most typos caught in a row. */
   streak: number;
-  /** Seconds of speech that played, at the speeds it played. */
+  /** Seconds of speech that played. */
   seconds: number;
   /** Characters in the lines that played. */
   characters: number;
@@ -106,7 +106,6 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
   let clock = { at: 0, held: 0 };
   /** The seconds held when each line on screen appeared, by line number. */
   const heldAt = new Map<number, number>();
-  let rate = lines[0]?.rate ?? 1;
   let streak = 0;
   let best = 0;
   let over = false;
@@ -131,15 +130,12 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
 
   function newSection(line: RushLine) {
     section = line.section;
-    const faster = line.rate > rate;
     const before = lines[line.number - 1];
-    rate = line.rate;
     events.emit("stage", {
       stage: section + 1,
       of: sectionCount,
       hot: line.hot,
       spike: line.hot && !before?.hot,
-      faster,
     });
   }
 
@@ -169,7 +165,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     }
     const played = lines.slice(0, current + 1);
     let seconds = 0;
-    for (const l of played) seconds += Math.max(0, l.end - l.start) / l.rate;
+    for (const l of played) seconds += Math.max(0, l.end - l.start);
     return {
       complete: current === lines.length - 1,
       typos: played.flatMap((l) =>
@@ -204,7 +200,7 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     const skipped = skips
       .filter((s) => s.at >= line.start && s.to <= clock.at)
       .reduce((sum, s) => sum + s.to - s.at, 0);
-    const shownFor = (clock.at - line.start - skipped) / line.rate;
+    const shownFor = clock.at - line.start - skipped;
     const held = clock.held - (heldAt.get(line.number) ?? 0);
     mark.reaction = Math.max(0, shownFor + held);
     Object.assign(line, shownOf(line.original, line.marks));
@@ -267,11 +263,10 @@ export function createRush(planned: readonly PlannedLine[], options: RushOptions
     get caught() {
       return lines.reduce((sum, l) => sum + l.marks.filter((m) => m.hit).length, 0);
     },
-    /** How fast the media should play now. */
-    get rate() {
-      return rate;
-    },
-    /** When to pause after each line, in media seconds, and for how long (see `breakTimes`). */
+    /**
+     * When to pause after each line, in media seconds (see `breakTimes`), and for how long:
+     * Infinity to wait until the player goes on.
+     */
     breaks: breakTimes(lines).map((at, i) => ({ at, seconds: lines[i]!.pause })),
     /** The stretches between scenes for the app to skip, in media seconds (see `skipsBetween`). */
     skips,

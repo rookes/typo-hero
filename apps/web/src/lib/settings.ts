@@ -2,7 +2,7 @@
  * The player's choices, remembered on the device between visits. The stored settings carry
  * a version number, so a later release can update old settings instead of losing them.
  */
-import type { Pace } from "@typo-hero/core";
+import type { ReadingPace } from "@typo-hero/core";
 import { difficultyOf, PACES } from "./difficulty";
 
 export const CLIP_CHOICES = [3, 5, 10] as const;
@@ -21,7 +21,7 @@ export function modesFor(hasParticles: boolean, saved: Mode): { offered: Mode[];
 }
 
 export interface Settings {
-  version: 3;
+  version: 4;
   mode: Mode;
   clips: number;
   /**
@@ -31,9 +31,9 @@ export interface Settings {
   difficulties: Record<string, string>;
   /**
    * The reading speed the player set for themselves in each language (by the language's id).
-   * A language with no entry is read at its difficulty's speed.
+   * Only Normal uses it. A language with no entry is read at Normal's own speed.
    */
-  paces: Record<string, Pace>;
+  paces: Record<string, ReadingPace>;
   /**
    * The chosen standard for each language (by the language's id), or null for none. A
    * language with no entry starts on its default standard.
@@ -47,7 +47,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  version: 3,
+  version: 4,
   mode: "rush",
   clips: 5,
   difficulties: {},
@@ -62,7 +62,11 @@ export function withDifficulty(settings: Settings, language: string, id: string)
 }
 
 /** The settings with a reading speed set by hand in a language. */
-export const withReadingSpeed = (settings: Settings, language: string, pace: Pace): Settings => ({
+export const withReadingSpeed = (
+  settings: Settings,
+  language: string,
+  pace: ReadingPace,
+): Settings => ({
   ...settings,
   paces: { ...settings.paces, [language]: pace },
 });
@@ -73,6 +77,17 @@ export const withStandard = (
   language: string,
   id: string | null,
 ): Settings => ({ ...settings, standards: { ...settings.standards, [language]: id } });
+
+/**
+ * What each difficulty of version 3 is now. It had four: Hard paused after fast lines, as
+ * Normal does now, at a faster reading speed, and Expert was all but real time.
+ */
+const FROM_VERSION_3: Record<string, { id: string; pace?: ReadingPace }> = {
+  easy: { id: "easy" },
+  normal: { id: "normal" },
+  hard: { id: "normal", pace: 0.5 },
+  expert: { id: "hard" },
+};
 
 const KEY = "typo-hero:settings";
 
@@ -98,18 +113,23 @@ export function upgrade(stored: unknown): Settings {
   if (old.standards && typeof old.standards === "object")
     for (const [language, id] of Object.entries(old.standards))
       if (typeof id === "string" || (id === null && !first)) standards[language] = id;
+  const paces: Record<string, ReadingPace> = {};
+  if (old.paces && typeof old.paces === "object")
+    for (const [language, pace] of Object.entries(old.paces))
+      if (PACES.includes(pace as ReadingPace)) paces[language] = pace as ReadingPace;
   // Before version 3 the player chose a level, by fruit, which is not a difficulty now: the
   // trial finds theirs.
   const difficulties: Record<string, string> = {};
   if (old.difficulties && typeof old.difficulties === "object")
-    for (const [language, id] of Object.entries(old.difficulties))
-      if (typeof id === "string" && difficultyOf(id)) difficulties[language] = id;
-  const paces: Record<string, Pace> = {};
-  if (old.paces && typeof old.paces === "object")
-    for (const [language, pace] of Object.entries(old.paces))
-      if (PACES.includes(pace as Pace)) paces[language] = pace as Pace;
+    for (const [language, id] of Object.entries(old.difficulties)) {
+      if (typeof id !== "string") continue;
+      const now = old.version === 4 ? { id } : FROM_VERSION_3[id];
+      if (!now || !difficultyOf(now.id)) continue;
+      difficulties[language] = now.id;
+      if (now.pace !== undefined) paces[language] ??= now.pace;
+    }
   return {
-    version: 3,
+    version: 4,
     mode: !first && MODES.includes(old.mode as never) ? (old.mode as Mode) : DEFAULTS.mode,
     clips: CLIP_CHOICES.includes(old.clips as never) ? (old.clips as number) : DEFAULTS.clips,
     difficulties,

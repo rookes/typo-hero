@@ -1,15 +1,15 @@
 <!--
-  Sets the reading speed: a slider from slow to fast, with the speed in the language's own
-  units. It starts at the difficulty's speed, and choosing a difficulty puts it back there.
+  Sets the reading speed that Normal pauses to suit: a slider from slow to fast, with the speed
+  in the language's own units. Choosing a difficulty puts it back to where it starts.
 -->
 <script lang="ts">
-  import type { GamePack, Pace } from "@typo-hero/core";
+  import type { GamePack, ReadingPace } from "@typo-hero/core";
   import { m } from "../../paraglide/messages.js";
   import { PACES, paceName } from "../difficulty";
 
   interface Props {
     pack: Pick<GamePack, "reading">;
-    value: Pace;
+    value: ReadingPace;
   }
   let { pack, value = $bindable() }: Props = $props();
 

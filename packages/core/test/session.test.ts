@@ -5,6 +5,7 @@ import {
   createRandom,
   DIFFICULTIES,
   type Difficulty,
+  type Session,
   pick,
   pickClip,
   summarize,
@@ -107,8 +108,8 @@ describe("sessions", () => {
     // Every clip holds at least its minimum, whatever the rate drew.
     const few = await buildSession(tracks, generic, { ...options, typoRate: 0, minTypos: 2 });
     for (const clip of few.clips) expect(clip.lines.filter((l) => l.edit)).toHaveLength(2);
-    // With no reading load, clips play at normal speed, with no pauses.
-    expect(s.clips.every((c) => c.rate === 1 && c.lines.every((l) => l.pause === 0))).toBe(true);
+    // With no reading speeds in the pack, nothing says how long to pause.
+    expect(s.clips.every((c) => c.lines.every((l) => l.pause === 0))).toBe(true);
     const every = await buildSession(tracks, generic, { ...options, typoRate: 1 });
     expect(every.clips.every((c) => c.lines.every((l) => l.edit !== null))).toBe(true);
   });
@@ -116,16 +117,16 @@ describe("sessions", () => {
   it("are paced to the player's reading speed; ratings count the lines at normal speed", async () => {
     // "line number 7" is 11 letters in 2.5 seconds: 4.4 a second, a load of 2.1.
     const paced = { ...generic, reading: { easy: 2, hard: 6, maxPause: 4 } };
-    const easy = await buildSession(tracks, paced, { ...options, difficulty: DIFFICULTIES[0] });
-    // Easy is far slower: each line but the last, where the clip ends, gets a long pause.
-    for (const clip of easy.clips) {
-      expect(clip.rate).toBe(1);
-      expect(clip.lines.at(-1)!.pause).toBe(0);
-      for (const line of clip.lines.slice(0, -1)) {
-        expect(line.pause).toBeGreaterThanOrEqual(3);
-        expect(line.pause).toBeLessThanOrEqual(4);
-      }
+    const at = (pace: Difficulty["pace"]) =>
+      buildSession(tracks, paced, { ...options, difficulty: aimed(2, pace) });
+    const pauses = (s: Session) => s.clips.flatMap((c) => c.lines.map((l) => l.pause));
+    // Far slower: every line gets a long pause.
+    for (const pause of pauses(await at(-0.5))) {
+      expect(pause).toBeGreaterThanOrEqual(3);
+      expect(pause).toBeLessThanOrEqual(4);
     }
+    expect(pauses(await at("wait")).every((pause) => pause === Infinity)).toBe(true);
+    expect(pauses(await at("realtime")).every((pause) => pause === 0)).toBe(true);
     // A player who reads 5 letters a second hears the lines as they are.
     const hard = await buildSession(tracks, paced, {
       ...options,
@@ -133,7 +134,6 @@ describe("sessions", () => {
       typoRate: 1,
     });
     for (const clip of hard.clips) {
-      expect(clip.rate).toBe(1);
       expect(clip.lines.every((l) => l.pause === 0)).toBe(true);
       for (const { edit } of clip.lines) {
         const load = edit!.difficultyParts.find((p) => p.why === "reading load")!.amount;

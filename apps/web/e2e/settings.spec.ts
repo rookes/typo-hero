@@ -11,13 +11,13 @@ test("the difficulty can be changed from the title screen, and is kept", async (
   await expect(button(page, "Settings")).toBeInViewport({ ratio: 1 });
   await button(page, "Settings").click();
   await expect(heading(page, "Settings")).toBeVisible();
-  await expect(radio(page, "Easy")).toBeChecked();
-  await expectAccessible(page);
-  await radio(page, "Hard").check({ force: true });
+  await expect(radio(page, "Normal")).toBeChecked();
   await expect(page.getByRole("slider", { name: "Reading speed" })).toHaveAttribute(
     "aria-valuetext",
-    "3.5 words a second",
+    "1.5 words a second",
   );
+  await expectAccessible(page);
+  await radio(page, "Hard").check({ force: true });
   await button(page, "Back").click();
   await expect(heading(page, "Typo Hero")).toBeVisible();
 
@@ -39,9 +39,9 @@ test(
     await expect(heading(page, "Settings")).toBeVisible();
 
     await button(page, "Take the trial").click();
-    await page.getByRole("button", { name: /^Expert/ }).click();
+    await page.getByRole("button", { name: /^Hard/ }).click();
     await expect(heading(page, "Settings")).toBeVisible();
-    await expect(radio(page, "Expert")).toBeChecked();
+    await expect(radio(page, "Hard")).toBeChecked();
   },
 );
 
@@ -56,20 +56,20 @@ test(
     const story = page.locator(".card").nth(2).getByRole("radio");
     await story.check({ force: true });
     // Last Word itself has no difficulty to show.
-    await expect(radio(page, "Expert")).toHaveCount(0);
+    await expect(radio(page, "Normal")).toHaveCount(0);
 
     await button(page, "Settings").click();
     await expect(heading(page, "New game")).toHaveCount(0);
-    await expect(radio(page, "Easy")).toBeChecked();
+    await expect(radio(page, "Normal")).toBeChecked();
     await expect(button(page, "Take the trial")).toBeVisible();
-    await radio(page, "Normal").check({ force: true });
+    await radio(page, "Hard").check({ force: true });
     await button(page, "Back").click();
 
     await expect(heading(page, "New game")).toBeVisible();
     await expect(radio(page, "Last Word")).toBeChecked();
     await expect(story).toBeChecked();
     await radio(page, "Rush").check({ force: true });
-    await expect(radio(page, "Normal")).toBeChecked();
+    await expect(radio(page, "Hard")).toBeChecked();
   },
 );
 
@@ -82,7 +82,7 @@ test(
     await radio(page, "Hard").check({ force: true });
     await radio(page, "British spelling").check({ force: true });
     await radio(page, "Cantonese").check({ force: true });
-    await expect(radio(page, "Easy")).toBeChecked();
+    await expect(radio(page, "Normal")).toBeChecked();
     await expect(radio(page, "CantoCaptions")).toBeChecked();
     await radio(page, "English").check({ force: true });
     await expect(radio(page, "Hard")).toBeChecked();

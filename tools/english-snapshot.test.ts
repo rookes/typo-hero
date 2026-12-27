@@ -42,7 +42,6 @@ describe("English typos for fixed seeds", () => {
         });
         out[`clips ${difficulty.id} ${standard?.id ?? "none"}`] = session.clips.map((c) => ({
           track: c.track,
-          rate: c.rate,
           pauses: c.lines.flatMap((l, k) => (l.pause ? [`${k}: ${l.pause}s`] : [])),
           lines: c.lines.filter((l) => l.edit).map((l) => `${l.index}: ${brief(l.edit)}`),
         }));
@@ -52,7 +51,7 @@ describe("English typos for fixed seeds", () => {
         .run(sectionsOf(difficulty.stages, difficulty.pace))
         .map(
           (l) =>
-            `${l.track}#${l.index} S${l.section + 1} ×${l.rate} +${l.pause}s: ${l.typos.map(brief).join(" | ")}`,
+            `${l.track}#${l.index} S${l.section + 1} +${l.pause}s: ${l.typos.map(brief).join(" | ")}`,
         );
       out[`page ${difficulty.id}`] = planter
         .page(difficulty.stages[2]!)

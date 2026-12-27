@@ -17,7 +17,7 @@ The game never touches the player. The app reads the player's time on every fram
 - `time()` returns the current time in seconds, and `playing()` says whether time is moving. Both are called on every frame, so keep them cheap.
 - `waiting()` is optional. It is true while the media is meant to play but has stopped to load more, and `playing()` is then false. The game holds still and goes on with the media. When both are false, the game takes it that the media ended or that something outside the game stopped it, and stops too. A player that streams, such as YouTube's, needs it.
 - `destroy()` stops playback and removes everything the player added to its host.
-- `setRate(rate)` is optional. It plays faster or slower from now on, keeping the pitch, and the rate holds across `load`. Harder difficulties use it to speed up slow speech; a player without it plays at normal speed.
+- `setRate(rate)` is optional. It plays faster or slower from now on, keeping the pitch, and the rate holds across `load`. Last Word uses it to replay a line slowly; a player without it plays at normal speed.
 
 The plug-in itself may also offer `link(media, seconds)`: a web address that opens the media at that time. The app puts it in a report about a line, so whoever reads the report can hear it. The YouTube player gives a `youtu.be` address; a player of files on one device leaves it out.
 

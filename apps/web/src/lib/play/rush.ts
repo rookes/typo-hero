@@ -1,8 +1,8 @@
 /**
  * Playing a Rush, a daily climb or the trial: the frame loop, joining the run, the media player and
  * the screen. The run (in the core) decides what everything means; this passes it the
- * media's time on every frame and each tap, keeps the media at the run's speed, and tells
- * the screen what to draw.
+ * media's time on every frame and each tap, pauses the media after lines, and tells the
+ * screen what to draw.
  *
  * Plain TypeScript, outside Svelte, because it needs exact control of timing.
  */
@@ -41,8 +41,10 @@ export interface RushState {
   /** Typos caught, and how many of them in a row. */
   caught: number;
   streak: number;
-  /** The media's speed, 1 for normal. */
-  rate: number;
+  /** Held after a line until the player goes on (see `goOn`). */
+  waiting: boolean;
+  /** The newest line will wait for the player at its end, or does now. */
+  waits: boolean;
   /** Lines played, as a share of the run. */
   progress: number;
   /** How many sections the run has, and the one it is in, from 0. */
@@ -87,8 +89,11 @@ export function createRushPlay(options: RushPlayOptions) {
   /** Lines whose redraw waits for the theme's feedback, until the time given. */
   const held = new Map<number, { slot: Slot; until: number }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  /** Pauses after the lines that read too fast for the player's difficulty. */
+  /** Pauses after lines, as the player's difficulty says. */
   const breaks = createBreaks(() => player.time());
+
+  /** Takes up a pause that waits for the player, if they paused the game during one. */
+  let waitAgain: (() => void) | null = null;
 
   const later = (fn: () => void, ms: number) => {
     const timer = setTimeout(() => {
@@ -148,7 +153,8 @@ export function createRushPlay(options: RushPlayOptions) {
       error,
       caught: rush.caught,
       streak: rush.streak,
-      rate: rush.rate,
+      waiting: breaks.waiting,
+      waits: rush.lines[Math.max(0, rush.current)]?.pause === Infinity,
       progress: rush.lines.length ? (rush.current + 1) / rush.lines.length : 0,
       sections: rush.sections,
       section: rush.section,
@@ -196,9 +202,7 @@ export function createRushPlay(options: RushPlayOptions) {
     const rest = breaks.due(t);
     const asked = t;
     if (rest) t = rest.at;
-    const rate = rush.rate;
     const over = rush.tick(t, breaks.rested());
-    if (rush.rate !== rate) player.setRate?.(rush.rate);
     if (over) return end();
     if (rush.current !== current) {
       current = rush.current;
@@ -210,6 +214,7 @@ export function createRushPlay(options: RushPlayOptions) {
       breaks.rest(rest, asked, () => {
         if (!paused && !ending && !closed) void playMedia();
       });
+      if (breaks.waiting) changed();
     }
   }
 
@@ -265,12 +270,14 @@ export function createRushPlay(options: RushPlayOptions) {
   function pause(on: boolean) {
     if (loading || starting || ending || paused === on) return;
     paused = on;
-    // The player's own pause replaces a pause after a line; playing on resumes it.
-    breaks.cancel();
+    // The player's own pause replaces a timed pause after a line. One that waits for them comes
+    // back when they play on.
     if (on) {
+      waitAgain = breaks.hold();
       expectPlaying = false;
       player.pause();
-    } else void playMedia();
+    } else if (waitAgain) waitAgain();
+    else void playMedia();
     changed();
   }
 
@@ -291,7 +298,6 @@ export function createRushPlay(options: RushPlayOptions) {
         return changed();
       }
       if (closed) return;
-      player.setRate?.(rush.rate);
       breaks.set(rush.breaks, first?.start ?? 0);
       loading = false;
       if (!showsPicture(media)) return begin();
@@ -327,6 +333,12 @@ export function createRushPlay(options: RushPlayOptions) {
     pause: () => pause(true),
     resume: () => pause(false),
     toggle: () => pause(!paused),
+    /** Go on from a line that waits for the player. */
+    goOn() {
+      if (!breaks.waiting) return;
+      breaks.goOn();
+      changed();
+    },
 
     /** End the run now and go to the results. */
     quit: end,

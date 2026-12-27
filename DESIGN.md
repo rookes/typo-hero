@@ -62,9 +62,9 @@ A library is a set of tracks to play. The app ships with a sample library for ea
 
 A session is a run of clips picked at random from a track, each of whole lines within set lengths. The builder asks the typo engine for a typo in each line at the typo rate. A clip that drew fewer than its minimum (three with seven lines or more, else one) gets more.
 
-**Pacing.** Each clip, and each whole Rush, is paced once, to the player's reading speed (see Difficulty). A line that goes by faster is followed by a pause that gives the time it is short of, from 1 to 6 seconds; a line short of under half a second is left alone. A clip that runs well under the speed (below about three quarters of it) plays faster, up to 1.25 times, pitch kept, where the player can. Nothing changes the pace during play, or which typos are planted. Media runs on a little after it is told to pause, so each pause is measured and the next asked for that much sooner; meanwhile the line stays on screen.
+**Pacing.** A line's pause follows the player's difficulty. At Normal, a line that goes by faster than their reading speed gets the time it is short of, from 1 to 6 seconds; one short of under half a second is left alone. At Easy a pause lasts until the player goes on. Pacing never changes which typos are planted. Media runs on a little after it is told to pause, so each pause is measured and the next asked for that much sooner; meanwhile the line stays on screen.
 
-**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, the reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, Normal's reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
 **Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
@@ -79,9 +79,9 @@ Each mode is a core state machine with its own screen.
 - **Trial:** a short Rush that suggests a difficulty.
 - **Last Word:** name the particles that end a line, by ear.
 
-**Scenes.** Each stage is a scene: eight lines, with no silence over three seconds and no line too short for a typo. A run skips ahead to the next while the picture dips to dark. A story with too few plays one stretch.
+**Scenes.** Each stage is a scene: eight lines, with no silence over three seconds and no line too short for a typo. A run skips between them behind a dark picture. A story with too few plays one stretch.
 
-**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a shake and drifting embers (a hand-written canvas).
+**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, at least a whole word apart. The first opens with a **frenzy**: a shake and drifting embers (a hand-written canvas). Its news stays above the lines.
 
 **Later:** rank titles for streaks of daily climbs, and history across days.
 
@@ -157,7 +157,7 @@ The syllable sound search is hand-written: no library takes pack-defined costs.
 
 ## Difficulty
 
-Three things are hard in their own way, and each has one owner.
+Three things can be hard, and each has one owner.
 
 |                       | What it says                                | Where it lives                                                 |
 | --------------------- | ------------------------------------------- | -------------------------------------------------------------- |
@@ -165,13 +165,19 @@ Three things are hard in their own way, and each has one owner.
 | **Clip rating**       | how hard a clip is to read, before any typo | worked out in the core from its subtitles                      |
 | **Player difficulty** | what this player asked for                  | data in the core; its names and the player's choice in the app |
 
-**Clip rating.** From 1 to 5, never set by hand, so it works for own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. In Cantonese, Peppa Pig rates about 2.4, Doraemon 3.2 and Attack on Titan 4.1.
+**Clip rating.** From 1 to 5, never set by hand, so it works for own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. Peppa Pig rates about 2.4 in Cantonese, Attack on Titan 4.1.
 
-**Player difficulty.** Easy, Normal, Hard or Expert. It sets the **reading speed**: Easy gives about twice the time of ordinary speech. The typos are nearly the same at each, and as varied. Each is data: its `pace`, and its **stages**, each with the typo rating to aim at and how crowded its lines are. A pace is a place on the pack's own scale (0 its easy speed, 1 its hard one), so one ladder suits every language.
+**Player difficulty.** Three choices, set apart by what follows each line:
 
-**Reading speed** can also be set by itself (not in Hunt), in steps, shown in the language's own units (2 characters a second). Choosing a difficulty resets it.
+- **Easy** holds it until the player goes on, with a prompt.
+- **Normal** pauses by itself after a line too fast for the player's **reading speed**.
+- **Hard** plays in real time, with no pauses.
 
-**The trial.** The first play in a language offers a short Rush with one section per difficulty, easiest first. The hardest section passed (60% of typos caught, less wrong taps) with every easier one is suggested. It can be skipped, or taken again from Settings, and the difficulty never changes by itself.
+No game plays faster than speech. The typos are nearly the same at each. A difficulty is data: its `pace` (`"wait"`, `"realtime"` or a reading speed) and its **stages**, each with the typo rating to aim at and how crowded its lines are.
+
+**Reading speed** is Normal's own setting, in steps, shown in the language's units. It is a place on the pack's scale: 0 its easy speed, 1 its hard one. In Hunt, difficulty changes only the typos.
+
+**The trial.** The first play in a language offers a short Rush, a section per difficulty, easiest first. It suggests the hardest passed (60% of typos caught, less wrong taps) along with every easier one. It can be skipped or taken again.
 
 ## Typo ratings
 
@@ -280,7 +286,9 @@ The app draws the subtitles itself, so it can edit them. Each player is asked wh
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
-**Speed.** A player may offer `setRate`, to play faster for Pacing; all three do, keeping the pitch. A paced clip pauses after its fast lines while the line stays on screen.
+**Going on.** When a line waits for the player (Easy), a Next line button appears under the picture. Enter does the same; in Rush, so does Space.
+
+**Speed.** A player may offer `setRate`, for Last Word's slow replays.
 
 **Later:** audio-track choice for videos with several tracks, automatic advance, and fullscreen and landscape layouts.
 

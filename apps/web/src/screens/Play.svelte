@@ -22,6 +22,7 @@
   import { players } from "../plugins";
   import Button from "../lib/ui/Button.svelte";
   import ProgressDots from "../lib/ui/ProgressDots.svelte";
+  import NextLine from "../lib/ui/NextLine.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
 
@@ -47,6 +48,7 @@
     loading: true,
     needsTap: false,
     editing: false,
+    waiting: false,
     error: null,
   });
   let said = $state("");
@@ -54,6 +56,10 @@
   const source = $derived(prepared.source);
   const video = $derived(showsPicture(source.media));
   const last = $derived(view.clip + 1 >= view.clips);
+  /** Lines wait for the player, so the prompt to go on needs a place. */
+  const prompts = $derived(
+    prepared.game.clips.some((clip) => clip.lines.some((line) => line.pause === Infinity)),
+  );
   const moving = $derived(view.mode === "playing" || view.mode === "stopped");
 
   /**
@@ -146,7 +152,8 @@
       case "Enter":
         if (onButton(event.target) && !typing(event.target)) return;
         event.preventDefault();
-        if (view.mode === "stopped") play.confirm();
+        if (view.waiting) play.goOn();
+        else if (view.mode === "stopped") play.confirm();
         else if (view.mode === "between") void play.next();
         break;
       case "Escape":
@@ -183,7 +190,7 @@
     </span>
   </header>
 
-  <div class="stage" data-part="stage" bind:this={stage}>
+  <div class="stage" class:prompts data-part="stage" bind:this={stage}>
     <div class="media" class:video data-part="media">
       <div class="host" bind:this={mediaHost}></div>
       {#if !video}
@@ -228,6 +235,8 @@
         </div>
       {/if}
     </div>
+
+    {#if prompts}<NextLine waiting={view.waiting} onnext={() => play?.goOn()} />{/if}
 
     <div class="controls" data-part="controls">
       <Button
@@ -400,10 +409,23 @@
     gap: clamp(0.6rem, 3vw, 1.25rem);
   }
 
+  /* On a phone held sideways, the prompt to go on sits beside the controls. */
+  @media (max-height: 30rem) {
+    .stage.prompts {
+      grid-template-columns: 1fr 1fr;
+    }
+    .prompts .media {
+      grid-column: 1 / -1;
+    }
+  }
+
   /* On a phone held upright, the controls sit low, within reach of a thumb. */
   @media (max-width: 40rem) and (orientation: portrait) {
     .stage {
       grid-template-rows: auto 1fr;
+    }
+    .stage.prompts {
+      grid-template-rows: auto auto 1fr;
     }
     .controls {
       align-self: end;

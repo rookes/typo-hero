@@ -79,7 +79,7 @@ describe("skips between scenes", () => {
   it("take none of the player's time to react", () => {
     const planned = (index: number, start: number, section: number): PlannedLine => ({
       ...line(start, section),
-      ...{ track: "t", index, original: "the cat sat", hot: false, rate: 1, pause: 0, typos: [] },
+      ...{ track: "t", index, original: "the cat sat", hot: false, pause: 0, typos: [] },
     });
     const [first, second] = [planned(0, 0, 0), planned(1, 30, 1)];
     first.typos = [

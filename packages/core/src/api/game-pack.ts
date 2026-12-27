@@ -281,9 +281,9 @@ export interface GamePack {
   /**
    * How hard the reading itself is: a typo is harder to find when there is more to read,
    * faster. In Rush and Clips, most of a typo's rating is its reading: how fast its
-   * lines are read at normal speed, and how hard the clip's words are. Clips are paced (paused after the lines read too fast, or played
-   * faster) to suit the player's reading speed, which is a place on this scale.
-   * Default: typos keep their own ratings, and every clip plays at normal speed.
+   * lines are read, and how hard the clip's words are. The player's reading speed is a
+   * place on this scale too: a line that goes by faster is followed by a pause.
+   * Default: typos keep their own ratings, and no line is too fast.
    */
   reading?: Reading;
   /**
@@ -359,8 +359,6 @@ export interface Reading {
    * each typo's, from 0 to 1. Default 0.5.
    */
   levelShare?: number;
-  /** The fastest the media may play, as a multiple of normal speed. Default 1.25. */
-  maxRate?: number;
   /**
    * The shortest pause after a line, in seconds. A line that needs less than half of it is
    * left alone, so no pause is a short stop. Default 1.

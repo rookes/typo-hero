@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible } from "./helpers";
+import { expectAccessible, playUntil } from "./helpers";
 
 /**
  * Whole games. Most use the player's own subtitle file with no media, so the timer player
@@ -99,7 +99,7 @@ test("a typo is caught and fixed with the keyboard, and the results show it", as
 
   await page.getByRole("button", { name: "End the game" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
-  await expect(page.getByText(/ clip · Easy$/)).toBeVisible();
+  await expect(page.getByText(/ clip · Normal$/)).toBeVisible();
   await expect(page.locator(".stat.good dd")).toHaveText("1");
   await expect(page.locator(".card.caught")).toHaveCount(1);
   await expect(page.locator("img.share-image")).toHaveAttribute("alt", /\n● Clip 1\n/);
@@ -169,35 +169,62 @@ test("tapping a letter stops play with that letter chosen", async ({ page }) => 
 });
 
 test(
-  "on Easy, a clip pauses after a fast line, keeping the line on screen",
+  "on Normal, a clip pauses after a fast line, keeping the line on screen",
   { tag: "@once" },
   async ({ page }) => {
-    // This line is 8 words in 2.6 seconds, which Easy slows to 1.5 words a second: a pause of
-    // about 3 seconds after it. It is a few lines in, so it is not on screen yet when the watch
-    // begins, however slow the computer is.
+    // This line is 8 words in 2.6 seconds, which a player who reads 1.5 words a second needs
+    // about 3 seconds more for. It is a few lines in, and the watch begins before the clock runs, so
+    // it is not on screen yet then.
     const chosen = "Somewhere behind her a small bird was singing.";
     await page.clock.install();
     await startOwnGame(page);
-    const shown = subtitle(page).evaluate(
-      (element, chosen) =>
-        new Promise<number>((resolve) => {
-          let since = 0;
-          const watch = () => {
-            const here = element.textContent === chosen;
-            if (here) since ||= performance.now();
-            else if (since) return resolve(performance.now() - since);
-            requestAnimationFrame(watch);
-          };
-          watch();
-        }),
-      chosen,
-    );
+    const watch = await subtitle(page).evaluateHandle((element, chosen) => {
+      const seen = { from: 0, to: 0 };
+      const look = () => {
+        const here = element.textContent === chosen;
+        if (here) seen.from ||= performance.now();
+        else if (seen.from) return void (seen.to = performance.now());
+        requestAnimationFrame(look);
+      };
+      look();
+      return seen;
+    }, chosen);
     await page.clock.runFor(45_000);
-    const shownFor = await shown;
+    const shownFor = await watch.evaluate(({ from, to }) => to - from);
     expect(shownFor).toBeGreaterThan(5300);
     expect(shownFor).toBeLessThan(5900);
   },
 );
+
+test("on Easy, a clip waits after every line, and can be stopped there", async ({ page }) => {
+  await page.clock.install();
+  await openSetup(page);
+  await page.getByRole("radio", { name: "Easy", exact: true }).check({ force: true });
+  await startOwnGame(page);
+  const next = page.locator('[data-part="next-line"] button');
+  await playUntil(page, next);
+  await expect(next).toBeInViewport({ ratio: 1 });
+  // Not `lineText`, which reads a line that is open for editing.
+  const shown = () => subtitle(page).innerText();
+  const first = await shown();
+  await page.clock.runFor(60_000);
+  expect(await shown()).toBe(first);
+  await page.keyboard.press("Enter");
+  await expect(next).toHaveCount(0);
+  await playUntil(page, next);
+  const second = await shown();
+  expect(second).not.toBe(first);
+  // Space opens the waiting line for editing, as it does while a line plays.
+  await page.keyboard.press("Space");
+  await expect(subtitle(page)).toHaveAttribute("contenteditable", "plaintext-only");
+  await expect(next).toHaveCount(0);
+  expect(await lineText(page)).toBe(second);
+  await page.keyboard.press("Escape");
+  await playUntil(page, next);
+  expect(await shown()).not.toBe(second);
+  await next.click();
+  await expect(next).toHaveCount(0);
+});
 
 test("clips can be skipped, and the last one leads to the results", async ({ page }) => {
   await startOwnGame(page);

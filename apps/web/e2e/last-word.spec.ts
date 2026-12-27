@@ -476,7 +476,7 @@ test("Last Word shows only under a house style with a particle chart", async ({ 
   const mode = page.getByRole("radio", { name: "Last Word" });
   await mode.check({ force: true });
   // It has no difficulty or reading speed to set.
-  await expect(page.getByRole("radio", { name: "Expert" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Normal" })).toHaveCount(0);
   await expectAccessible(page);
   await page.getByRole("radio", { name: "Any", exact: true }).check({ force: true });
   await expect(mode).toHaveCount(0);

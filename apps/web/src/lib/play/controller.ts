@@ -26,6 +26,8 @@ export interface PlayState {
   needsTap: boolean;
   /** The stopped line is open for editing. */
   editing: boolean;
+  /** Held after a line until the player goes on (see `goOn`). */
+  waiting: boolean;
   /** A problem that stops play, in plain words. */
   error: string | null;
 }
@@ -64,8 +66,14 @@ export function createPlay(options: PlayOptions) {
   let expectPlaying = false;
   let showing: PlayLine | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
-  /** The clip's pauses after the lines that read too fast, when it is paced for the player's difficulty. */
+  /** Pauses after lines, as the player's difficulty says. */
   const breaks = createBreaks(() => player.time());
+
+  /**
+   * The media's time, for finding the line on screen. During a pause that is when the pause was
+   * due, since the media may have run on into the next line before it stopped.
+   */
+  const now = () => breaks.resting?.at ?? player.time();
 
   const state = (): PlayState => ({
     mode: game.mode,
@@ -74,6 +82,7 @@ export function createPlay(options: PlayOptions) {
     loading: loading || starting,
     needsTap,
     editing: line.editing,
+    waiting: breaks.waiting,
     error,
   });
   const changed = () => onState(state());
@@ -104,22 +113,23 @@ export function createPlay(options: PlayOptions) {
     const rest = breaks.due(t);
     const asked = t;
     if (rest) t = rest.at;
-    const now = game.tick(t);
-    if (now.ended) {
+    const play = game.tick(t);
+    if (play.ended) {
       pause();
       line.show("", true);
       showing = null;
       return changed();
     }
-    if (now.line !== showing || (now.line && game.textOf(now.line) !== line.shown)) {
-      showing = now.line;
-      line.show(now.line ? game.textOf(now.line) : "");
+    if (play.line !== showing || (play.line && game.textOf(play.line) !== line.shown)) {
+      showing = play.line;
+      line.show(play.line ? game.textOf(play.line) : "");
     }
     if (rest) {
       pause();
       breaks.rest(rest, asked, () => {
         if (game.mode === "playing" && !closed) void playMedia();
       });
+      if (breaks.waiting) changed();
     }
   }
 
@@ -151,8 +161,6 @@ export function createPlay(options: PlayOptions) {
     try {
       const clip = game.clip();
       await player.load(media, clip.start);
-      // The clip is paced for the player's difficulty: played faster, or paused after the fast lines.
-      player.setRate?.(clip.rate);
       const at = breakTimes(clip.lines).map((t, i) => ({ at: t, seconds: clip.lines[i]!.pause }));
       breaks.set(at, clip.start);
     } catch (problem) {
@@ -206,10 +214,18 @@ export function createPlay(options: PlayOptions) {
   /** Stop play. `select` is a tapped letter of the line on screen, to select it. */
   function stop(select: number | null = null) {
     if (game.mode !== "playing") return;
+    const at = now();
     breaks.cancel();
     pause();
-    game.stopAt(player.time(), select === null ? undefined : showing);
+    game.stopAt(at, select === null ? undefined : showing);
     openStopped(select);
+    changed();
+  }
+
+  /** Go on from a line that waits for the player. */
+  function goOn() {
+    if (!breaks.waiting) return;
+    breaks.goOn();
     changed();
   }
 
@@ -268,7 +284,7 @@ export function createPlay(options: PlayOptions) {
   /** Move to the previous (-1) or next (+1) line. */
   async function jump(direction: -1 | 1) {
     if (game.mode !== "playing" && game.mode !== "stopped") return;
-    const at = game.currentIndex(player.time());
+    const at = game.currentIndex(now());
     const target = Number.isInteger(at)
       ? at + direction
       : direction < 0
@@ -330,6 +346,7 @@ export function createPlay(options: PlayOptions) {
     toggle,
     stop,
     resume,
+    goOn,
     confirm,
     escape,
     tapToStart,

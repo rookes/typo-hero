@@ -65,4 +65,31 @@ describe("pauses after lines", () => {
     expect(breaks.rested()).toBeCloseTo(2); // a pause cut short counts what it took
     expect(done).toHaveBeenCalledOnce();
   });
+
+  it("wait for the player when they have no end, and come back after the player's own pause", () => {
+    vi.useFakeTimers();
+    const breaks = createBreaks(() => 3.1);
+    const done = vi.fn();
+    const rest = { at: 3, seconds: Infinity };
+    breaks.rest(rest, 3, done);
+    vi.advanceTimersByTime(60_000);
+    expect(breaks.waiting).toBe(true);
+    expect(breaks.rested()).toBeCloseTo(60);
+    // The time the game is paused for does not count.
+    const again = breaks.hold()!;
+    expect(breaks.waiting).toBe(false);
+    vi.advanceTimersByTime(30_000);
+    again();
+    expect(breaks.resting).toBe(rest);
+    expect(breaks.rested()).toBeCloseTo(60);
+    expect(done).not.toHaveBeenCalled();
+    breaks.goOn();
+    expect(done).toHaveBeenCalledOnce();
+    expect(breaks.resting).toBe(null);
+    // A timed pause ends by itself, so it neither goes on early nor comes back.
+    breaks.rest({ at: 5, seconds: 1 }, 5, done);
+    breaks.goOn();
+    expect(done).toHaveBeenCalledOnce();
+    expect(breaks.hold()).toBe(null);
+  });
 });

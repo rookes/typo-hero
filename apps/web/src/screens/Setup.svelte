@@ -340,7 +340,7 @@
 
     {#if !byEar && ownPack}
       <!-- Hunt goes by its own clock, not by how fast lines are read. -->
-      <DifficultySettings bind:settings pack={ownPack} {ontrial} speed={mode !== "hunt"} />
+      <DifficultySettings bind:settings pack={ownPack} {ontrial} paced={mode !== "hunt"} />
     {/if}
 
     <div class="row">
