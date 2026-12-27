@@ -217,11 +217,15 @@ test("a line's plate hides text in the picture, even as the line leaves", async 
   await startOwn(page, "Rush");
   const leaving = page.locator(".line.leaving").first();
   await playUntil(page, leaving);
-  const look = await leaving.evaluate((line) => ({
-    plate: getComputedStyle(line).backgroundColor,
-    line: getComputedStyle(line).opacity,
-    words: Number(getComputedStyle(line.firstElementChild!).opacity),
-  }));
+  const look = await leaving.evaluate((line) => {
+    // Lines fade in by the real clock, which the test's own clock may outrun.
+    for (const entrance of line.getAnimations()) entrance.finish();
+    return {
+      plate: getComputedStyle(line).backgroundColor,
+      line: getComputedStyle(line).opacity,
+      words: Number(getComputedStyle(line.firstElementChild!).opacity),
+    };
+  });
   // A color with any see-through part would read as rgba.
   expect(look.plate).toMatch(/^rgb\(/);
   expect(look.line).toBe("1");

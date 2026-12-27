@@ -99,6 +99,8 @@ afterEach(() => {
 
 describe("good moments: juice in the typo's color", () => {
   it("splats juice on the typo's word, which hops, and the stage glows", () => {
+    // Each splat has a shape of its own. This is the middle one.
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     emit("catch", { level: 3, rare: false });
     const splat = part("subtitle").querySelector<SVGSVGElement>('[data-effect="splat"]')!;
     expect(splat).not.toBeNull();
