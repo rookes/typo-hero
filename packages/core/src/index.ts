@@ -132,12 +132,15 @@ export {
 } from "./reading";
 export {
   SCENE,
+  SCENE_LIMITS,
   sceneAt,
+  sceneBreaks,
   sceneRuns,
   sceneSpans,
-  skipsBetween,
+  shareOut,
+  type SceneBreak,
+  type SceneLimits,
   type SceneOptions,
-  type Skip,
   type Span,
 } from "./scenes";
 export {

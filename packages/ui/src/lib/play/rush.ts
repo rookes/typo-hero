@@ -6,7 +6,7 @@
  *
  * Plain TypeScript, outside Svelte, because it needs exact control of timing.
  */
-import { compose, levelOf, type PlayerPlugin, type RushResult, type Skip } from "@typo-hero/core";
+import { compose, levelOf, type PlayerPlugin, type RushResult } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import { showsPicture, type Prepared } from "../prepare";
 import { createBreaks } from "./breaks";
@@ -16,7 +16,7 @@ import type { Marks } from "./words";
 const FEEDBACK_MS = 260;
 /** Playback starts this long before the first line, so it does not appear with a jump. */
 const LEAD_IN = 0.6;
-/** How long the picture takes to go dark before a skip to the next scene. */
+/** How long the picture takes to go dark on the way to the next scene. */
 const CUT_MS = 220;
 
 /** A line in one of the two slots, ready to draw. */
@@ -35,8 +35,10 @@ export interface RushState {
   /** Ready to start on a press: a video has loaded, or the browser wants a tap before sound. */
   needsTap: boolean;
   paused: boolean;
-  /** Between two scenes: the picture is dark until the next one plays. */
+  /** On the way to the next scene: the picture is dark until it plays. */
   skipping: boolean;
+  /** A scene is over, and the next one waits for the player (see `goOn`). */
+  sceneOver: boolean;
   error: string | null;
   /** Typos caught, and how many of them in a row. */
   caught: number;
@@ -82,8 +84,7 @@ export function createRushPlay(options: RushPlayOptions) {
   let closed = false;
   let ending = false;
   let expectPlaying = false;
-  /** The next skip to come, and how far the one under way has got. */
-  let nextSkip = 0;
+  /** How far the way to the next scene has got. */
   let skipping: "leaving" | "landing" | null = null;
   let current = -1;
   /** Lines whose redraw waits for the theme's feedback, until the time given. */
@@ -105,7 +106,7 @@ export function createRushPlay(options: RushPlayOptions) {
 
   function slotOf(number: number): Slot | null {
     const line = rush.lines[number];
-    if (!line || number > rush.current || number < rush.current - 1) return null;
+    if (!line || !rush.showing().includes(line)) return null;
     const hold = held.get(number);
     if (hold && hold.until > performance.now()) return hold.slot;
     // A missed line shows how it should read, with what was missed marked; any other line
@@ -153,7 +154,8 @@ export function createRushPlay(options: RushPlayOptions) {
       error,
       caught: rush.caught,
       streak: rush.streak,
-      waiting: breaks.waiting,
+      waiting: breaks.waiting && !atSceneEnd(),
+      sceneOver: atSceneEnd(),
       waits: rush.lines[Math.max(0, rush.current)]?.pause === Infinity,
       progress: rush.lines.length ? (rush.current + 1) / rush.lines.length : 0,
       sections: rush.sections,
@@ -162,6 +164,7 @@ export function createRushPlay(options: RushPlayOptions) {
     };
   };
   const changed = () => onState(state());
+  const atSceneEnd = () => breaks.resting?.to !== undefined;
 
   function loop() {
     cancelAnimationFrame(frame);
@@ -193,11 +196,6 @@ export function createRushPlay(options: RushPlayOptions) {
       skipping = null;
       changed();
     }
-    const skip = rush.skips[nextSkip];
-    if (skip && t >= skip.at) {
-      nextSkip++;
-      if (t < skip.to) return void skipAhead(skip);
-    }
     // A pause after the line comes before anything the next one brings.
     const rest = breaks.due(t);
     const asked = t;
@@ -212,24 +210,29 @@ export function createRushPlay(options: RushPlayOptions) {
       expectPlaying = false;
       player.pause();
       breaks.rest(rest, asked, () => {
-        if (!paused && !ending && !closed) void playMedia();
+        if (paused || ending || closed) return;
+        if (rest.to === undefined) void playMedia();
+        else void nextScene(rest.to);
       });
       if (breaks.waiting) changed();
     }
   }
 
-  /** Go on to the next scene, behind a dark picture. The lines on screen stay up. */
-  async function skipAhead({ to }: Skip) {
+  /** Go on to the next scene, behind a dark picture. The last one's lines leave. */
+  async function nextScene(to: number) {
     skipping = "leaving";
+    rush.leaveScene();
     changed();
     await new Promise<void>((resolve) => later(resolve, CUT_MS));
     if (closed || ending) return;
     try {
       await player.seek(to);
     } catch {
-      // It could not get there, so it plays on through the silence.
+      // It could not get there, so it plays on through what lies between.
     }
+    if (closed || ending) return;
     skipping = "landing";
+    if (!paused) await playMedia();
   }
 
   async function playMedia(): Promise<boolean> {
@@ -333,7 +336,7 @@ export function createRushPlay(options: RushPlayOptions) {
     pause: () => pause(true),
     resume: () => pause(false),
     toggle: () => pause(!paused),
-    /** Go on from a line that waits for the player. */
+    /** Go on from a line that waits for the player, or to the next scene. */
     goOn() {
       if (!breaks.waiting) return;
       breaks.goOn();

@@ -35,6 +35,12 @@ export async function playUntil(page: Page, shown: Locator) {
     .toBeGreaterThan(0);
 }
 
+/** Nothing is wider than the screen, so the page cannot slip sideways. */
+export async function expectNoSidewaysScroll(page: Page) {
+  const over = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  expect(await page.evaluate(over)).toBeLessThanOrEqual(0);
+}
+
 /** Skip the walk to Last Word's street at night, as a key press does. */
 export async function skipWalk(page: Page) {
   const night = page.locator('[data-trip="night"]');

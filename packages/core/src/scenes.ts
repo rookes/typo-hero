@@ -1,20 +1,34 @@
 /**
  * Scenes: stretches of a story worth playing, and how a run goes from one to the next.
  *
- * Lines in a row can hold long silences and strings of "Oh!" and "Hey!". A run therefore plays
- * a scene for each of its sections. It carries straight on where it can, and otherwise skips
- * ahead to the next scene, so it never goes back in the story or jumps further than it must.
+ * Lines in a row can hold long silences and strings of "Oh!" and "Hey!", but jumping about to
+ * avoid them is jarring. A run therefore plays one or two long scenes that hold little of
+ * either. It carries straight on where it can. Otherwise it goes ahead to the next scene, once
+ * the player asks for it.
  */
 import type { Cue } from "./subtitles";
 
-/** What makes a scene, in seconds. */
+/** How a run treats its scenes, in seconds. */
 export const SCENE = {
-  /** The longest silence inside one. */
-  gap: 3,
-  /** How long the media plays on after a scene, and before the next one, around a skip. */
+  /** The longest silence worth sitting through. */
+  gap: 5,
+  /** How long the media plays on after a scene, and before the next one. */
   tail: 0.4,
   lead: 0.8,
 } as const;
+
+/** What a scene may hold at most: a silence, in seconds, and a share of dull lines. */
+export interface SceneLimits {
+  gap: number;
+  dull: number;
+}
+
+/** Good scenes, then what to settle for where there are none. */
+export const SCENE_LIMITS: readonly SceneLimits[] = [
+  { gap: SCENE.gap, dull: 1 / 12 },
+  { gap: 2 * SCENE.gap, dull: 1 / 6 },
+  { gap: Infinity, dull: 1 },
+];
 
 /** The scene a moment falls in: the last to start by then. Null before the first, if any. */
 export function sceneAt<S extends { start: number }>(
@@ -51,14 +65,11 @@ export function sceneSpans(cues: readonly Cue[], scenes?: readonly { start: numb
   return spans;
 }
 
-export interface SceneOptions {
-  /** How many scenes a run needs, and the lines in each. */
-  scenes: number;
-  lines: number;
-  /** True for a line too short to be worth playing. A scene has none. */
-  dull?: (cue: Cue) => boolean;
-  /** The longest silence inside one, in seconds. Default: `SCENE.gap`. */
-  gap?: number;
+export interface SceneOptions extends Partial<SceneLimits> {
+  /** The lines in each scene the run needs. */
+  lengths: readonly number[];
+  /** True for a line too short to be worth playing. */
+  isDull?: (cue: Cue) => boolean;
   /** The scenes the track lists, for each line (see `sceneSpans`); none is crossed. */
   spans?: readonly Span[];
 }
@@ -68,46 +79,63 @@ export interface SceneOptions {
  * line of each of its scenes. Each scene is the first to start once the one before has ended.
  */
 export function sceneRuns(cues: readonly Cue[], options: SceneOptions): number[][] {
-  const { scenes, lines, dull = () => false, gap = SCENE.gap, spans } = options;
-  if (scenes < 1 || lines < 1) return [];
-  const isDull = cues.map(dull);
-  const isScene = (from: number) => {
+  const { lengths, isDull = () => false, gap = SCENE.gap, dull = 0, spans } = options;
+  if (!lengths.length || lengths.some((n) => n < 1)) return [];
+  const isDullAt = cues.map(isDull);
+  const isScene = (from: number, lines: number) => {
     if (from + lines - 1 > (spans?.[from]?.last ?? cues.length - 1)) return false;
+    let dullLines = 0;
     for (let i = from; i < from + lines; i++) {
-      if (isDull[i]) return false;
+      if (isDullAt[i]) dullLines++;
       if (i > from && cues[i]!.start - cues[i - 1]!.end > gap) return false;
     }
-    return true;
+    return dullLines <= lines * dull;
   };
-  /** The first scene that starts at each position or after it, or null. */
-  const next: (number | null)[] = Array(cues.length + 1).fill(null);
-  for (let i = cues.length - 1; i >= 0; i--) next[i] = isScene(i) ? i : next[i + 1]!;
+  /** For scenes of each length, the first to start at each position or after it, or null. */
+  const next = new Map(
+    lengths.map((lines) => {
+      const first: (number | null)[] = Array(cues.length + 1).fill(null);
+      for (let i = cues.length - 1; i >= 0; i--) first[i] = isScene(i, lines) ? i : first[i + 1]!;
+      return [lines, first];
+    }),
+  );
 
-  return cues.flatMap((_, first) => {
-    if (next[first] !== first) return [];
-    const run = [first];
-    while (run.length < scenes) {
-      const from = next[run.at(-1)! + lines] ?? null;
-      if (from === null) return [];
-      run.push(from);
+  return cues.flatMap((_, start) => {
+    const run: number[] = [];
+    let from = start;
+    for (const lines of lengths) {
+      const at = next.get(lines)![from] ?? null;
+      if (at === null || (!run.length && at !== start)) return [];
+      run.push(at);
+      from = at + lines;
     }
     return [run];
   });
 }
 
-/** Media to skip: once it reaches `at`, go to `to`, both in seconds. */
-export interface Skip {
+/** `total` things in at most `parts` groups, as evenly as can be, the larger ones first. */
+export function shareOut(total: number, parts: number): number[] {
+  const groups = Math.max(1, Math.min(total, parts));
+  return Array.from({ length: groups }, (_, i) => Math.ceil((total - i) / groups));
+}
+
+/** The end of a scene: at `at` the media waits for the player, then goes to `to`, in seconds. */
+export interface SceneBreak {
+  /** The last line of the scene, by its number in the run. */
+  after: number;
   at: number;
   to: number;
 }
 
-/** The long stretches between one section's last line and the next section's first. */
-export function skipsBetween(
-  lines: readonly { start: number; end: number; section: number }[],
-): Skip[] {
+/** Where one scene of a run ends and the next begins. */
+export function sceneBreaks(
+  lines: readonly { start: number; end: number; scene: number }[],
+): SceneBreak[] {
   return lines.slice(1).flatMap((line, i) => {
     const before = lines[i]!;
-    if (line.section === before.section || line.start - before.end <= SCENE.gap) return [];
-    return [{ at: before.end + SCENE.tail, to: line.start - SCENE.lead }];
+    if (line.scene === before.scene) return [];
+    // Scenes joined one to the next leave no room to play on.
+    const at = Math.min(before.end + SCENE.tail, Math.max(before.start, line.start - 0.05));
+    return [{ after: i, at, to: Math.max(at, line.start - SCENE.lead) }];
   });
 }

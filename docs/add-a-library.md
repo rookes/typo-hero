@@ -28,7 +28,7 @@ scenes: [
 ],
 ```
 
-A scene lasts until the next one starts. `start` is in seconds of the track; `title` and `byline` replace the track's own on the title card, in the results and in reports. The game then keeps each clip, page and section inside one scene where it is long enough. A Rush plays five sections of eight lines, so five scenes of eight lines give one each. Last Word asks about the last ending of each scene first, so end a scene on the line to ask about.
+A scene lasts until the next one starts. `start` is in seconds of the track; `title` and `byline` replace the track's own on the title card, in the results and in reports. The game then keeps each clip and page inside one scene where it is long enough. A Rush plays 24 lines, then 16 more, and asks the player to go on wherever a new scene starts. Two scenes that long give it one break; shorter ones give each of its five stages a scene of eight lines. Last Word asks about the last ending of each scene first, so end a scene on the line to ask about.
 
 ## Where the files live
 

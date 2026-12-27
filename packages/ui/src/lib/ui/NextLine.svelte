@@ -1,6 +1,6 @@
 <!--
-  The prompt to go on to the next line, for a difficulty that waits for the player after each
-  one. It keeps its space while the line plays, so nothing moves when it appears.
+  The prompt to go on: to the next line, for a difficulty that waits for the player after each
+  one, or to the next scene. It keeps its space while the line plays, so nothing moves when it appears.
 -->
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
@@ -8,17 +8,19 @@
   import Button from "./Button.svelte";
 
   interface Props {
-    /** A line waits for the player now. */
+    /** The game waits for the player now. */
     waiting: boolean;
+    /** The words on the button. */
+    label?: string;
     onnext: () => void;
   }
-  let { waiting, onnext }: Props = $props();
+  let { waiting, label = m.play_next_line(), onnext }: Props = $props();
 </script>
 
 <div class="next" data-part="next-line" aria-live="polite">
   {#if waiting}
     <Button size="lg" icon={ArrowRight} onclick={onnext}>
-      {m.play_next_line()} <kbd>Enter</kbd>
+      {label} <kbd>Enter</kbd>
     </Button>
   {/if}
 </div>

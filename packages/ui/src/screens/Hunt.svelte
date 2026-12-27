@@ -337,7 +337,7 @@
     min-height: 100dvh;
     padding: 0.5rem clamp(0.5rem, 3vw, 2rem) 1rem;
   }
-  .hunt > * {
+  .hunt > :not(:global(.sr-only)) {
     width: 100%;
     max-width: 52rem;
     margin-inline: auto;

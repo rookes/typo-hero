@@ -18,7 +18,7 @@
  *   the spaces between words stay outside. A word may carry `data-mark="found"` (a typo
  *   there was caught, and the word reads as it should) or `data-mark="missed"`.
  * - `data-part="controls"`: the control bar
- * - `data-part="next-line"`: the prompt to go on, when a line waits for the player
+ * - `data-part="next-line"`: the prompt to go on, when a line or a scene's end waits for the player
  * - `data-part="loader"`: the bars that fill in, like a subtitle, while media loads
  * - `data-part="progress"`: the row of clip dots; each dot has `data-clip`, its index
  *
