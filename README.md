@@ -34,7 +34,8 @@ Other commands:
 | Folder          | What it holds                                                                              |
 | --------------- | ------------------------------------------------------------------------------------------ |
 | `packages/core` | The language-neutral logic and the plug-in interfaces                                      |
-| `packages/*`    | Plug-ins: language packs, content libraries, players and themes                            |
+| `packages/ui`   | The screens any app needs, and the app text                                                |
+| Other packages  | Plug-ins: language packs, content libraries, players and themes                            |
 | `apps/web`      | The web app                                                                                |
 | `docs/`         | Guides for people extending the app, starting with [architecture.md](docs/architecture.md) |
 

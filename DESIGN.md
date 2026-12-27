@@ -21,19 +21,22 @@ The app is a static web app with no server. Everything runs on the player's devi
 
 ## Architecture
 
-The code is one repository with several small packages. Each kind of plug-in has its own package, and the dependencies flow one way.
+The code is one repository of small packages, and the dependencies flow one way.
 
-- `packages/core` holds the logic: subtitles, typo rules, sessions, the rules of play, judging and stats. It uses no browser or Node features, so it runs and is tested anywhere.
+- `packages/core` holds the logic: subtitles, typo rules, sessions, the rules of play, judging and stats. It uses no browser or Node features.
 - `packages/pack-*`, `library-*`, `player-*` and `theme-*` are plug-ins. Each depends only on the core.
-- `apps/web` is the app. It is the only place plug-ins meet, through one file, `apps/web/src/plugins.ts`, which lists them.
+- `packages/ui` holds the screens any app needs: playing each mode, the trial, the results, and all the app text. It uses only the core.
+- `apps/web` is the app: the title, setup and settings screens, and offline play. It is the only place plug-ins meet: `apps/web/src/plugins.ts` lists them, and the app hands them to the shared screens as it starts.
 
-A check (dependency-cruiser) runs on every change and fails if the core uses a plug-in, if one plug-in uses another, or if any package uses the app. Inside a language pack, the check also keeps its three layers in order (see Language packs).
+**Other apps** can use the same screens with plug-ins of their own. An app may also decide where a report of a line goes, how results are shared, and the address a shared image shows.
 
-Plug-ins are added when the app is built, not downloaded at run time, because running other people's code inside the app is a security question for later. Every plug-in states the interface version it was written for (`apiVersion`), and the app refuses a mismatch.
+A check (dependency-cruiser) runs on every change and fails if the core uses a plug-in, if a plug-in uses another or the screens, or if any package uses the app. Inside a language pack, the check also keeps its three layers in order (see Language packs).
+
+Plug-ins are added when the app is built, not downloaded at run time, which would raise security questions. Every plug-in states its interface version (`apiVersion`), and a mismatch is refused.
 
 The tools are TypeScript, Svelte 5 for the screens, Vite to build, Vitest for unit tests and Playwright for browser tests.
 
-**The game** lives in the core with no screen attached. The app calls it with the media's time on every frame and with each thing the player does; the game decides what that means, keeps time and announces events. The screens only draw. The frame loop and the editable subtitle line are plain TypeScript outside Svelte, because they need exact control of timing and the cursor.
+**The game** lives in the core with no screen attached. The screens call it with the media's time on every frame and with each thing the player does; it decides what that means and announces events. The frame loop and the editable subtitle line are plain TypeScript, for exact control of timing and the cursor.
 
 ## Plug-in interfaces
 
@@ -330,13 +333,13 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 ## Results
 
-Every mode ends on the same results screen. It leads with the headline (typos caught, or pages cleared) and a verdict in words, colored by the hardest fruit caught. A few counts follow: accuracy, longest streak, average reaction, reading speed.
+Every mode ends on the same results screen. It leads with the headline (typos caught, or pages cleared) and a verdict in words, colored by the hardest fruit caught. Then accuracy, longest streak, reaction, reading speed.
 
-**Report.** A line can be reported as wrong, here and during Last Word: this copies its source, time, text and links (the moment, and its place in the subtitle file, such as CantoCaptions' on GitHub) for the player to paste.
+**Report.** A line can be reported as wrong, here and during Last Word: this copies its source, time, text and links (the moment, and its place in the subtitle file, such as CantoCaptions' on GitHub) for the player to paste. An app may send it somewhere instead.
 
 **Highlights.** A few cards show the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the player's difficulty.
 
-**The typos.** A row of juice splotches per clip (Clips) or per fruit (Rush, Hunt), one per typo in the order played: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read and, opened up, as the player saw it. A splotch and its card light each other up. Details add each typo's kind, change, rating and what the player typed.
+**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo in order: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read and, opened up, as the player saw it. A splotch and its card light each other up. Details add each typo's kind, change, rating and what the player typed.
 
 **Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn by hand on a canvas, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 
@@ -380,7 +383,7 @@ Saving audio is hand-written, because a media element asks for pieces of a file,
 
 App text is kept apart from language packs. Language packs describe the subtitles' language; app text is the app's own buttons and messages.
 
-**App text.** Every message lives in a catalog (Paraglide), not in the code, so the app can be translated later without hunting for strings. The core returns data, never sentences, so a typo's change ("their → there") is worded by the app. The first release ships English only.
+**App text.** Every message lives in one catalog (Paraglide, in `packages/ui/messages`), not in the code, so the app can be translated later without hunting for strings. The core returns data, never sentences, so a typo's change ("their → there") is worded by the app. The first release ships English only.
 
 **Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 

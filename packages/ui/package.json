@@ -1,0 +1,33 @@
+{
+  "name": "@typo-hero/ui",
+  "version": "0.1.0",
+  "description": "The screens any Typo Hero app needs: playing each mode, the trial, the results, and the app text.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./messages": "./src/paraglide/messages.js",
+    "./base.css": "./src/base.css"
+  },
+  "scripts": {
+    "messages": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy baseLocale --emit-ts-declarations --silent",
+    "typecheck": "npm run messages && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@inlang/paraglide-js": "^3.5.1",
+    "@lucide/svelte": "^1.94.0",
+    "@typo-hero/core": "*"
+  },
+  "peerDependencies": {
+    "svelte": "^5.61.1"
+  },
+  "devDependencies": {
+    "@inlang/plugin-message-format": "^4.6.4",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "@typo-hero/pack-cantonese": "*",
+    "@typo-hero/pack-english": "*",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1"
+  }
+}

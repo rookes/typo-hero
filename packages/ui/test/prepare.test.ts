@@ -1,0 +1,263 @@
+import {
+  API_VERSION,
+  DIFFICULTIES,
+  defineGamePack,
+  defineLanguage,
+  defineLibrary,
+  defineStandard,
+} from "@typo-hero/core";
+import realCantonese, { cantoneseStandards } from "@typo-hero/pack-cantonese";
+import english, { englishStandards } from "@typo-hero/pack-english";
+import { describe, expect, it, vi } from "vitest";
+import {
+  chosenPack,
+  namedAt,
+  prepare,
+  prepareDaily,
+  prepareParticleDaily,
+  prepareTrial,
+  rateSource,
+  type Source,
+  defaultStandardFor,
+  hasParticleDaily,
+  languagePacks,
+  librariesFor,
+  needsConnection,
+  showsPicture,
+  startingStandard,
+  trackSource,
+} from "../src/lib/prepare";
+import { setUpApp, type AppSetup } from "../src/lib/app";
+
+setUpApp({
+  packs: [english, realCantonese],
+  standards: [...englishStandards, ...cantoneseStandards],
+  libraries: [],
+  players: [],
+  themes: [{ id: "plain" } as AppSetup["themes"][number]],
+});
+
+const cantonese = defineGamePack({
+  ...english,
+  id: "cantonese",
+  name: "Cantonese",
+  language: defineLanguage({
+    ...english.language,
+    id: "cantonese",
+    name: "Cantonese",
+    code: "yue-Hant-HK",
+  }),
+});
+
+describe("the languages offered", () => {
+  const samples = (language: string) =>
+    defineLibrary({
+      apiVersion: API_VERSION,
+      id: `samples-${language}`,
+      name: "Samples",
+      language,
+      credits: [],
+      tracks: async () => [],
+    });
+
+  it("are the packs with samples, in the order they are listed", () => {
+    const both = [samples("yue-Hant-HK"), samples("en")];
+    expect(languagePacks([english, cantonese], both)).toEqual([english, cantonese]);
+    expect(languagePacks([english, cantonese], [samples("en")])).toEqual([english]);
+    // With no samples at all, every pack, for the player's own files.
+    expect(languagePacks([english, cantonese], [])).toEqual([english, cantonese]);
+    expect(librariesFor(cantonese, [english, cantonese], both)).toEqual([both[0]]);
+  });
+
+  it("start from the one the player chose, or the first", () => {
+    expect(chosenPack("cantonese", [english, cantonese])).toBe(cantonese);
+    expect(chosenPack(undefined, [english, cantonese])).toBe(english);
+    expect(chosenPack("cantonese", [english])).toBe(english);
+    expect(chosenPack(undefined, [])).toBeNull();
+  });
+});
+
+describe("media", () => {
+  it("shows a picture for videos and video sites, and needs a connection for sites", () => {
+    expect(showsPicture({ kind: "hosted", site: "youtube", id: "x" })).toBe(true);
+    expect(showsPicture({ kind: "url", url: "a.mp4", type: "video" })).toBe(true);
+    expect(showsPicture({ kind: "url", url: "a.mp3", type: "audio" })).toBe(false);
+    expect(needsConnection({ kind: "hosted", site: "youtube", id: "x" })).toBe(true);
+    expect(needsConnection({ kind: "url", url: "a.mp3", type: "audio" })).toBe(false);
+  });
+});
+
+describe("the standard to start on", () => {
+  const style = (id: string, byDefault = false) =>
+    defineStandard({
+      apiVersion: API_VERSION,
+      id,
+      name: id,
+      language: "cantonese",
+      about: "A style.",
+      ...(byDefault && { byDefault }),
+    });
+  const [main, other] = [style("main", true), style("other")];
+  const list = [other, main, { ...main, id: "english-us", language: "english", byDefault: false }];
+
+  it("is the language's default until the player chooses", () => {
+    expect(defaultStandardFor(cantonese, list)).toBe(main);
+    expect(defaultStandardFor(english, list)).toBeNull();
+    expect(startingStandard(cantonese, undefined, list)).toBe(main);
+  });
+
+  it("is what they chose, including none", () => {
+    expect(startingStandard(cantonese, "other", list)).toBe(other);
+    expect(startingStandard(cantonese, null, list)).toBeNull();
+    // A choice that has gone starts over on the default.
+    expect(startingStandard(cantonese, "gone", list)).toBe(main);
+  });
+});
+
+describe("getting a game ready", () => {
+  // Sixty lines of ten words, spoken at about three words a second.
+  const words = "the old house stood by the river where nobody went after dark".split(" ");
+  const time = (s: number) => new Date(s * 1000).toISOString().slice(11, 23).replace(".", ",");
+  const srt = Array.from({ length: 60 }, (_, i) => {
+    const text = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+      .map((k) => words[(i * 5 + k) % words.length])
+      .join(" ");
+    return `${i + 1}\n${time(i * 4)} --> ${time(i * 4 + 3.2)}\n${text}.\n`;
+  }).join("\n");
+  const source: Source = {
+    id: "story",
+    title: "A story",
+    language: "en",
+    media: { kind: "none" },
+    subtitles: async () => srt,
+    format: "srt",
+  };
+  const day = {
+    daily: "climb",
+    language: "english",
+    key: "2026-12-20",
+    number: 2,
+    seed: 77,
+    practice: false,
+  } as const;
+  const [easy, , hard] = DIFFICULTIES;
+
+  it("plants the same daily climb at every difficulty, paced for each", async () => {
+    const lines = async (difficulty: (typeof DIFFICULTIES)[number]) => {
+      const game = await prepareDaily([source], day, difficulty);
+      return game.mode === "rush" ? game.rush.lines : [];
+    };
+    const [slow, fast] = [await lines(easy), await lines(hard)];
+    expect(slow).toHaveLength(40);
+    expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
+    expect(slow.every((l) => l.pause === Infinity)).toBe(true);
+    expect(fast.every((l) => l.pause === 0)).toBe(true);
+  });
+
+  it("gives everyone the same final particle daily, whatever they have named", async () => {
+    const endings = ["啦", "喇", "㗎", "呀", "啊", "嘅", "咩", "囉", "喎", "吖", "呢", "㗎喇"];
+    const said = Array.from(
+      { length: 60 },
+      (_, i) =>
+        `${i + 1}\n${time(i * 3)} --> ${time(i * 3 + 2)}\n${"一二三四五"[i % 5]}佢返屋企${endings[i % endings.length]}\n`,
+    ).join("\n");
+    const story = (id: string): Source => ({
+      ...source,
+      id,
+      title: id,
+      language: "yue-Hant-HK",
+      media: { kind: "hosted", site: "youtube", id },
+      subtitles: async () => said,
+    });
+    const stories = ["a", "b", "c", "d"].map(story);
+    const daily = (seed: number, number = 1) =>
+      prepareParticleDaily(stories, {
+        ...day,
+        daily: "particles",
+        language: "cantonese",
+        seed,
+        number,
+      });
+    const round = async (seed: number) => {
+      const game = await daily(seed);
+      if (game.mode !== "last-word") throw new Error("not a round of Last Word");
+      return { game, plan: [game.source.id, ...game.round.lines.map((l) => l.index)] };
+    };
+    const first = await round(77);
+    expect(first.game.round.lines).toHaveLength(10);
+    expect(first.game.daily?.daily).toBe("particles");
+
+    const named = Object.fromEntries(
+      endings.slice(0, 8).map((p) => [p, { named: 5, missed: false }]),
+    );
+    const stored = JSON.stringify({
+      version: 1,
+      standards: { [first.game.choices.standard!]: named },
+    });
+    vi.stubGlobal("localStorage", { getItem: () => stored, setItem: () => undefined });
+    try {
+      const second = await round(77);
+      expect(second.plan).toEqual(first.plan);
+      // The history is still there, for the round to add to.
+      expect(second.game.history).toEqual(named);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect((await round(123456789)).plan).not.toEqual(first.plan);
+
+    // The stories take turns.
+    const turns = [1, 2, 3, 4, 5, 0].map(async (number) => (await daily(77, number)).source.id);
+    expect(await Promise.all(turns)).toEqual(["a", "b", "c", "d", "a", "d"]);
+  });
+
+  it("keeps to a track's scenes in every mode, from the library to the game", async () => {
+    // Six scenes of ten lines.
+    const scenes = Array.from({ length: 6 }, (_, i) => ({ start: i * 40, title: `Show ${i}` }));
+    const library = { language: "en" } as Parameters<typeof trackSource>[0];
+    const { format, language, ...track } = source;
+    const reel = trackSource(library, { ...track, subtitleFormat: format!, scenes });
+    expect(reel).toMatchObject({ language, scenes });
+    const shows = (lines: readonly { start: number }[]) =>
+      new Set(lines.map((l) => namedAt(reel, l.start).title)).size;
+
+    const choices = { difficulty: hard, clips: 5, standard: null, seed: 3 };
+    const runs = [
+      await prepare(reel, { ...choices, mode: "rush" }),
+      await prepareDaily([reel], day, hard),
+      await prepareTrial(reel),
+    ];
+    for (const game of runs) {
+      if (game.mode !== "rush" && game.mode !== "trial") throw new Error("not a run");
+      for (let i = 0; i < game.rush.sections; i++)
+        expect(shows(game.rush.lines.filter((l) => l.section === i))).toBe(1);
+    }
+    const clips = await prepare(reel, { ...choices, mode: "clips" });
+    if (clips.mode !== "clips") throw new Error("not Clips");
+    for (const clip of clips.game.clips) expect(shows(clip.lines)).toBe(1);
+    const hunt = await prepare(reel, { ...choices, mode: "hunt" });
+    if (hunt.mode !== "hunt") throw new Error("not a Hunt");
+    expect(shows(hunt.hunt.page.lines)).toBe(1);
+  });
+
+  it("offers the final particle daily where the house style has a particle chart", async () => {
+    expect(await hasParticleDaily(chosenPack("cantonese")!)).toBe(true);
+    expect(await hasParticleDaily(chosenPack("english")!)).toBe(false);
+  });
+
+  it("builds a trial with a section for each difficulty", async () => {
+    const game = await prepareTrial(source);
+    if (game.mode !== "trial") throw new Error("not a trial");
+    expect(game.rush.sections).toBe(DIFFICULTIES.length);
+    const { lines } = game.rush;
+    expect(lines[0]!.pause).toBe(Infinity);
+    expect(lines.at(-1)!.pause).toBe(0);
+  });
+
+  it("rates the clip the same before and during a game", async () => {
+    const before = await rateSource(source);
+    const choices = { mode: "rush", difficulty: easy, clips: 5, standard: null, seed: 1 } as const;
+    expect((await prepare(source, choices)).clip).toEqual(before);
+    expect(before.rating).toBeGreaterThanOrEqual(1);
+    expect(before.rating).toBeLessThanOrEqual(5);
+  });
+});

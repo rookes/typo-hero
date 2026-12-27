@@ -9,8 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "messages": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy baseLocale --silent",
-    "typecheck": "npm run messages && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
     "@inlang/paraglide-js": "^3.5.1",
@@ -24,6 +23,7 @@
     "@typo-hero/player-timer": "*",
     "@typo-hero/player-youtube": "*",
     "@typo-hero/theme-plain": "*",
+    "@typo-hero/ui": "*",
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {

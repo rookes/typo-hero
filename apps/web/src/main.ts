@@ -1,10 +1,11 @@
+import "@typo-hero/ui/base.css";
+import { applySound, applyTheme, setUpApp } from "@typo-hero/ui";
 import { mount } from "svelte";
-import "./app.css";
 import App from "./App.svelte";
 import { startOffline } from "./lib/offline.svelte";
-import { applySound } from "./lib/sound.svelte";
-import { applyTheme } from "./lib/theme";
+import { libraries, packs, players, standards, themes } from "./plugins";
 
+setUpApp({ packs, standards, libraries, players, themes });
 applyTheme();
 applySound();
 startOffline();

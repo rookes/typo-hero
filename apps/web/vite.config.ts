@@ -13,10 +13,10 @@ export default defineConfig({
   base: "./",
   plugins: [
     svelte(),
-    // Compiles the app text in messages/ into functions (see DESIGN.md, App text).
+    // Compiles the app text, in packages/ui/messages, into functions (see DESIGN.md, App text).
     paraglideVitePlugin({
-      project: "./project.inlang",
-      outdir: "./src/paraglide",
+      project: "../../packages/ui/project.inlang",
+      outdir: "../../packages/ui/src/paraglide",
       strategy: ["baseLocale"],
       emitTsDeclarations: true,
     }),
