@@ -36,17 +36,29 @@ export function inLine({ from, shown }: ProofLine, range: Range): Range | null {
 const spans = (range: Range, from: number, length: number) =>
   range.from === from + length || range.to === from;
 
-/** The marks of some spots, on one line. */
+/** The marks of some spots, on one line. Those in names are apart, as they count for nothing. */
 export function marksOn(
   segment: ProofSegment,
   line: ProofLine,
   spots: Iterable<Spot>,
   look: LineMark["look"],
 ): LineMark[] {
-  return markRuns(segment.spots, spots).flatMap((run) => {
-    const part = inLine(line, run);
-    return part && (part.from < part.to || isGapRun(segment, run)) ? [{ ...part, look }] : [];
-  });
+  const all = [...spots];
+  const drawn = (list: Spot[], mark: Omit<LineMark, keyof Range>) =>
+    markRuns(segment.spots, list).flatMap((run) => {
+      const part = inLine(line, run);
+      return part && (part.from < part.to || isGapRun(segment, run)) ? [{ ...part, ...mark }] : [];
+    });
+  return [
+    ...drawn(
+      all.filter((spot) => !segment.free.has(spot)),
+      { look },
+    ),
+    ...drawn(
+      all.filter((spot) => segment.free.has(spot)),
+      { look, free: true },
+    ),
+  ];
 }
 const isGapRun = ({ spots }: ProofSegment, { from, to }: Range) =>
   spots.chars.slice(from, to).every((ch) => isSpace(ch));
@@ -60,6 +72,7 @@ export function gradedOn(
   marks: ReadonlySet<Spot>,
 ): LineMark[] {
   const step = revealStep(score.typos.length + score.wrong.length);
+  const judged = new Set(grade.typos.flatMap((typo) => typo.marked));
   const put = (range: Range, mark: Omit<LineMark, keyof Range>): LineMark[] => {
     const part = inLine(line, range);
     return part && (part.from < part.to || isGapRun(segment, range)) ? [{ ...part, ...mark }] : [];
@@ -82,6 +95,13 @@ export function gradedOn(
     ),
     ...score.wrong.flatMap((range, k) =>
       put(range, { look: "wrong", delay: (score.typos.length + k) * step }),
+    ),
+    // Marks on names stay as they were, neither right nor wrong.
+    ...marksOn(
+      segment,
+      line,
+      [...marks].filter((spot) => segment.free.has(spot) && !judged.has(spot)),
+      "mark",
     ),
   ];
 }

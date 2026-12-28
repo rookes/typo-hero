@@ -8,18 +8,24 @@ import type { GamePack, Segments } from "./api/game-pack";
 /** What Proof's segments hold and how they are rated, unless the pack says otherwise. */
 export const SEGMENTS = {
   sizes: [1.2, 1.5, 1.8],
-  ratings: [1, 5],
+  ratings: [1, 4.6],
   crowd: [2.4, 3.6],
   fewest: 2,
   mostInLine: 4,
   aim: 0.4,
   beside: 0.3,
   near: 2,
-  start: 0.7,
+  start: 0.5,
   typos: [1.3, 3.3],
   mostTypos: 3.5,
-  mostDensity: 0.5,
+  mostBeside: 0.5,
+  besideNear: 1,
+  mostSpeed: 1.2,
+  mostOverlap: 1,
+  length: [0.8, 2],
+  mostLength: 0.5,
   mostRarity: 0.5,
+  nameShare: 0.2,
 } as const satisfies Required<Segments>;
 
 /** A pack's `segments`, with the defaults for what it leaves out. */

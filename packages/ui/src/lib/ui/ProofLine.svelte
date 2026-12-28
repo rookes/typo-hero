@@ -16,7 +16,7 @@
     type Box,
     type CharBox,
   } from "../play/marking";
-  import { blob, gapBox, juice, scribble, stroke, wedge } from "../play/shapes";
+  import { blob, gapBox, juice, plate, scribble, stroke, wedge } from "../play/shapes";
   import type { Swap } from "../play/swaps";
   import CorrectedText from "./CorrectedText.svelte";
   import LineText from "./LineText.svelte";
@@ -30,6 +30,8 @@
   const JUDGED: readonly Look[] = ["caught", "found", "near", "wrong"];
   export interface LineMark extends Range {
     look: Look;
+    /** It is on a name, where marks count for nothing, so it is drawn as an empty outline. */
+    free?: boolean;
     /** Where it comes in the reveal, in milliseconds. */
     delay?: number;
   }
@@ -43,6 +45,8 @@
     lang: string;
     words: WordFinder;
     marks: LineMark[];
+    /** Where its names are. Nothing in them is ever wrong, which a light tint behind them says. */
+    names: readonly Range[];
     /** What changes, once it is judged: null until then. */
     swaps: Swap[] | null;
     /** The line has been said, or is being said now. */
@@ -51,7 +55,7 @@
     /** Show where the gaps are, for a moment. */
     hint: boolean;
   }
-  let { text, number, lang, words, marks, swaps, shown, speaking, hint }: Props = $props();
+  let { text, number, lang, words, marks, names, swaps, shown, speaking, hint }: Props = $props();
 
   let line: HTMLElement;
   let boxes = $state.raw<CharBox[]>([]);
@@ -148,7 +152,7 @@
     charAt(boxes, ...inside(event));
 
   /** A mark's shapes: a gap may show in two places, and a stretch on several rows. */
-  function drawn({ from, to, look }: LineMark): string[] {
+  function drawn({ from, to, look, free }: LineMark): string[] {
     const isEmpty = !letters.slice(from, to).some((ch) => !isSpace(ch));
     const seed = from * 31 + number;
     if (isEmpty) {
@@ -162,6 +166,7 @@
       return gapPlaces(boxes, { from, to }).map((p) => wedge(p));
     }
     return piecesOf(boxes, { from, to }).map((box, i) => {
+      if (free) return plate(box);
       if (look === "caught") return juice(box, seed + i);
       return to - from === 1 ? blob(box, seed) : stroke(box);
     });
@@ -171,13 +176,20 @@
     return (pieces.length ? pieces : gapPlaces(boxes, { from, to }).map(gapBox)).map(scribble);
   };
 
+  /** Where to tint the names, on each row one is on. */
+  const tints = $derived(boxes.length ? names.flatMap((name) => piecesOf(boxes, name)) : []);
+
   /** A key for a mark that lasts as long as it starts in one place, so it grows instead of jumping. */
   const keyOf = (mark: LineMark) =>
-    `${mark.look}-${mark.from}-${mark.to === mark.from ? "gap" : mark.to - mark.from > 1}`;
+    `${mark.look}-${mark.free ? "free-" : ""}${mark.from}-${mark.to === mark.from ? "gap" : mark.to - mark.from > 1}`;
 
   const gapsAt = $derived(
     hint && boxes.length
-      ? letters.flatMap((_, i) => (i && boxes[i - 1]!.space ? [] : gapPlaces(boxes, gapAt(i))))
+      ? letters.flatMap((_, i) =>
+          (i && boxes[i - 1]!.space) || names.some(({ from, to }) => from < i && i < to)
+            ? []
+            : gapPlaces(boxes, gapAt(i)),
+        )
       : [],
   );
   function gapAt(i: number): Range {
@@ -218,6 +230,9 @@
     {#if swaps}<CorrectedText {text} {swaps} {words} />{:else}<LineText {text} {words} />{/if}
   </span>
   <svg class="marks" aria-hidden="true">
+    {#each tints as box, i (i)}
+      <path class="name" d={plate(box)} />
+    {/each}
     {#each gapsAt as place, i (i)}
       <circle
         class="pip"
@@ -236,7 +251,11 @@
           {/each}
         </g>
       {/if}
-      <g class={["shape", mark.look]} data-mark={mark.look} style:--at="{mark.delay ?? 0}ms">
+      <g
+        class={["shape", mark.look, mark.free && "free"]}
+        data-mark={mark.free ? `${mark.look}-free` : mark.look}
+        style:--at="{mark.delay ?? 0}ms"
+      >
         {#each drawn(mark) as d, i (i)}
           <path {d} />
         {/each}
@@ -350,6 +369,18 @@
   }
   .ghost {
     fill: color-mix(in oklab, var(--level) 34%, transparent);
+  }
+  .name {
+    fill: color-mix(in oklab, var(--level) 21%, transparent);
+  }
+  /* A mark on a name is hollow and has no color, since it is not checked. */
+  .free {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.6);
+  }
+  .ghost.free {
+    stroke: rgb(255 255 255 / 0.3);
+    stroke-width: 1.5;
   }
   .cursor {
     fill: color-mix(in oklab, var(--level) 22%, transparent);

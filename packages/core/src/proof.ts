@@ -23,6 +23,7 @@ import {
   markRuns,
   type Spot,
   type SpotFinder,
+  spotsInside,
   spotsOf,
 } from "./spots";
 import { chars, clamp } from "./text";
@@ -85,6 +86,8 @@ export interface ProofLine extends PlannedLine {
   /** The text it shows, typos and all, and where that starts in the segment's text. */
   shown: string;
   from: number;
+  /** Where that text has names. */
+  names: readonly Range[];
 }
 
 /** Some lines played together and marked as one text, with a line break between them. */
@@ -99,6 +102,8 @@ export interface ProofSegment {
   text: string;
   typos: MarkedTypo[];
   spots: SpotFinder;
+  /** The spots in names, which can be marked, but count for nothing. */
+  free: ReadonlySet<Spot>;
   /** A quick time to mark it in, in seconds. */
   quick: number;
   /** What to play of the media, in seconds. */
@@ -228,7 +233,7 @@ export function createProof(
     lock(seconds: number, first = true): ProofScore | null {
       const now = segment();
       if (!now || grade || over) return null;
-      const judged = gradeMarks(now.spots, now.typos, marks, unit);
+      const judged = gradeMarks(now.spots, now.typos, marks, unit, now.free);
       grade = judged;
       const wrong = markRuns(now.spots, judged.wrong);
       // What each typo's marks cover, from the first to the last.
@@ -307,6 +312,16 @@ export function createProof(
   };
 }
 
+/** Where a line's names are once its typos are in it: moved along by those before them. */
+function namesShown({ names = [], typos }: PlannedLine): Range[] {
+  return names.map(({ from, to }) => {
+    const moved = typos
+      .filter(({ end }) => end <= from)
+      .reduce((sum, t) => sum + chars(t.replacement).length - (t.end - t.start), 0);
+    return { from: from + moved, to: to + moved };
+  });
+}
+
 function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
   const all = planned.flatMap((s) => [...(s.passed ?? []), ...s.lines]);
   const rests = breakTimes(all, PADDING);
@@ -320,21 +335,27 @@ function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
     const start = Math.max(0, first.start - lead);
     const [original, edits] = joinLines(lines);
     const { text, typos } = markTypos(original, edits);
+    const spots = spotsOf(text);
     let from = 0;
+    const placed = lines.map((line, i): ProofLine => {
+      const shown = markTypos(line.original, line.typos).text;
+      const own = { ...line, number: i, shown, from, names: namesShown(line) };
+      from += chars(shown).length + 1;
+      return own;
+    });
+    const names = placed.flatMap((l) =>
+      l.names.map((name) => ({ from: name.from + l.from, to: name.to + l.from })),
+    );
     return {
       number,
-      lines: lines.map((line, i) => {
-        const shown = markTypos(line.original, line.typos).text;
-        const placed = { ...line, number: i, shown, from };
-        from += chars(shown).length + 1;
-        return placed;
-      }),
+      lines: placed,
       level: levelOf(rating),
       rating,
       original,
       text,
       typos,
-      spots: spotsOf(text),
+      spots,
+      free: spotsInside(spots, names),
       quick: seconds + PROOF_SCORE.perTypo * typos.length,
       play: {
         from: passed.length ? Math.max(start, lines[0]!.start - PADDING) : start,

@@ -50,7 +50,7 @@ describe("the English pack", () => {
     expect(lex.freq("the")).toBeGreaterThan(lex.freq("aardvark"));
   });
 
-  it("leaves a name's sound-alikes alone, but not its slips, nor words that hold it", () => {
+  it("changes nothing in a name, but may in words that hold it", () => {
     const withNames = (names: string[], text: string) =>
       candidates(cue(text), prepareTrack(setup, [], names), createRandom(1)).map((e) =>
         applyEdit(text, e),
@@ -61,7 +61,9 @@ describe("the English pack", () => {
     expect(gone).toContain("I met Marry there.");
     for (const line of gone) expect(line).toMatch(/there\.$/);
     expect(after).toContain("I met Mary their.");
-    expect(after).toContain("I met Mry there.");
+    // Neither its letters, nor the spaces that make it a word.
+    expect(before).toContain("I met Mry there.");
+    for (const line of after) expect(line).toMatch(/\bMary\b/);
     expect(withNames(["Ther"], text)).toEqual(before);
   });
 

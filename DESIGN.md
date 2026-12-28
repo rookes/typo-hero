@@ -93,17 +93,19 @@ Each mode is a core state machine with its own screen.
 
 A few lines play and stop. The player marks **every wrong character** at leisure, may replay it, and locks in.
 
-**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
+**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence.
 
-**One gesture marks everything.** A tap marks a character, or the gap between two, or clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on. Marks are hand-drawn, as browsers cannot select gaps.
+**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on.
+
+**Names,** lightly tinted, are not checked: a mark on one is hollow and counts for nothing.
 
 **Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
 
 **Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum. A pack's `segments` tunes it.
+**A fruit is a whole segment** (see Segment ratings). Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
 
-**Type** has a largest size, and shrinks to give each line a row.
+**Type** shrinks to give each line a row.
 
 **Later:** players keep fruit perfect on one listen.
 
@@ -152,7 +154,7 @@ For each line, the engine:
 3. **Rates** each edit by adding up its difficulty parts (see Typo ratings).
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating. An edit the standard counts as the same line is set aside, and the pick is made again.
 
-**Names** have no one right spelling, so a track may list its own. Writing one as something that sounds much the same (托 as 託) is no typo; a slip that can be heard still is.
+**Names** have no one right spelling, so a track may list its own, and nothing in one is changed. Proof shows them (see Proof).
 
 **Variety.** A run remembers its last 40 typos. It repeats a change only when nothing else is left, seldom changes a word twice, and favors kinds that have had less than their share.
 
@@ -241,6 +243,23 @@ It uses the game's own plug-ins and the real engine, so it cannot fall behind. I
 Its text is in its components, since it will not be translated.
 
 **Later:** picking CantoCaptions subtitles.
+
+## Segment ratings
+
+A segment of Proof is rated from 1 to 5, and that is its fruit. No clock hurries the player, so its **typos** are most of it: their mean rating adds up to 3.5. Of typos side by side, with at most one character between them, the hardest counts half a fruit more, since each hides the others.
+
+What is said adds the rest:
+
+- **Speed**, up to 1.2: the text over the time in which someone is **speaking**. Silences do not count, nor the 0.2 seconds a subtitle lingers when no line follows (the mean of 9,000 lines). Ordinary speech adds nothing.
+- **Talking at once**, up to 1: the share of the text said while someone else speaks, whether in one subtitle, with a dash for each voice, or in two that overlap. Such lines are fast as well, so a segment of nothing else is about two fruits harder.
+- **Length**, up to 0.5: how much text there is to take in.
+- **Rare words**, up to 0.5.
+
+**Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
+
+A pack's `segments` tunes every one of these numbers.
+
+**A chorus** is one line. Where several voices say the same thing ("-Hooray!" twice), it is written once as the subtitles are read, so it is no harder to read, and a typo in it is one typo.
 
 ## Language packs
 
