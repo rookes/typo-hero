@@ -25,6 +25,13 @@ describe("the Cantonese sample library", () => {
     }
   });
 
+  it("names the characters, as the subtitles write them", async () => {
+    const tracks = await cantoCaptionsSamples.tracks();
+    const all = (await Promise.all(tracks.map((t) => t.subtitles()))).join("\n");
+    for (const track of tracks) expect(track.names).toEqual(data.names);
+    for (const name of data.names) expect(all, name).toContain(name);
+  });
+
   it("links each line to its place in CantoCaptions' own file", async () => {
     for (const track of await cantoCaptionsSamples.tracks()) {
       // Before the subtitles load, there is only the file to point to.

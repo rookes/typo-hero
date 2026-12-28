@@ -213,6 +213,27 @@ describe("getting a game ready", () => {
     expect(await Promise.all(turns)).toEqual(["a", "b", "c", "d", "a", "d"]);
   });
 
+  it("takes a track's names from the library to the game", async () => {
+    const { format, language: _, ...track } = source;
+    const library = { language: "yue" } as Parameters<typeof trackSource>[0];
+    const text = Array.from({ length: 24 }, (_, i) => {
+      const at = (s: number) => `00:0${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")},000`;
+      return `${i + 1}\n${at(i * 3)} --> ${at(i * 3 + 2)}\n大雄大雄大雄大雄\n`;
+    }).join("\n");
+    const own = { ...track, subtitles: async () => text, subtitleFormat: format! };
+    const typosWith = async (names?: string[]) => {
+      const game = await prepareDaily(
+        [trackSource(library, { ...own, ...(names && { names }) })],
+        day,
+      );
+      if (game.mode !== "proof") throw new Error("not a Proof");
+      const edits = game.proof.segments.flatMap((s) => s.lines.flatMap((l) => l.typos));
+      return edits.filter((e) => e.kind === "same-sound").length;
+    };
+    expect(await typosWith()).toBeGreaterThan(0);
+    expect(await typosWith(["大雄"])).toBe(0);
+  });
+
   it("keeps to a track's scenes in every mode, from the library to the game", async () => {
     // Six scenes of ten lines.
     const scenes = Array.from({ length: 6 }, (_, i) => ({ start: i * 40, title: `Show ${i}` }));

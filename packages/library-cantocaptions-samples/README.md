@@ -6,7 +6,7 @@ Only the subtitles are stored here. The videos stay on YouTube, so these samples
 
 ## Files
 
-- `samples.json` lists each video: its subtitle file in the CantoCaptions repository, its YouTube id and length, and the title card that starts each of its stories. Most videos hold two stories.
+- `samples.json` lists each video: its subtitle file in the CantoCaptions repository, its YouTube id and length, and the title card that starts each of its stories. Most videos hold two stories. It also lists the characters' names, which the game never writes as others that sound the same.
 - `media/` holds one subtitle file a story (SRT), cut by `scripts/build.ts`.
 - `first-lines.json`, also written by the script, says where each story starts in its original file. A reported line links to its place in that file on GitHub.
 - `src/index.ts` defines the library.

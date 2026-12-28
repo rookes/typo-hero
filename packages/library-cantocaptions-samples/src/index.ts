@@ -62,6 +62,7 @@ function tracksOf(video: (typeof data.videos)[number]): Track[] {
       byline: `${data.show} 第${story.episode}集`,
       media: { kind: "hosted", site: "youtube", id: video.youtube },
       subtitleFormat: "srt",
+      names: data.names,
       async subtitles() {
         const response = await fetch(subtitleUrl(id));
         if (!response.ok) throw new Error(`Could not load the subtitles for "${story.title}".`);

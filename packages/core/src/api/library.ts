@@ -52,6 +52,12 @@ export interface Track {
    */
   scenes?: readonly TrackScene[];
   /**
+   * The names of people and places in the subtitles, written as they are there. A name written
+   * as another that sounds much the same is never planted as a typo, as no one could tell which
+   * is right. Leave it out when they are not known.
+   */
+  names?: readonly string[];
+  /**
    * A web address that shows the line starting at `seconds` in the subtitle file it came from,
    * for pointing someone to a mistake. It is called once the subtitles have loaded. Leave it
    * out when the file is not on the web.

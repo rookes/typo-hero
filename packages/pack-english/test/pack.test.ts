@@ -50,6 +50,21 @@ describe("the English pack", () => {
     expect(lex.freq("the")).toBeGreaterThan(lex.freq("aardvark"));
   });
 
+  it("leaves a name's sound-alikes alone, but not its slips, nor words that hold it", () => {
+    const withNames = (names: string[], text: string) =>
+      candidates(cue(text), prepareTrack(setup, [], names), createRandom(1)).map((e) =>
+        applyEdit(text, e),
+      );
+    const text = "I met Mary there.";
+    const [before, after] = [withNames([], text), withNames(["Mary"], text)];
+    const gone = before.filter((line) => !after.includes(line));
+    expect(gone).toContain("I met Marry there.");
+    for (const line of gone) expect(line).toMatch(/there\.$/);
+    expect(after).toContain("I met Mary their.");
+    expect(after).toContain("I met Mry there.");
+    expect(withNames(["Ther"], text)).toEqual(before);
+  });
+
   it("knows which words are written with a capital", () => {
     const lex = ctx.lexicon;
     for (const word of ["I", "English", "Monday", "John", "TV", "café"])

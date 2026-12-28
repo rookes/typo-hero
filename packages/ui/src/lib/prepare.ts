@@ -66,6 +66,8 @@ export interface Source {
   subtitleLink?: (seconds: number) => string | null;
   /** The scenes it was cut from, if it lists them (see the core's `Track`). */
   scenes?: readonly TrackScene[];
+  /** The names in its subtitles, if it lists them (see the core's `Track`). */
+  names?: readonly string[];
 }
 
 /** A title, and a second line if there is one. */
@@ -85,10 +87,11 @@ export function namedAt(
 }
 
 /** A source's lines, as the core's builders take them. */
-const trackOf = ({ id, scenes }: Source, cues: readonly Cue[]): TrackCues => ({
+const trackOf = ({ id, scenes, names }: Source, cues: readonly Cue[]): TrackCues => ({
   id,
   cues,
   ...(scenes && { scenes }),
+  ...(names && { names }),
 });
 
 export const trackSource = (library: ContentLibrary, track: Track): Source => ({
@@ -101,6 +104,7 @@ export const trackSource = (library: ContentLibrary, track: Track): Source => ({
   ...(track.subtitleFormat && { format: track.subtitleFormat }),
   ...(track.subtitleLink && { subtitleLink: (seconds) => track.subtitleLink!(seconds) }),
   ...(track.scenes && { scenes: track.scenes }),
+  ...(track.names && { names: track.names }),
 });
 
 /**

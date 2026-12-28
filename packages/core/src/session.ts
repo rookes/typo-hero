@@ -22,6 +22,8 @@ export interface TrackCues {
   cues: readonly Cue[];
   /** Where its scenes start, if it lists them (see `Track.scenes`). */
   scenes?: readonly { start: number }[];
+  /** The names in it, if it lists them (see `Track.names`). */
+  names?: readonly string[];
 }
 
 export interface SessionOptions {
@@ -127,7 +129,7 @@ export async function buildSession(
   const usable = tracks
     .filter((t) => t.cues.length > 0)
     .map((t) => ({ ...t, cues: fitScript(setup, t.cues) }));
-  const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
+  const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues, t.names)]));
   const spans = new Map(usable.map((t) => [t, sceneSpans(t.cues, t.scenes)]));
   const reader = createReader(pack.reading, setup.words);
 
