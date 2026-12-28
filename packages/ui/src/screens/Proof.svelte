@@ -92,22 +92,38 @@
 
   // ---- The size of the type ---------------------------------------------------------------
 
-  /** Sizes to try, largest first, in rem: the first that fits the room under the picture. */
-  const SIZES = [3.25, 2.75, 2.375, 2.125, 1.9375, 1.75, 1.5625, 1.4375, 1.3125, 1.1875, 1.0625];
-  let size = $state(SIZES[5]!);
-  /** The largest are for wide screens, where a line still fits on a row or two. */
+  /**
+   * Sizes to try, largest first, in rem. The first that fits the room under the picture will do,
+   * but a smaller one is better when it gives every line a row of its own, or at least leaves no
+   * row with just a character or two.
+   */
+  const SIZES = [2.375, 2.125, 1.9375, 1.75, 1.5625, 1.4375, 1.3125, 1.1875, 1.0625];
+  let size = $state(1.75);
+  /** Short lines grow no larger than this, and a little more on a wide screen. */
+  const LARGEST = 1.75;
   const WIDE = 640;
+  /** Lines do not shrink past this just to fit on a row. */
+  const SMALLEST_ROW = 1.1875;
   /** Counts the fits, so a newer one stops an older one from measuring its sizes. */
   let fits = 0;
   async function fit() {
     if (!sheet?.clientHeight) return;
     const mine = ++fits;
+    let fitting: number | null = null;
+    let even: number | null = null;
     for (const next of SIZES) {
-      if (next > 2.5 && sheet.clientWidth < WIDE) continue;
+      if (next > LARGEST && sheet.clientWidth < WIDE) continue;
+      if (fitting && next < SMALLEST_ROW) break;
       size = next;
       await tick();
-      if (mine !== fits || !sheet || lineBox.offsetHeight <= sheet.clientHeight) return;
+      if (mine !== fits || !sheet) return;
+      if (lineBox.offsetHeight > sheet.clientHeight) continue;
+      fitting ??= next;
+      const lines = lineViews.flatMap((line) => line?.rows() ?? []);
+      if (lines.every((rows) => rows === "whole")) return;
+      if (!lines.includes("stray")) even ??= next;
     }
+    size = even ?? fitting ?? size;
   }
   $effect(() => {
     void segment;
@@ -145,8 +161,8 @@
   let loupe = $state<{ x: number; y: number } | null>(null);
   $effect(() => {
     void segment;
-    ghost = cursor = loupe = null;
-    drag = null;
+    ghost = cursor = null;
+    letGo();
   });
 
   interface Drag {
@@ -190,7 +206,12 @@
   }
 
   function press(event: PointerEvent) {
-    if (!open || !play || event.button !== 0 || drag) return;
+    // A second finger waits for the first. But the first pointer of its kind means that whatever
+    // held the text before is gone, even if the browser never said so.
+    if (drag && !event.isPrimary) return;
+    letGo();
+    if (!open || !play || event.button !== 0) return;
+    for (const line of lineViews) line?.measure();
     const spot = spotNear(event);
     if (spot === null) return;
     event.preventDefault();
@@ -199,9 +220,19 @@
     const on = !before.has(spot);
     const { clientX: x, clientY: y, pointerId: id } = event;
     drag = { id, spot, on, at: spot, x, y, before, touched: new Set([spot]), painting: false };
-    sheet.setPointerCapture(id);
     play.mark([spot], on);
     if (event.pointerType !== "mouse") loupe = { x, y };
+    try {
+      sheet.setPointerCapture(id);
+    } catch {
+      // The pointer is gone already: that was a tap.
+      letGo();
+    }
+  }
+  /** Nothing holds the text any more. What was marked stays. */
+  function letGo() {
+    drag = null;
+    loupe = null;
   }
 
   function move(event: PointerEvent) {
@@ -264,8 +295,7 @@
         false,
       );
     }
-    drag = null;
-    loupe = null;
+    letGo();
   }
 
   // ---- Keys -------------------------------------------------------------------------------
@@ -416,7 +446,9 @@
   );
 </script>
 
-<svelte:window {onkeydown} />
+<!-- A phone that is turned, or an app that is left, may never say that the finger was lifted. -->
+<svelte:window {onkeydown} onblur={letGo} onresize={letGo} />
+<svelte:document onvisibilitychange={letGo} />
 
 <main class="proof" data-part="screen">
   <h1 class="sr-only">{label}</h1>
@@ -481,6 +513,7 @@
       onpointermove={move}
       onpointerup={release}
       onpointercancel={release}
+      onlostpointercapture={release}
       onpointerleave={() => (ghost = null)}
     >
       {#if view?.aside}
@@ -750,7 +783,7 @@
   .lines {
     display: grid;
     gap: 0.3em;
-    align-self: safe center;
+    align-self: start;
     justify-items: center;
     padding: 2px;
     transition: opacity 160ms;
@@ -891,7 +924,7 @@
     .proof {
       grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
       gap: 0.4rem 0.6rem;
-      padding: 0.4rem;
+      padding: 0.4rem 0.4rem max(0.75rem, env(safe-area-inset-bottom));
     }
     .proof > :not(:global(.sr-only)) {
       max-width: none;
@@ -910,6 +943,9 @@
       max-height: 100%;
       align-self: center;
       aspect-ratio: 16 / 9;
+    }
+    .lines {
+      align-self: safe center;
     }
     .controls {
       grid-template: 1fr auto / auto;

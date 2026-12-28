@@ -24,7 +24,7 @@ const CUT = {
   /** A silence inside a segment that costs 1, in seconds. */
   silence: 1.5,
   /** What it costs that a segment has just one line. */
-  alone: 1.5,
+  alone: 4,
   /** What it costs to pass a line over, and for each of its size. */
   passed: 0.5,
   passedSize: 6,

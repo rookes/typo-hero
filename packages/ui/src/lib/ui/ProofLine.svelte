@@ -7,7 +7,15 @@
 <script lang="ts">
   import { chars, isSpace, type Range, type Spot, type WordFinder } from "@typo-hero/core";
   import { onMount, tick, untrack } from "svelte";
-  import { charAt, gapPlaces, piecesOf, spotAt, type Box, type CharBox } from "../play/marking";
+  import {
+    charAt,
+    gapPlaces,
+    piecesOf,
+    rowsOf,
+    spotAt,
+    type Box,
+    type CharBox,
+  } from "../play/marking";
   import { blob, gapBox, juice, scribble, stroke, wedge } from "../play/shapes";
   import type { Swap } from "../play/swaps";
   import CorrectedText from "./CorrectedText.svelte";
@@ -25,6 +33,9 @@
     /** Where it comes in the reveal, in milliseconds. */
     delay?: number;
   }
+
+  /** A last row less than this share of the widest has next to nothing on it. */
+  const STRAY = 0.3;
 
   interface Props {
     text: string;
@@ -48,7 +59,8 @@
   let swapped = $state.raw<Box[]>([]);
   const letters = $derived(chars(text));
 
-  function measure() {
+  /** Find where the characters are now. */
+  export function measure() {
     if (!line) return;
     const own = line.getBoundingClientRect();
     if (!own.width) return;
@@ -121,6 +133,16 @@
   /** The spot nearest a point on the page, or null when it is not near this line's text. */
   export const spotNear = (event: { clientX: number; clientY: number }): Spot | null =>
     spotAt(boxes, ...inside(event));
+  /**
+   * How its rows look: "whole" when it wraps nowhere but where it was written to, "stray" when
+   * that leaves next to nothing on the last row, and "even" otherwise.
+   */
+  export function rows(): "whole" | "even" | "stray" {
+    measure();
+    const widths = rowsOf(boxes).map(({ left, right }) => right - left);
+    if (widths.length <= text.trim().split("\n").length) return "whole";
+    return widths.at(-1)! < STRAY * Math.max(...widths) ? "stray" : "even";
+  }
   /** The character nearest a point on the page. */
   export const charNear = (event: { clientX: number; clientY: number }): number | null =>
     charAt(boxes, ...inside(event));
@@ -243,7 +265,7 @@
     -webkit-touch-callout: none;
     transition:
       opacity 160ms,
-      box-shadow 160ms;
+      background-color 160ms;
   }
   .text {
     white-space: pre-wrap;
@@ -255,8 +277,28 @@
   .unsaid > :global(*) {
     visibility: hidden;
   }
+  /* The line being said is lit in the fruit's color, with an arrow beside it. */
   .speaking {
-    box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--level) 75%, transparent);
+    background: color-mix(in oklab, var(--level) 26%, #0c0a12);
+  }
+  .line::before {
+    content: "";
+    position: absolute;
+    top: calc(50% + 0.1em - 0.28em);
+    left: 0.14em;
+    width: 0.3em;
+    height: 0.56em;
+    background: var(--level);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    opacity: 0;
+    transform: translateX(-0.4em);
+    transition:
+      opacity 160ms,
+      transform 200ms var(--th-ease);
+  }
+  .speaking::before {
+    opacity: 1;
+    transform: none;
   }
   .line :global([data-i]) {
     position: relative;
@@ -390,7 +432,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .line :global([data-i]) {
+    .line :global([data-i]),
+    .line::before {
       transition: none;
     }
     .shape,

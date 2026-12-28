@@ -5,11 +5,20 @@
 -->
 <script lang="ts">
   import { chars, type WordFinder } from "@typo-hero/core";
-  import { swapGroups, type Swap } from "../play/swaps";
+  import { swapGroups, type Swap, type SwapGroup } from "../play/swaps";
+  import { tied } from "../play/words";
 
   let { text, swaps, words }: { text: string; swaps: Swap[]; words: WordFinder } = $props();
   const letters = $derived(chars(text));
-  const groups = $derived(swapGroups(text, swaps, words));
+  const parts = $derived(
+    tied(swapGroups(text, swaps, words), ({ pieces }) => [
+      charsOf(pieces[0]).at(0),
+      charsOf(pieces.at(-1)).at(-1),
+    ]),
+  );
+  /** The characters of a piece as it should read. */
+  const charsOf = (piece?: number | Swap): (string | undefined)[] =>
+    typeof piece === "number" ? [letters[piece]] : chars(piece?.now ?? "");
 
   /** Give a swap its widths, before and after, which it moves between. */
   function sized(node: HTMLElement) {
@@ -22,7 +31,7 @@
   }
 </script>
 
-{#each groups as group, g (g)}<span
+{#snippet part(group: SwapGroup)}<span
     class={{ whole: group.swaps }}
     data-word={group.word || undefined}
   >
@@ -45,11 +54,16 @@
               {piece.was}
             </span>{/if}
         </span>{/if}{/each}
-  </span>{/each}
+  </span>{/snippet}
+
+{#each parts as groups, g (g)}{#if groups.length > 1}<span class="tied">
+      {#each groups as group, k (k)}{@render part(group)}{/each}
+    </span>{:else}{@render part(groups[0]!)}{/if}{/each}
 
 <style>
   /* A swap would let the line break around it, even inside a word. */
-  .whole {
+  .whole,
+  .tied {
     white-space: pre;
   }
   .swap {

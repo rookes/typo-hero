@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { endGame, expectAccessible, expectNoSidewaysScroll, playUntil } from "./helpers";
+import { endGame, expectAccessible, expectNoSidewaysScroll, playUntil, settle } from "./helpers";
 
 /**
  * Cantonese: the language choice on the title screen, and the Doraemon samples, which play
@@ -155,6 +155,57 @@ test(
     await expectNoSidewaysScroll(page);
   },
 );
+
+test("short lines stay a modest size, near the picture", { tag: "@once" }, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 790 });
+  await page.clock.install();
+  await chooseCantonese(page);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
+  // Each is by itself. The first two are too long for one row, and the last is not.
+  const lines = [
+    "原來呢度係遊樂場呀，好似返到細個嗰陣時咁樣喎",
+    "今日天氣咁好呀，我哋一齊去海邊玩水啦，好唔好",
+    "佢話聽日會嚟食飯，買多啲餸呀",
+  ];
+  const srt = lines.map((text, i) => {
+    const at = (s: number) => `00:00:${String(s).padStart(2, "0")},000`;
+    return `${i + 1}\n${at(i * 12 + 1)} --> ${at(i * 12 + 4)}\n${text}\n`;
+  });
+  await page.getByLabel(/^Subtitles/).setInputFiles({
+    name: "short.srt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(srt.join("\n")),
+  });
+  await page.getByText("More options").click();
+  await page.getByLabel("Seed").fill("7");
+  await page.getByRole("button", { name: "Start" }).click();
+
+  const lock = page.locator(".lock:enabled");
+  for (const i of lines.keys()) {
+    await playUntil(page, lock);
+    await settle(page);
+    const media = (await page.locator(".media").boundingBox())!;
+    const look = await page.locator("[data-line]").evaluate((line) => {
+      const rows = new Map<number, string>();
+      for (const span of line.querySelectorAll("[data-i]")) {
+        const top = Math.round(span.getBoundingClientRect().top / 8);
+        rows.set(top, (rows.get(top) ?? "") + span.textContent);
+      }
+      const { top } = line.getBoundingClientRect();
+      return { top, size: parseFloat(getComputedStyle(line).fontSize), rows: [...rows.values()] };
+    });
+    expect(look.size).toBeLessThanOrEqual(28);
+    expect(look.top - media.y - media.height).toBeLessThan(20);
+    expect(look.rows).toHaveLength(i < 2 ? 2 : 1);
+    for (const row of look.rows) expect(row).not.toMatch(/^\s*，/);
+    if (i === 2) break;
+    await lock.click();
+    await page.clock.runFor(1000);
+    await page.locator(".lock").click();
+    await expect(page.locator(".lock:disabled")).toHaveCount(1);
+  }
+});
 
 test("each language keeps its own daily climb", { tag: "@once" }, async ({ page }) => {
   await chooseCantonese(page);
