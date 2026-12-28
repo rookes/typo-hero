@@ -36,7 +36,6 @@
   } from "../lib/play/last-word";
   import { dayTitle } from "../lib/daily";
   import { showsPicture, type Prepared } from "../lib/prepare";
-  import { reportLine, type Reported } from "../lib/report-line";
   import { theme } from "../lib/theme";
   import { app } from "../lib/app";
   import Button from "../lib/ui/Button.svelte";
@@ -44,7 +43,7 @@
   import Keypad from "../lib/ui/Keypad.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import ParticleChart from "../lib/ui/ParticleChart.svelte";
-  import ReportNote from "../lib/ui/ReportNote.svelte";
+  import ReportDialog from "../lib/ui/ReportDialog.svelte";
   import Sign from "../lib/ui/Sign.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
   import { lastTone } from "../lib/tones";
@@ -89,8 +88,8 @@
   let typed = $state("");
   let cursor = $state(0);
   let said = $state("");
-  /** The line on screen was reported. */
-  let reported = $state.raw<Reported | null>(null);
+  /** The player is reporting lines, and the game waits. */
+  let reporting = $state(false);
   /** A touch screen gets the keypad, and types into the blank itself. */
   const touch = matchMedia("(pointer: coarse)").matches;
   let showChart = $state(false);
@@ -208,7 +207,6 @@
   /** A new line is up. */
   function fresh() {
     if (play) view = play.state;
-    reported = null;
     clear();
     if (!touch) void tick().then(() => field?.focus({ preventScroll: true }));
   }
@@ -295,13 +293,24 @@
     finishLine(null);
   }
 
-  async function report() {
-    const line = view.line;
-    if (!line) return;
+  /** The lines on screen, which the player may report. Blanks still open stay blank. */
+  const reportable = $derived.by(() => {
+    const { line, context, blanks } = view;
+    if (!line) return [];
     const { original: text, start, end } = line;
-    const made = await reportLine(prepared.source, { text, at: { start, end } });
-    if (view.line === line) reported = made;
-    if (!touch) field?.focus({ preventScroll: true });
+    const hidden = blanks.filter((blank) => !blank.result).map((blank) => blank.ending);
+    return [
+      ...context.map(({ index }) => {
+        const cue = prepared.cues[index]!;
+        return { text: cue.text, at: { start: cue.start, end: cue.end } };
+      }),
+      { text, at: { start, end }, hidden },
+    ];
+  });
+  function report(on: boolean) {
+    reporting = on;
+    play?.hold(on);
+    if (!on && !touch) field?.focus({ preventScroll: true });
   }
 
   function resume() {
@@ -467,14 +476,11 @@
               class="flag"
               aria-label={m.report_button()}
               title={m.report_button()}
-              onclick={report}
+              onclick={() => report(true)}
             >
               <Flag size={18} aria-hidden="true" />
             </button>
           </div>{/key}
-        <div class="reported" class:none={!reported}>
-          <ReportNote {reported} early={!view.done} />
-        </div>
       {/if}
 
       {#if view.error}
@@ -681,8 +687,19 @@
   <p class="sr-only" aria-live="assertive" aria-atomic="true">{said}</p>
 </main>
 
+{#if reporting}
+  <ReportDialog
+    source={prepared.source}
+    lines={reportable}
+    picked={reportable.length - 1}
+    words={prepared.words}
+    {lang}
+    onclose={() => report(false)}
+  />
+{/if}
+
 <GameMenu
-  open={view.held}
+  open={view.held && !reporting}
   end={m.last_word_end()}
   onresume={resume}
   onend={() => play?.quit()}
@@ -894,13 +911,6 @@
       background: rgb(255 255 255 / 0.14);
       color: #ffffff;
     }
-  }
-  .reported {
-    text-align: center;
-  }
-  /* Still there for screen readers to watch, but with no gap of its own. */
-  .reported.none {
-    margin-top: -0.5rem;
   }
   .line {
     margin: 0;
@@ -1187,9 +1197,6 @@
     scrollbar-width: none;
     font-size: 1rem;
     line-height: 1.35;
-  }
-  .touch .reported.none {
-    position: absolute;
   }
   .touch .progress {
     min-height: 0;

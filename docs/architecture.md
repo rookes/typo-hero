@@ -66,7 +66,7 @@ Another app can use the same screens with its own plug-ins and its own way in. `
 
 `setUpApp` also takes three optional things, for an app that does them its own way:
 
-- `report` sends a report of a line somewhere, instead of copying it for the player to paste;
+- `report` sends reports of subtitles somewhere, instead of copying them for the player to paste: `send` gets the lines picked, each with the parts that are wrong, and `note` tells the player what will happen once they confirm;
 - `share` shares a game's results, instead of the share sheet or the clipboard;
 - `site` is the address shown on shared pictures.
 

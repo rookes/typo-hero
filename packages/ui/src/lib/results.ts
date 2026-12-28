@@ -282,7 +282,12 @@ function segmentCard(pack: GamePack, score: ProofScore): ResultCard {
       time: clock(score.seconds),
       perfect: score.perfect,
       first: score.first,
+      unaided: score.unaided && !!pack.language.loadGlossary,
     },
+    heard: score.heard.map(({ original, start, end }) => ({
+      text: original,
+      at: { start, end },
+    })),
   };
 }
 

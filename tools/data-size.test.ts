@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 /** The most each data file may weigh once compressed for download, in KB. */
 const BUDGETS: Record<string, number> = {
   "pack-cantonese/data/lexicon.json": 1200,
+  // This one only loads when a player first looks a word up.
+  "pack-cantonese/data/glossary.json": 1000,
   "pack-cantonese/data/sight.json": 150,
   "pack-cantonese/data/scripts.json": 30,
   "pack-cantonese/data/forms.json": 5,

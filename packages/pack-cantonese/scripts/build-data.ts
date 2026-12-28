@@ -26,6 +26,8 @@
  * - data/collocations.json: the pairs of words that often stand side by side in the
  *   subtitles, and how strongly. --only-collocations writes just this. Both are made with the
  *   dictionary, from data/lexicon.json.
+ * - data/glossary.json: what each word means in English, from words.hk, for players to look up.
+ *   --only-glossary writes just this.
  *
  * The downloads come from fixed releases, are checked against known checksums, and are
  * kept in .cache/. words.hk and the CantoCaptions subtitles are read from local copies,
@@ -92,6 +94,8 @@ const { values: args } = parseArgs({
     // Write only data/forms.json, or only data/collocations.json, from the dictionary as it is.
     "only-forms": { type: "boolean", default: false },
     "only-collocations": { type: "boolean", default: false },
+    // Write only data/glossary.json, which needs words.hk and the dictionary as it is.
+    "only-glossary": { type: "boolean", default: false },
   },
 });
 
@@ -235,6 +239,59 @@ function readWordsHk(file: string): Entry[] {
   }
   console.log(`words.hk: ${byId.size} entries (${skipped} readings not in Jyutping)`);
   return [...byId.values()];
+}
+
+// ---- The glossary ----------------------------------------------------------------------
+
+/**
+ * An entry that words.hk has not reviewed yet is only taken for a word this common in the
+ * subtitles, since players will look those up. They hold everyday words, such as 邊個.
+ */
+const MIN_UNREVIEWED_COUNT = 5;
+/** The most meanings kept for one reading. The game shows fewer. */
+const MOST_SENSES = 5;
+
+/** What words.hk says each word means in English, for players to look up: data/glossary.json. */
+function writeGlossary() {
+  const counts = builtLexicon().frequencies();
+  /** Each word's readings, and the meanings of each. */
+  const words = new Map<string, Map<string, string[]>>();
+  const rows = parseCsv(readFileSync(args.wordshk), {
+    columns: true,
+    relax_quotes: true,
+    bom: true,
+  }) as Record<string, string>[];
+  for (const row of rows) {
+    const text = (row.Definition_Eng ?? "").replace(/\s+/g, " ").trim();
+    // Some rows only point to the word's other readings.
+    if (!text || text.startsWith("Other Readings") || (row.Labels_Yue ?? "").includes("錯字"))
+      continue;
+    const readings = [row.Reading, ...(row.Alt_Reading ?? "").split(/[,，;]/)]
+      .map((r) => (r ? cleanReading(r) : null))
+      .filter((r): r is string => !!r);
+    if (!readings.length) continue;
+    const key = [...new Set(readings)].join(",");
+    for (const term of [row.Term!, ...(row.Altterm ?? "").split(/[,，]/)].map((t) => t.trim())) {
+      if (!usable(term)) continue;
+      if (row.isReviewed !== "True" && (counts.get(term) ?? 0) < MIN_UNREVIEWED_COUNT) continue;
+      let byReading = words.get(term);
+      if (!byReading) words.set(term, (byReading = new Map()));
+      push(byReading, key, `${row.POS_Eng_abbr ?? ""}|${text}`);
+    }
+  }
+  // Forms of one word mean the same, so they share a line.
+  const terms = new Map<string, string[]>();
+  for (const [term, byReading] of words) {
+    const meanings = [...byReading].map(([key, senses]) =>
+      [`=${key}`, ...senses.slice(0, MOST_SENSES)].join("\t"),
+    );
+    push(terms, meanings.join("\t"), term);
+  }
+  console.log(`Glossary: ${words.size} words`);
+  writeData("glossary.json", {
+    source: "words.hk",
+    words: [...terms].map(([meanings, list]) => `${list.join(",")}\t${meanings}`).join("\n"),
+  });
 }
 
 // ---- rime-cantonese -------------------------------------------------------------------
@@ -799,6 +856,7 @@ function writeData(name: string, data: unknown) {
 
 async function main() {
   if (args["only-forms"]) return writeForms(await glyphs());
+  if (args["only-glossary"]) return writeGlossary();
   if (args["only-collocations"]) return writeCollocations(await corpusLines());
   const conventions = readConventions(args.readme, args.rules);
   const corpus = await corpusLines();
@@ -989,6 +1047,7 @@ async function main() {
 
   await writeForms(glyph);
   writeCollocations(corpus);
+  writeGlossary();
 
   // The CantoCaptions standard: a variant group of whole words for each choice (而家 and 宜家,
   // 畀 and 俾), with the selected form preferred. The Hong Kong variants are not preferred, nor

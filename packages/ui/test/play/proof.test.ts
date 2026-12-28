@@ -21,7 +21,6 @@ const plan = () =>
     { scene: 1, lines: [["the end", edit(4, 5, "")] as const] },
   ].map(({ scene, lines }) => ({
     rating: 3,
-    seconds: 4,
     lines: lines.map(([original, ...typos], i) => ({
       track: "t",
       index: scene * 10 + i,
@@ -142,6 +141,61 @@ describe("playing Proof", () => {
     void play.hear();
     await wait(6);
     expect(play.state).toMatchObject({ replayed: false, score: { first: true } });
+    play.destroy();
+  });
+
+  it("plays one line alone once the segment was heard, which counts as hearing it again", async () => {
+    const { play, heard, seen } = begin();
+    await begun(play);
+    await wait(1);
+    // Not before the whole of it was heard.
+    void play.hear(1);
+    await wait(6);
+    expect(heard).toHaveLength(1);
+    expect(play.state).toMatchObject({ heard: true, replayed: false });
+    seen.length = 0;
+    void play.hear(1);
+    await wait(6);
+    expect(heard).toHaveLength(2);
+    expect(heard[1]!.from).toBeGreaterThan(11.5);
+    expect(heard[1]!.from).toBeLessThan(12);
+    expect(heard[1]!.to).toBeCloseTo(14, 1);
+    expect([...new Set(seen.map((s) => s.speaking))]).toEqual([null, 1]);
+    expect(play.state).toMatchObject({ replayed: true, shown: 2 });
+    play.goOn();
+    expect(play.state.score).toMatchObject({ first: false, unaided: true });
+    play.destroy();
+  });
+
+  it("plays a line again after the menu cut it off", async () => {
+    const { play, heard } = begin();
+    await begun(play);
+    await wait(6);
+    void play.hear(1);
+    await wait(0.5);
+    play.hold(true);
+    play.hold(false);
+    await wait(6);
+    expect(heard.at(-1)!.from).toBeCloseTo(heard.at(-2)!.from);
+    expect(heard.at(-1)!.from).toBeGreaterThan(11.5);
+    play.destroy();
+  });
+
+  it("gives up a bonus for looking a word up, unless the marks are locked in", async () => {
+    const { play } = begin();
+    await begun(play);
+    await wait(6);
+    play.look();
+    expect(play.state).toMatchObject({ looked: true, replayed: false });
+    play.goOn();
+    expect(play.state.score).toMatchObject({ first: true, unaided: false });
+    await wait(1);
+    play.goOn();
+    await wait(10);
+    expect(play.state.looked).toBe(false);
+    play.goOn();
+    play.look();
+    expect(play.state).toMatchObject({ looked: false, score: { unaided: true } });
     play.destroy();
   });
 

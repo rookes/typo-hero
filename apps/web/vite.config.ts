@@ -55,7 +55,8 @@ export default defineConfig({
         // The app, its pack data, fonts and sample subtitles. Media is saved separately.
         globPatterns: ["**/*.{html,js,css,woff2,srt,vtt,ass,ssa,ico,png,svg}"],
         // The Chinese font is large, and only pages with Chinese load it: it is saved then.
-        globIgnores: ["**/chiron-hei-hk-*.woff2"],
+        // So is the dictionary players look words up in, which many never open.
+        globIgnores: ["**/chiron-hei-hk-*.woff2", "**/glossary-*.js"],
         // The lab is a page of its own in the game's folder (see apps/lab), and needs a connection.
         navigateFallbackDenylist: [/\/lab(\/|$)/],
         cleanupOutdatedCaches: true,
@@ -67,6 +68,13 @@ export default defineConfig({
             urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === "font",
             handler: "CacheFirst",
             options: { cacheName: "typo-hero-fonts", cacheableResponse: { statuses: [200] } },
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && /\/glossary-[^/]*\.js$/.test(url.pathname),
+            handler: "CacheFirst",
+            // Only the newest is kept.
+            options: { cacheName: "typo-hero-glossary", expiration: { maxEntries: 1 } },
           },
           {
             // Media saved by the app (src/lib/offline.svelte.ts), served in the pieces a

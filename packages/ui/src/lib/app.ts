@@ -2,8 +2,15 @@
  * What the app gives the shared screens: the plug-in lists they play with, and the few things
  * one app may do another way. The app sets it up once, before it draws its first screen.
  */
-import type { ContentLibrary, GamePack, PlayerPlugin, Standard, Theme } from "@typo-hero/core";
-import type { LineTimes } from "./cards";
+import type {
+  ContentLibrary,
+  GamePack,
+  PlayerPlugin,
+  Range,
+  Standard,
+  Theme,
+} from "@typo-hero/core";
+import type { SourceLine } from "./cards";
 
 /** Web addresses for a line, where there are any: the moment it plays, and its file. */
 export interface LineLinks {
@@ -11,14 +18,22 @@ export interface LineLinks {
   file?: string | null;
 }
 
-/** A report of a line, for an app that sends it somewhere. */
+/** A line the player says is wrong. */
+export interface WrongLine extends SourceLine {
+  /** The stretches of its text that are, counted in characters. None means all of it. */
+  parts: Range[];
+}
+
+/** A report of lines that are wrong, for an app that sends it somewhere. */
 export interface LineReport {
   /** The track's id. */
   id: string;
   /** What was playing: the scene's own name, on a track cut from several shows. */
   title: string;
   byline?: string;
-  line: { text: string; at: LineTimes };
+  /** At least one, in the order they are said. */
+  lines: WrongLine[];
+  /** Links to the first of them. */
   links: LineLinks;
   /** All of it in words, as the player would paste it. */
   text: string;
@@ -41,10 +56,14 @@ export interface AppSetup {
   /** Themes. The screens use the first. */
   themes: readonly Theme<HTMLElement>[];
   /**
-   * Send a report of a line somewhere. Left out, or if it fails, the report is copied for the
-   * player to paste.
+   * Somewhere to send reports of wrong lines. Left out, or if sending fails, a report is copied
+   * for the player to paste.
    */
-  report?: (report: LineReport) => Promise<void>;
+  report?: {
+    /** What will happen, in a sentence or two, which the player reads before they send one. */
+    note: string;
+    send: (report: LineReport) => Promise<void>;
+  };
   /**
    * Share a game's results. Left out, or if it fails, the picture goes to the device's share
    * sheet, or else is copied or saved.

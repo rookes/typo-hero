@@ -12,6 +12,7 @@ It has three layers.
 - **A sight measure** where lookalike characters (己 and 已, 未 and 末) cost less, and so do a character and its Simplified form (來 and 来).
 - **Words that go together** (淨 and 係, 因 and 為), counted in the CantoCaptions subtitles.
 - **Simplified writing**, converted with OpenCC, with the dictionary choosing Cantonese forms (系 → 係).
+- **A glossary** for players to look words up in: what 28,000 words mean in English, from words.hk, and how each is read in its line (行 in 行街 and 銀行), from to-jyutping. It loads when first used.
 
 **Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters, its chosen spellings (而家, not 宜家; 畀, not 俾) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. The project also chooses Hong Kong forms of characters (揾, 説). Those map one to one to their other forms (搵, 說), so find and replace fixes them: either is accepted, and neither is planted. Lines in Simplified play converted to Traditional.
 

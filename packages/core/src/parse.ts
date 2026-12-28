@@ -84,6 +84,67 @@ export function longestMatch(lexicon: Lexicon, longest = 4): Segmenter {
   };
 }
 
+/** The longest stretch of Chinese characters, or of anything else, from each place in turn. */
+function* stretches(c: readonly string[]): Generator<{ from: number; to: number; han: boolean }> {
+  for (let from = 0, to = 0; from < c.length; from = to) {
+    const han = isHan(c[from]);
+    while (to < c.length && isHan(c[to]) === han) to++;
+    yield { from, to, han };
+  }
+}
+
+/**
+ * The likeliest words of a text in a language written without spaces: of all the ways to split
+ * it into words of a dictionary, the one whose words are the most common together. It is slower
+ * than `longestMatch`, and seldom cuts a word in two: 你好好醜 is 你 and 好好醜, not 你好 and 好醜.
+ * `count` says how often each word is used, and `longest` is the most characters in one.
+ */
+export function likeliestWords(
+  { has, count }: { has(word: string): boolean; count(word: string): number },
+  longest = 4,
+): Segmenter {
+  /**
+   * Added to each count, so words nobody counted can still be found. A longer word gets more:
+   * it is seldom there by chance.
+   */
+  const ADDED = { one: 3, more: 100 };
+  return (text) => {
+    const c = chars(text);
+    const out: Piece[] = [];
+    for (const { from, to, han } of stretches(c)) {
+      if (!han) {
+        for (const t of runs(c.slice(from, to)))
+          out.push({ ...t, start: t.start + from, end: t.end + from });
+        continue;
+      }
+      /** The best way to reach each place: its score, and where its last word starts. */
+      const best = [{ score: 0, start: from }];
+      for (let end = from + 1; end <= to; end++) {
+        let top = { score: -Infinity, start: end - 1 };
+        for (let start = Math.max(from, end - longest); start < end; start++) {
+          const word = c.slice(start, end).join("");
+          const alone = end - start === 1;
+          if (!alone && !has(word)) continue;
+          const score =
+            best[start - from]!.score +
+            Math.log((count(word) + (alone ? ADDED.one : ADDED.more)) / COUNTED);
+          if (score > top.score) top = { score, start };
+        }
+        best.push(top);
+      }
+      const words: Piece[] = [];
+      for (let end = to; end > from; end = words.at(-1)!.start) {
+        const { start } = best[end - from]!;
+        words.push({ text: c.slice(start, end).join(""), start, end });
+      }
+      out.push(...words.reverse());
+    }
+    return out;
+  };
+}
+/** About as many words as any count is out of, so that each more word a split has makes it less likely. */
+const COUNTED = 1e7;
+
 /** Wrap a line for the rules: its characters, tagged tokens and shared helpers. */
 export function readLine(
   cue: Cue,

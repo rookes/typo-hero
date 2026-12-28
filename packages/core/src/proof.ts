@@ -3,7 +3,7 @@
  *
  * Some lines play and stop. The player marks every wrong character, and every gap where text is
  * missing, for as long as they like, then locks the answer in and goes on. Nobody can fail. The
- * app calls `mark` and `clear` as the player marks, `lock` with the seconds they took, and `next`.
+ * app calls `mark` and `clear` as the player marks, `lock` with how they went about it, and `next`.
  */
 import { createGameEvents, type GameEvents } from "./api/events";
 import type { Level } from "./api/session";
@@ -44,15 +44,19 @@ export const PROOF_SCORE = {
   mistake: 0.35,
   /** Every typo marked whole and nothing else: this many times as much. */
   perfect: 1.5,
-  /** The most that a quick answer adds, as a share of the rest. */
-  speed: 0.2,
   /** Locked in after hearing the lines just once, whatever the marks: this many times as much. */
-  first: 10 / 9,
-  /** The seconds for each typo, on top of reading the lines once more, that still count as quick. */
-  perTypo: 3,
-  /** From this many times as long, speed adds nothing. */
-  slow: 4,
+  first: 1.2,
+  /** Locked in without looking up a word, whatever the marks: this many times as much. */
+  unaided: 10 / 9,
 } as const;
+
+/** How a player went about a segment, which can earn them more. */
+export interface ProofCare {
+  /** They heard its lines just once. */
+  first: boolean;
+  /** They looked no word up. */
+  unaided: boolean;
+}
 
 /**
  * How far apart to show how each mark went, in milliseconds, for `count` of them: the typos in
@@ -60,12 +64,9 @@ export const PROOF_SCORE = {
  */
 export const revealStep = (count: number): number => Math.min(120, 900 / Math.max(1, count));
 
-/** What a segment earns for its marks, and for the `seconds` they took against a `quick` time. */
-export function proofPoints(
-  grade: MarkGrade,
-  { seconds, quick, first }: { seconds: number; quick: number; first: boolean },
-): number {
-  const { total, found, missed, mistake, perfect, speed, slow } = PROOF_SCORE;
+/** What a segment earns for its marks, and for the care taken with it. */
+export function proofPoints(grade: MarkGrade, { first, unaided }: ProofCare): number {
+  const { total, found, missed, mistake, perfect } = PROOF_SCORE;
   // Lines that are right as they stand are worth as much to a player who leaves them alone.
   const shares = grade.total || 1;
   const caught = grade.total ? grade.caught : 1;
@@ -74,9 +75,11 @@ export function proofPoints(
     0,
     caught + found * grade.found - missed * grade.missed - cost * grade.mistakes,
   );
-  const pace = clamp((slow - seconds / Math.max(1, quick)) / (slow - 1), 0, 1);
-  const times = (grade.perfect ? perfect : 1) * (first ? PROOF_SCORE.first : 1);
-  return Math.round(((total * kept) / shares) * times * (1 + speed * pace));
+  const times =
+    (grade.perfect ? perfect : 1) *
+    (first ? PROOF_SCORE.first : 1) *
+    (unaided ? PROOF_SCORE.unaided : 1);
+  return Math.round(((total * kept) / shares) * times);
 }
 
 /** A line of a segment while it is played. */
@@ -104,8 +107,6 @@ export interface ProofSegment {
   spots: SpotFinder;
   /** The spots in names, which can be marked, but count for nothing. */
   free: ReadonlySet<Spot>;
-  /** A quick time to mark it in, in seconds. */
-  quick: number;
   /** What to play of the media, in seconds. */
   play: { from: number; to: number };
   /** Short lines that play on the way to it, the first time only, and where that starts. */
@@ -115,8 +116,14 @@ export interface ProofSegment {
   jump: boolean;
 }
 
+/** A line that was heard: as it should read, and when it is said. */
+export type HeardLine = Pick<PlannedLine, "original" | "start" | "end">;
+
 /** How one segment went. */
-export interface ProofScore extends Pick<ProofSegment, "level" | "rating" | "original" | "text"> {
+export interface ProofScore
+  extends Pick<ProofSegment, "level" | "rating" | "original" | "text">, ProofCare {
+  /** All that played for it, in order: the short lines on the way to it, then its own. */
+  heard: HeardLine[];
   /** When it is said. */
   start: number;
   end: number;
@@ -134,8 +141,6 @@ export interface ProofScore extends Pick<ProofSegment, "level" | "rating" | "ori
   whole: boolean;
   /** It is whole, and no mark was astray, not even one near enough to be forgiven. */
   perfect: boolean;
-  /** Its lines were heard just once. */
-  first: boolean;
   points: number;
   /** The seconds the player took, from the end of the lines to locking in. */
   seconds: number;
@@ -227,12 +232,13 @@ export function createProof(
     },
 
     /**
-     * Lock in the marks, `seconds` after the lines ended, and say whether they were heard just
-     * once. Null when there is nothing to lock.
+     * Lock in the marks, `seconds` after the lines ended, and say how the player went about it.
+     * Null when there is nothing to lock.
      */
-    lock(seconds: number, first = true): ProofScore | null {
+    lock(seconds: number, care: Partial<ProofCare> = {}): ProofScore | null {
       const now = segment();
       if (!now || grade || over) return null;
+      const { first = true, unaided = true } = care;
       const judged = gradeMarks(now.spots, now.typos, marks, unit, now.free);
       grade = judged;
       const wrong = markRuns(now.spots, judged.wrong);
@@ -247,6 +253,9 @@ export function createProof(
         rating: now.rating,
         original: now.original,
         text: now.text,
+        heard: [...now.passed, ...now.lines].map(({ original, start, end }) => ({
+          ...{ original, start, end },
+        })),
         start: now.lines[0]!.start,
         end: now.lines.at(-1)!.end,
         typos: now.lines.flatMap(({ original, start, end, typos }) =>
@@ -269,8 +278,8 @@ export function createProof(
         mistakes: judged.mistakes,
         whole: !judged.mistakes && judged.typos.every((t) => t.outcome === "caught"),
         perfect: judged.perfect,
-        first,
-        points: proofPoints(judged, { seconds, quick: now.quick, first }),
+        ...{ first, unaided },
+        points: proofPoints(judged, { first, unaided }),
         seconds,
       };
       scores.push(score);
@@ -326,7 +335,7 @@ function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
   const all = planned.flatMap((s) => [...(s.passed ?? []), ...s.lines]);
   const rests = breakTimes(all, PADDING);
   let last = -1;
-  return planned.map(({ lines, passed = [], rating, seconds }, number) => {
+  return planned.map(({ lines, passed = [], rating }, number) => {
     const first = passed[0] ?? lines[0]!;
     const before = all[last];
     last += passed.length + lines.length;
@@ -356,7 +365,6 @@ function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
       typos,
       spots,
       free: spotsInside(spots, names),
-      quick: seconds + PROOF_SCORE.perTypo * typos.length,
       play: {
         from: passed.length ? Math.max(start, lines[0]!.start - PADDING) : start,
         to: rests[last]!.at,

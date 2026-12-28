@@ -48,6 +48,7 @@ export {
 
 // Language layers: loading, measures and standards.
 export {
+  loadGlossary,
   loadLanguage,
   loadPack,
   loadStandard,
@@ -86,7 +87,7 @@ export {
   type SubtitleFormat,
 } from "./subtitles";
 export * from "./edits";
-export { buildCorpus, longestMatch, readLine, segmentWords } from "./parse";
+export { buildCorpus, likeliestWords, longestMatch, readLine, segmentWords } from "./parse";
 
 // The engine and sessions.
 export {
@@ -129,7 +130,6 @@ export {
 } from "./difficulty";
 export {
   DENSITY,
-  easySeconds,
   LEVEL_SHARE,
   MATERIAL,
   overlapOf,
@@ -267,7 +267,9 @@ export {
   PROOF_SCORE,
   proofPoints,
   revealStep,
+  type HeardLine,
   type Proof,
+  type ProofCare,
   type ProofLine,
   type ProofResult,
   type ProofScore,

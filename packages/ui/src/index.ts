@@ -10,8 +10,9 @@ export {
   type LineLinks,
   type LineReport,
   type SharedResults,
+  type WrongLine,
 } from "./lib/app";
-export type { LineTimes, Mark, ResultCard, TypoCard } from "./lib/cards";
+export type { LineTimes, Mark, ResultCard, SourceLine, TypoCard } from "./lib/cards";
 
 // Getting a game ready.
 export * from "./lib/prepare";

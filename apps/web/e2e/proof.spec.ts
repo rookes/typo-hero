@@ -15,6 +15,10 @@ import {
  * timer player runs it and every line is known: what differs from the file is what to mark.
  */
 const story = new URL("./fixtures/story.srt", import.meta.url);
+const episode = new URL(
+  "../../../packages/library-cantocaptions-samples/media/doraemon-004.srt",
+  import.meta.url,
+);
 const originals = readFileSync(story, "utf8")
   .split(/\r?\n\r?\n/)
   .map((block) => block.split(/\r?\n/).slice(2).join(" ").trim())
@@ -54,6 +58,10 @@ function wrongPart(shown: string) {
   return best;
 }
 
+/** The button that plays a line again, by the line's place. */
+const replay = (page: Page, i: number) =>
+  page.getByRole("button", { name: /^Play this line again/ }).nth(i);
+
 /** Press a character, in its middle, or the gap before it. */
 async function press(page: Page, line: Locator, i: number, where: "middle" | "gap" = "middle") {
   const box = (await line.locator(`[data-i="${i}"]`).boundingBox())!;
@@ -61,15 +69,18 @@ async function press(page: Page, line: Locator, i: number, where: "middle" | "ga
   await page.mouse.click(x, box.y + box.height / 2);
 }
 
-async function startProof(page: Page) {
+/** The English story, or a Cantonese one, whose language has a dictionary for players. */
+async function startProof(page: Page, language?: "Cantonese") {
   await page.clock.install();
   await page.goto("./");
+  if (language) await page.getByRole("radio", { name: language }).check({ force: true });
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("radio", { name: "Proof", exact: true }).check({ force: true });
   // It is the same for everyone.
   await expect(page.getByRole("radio", { name: "Hard", exact: true })).toHaveCount(0);
   await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
-  await page.getByLabel(/^Subtitles/).setInputFiles(fileURLToPath(story));
+  const file = language ? episode : story;
+  await page.getByLabel(/^Subtitles/).setInputFiles(fileURLToPath(file));
   await page.getByText("More options").click();
   await page.getByLabel("Seed").fill("7");
   await page.getByRole("button", { name: "Start" }).click();
@@ -202,7 +213,7 @@ test("the whole game can be played with the keyboard", { tag: "@once" }, async (
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
-test("a whole game: mark, lock in, and see each segment as a fruit", async ({ page }) => {
+test("a whole game: mark, lock in, and see each segment as a fruit", async ({ page, context }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -252,7 +263,8 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
   // A chosen card opens to the whole text put right, with what was there above it.
   await page.locator("button.spot").first().click();
   const chosen = page.locator(".card.chosen");
-  await expect(chosen.locator(".sentence")).toHaveCount(1);
+  // It has a row for each line.
+  expect(await chosen.locator(".sentence").count()).toBeGreaterThan(1);
   expect(await chosen.locator(".sentence mark, .sentence del").count()).toBeGreaterThan(0);
   // The first segment was played again, and the others were heard just once.
   await expect(chosen.getByRole("img", { name: "Heard just once" })).toHaveCount(0);
@@ -260,7 +272,180 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
   await expect(chosen.getByRole("img", { name: "Heard just once" })).toHaveCount(1);
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
+
+  // Many lines scroll in the card, and what it earned stays in view.
+  const box = chosen.getByRole("group", { name: "The lines, put right" });
+  await page.setViewportSize({ width: 360, height: 300 });
+  const { shown, all } = await box.evaluate((e) => ({
+    shown: e.clientHeight,
+    all: e.scrollHeight,
+  }));
+  expect(shown).toBeLessThanOrEqual(0.32 * 300 + 1);
+  expect(all).toBeGreaterThan(shown);
+  const earned = (await chosen.locator(".earned").boundingBox())!;
+  const text = (await box.boundingBox())!;
+  expect(earned.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+
+  // Any of its lines can be reported, or just the wrong words, once the player has confirmed.
+  await page.setViewportSize({ width: 360, height: 675 });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const flag = page.getByRole("button", { name: /^Report this line/ }).nth(1);
+  await flag.click();
+  const dialog = page.getByRole("dialog", { name: "Report the subtitles" });
+  const ticks = dialog.getByRole("checkbox");
+  expect(await ticks.count()).toBeGreaterThan(1);
+  await expect(dialog.getByText(/^This copies the lines you picked/)).toBeVisible();
+  const copy = dialog.getByRole("button", { name: "Copy the report" });
+  await expect(copy).toBeDisabled();
+  await expectAccessible(page);
+  await dialog.locator("[data-report='0'] span").nth(1).click();
+  await expect(ticks.first()).toBeChecked();
+  await ticks.nth(1).check();
+  await settle(page);
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 740, height: 360 });
+  for (const button of await dialog.getByRole("button").all())
+    await expect(button).toBeInViewport({ ratio: 1 });
+  await copy.click();
+  await expect(dialog.getByText(/^Copied\. Paste it/)).toBeVisible();
+  const report = await page.evaluate(() => navigator.clipboard.readText());
+  expect(report.match(/^Line: /gm)).toHaveLength(2);
+  expect(report.match(/^Wrong part: \S+$/gm)).toHaveLength(1);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Leaving it sends nothing.
+  await flag.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a line can be played again by itself, for the same bonus as all of them", async ({
+  page,
+}) => {
+  await startProof(page);
+  // The buttons are there once the lines were heard, and lie clear of the text.
+  await playUntil(page, lines(page).first());
+  await expect(replay(page, 0)).toHaveCount(0);
+  await playUntil(page, heard(page));
+  await settle(page);
+  const count = await lines(page).count();
+  expect(count).toBeGreaterThan(1);
+  for (let i = 0; i < count; i++) {
+    const button = (await replay(page, i).boundingBox())!;
+    const text = (await lines(page).nth(i).boundingBox())!;
+    expect(button.x + button.width).toBeLessThan(text.x);
+    expect(button.width).toBeGreaterThanOrEqual(36);
+    expect(button.height).toBeGreaterThanOrEqual(36);
+  }
+  const speaking = page.locator(".line.speaking");
+  await expect(page.locator(".bonus.ready:not(.lost)")).toHaveCount(1);
+  await replay(page, 1).click();
+  // Pressing it marks nothing.
+  await expect(marks(page)).toHaveCount(0);
+  await playUntil(page, speaking);
+  await expect(speaking).toHaveAttribute("data-line", "1");
+  await expect(page.locator(".bonus.lost")).toHaveCount(1);
+  await page.clock.runFor(12_000);
+  await expect(speaking).toHaveCount(0);
+  await expectAccessible(page);
+
+  // Locked in, a line plays again for free.
+  await page.locator(".lock").click();
+  await page.clock.runFor(1000);
+  await page.locator(".lock").click();
+  await playUntil(page, heard(page));
+  await page.locator(".lock").click();
+  await replay(page, 0).click();
+  await expect(page.locator(".bonus.won")).toHaveCount(1);
+});
+
+test("a word can be looked up, which gives up a bonus once it shows", async ({
+  page,
+  isMobile,
+}) => {
+  await startProof(page, "Cantonese");
+  await playUntil(page, heard(page));
+  await settle(page);
+  const look = page.getByRole("button", { name: "Look up a word" });
+  const lost = page.locator(".look .bonus.lost");
+  const word = page.locator('[data-part="word"]');
+  await expect(page.locator(".bonus.ready:not(.lost)")).toHaveCount(2);
+  await look.click();
+  await expect(look).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(isMobile ? "Tap a word" : "Point at a word")).toBeVisible();
+  // Opening it costs nothing.
+  await expect(lost).toHaveCount(0);
+
+  const at = async (i: number) => {
+    const box = (await lines(page).first().locator(`[data-i="${i}"]`).boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  if (isMobile) await page.touchscreen.tap(...(await at(0)));
+  else await page.mouse.move(...(await at(0)));
+  await expect(word).toBeVisible();
+  // How it is read, what it means, and whose dictionary says so.
+  await expect(word.locator(".reading")).toHaveText(/^[a-z]+[1-6]( [a-z]+[1-6])*$/);
+  await expect(word.locator("li").first()).toHaveText(/[a-z]{2}/);
+  await expect(word).toContainText("words.hk");
+  await expect(lost).toHaveCount(1);
+  // The text takes no marks meanwhile, and the card stays on the screen.
+  await expect(marks(page)).toHaveCount(0);
+  const box = (await word.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+
+  // Pressed again, the button puts it away, and the text can be marked.
+  await look.click();
+  await expect(word).toHaveCount(0);
+  await press(page, lines(page).first(), 0);
+  await expect(marks(page)).toHaveCount(1);
+  await expect(page.locator(".again .bonus.lost")).toHaveCount(0);
+  await page.locator(".lock").click();
+  await expect(look).toBeDisabled();
+});
+
+test("words can be looked up with the keyboard", { tag: "@once" }, async ({ page }) => {
+  await startProof(page, "Cantonese");
+  await playUntil(page, heard(page));
+  await page.getByRole("button", { name: "Look up a word" }).click();
+  await expect(page.getByText("Point at a word")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('[data-part="word"]')).toBeVisible();
+  await expect(said(page)).toHaveText(/^\S+, [a-z]+[1-6]/);
+  // Escape puts it away, and does not open the menu.
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-part="word"]')).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test.describe("with no connection to the dictionary", () => {
+  // The offline worker would fetch it by itself, past the block made here.
+  test.use({ serviceWorkers: "block" });
+
+  test(
+    "a dictionary that does not load says so, and costs nothing",
+    { tag: "@once" },
+    async ({ page }) => {
+      await page.route(/\/glossary-[^/]*\.js$/, (route) => route.abort());
+      await startProof(page, "Cantonese");
+      await playUntil(page, heard(page));
+      const look = page.getByRole("button", { name: "Look up a word" });
+      await look.click();
+      await expect(page.getByText(/^The dictionary did not load/)).toBeVisible();
+      await expect(look).toHaveAttribute("aria-pressed", "false");
+      await expect(page.locator(".bonus.lost")).toHaveCount(0);
+    },
+  );
+});
+
+test("an English game has no dictionary to offer", { tag: "@once" }, async ({ page }) => {
+  await startProof(page);
+  await playUntil(page, heard(page));
+  await expect(page.getByRole("button", { name: "Look up a word" })).toHaveCount(0);
 });
 
 test("Proof fits a phone held sideways", { tag: "@once" }, async ({ page }) => {

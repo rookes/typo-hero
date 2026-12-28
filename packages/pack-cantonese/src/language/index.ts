@@ -3,8 +3,9 @@
  * reads subtitles in written Cantonese and in standard written Chinese, in Traditional or
  * Simplified characters, with English words mixed in. It has a dictionary (words.hk and
  * rime-cantonese), a sound measure (Jyutping), a sight measure (lookalike characters) and
- * Simplified as a second script. It uses the core's spelling measure, and its rarity measure
- * by count, since how often each word is used was really counted.
+ * Simplified as a second script, and a dictionary for players to look words up in. It uses the
+ * core's spelling measure, and its rarity measure by count, since how often each word is used was
+ * really counted.
  */
 import { API_VERSION, defineLanguage, longestMatch, rarityMeasure } from "@typo-hero/core";
 import { LONGEST_WORD, loadCantoneseLexicon } from "./lexicon";
@@ -41,6 +42,10 @@ export const cantoneseLanguage = defineLanguage({
     return loadCantoneseLexicon();
   },
   loadScripts: loadCantoneseScripts,
+  async loadGlossary(lexicon) {
+    const { cantoneseGlossary } = await import("./glossary");
+    return cantoneseGlossary(lexicon);
+  },
   async loadMeasures(lexicon) {
     const [{ default: sight }, { default: forms }] = await Promise.all([
       import("../../data/sight.json"),

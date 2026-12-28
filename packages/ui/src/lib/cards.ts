@@ -94,6 +94,8 @@ export interface ResultCard {
   sounds?: Fix;
   /** In Proof, a card is a whole segment, with all of its typos. */
   segment?: SegmentCard;
+  /** All that was heard for it, for a report, where that is more than its line. */
+  heard?: SourceLine[];
 }
 
 /** A segment of a Proof: its text put right, its typos, and what it earned. */
@@ -103,9 +105,11 @@ export interface SegmentCard {
   typos: SegmentTypo[];
   points: string;
   time: string;
-  /** Every typo was marked and nothing else, and the lines were heard just once. */
+  /** Every typo was marked and nothing else. */
   perfect: boolean;
+  /** The lines were heard just once, and no word was looked up in a language that offers it. */
   first: boolean;
+  unaided: boolean;
 }
 
 /** A change on its own: what was shown or heard, and what is right. Either may be empty. */
@@ -179,6 +183,26 @@ export function segmentPieces(
   }
   keep(text.length);
   return pieces;
+}
+
+/** The pieces of each line of a text put right, without the breaks between them. */
+export function linesOf(pieces: readonly Piece[]): Piece[][] {
+  const lines: Piece[][] = [[]];
+  for (const piece of pieces)
+    piece.text.split("\n").forEach((text, i) => {
+      if (i) lines.push([]);
+      // What was there before is shown once, with the first of a piece that goes on.
+      const { was, ...rest } = piece;
+      if (text || (!i && was) || (piece.mark && !piece.text))
+        lines.at(-1)!.push({ ...rest, text, ...(!i && was !== undefined && { was }) });
+    });
+  return lines.filter((line) => line.length);
+}
+
+/** A line of the subtitles that can be reported. */
+export interface SourceLine {
+  text: string;
+  at: LineTimes;
 }
 
 /** One typo on the results screen. */

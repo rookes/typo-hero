@@ -1,6 +1,6 @@
 import { markTypos, type Edit, type GamePack, type ProofScore, type Range } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import { changeText, fixOf, markTypo, segmentPieces } from "../src/lib/cards";
+import { changeText, fixOf, linesOf, markTypo, segmentPieces } from "../src/lib/cards";
 
 const typo = (start: number, end: number, replacement: string) =>
   ({ start, end, replacement }) as Edit;
@@ -68,6 +68,39 @@ describe("segmentPieces", () => {
       { text: "", mark: "wrong" },
       { text: "now", mark: null },
     ]);
+  });
+});
+
+describe("linesOf", () => {
+  it("cuts a text's pieces at its line breaks, and leaves the breaks out", () => {
+    expect(
+      linesOf([
+        { text: "ood n", mark: null },
+        { text: "i", mark: "caught" },
+        { text: "ght,\nthen ", mark: null },
+        { text: "s", mark: "missed", was: "z" },
+      ]),
+    ).toEqual([
+      [
+        { text: "ood n", mark: null },
+        { text: "i", mark: "caught" },
+        { text: "ght,", mark: null },
+      ],
+      [
+        { text: "then ", mark: null },
+        { text: "s", mark: "missed", was: "z" },
+      ],
+    ]);
+  });
+
+  it("keeps text that should go, and leaves out empty lines", () => {
+    expect(
+      linesOf([
+        { text: "a\n", mark: null },
+        { text: "", mark: "missed", was: "b" },
+      ]),
+    ).toEqual([[{ text: "a", mark: null }], [{ text: "", mark: "missed", was: "b" }]]);
+    expect(linesOf([{ text: "a\n\nb", mark: null }])).toHaveLength(2);
   });
 });
 
