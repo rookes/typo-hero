@@ -166,6 +166,10 @@ test("a game played from the lab comes back to it", async ({ page }) => {
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("button", { name: "Home" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Typo Hero lab" })).toBeHidden();
+  // Until the first clip starts, Home leaves at once, as there is no game to end.
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled({
+    timeout: 30_000,
+  });
   await endGame(page, "game");
   await expect(page.getByRole("heading", { name: "The typos" })).toBeVisible();
   await page.getByRole("button", { name: "Home" }).click();

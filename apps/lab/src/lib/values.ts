@@ -141,13 +141,47 @@ export const SPECS: Record<Field, Record<string, Spec>> = {
       names: ENDS,
     },
     mostTypos: { about: "The most its typos add to its rating.", min: 0, max: 5, step: 0.1 },
-    mostDensity: {
-      about: "The most that how much is said in a second adds.",
+    mostBeside: {
+      about: "How much harder the hardest of some typos side by side is.",
+      min: 0,
+      max: 2,
+      step: 0.1,
+    },
+    besideNear: {
+      about: "The most characters between two typos for them to be side by side.",
+      min: 0,
+      max: 8,
+      step: 1,
+    },
+    mostSpeed: {
+      about:
+        "The most that fast speech adds. It counts from halfway between reading.easy and reading.hard.",
       min: 0,
       max: 3,
       step: 0.1,
     },
+    mostOverlap: {
+      about: "What it adds that everything is said while someone else speaks.",
+      min: 0,
+      max: 3,
+      step: 0.1,
+    },
+    length: {
+      about:
+        "How much text adds nothing, and how much adds all of mostLength, in typos' worth at density.lettersPerTypo.",
+      min: 0,
+      max: 6,
+      step: 0.1,
+      names: ENDS,
+    },
+    mostLength: { about: "The most that having much text adds.", min: 0, max: 3, step: 0.1 },
     mostRarity: { about: "The most that rare words add.", min: 0, max: 3, step: 0.1 },
+    nameShare: {
+      about: "How much the text of a name counts for in a segment's rating.",
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
   },
 };
 
