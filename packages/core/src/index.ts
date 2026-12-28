@@ -75,7 +75,15 @@ export { scriptOf, standardRules, standardView } from "./standards";
 
 // Text, subtitles and edits.
 export * from "./text";
-export { cleanText, formatOf, parseSubtitles, type Cue, type SubtitleFormat } from "./subtitles";
+export {
+  cleanText,
+  foldChorus,
+  formatOf,
+  parseSubtitles,
+  voicesIn,
+  type Cue,
+  type SubtitleFormat,
+} from "./subtitles";
 export * from "./edits";
 export { buildCorpus, longestMatch, readLine, segmentWords } from "./parse";
 
@@ -117,12 +125,17 @@ export {
   type Stage,
 } from "./difficulty";
 export {
+  DENSITY,
   easySeconds,
   LEVEL_SHARE,
   MATERIAL,
+  overlapOf,
   rateMaterial,
+  rateReading,
   rateSegment,
+  rateTogether,
   readingLevel,
+  spokenSeconds,
   type MaterialRating,
 } from "./material";
 export { createVariety, type LineVariety, type Variety } from "./variety";
@@ -158,7 +171,6 @@ export { cutScene, SEGMENTS, segmentsOf, type Cut, type SizedLine } from "./segm
 export {
   CLIMB_SCENES,
   createPlanter,
-  DENSITY,
   type PlannedLine,
   type PlannedSegment,
   type PlanterOptions,
@@ -177,6 +189,7 @@ export {
   markRuns,
   markUnitOf,
   markTypos,
+  spotsInside,
   spotsOf,
   type Answer,
   type MarkedTypo,

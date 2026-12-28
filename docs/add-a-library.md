@@ -13,7 +13,7 @@ Each track has:
 - `subtitles()`, which loads the subtitle text, and an optional `subtitleFormat` such as `"srt"`;
 - an optional `subtitleLink(seconds)`, the web address of a line in the subtitle file it came from, which a player's report of a wrong line includes (the Cantonese samples point to GitHub);
 - an optional `scenes` list, for a track cut from several shows (see below);
-- an optional `names` list: the people and places in the subtitles, written as they are there. The game never writes one as another that sounds the same (Jon for John), since no one could tell which is right;
+- an optional `names` list: the people and places in the subtitles, written as they are there. The game changes nothing in them, since no one could tell which spelling is right, and Proof tints them;
 - `credits`: who made it, with a link and a licence where there is one.
 
 A library imports only `@typo-hero/core`. A check in CI enforces this.

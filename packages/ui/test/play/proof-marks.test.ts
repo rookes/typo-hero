@@ -62,6 +62,39 @@ describe("marks on the lines of a segment", () => {
   });
 });
 
+describe("marks on names", () => {
+  // "I met Mary thare": the name, and a typo after it.
+  const start = () =>
+    createProof([
+      {
+        rating: 3,
+        seconds: 2,
+        lines: [
+          { ...line(0, "I met Mary there", edit(13, 14, "a")), names: [{ from: 6, to: 10 }] },
+        ],
+      },
+    ]);
+  const across = [2, 3, 4, 6, 7, 8, 9].map(charSpot);
+
+  it("are drawn apart from the others", () => {
+    const segment = start().segment!;
+    expect(marksOn(segment, segment.lines[0]!, across, "mark")).toEqual([
+      { from: 2, to: 5, look: "mark" },
+      { from: 6, to: 10, look: "mark", free: true },
+    ]);
+  });
+
+  it("stay as they were once the rest is judged", () => {
+    const proof = start();
+    proof.mark([...across, charSpot(13)], true);
+    const score = proof.lock(2)!;
+    const { segment, grade, marks } = proof;
+    const judged = gradedOn(segment!, segment!.lines[0]!, score, grade!, marks);
+    expect(judged.filter((m) => m.free)).toEqual([{ from: 6, to: 10, look: "mark", free: true }]);
+    expect(judged.map((m) => m.look).sort()).toEqual(["caught", "mark", "wrong"]);
+  });
+});
+
 describe("marks once they are judged", () => {
   it("say what was right, what was wrong, and what was missed, one after another", () => {
     const proof = begin();

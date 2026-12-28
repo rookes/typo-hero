@@ -3,6 +3,7 @@ import {
   applyEdit,
   buildSession,
   candidates,
+  chars,
   checkRule,
   createRandom,
   levelOf,
@@ -43,19 +44,17 @@ describe("the Cantonese pack", () => {
     for (const rule of cantonese.rules) expect(checkRule(rule, ctx), rule.id).toEqual([]);
   });
 
-  it("writes a name another way only where it can be heard", () => {
+  it("changes nothing in a name", () => {
     const text = "大雄你返咗嚟嗱？";
     const all = (names: string[]) =>
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, [], names), createRandom(1));
     const inName = (names: string[]) => all(names).filter((e) => e.start < 2 && e.end > 0);
-    const far = (e: { start: number; end: number; replacement: string }) =>
-      styled.measures.distance("sound", [...text].slice(e.start, e.end).join(""), e.replacement);
-    expect(inName([]).some((e) => e.kind === "same-sound")).toBe(true);
-    // What is left can be heard, such as 大同, and the rest of the line is as it was.
-    const left = inName(["大雄"]);
-    expect(left.map((e) => e.replacement)).toContain("同");
-    for (const e of left) expect(far(e), e.note).toBeGreaterThan(0.25);
-    const outside = (names: string[]) => all(names).filter((e) => e.start >= 2);
+    expect(inName([]).map((e) => e.replacement)).toContain("同");
+    expect(inName(["大雄"])).toEqual([]);
+    // Nor is its last character said twice after it. The rest of the line is as it was.
+    const outside = (names: string[]) =>
+      all(names).filter((e) => e.start >= 2 && !(e.start === 2 && e.replacement.endsWith("雄")));
+    expect(all(["大雄"]).map((e) => applyEdit(text, e))).not.toContain("大雄雄你返咗嚟嗱？");
     expect(outside(["大雄"])).toEqual(outside([]));
   });
 
@@ -191,7 +190,11 @@ describe("Proof's fruit", () => {
         styled,
         lines.map(([original, ...typos], i) => ({
           ...{ original, start: i * 1.4, end: (i + 1) * 1.4 },
-          typos: typos.map(([was, now]) => ({ difficulty: rate(original, was, now) })),
+          typos: typos.map(([was, now]) => {
+            const start = chars(original.slice(0, original.indexOf(was))).length;
+            const end = start + chars(was).length;
+            return { start, end, difficulty: rate(original, was, now) };
+          }),
         })),
       ),
     );
@@ -222,6 +225,34 @@ describe("Proof's fruit", () => {
         ["我覺得應該係噉樣做先啱", ["噉", "咁"]],
       ]),
     ).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("people talking at once", () => {
+  const typos = [{ start: 2, end: 3, difficulty: 2 }];
+  const round = (...texts: string[]) =>
+    texts.map((original, i) => ({ original, start: i * 2, end: i * 2 + 2, typos }));
+
+  it("make a segment up to about two fruits harder", () => {
+    const alone = rateSegment(
+      styled,
+      round("我哋聽日去公園玩", "佢話要買啲嘢食先", "噉就早啲起身啦"),
+    );
+    const some = rateSegment(
+      styled,
+      round("我哋聽日去公園玩", "-佢話要買嘢\n-我唔去啊", "噉就早啲起身啦"),
+    );
+    const all = rateSegment(
+      styled,
+      round(
+        "-我哋聽日去公園玩\n-你哋等埋我先走啊",
+        "-佢話要買啲嘢食先\n-邊度有嘢食啊而家",
+        "-噉就早啲起身啦\n-我實起唔到身㗎喇",
+      ),
+    );
+    expect(some - alone).toBeGreaterThan(0.2);
+    expect(all - alone).toBeGreaterThan(1.5);
+    expect(all - alone).toBeLessThan(2.8);
   });
 });
 
