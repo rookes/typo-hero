@@ -118,13 +118,18 @@ const time = (s: number) =>
   `00:${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}.000`;
 
 /** Thirty lines, two seconds each. */
-export const madeUpStory = (standard: typeof eitherSpelling | null = null, pack = madeUp) =>
+export const madeUpStory = (
+  standard: typeof eitherSpelling | null = null,
+  pack = madeUp,
+  names: readonly string[] = [],
+) =>
   openStory(pack, standard, {
     id: "made-up",
     title: "Made up",
     language: "en",
     media: { kind: "none" },
     format: "vtt",
+    names,
     subtitles: async () =>
       `WEBVTT\n\n${Array.from({ length: 30 }, (_, i) => `${time(i * 2)} --> ${time(i * 2 + 2)}\n${LINES[i % 3]}`).join("\n\n")}\n`,
   });

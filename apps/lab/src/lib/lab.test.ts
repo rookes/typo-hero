@@ -329,6 +329,15 @@ describe("the sandbox", () => {
     expect(found.notes.join()).toContain("house style counts both lines as right");
   });
 
+  it("says when a change touches a name in the story", async () => {
+    const story = await madeUpStory(null, madeUp, ["fox"]);
+    const { found } = rows(story, "the gray fox", "the gray fxo");
+    expect(found).toMatchObject({ isTypo: false, planted: null });
+    expect(found.notes.join()).toContain("touches one of the story's names");
+    // The rest of the line is still fair.
+    expect(rows(story, "the gray fox", "the gary fox").found.planted).toBe("swap");
+  });
+
   it("shows each measure for the word and the changed text", () => {
     const story = stories.madeUp!;
     const size = (typo: string) =>

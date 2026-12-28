@@ -13,12 +13,14 @@ import {
   type Cue,
   type Edit,
   fitScript,
+  type NoTypo,
   R,
   type RawEdit,
   rateChange,
   readLine,
   scriptOf,
   type TrackContext,
+  whyNoTypo,
   withReading,
 } from "@typo-hero/core";
 import type { Story } from "./story";
@@ -71,7 +73,7 @@ export interface Look {
   readings: Reading[];
   /** The rule the game would plant it by: the first in the pack that makes it. */
   planted: string | null;
-  /** False when the house style accepts the change, so the game would never plant it. */
+  /** False when the game would never plant the change, whatever rule made it. */
   isTypo: boolean;
   measures: MeasureView[];
   /** The line as it plays, with its time on screen, for working out how fast it is read. */
@@ -111,6 +113,13 @@ function compare(ctx: TrackContext, id: string, was: string, now: string): Compa
     stoodIn: forms.some((form) => form == null),
   };
 }
+
+/** Why the game never plants a change, in words. */
+const REFUSED: Record<NoTypo, string> = {
+  same: "The house style counts both lines as right, so the game never plants this change.",
+  correction: "The house style wants the new spelling, so this change corrects the line.",
+  name: "This change touches one of the story's names, and the game never changes those.",
+};
 
 /** Look at one typo. `seconds` is how long its line is on screen. */
 export function look(story: Story, right: string, typed: string, seconds: number): Look | null {
@@ -154,16 +163,15 @@ export function look(story: Story, right: string, typed: string, seconds: number
       .filter((edit) => applyEdit(cue.text, edit) === now)
       .map((edit) => ({ rule: rule.id, edit })),
   );
-  const isTypo = !setup.standard.same(was, read(now));
-  if (!isTypo)
-    notes.push("The house style counts both lines as right, so the game never plants this change.");
+  // A line in another script is judged and rated in the dictionary's, where rules read it.
+  const inScript = { ...cue, text: was };
+  const refused = whyNoTypo(inScript, change, ctx);
+  if (refused) notes.push(REFUSED[refused]);
   else if (!made.length) notes.push("No rule in the pack makes this change.");
   const edited = chars(was).slice(change.start, change.end).length;
   if (Math.max(edited, chars(change.replacement).length) > 8)
     notes.push("Everything between the first and last difference counts as one change.");
 
-  // A line read in another script is rated in the dictionary's, where the rule made its change.
-  const inScript = { ...cue, text: was };
   const valuesAs = (kind: string, rule: string | null, found: Edit | undefined) => {
     if (found) return found.factorValues;
     return rateChange(inScript, { ...change, kind, ...(rule && { rule }) }, ctx).factorValues;
@@ -198,8 +206,6 @@ export function look(story: Story, right: string, typed: string, seconds: number
     ...change,
   };
   const word = [R.originalWord(edit, view), R.shownWord(edit, view)] as const;
-  if (word[0] && word[1] && setup.standard.corrects(word[0], word[1]))
-    notes.push(`The house style wants "${word[1]}", so this change corrects the line.`);
   const changed = [view.chars.slice(change.start, change.end).join(""), change.replacement];
   const measures = ctx.measures.list().map(({ id, role, about }) => ({
     id,
@@ -214,8 +220,8 @@ export function look(story: Story, right: string, typed: string, seconds: number
     was,
     now,
     readings,
-    planted: isTypo ? (made[0]?.rule ?? null) : null,
-    isTypo,
+    planted: refused ? null : (made[0]?.rule ?? null),
+    isTypo: !refused,
     measures,
     cue,
   };

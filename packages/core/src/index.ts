@@ -100,6 +100,8 @@ export {
   plantTypo,
   prepareTrack,
   rateChange,
+  whyNoTypo,
+  type NoTypo,
   readingSpeed,
   TYPO_SHARE,
   withReading,

@@ -189,27 +189,41 @@ export function rateChange(
 ): Pick<Edit, "difficulty" | "difficultyParts" | "factorValues"> {
   const line = readLine(cue, ctx.language, ctx.lexicon);
   const rule = (change.rule && ctx.pack.rules.find((r) => r.id === change.rule)) || null;
-  const edit: RawEdit = {
-    start: change.start,
-    end: change.end,
-    replacement: change.replacement,
-    kind: change.kind,
-    rule: change.rule ?? "",
-    note: "",
-    weight: 1,
-    features: change.features ?? {},
-  };
-  return rating(rule, edit, line, { ...ctx, rng: createRandom(1) });
+  return rating(rule, asEdit(change), line, { ...ctx, rng: createRandom(1) });
 }
 
+/** A change no rule made, as an edit. */
+const asEdit = (change: Change & Partial<RawEdit>): RawEdit => ({
+  start: change.start,
+  end: change.end,
+  replacement: change.replacement,
+  kind: change.kind ?? "",
+  rule: change.rule ?? "",
+  note: "",
+  weight: 1,
+  features: change.features ?? {},
+});
+
 /**
- * Whether a change makes a typo: the line no longer counts as the same under the standard,
- * the change does not correct a spelling the standard rejects, and it leaves names alone.
+ * Why a change is no typo: the standard counts both lines as the same, it corrects a spelling
+ * the standard rejects, or it changes a name.
  */
-const isTypo = (edit: Edit, line: LineView, ctx: TrackContext): boolean =>
-  !ctx.standard.same(line.text, applyEdit(line.text, edit)) &&
-  !correctsTheLine(edit, line, ctx) &&
-  !touchesName(edit, line, ctx);
+export type NoTypo = "same" | "correction" | "name";
+
+function noTypo(edit: RawEdit, line: LineView, ctx: TrackContext): NoTypo | null {
+  if (ctx.standard.same(line.text, applyEdit(line.text, edit))) return "same";
+  if (correctsTheLine(edit, line, ctx)) return "correction";
+  return touchesName(edit, line, ctx) ? "name" : null;
+}
+
+const isTypo = (edit: Edit, line: LineView, ctx: TrackContext): boolean => !noTypo(edit, line, ctx);
+
+/**
+ * Why the game would never plant a change, or null when it could, if a rule made it. For tools.
+ * Like `rateChange`, it takes a line and a change in the dictionary's script.
+ */
+export const whyNoTypo = (cue: Cue, change: Change, ctx: TrackContext): NoTypo | null =>
+  noTypo(asEdit(change), readLine(cue, ctx.language, ctx.lexicon), ctx);
 
 /**
  * Write a replacement in the line's own style: a character with variants (such as a straight

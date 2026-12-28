@@ -23,6 +23,7 @@ import {
   type Script,
   setupPack,
   tapAt,
+  whyNoTypo,
   wordsOf,
   apart,
   type Edit,
@@ -124,6 +125,14 @@ describe("names a track lists", () => {
     // The same character outside the name is still fair.
     expect(shownWith(["阿發"], "阿發發財")).toContain("阿發法財");
     expect(shownWith(["阿發"], "阿發發財")).not.toContain("阿法發財");
+  });
+
+  it("are why a change is no typo, for tools that ask", () => {
+    const change = { start: 1, end: 2, replacement: "法" };
+    const why = (names: string[]) =>
+      whyNoTypo(cue("阿發嚟"), change, prepareTrack(heard, [], names));
+    expect(why([])).toBeNull();
+    expect(why(["阿發"])).toBe("name");
   });
 
   it("are found in a line written in another script", () => {

@@ -12,9 +12,8 @@ import type {
   Reading,
   Segments,
 } from "./api/game-pack";
-import { LEVEL_SHARE, MATERIAL } from "./material";
+import { DENSITY, LEVEL_SHARE, MATERIAL } from "./material";
 import { TYPO_SHARE } from "./engine";
-import { DENSITY } from "./plan";
 import { MAX_PAUSE, MIN_PAUSE, MOST_LOAD } from "./reading";
 import { SEGMENTS } from "./segments";
 
@@ -157,9 +156,47 @@ export const packSettings = {
         max: 5,
         step: 0.1,
       },
-      mostDensity: {
-        about: "The most that how much is said in a second adds.",
-        value: SEGMENTS.mostDensity,
+      mostBeside: {
+        about: "How much harder the hardest of some typos side by side is.",
+        value: SEGMENTS.mostBeside,
+        min: 0,
+        max: 2,
+        step: 0.1,
+      },
+      besideNear: {
+        about: "The most characters between two typos for them to be side by side.",
+        value: SEGMENTS.besideNear,
+        min: 0,
+        max: 8,
+        step: 1,
+      },
+      mostSpeed: {
+        about:
+          "The most that fast speech adds. It counts from halfway between reading.easy and reading.hard.",
+        value: SEGMENTS.mostSpeed,
+        min: 0,
+        max: 3,
+        step: 0.1,
+      },
+      mostOverlap: {
+        about: "What it adds that everything is said while someone else speaks.",
+        value: SEGMENTS.mostOverlap,
+        min: 0,
+        max: 3,
+        step: 0.1,
+      },
+      length: {
+        about:
+          "How much text adds nothing, and how much adds all of mostLength, in typos' worth at density.lettersPerTypo.",
+        value: SEGMENTS.length,
+        min: 0,
+        max: 6,
+        step: 0.1,
+        names: ENDS,
+      },
+      mostLength: {
+        about: "The most that having much text adds.",
+        value: SEGMENTS.mostLength,
         min: 0,
         max: 3,
         step: 0.1,
@@ -170,6 +207,11 @@ export const packSettings = {
         min: 0,
         max: 3,
         step: 0.1,
+      },
+      nameShare: {
+        about: "How much the text of a name counts for in a segment's rating.",
+        value: SEGMENTS.nameShare,
+        ...SHARE,
       },
     },
   },
