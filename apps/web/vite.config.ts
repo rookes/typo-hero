@@ -56,6 +56,8 @@ export default defineConfig({
         globPatterns: ["**/*.{html,js,css,woff2,srt,vtt,ass,ssa,ico,png,svg}"],
         // The Chinese font is large, and only pages with Chinese load it: it is saved then.
         globIgnores: ["**/chiron-hei-hk-*.woff2"],
+        // The lab is a page of its own in the game's folder (see apps/lab), and needs a connection.
+        navigateFallbackDenylist: [/\/lab(\/|$)/],
         cleanupOutdatedCaches: true,
         // The first visit is served offline at once, without a reload.
         clientsClaim: true,

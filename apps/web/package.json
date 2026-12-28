@@ -5,6 +5,9 @@
   "description": "The Typo Hero web app.",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./plugins": "./src/plugins.ts"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
