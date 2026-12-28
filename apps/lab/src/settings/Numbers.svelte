@@ -1,24 +1,21 @@
-<!-- One of the pack's fields that is plain numbers: reading, density or segments. -->
+<!-- One of the pack's fields that is plain numbers, such as its typo density. -->
 <script lang="ts">
-  import type { Bench, Tuning } from "../lib/bench";
-  import { differing, type Field, SPECS, type Values } from "../lib/values";
+  import { differing, FIELDS, type Values } from "../lib/values";
   import Slider from "./Slider.svelte";
 
   let {
-    bench,
     field,
-    name,
-    about,
+    own,
     values = $bindable(),
   }: {
-    bench: Bench;
-    field: Field;
-    name: string;
-    about: string;
+    /** The field's name in the pack. */
+    field: string;
+    /** The pack's own. */
+    own: Values;
     values: Values;
   } = $props();
 
-  const own = $derived(bench.own[field as keyof Tuning] as Values);
+  const { name, about, settings } = $derived(FIELDS[field]!);
   const changed = $derived(!!differing($state.snapshot(values), own));
   const at = (from: Values, key: string, i: number): number => {
     const value = from[key]!;
@@ -44,14 +41,15 @@
         Back to the pack's own
       </button>
     {/if}
-    {#each Object.entries(SPECS[field]) as [key, spec] (key)}
-      {#if spec.names}
+    {#each Object.entries(settings) as [key, spec] (key)}
+      {@const value = values[key]}
+      {#if Array.isArray(value)}
         <section aria-label="{field}.{key}">
           <code>{key}</code>
           <p class="muted">{spec.about}</p>
-          {#each spec.names as part, i (part)}
+          {#each value as _, i (i)}
             <Slider
-              name={part}
+              name={spec.names?.[i] ?? String(i + 1)}
               of="{field}.{key}"
               min={spec.min}
               max={spec.max}

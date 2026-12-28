@@ -34,6 +34,7 @@ export { defineGamePack, defineLanguage, defineMeasure, defineStandard, ruleById
 export { defineLibrary, definePlayer, defineTheme } from "./plugins";
 export { defineRule, DefinitionError, RULE_FIELDS } from "./rules";
 export { defineFactor, factors, likeness } from "./factors";
+export { packSettings } from "./pack-settings";
 export * as R from "./rulekit";
 export {
   createLexicon,

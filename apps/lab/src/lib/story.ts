@@ -25,8 +25,8 @@ export interface Story {
   cues: readonly Cue[];
   /** What rules see of the story, with every factor reading (see `Bench.reading`). */
   ctx: TrackContext;
-  /** What the story's words add to each typo in Rush and Clips, at this `levelShare`. */
-  levelAt: (share: number) => number;
+  /** What the story's words add to each typo in Rush and Clips, as this tuned pack has it. */
+  levelBy: (pack: GamePack) => number;
   source: Source;
   standard: Standard | null;
 }
@@ -40,20 +40,18 @@ export async function openStory(
   const cues = fitScript(setup, await parseSubtitles(await source.subtitles(), source.format));
   if (!cues.length) throw new Error("No subtitle lines were found in that file.");
   const bench = createBench(pack, setup.measures.list());
-  const { reading } = pack;
-  // Reading a whole story takes a moment, so each share is worked out once.
-  const levels = new Map<number, number>();
+  // Reading a whole story takes a moment, so it is done again only when these change.
+  const levels = new Map<string, number>();
   return {
     bench,
     setup,
     cues,
     ctx: prepareTrack({ ...setup, pack: bench.reading }, cues, source.names),
-    levelAt(share) {
-      let level = levels.get(share);
-      if (level === undefined) {
-        const shared = { ...pack, ...(reading && { reading: { ...reading, levelShare: share } }) };
-        levels.set(share, (level = readingLevel({ ...setup, pack: shared }, cues)));
-      }
+    levelBy(tuned) {
+      const key = JSON.stringify([tuned.reading, tuned.material]);
+      let level = levels.get(key);
+      if (level === undefined)
+        levels.set(key, (level = readingLevel({ ...setup, pack: tuned }, cues)));
       return level;
     },
     source,

@@ -13,7 +13,6 @@ import {
   type Cue,
   type Edit,
   fitScript,
-  LEVEL_SHARE,
   R,
   type RawEdit,
   rateChange,
@@ -231,10 +230,10 @@ export interface Row extends Reading {
 
 /** What the reading adds in Rush and Clips, or null when the pack has no `reading`. */
 export function loadOf(story: Story, tuning: Tuning, { cue }: Look) {
-  const { reading } = story.bench.tuned(tuning);
-  if (!reading) return null;
-  const speed = createReader(reading, story.setup.words).loadAt([cue], 0);
-  return { speed, level: story.levelAt(reading.levelShare ?? LEVEL_SHARE) };
+  const pack = story.bench.tuned(tuning);
+  if (!pack.reading) return null;
+  const speed = createReader(pack.reading, story.setup.words).loadAt([cue], 0);
+  return { speed, level: story.levelBy(pack) };
 }
 
 /**

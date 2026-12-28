@@ -2,7 +2,11 @@ import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { endGame, expectAccessible, expectNoSidewaysScroll } from "../../web/e2e/helpers";
 
-/** The lab: a workbench for people building packs, published in the game's folder. */
+/**
+ * The lab: a workbench for people building packs, published in the game's folder. These name no
+ * kind, rule or rating of a pack, so that tuning one, or adding to it, breaks nothing here. What
+ * the numbers should be is checked in the unit tests, on a made-up pack.
+ */
 const story = fileURLToPath(new URL("../../web/e2e/fixtures/story.srt", import.meta.url));
 
 const ratings = (page: Page) => page.getByRole("region", { name: "Ratings by kind" });
@@ -13,11 +17,6 @@ async function open(page: Page, pack?: string) {
   await expect(ratings(page)).toBeVisible({ timeout: 20_000 });
 }
 
-async function type(page: Page, right: string, typo: string) {
-  await page.getByLabel("The line", { exact: true }).fill(right);
-  await page.getByLabel("With a typo").fill(typo);
-}
-
 /** On a phone the settings are a view of their own; elsewhere they are always there. */
 async function settings(page: Page) {
   const tab = page.getByRole("button", { name: "Settings", exact: true });
@@ -25,66 +24,77 @@ async function settings(page: Page) {
   return page.getByRole("region", { name: "Settings", exact: true });
 }
 
+const view = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Views" }).getByRole("button", { name, exact: true });
+
 /** Unfold a group of settings. */
 const unfold = (panel: Locator, name: string) =>
   panel.locator("summary").filter({ hasText: name }).first().click();
 
 test("a typo is rated by every kind, and settings change it", async ({ page }) => {
   await open(page, "Cantonese");
-  await type(page, "我哋一齊去公園", "我哋一起去公園");
+  // The lab opens on a typo the engine planted, so a rule makes it.
   const first = ratings(page).locator("details").first();
-  await expect(first).toContainText("Written Chinese");
   await expect(first).toContainText("planted as this");
-  await expect(first).toContainText("written-word");
-  await expect(first.getByRole("table")).toContainText("maxAmount * clamp(");
-  await expect(ratings(page).locator("details")).toHaveCount(10);
-  await expect(
-    page.getByRole("cell", { name: /一齊 → 一起.*jat1 cai4 → jat1 hei2/ }),
-  ).toBeVisible();
+  const kinds = await ratings(page).locator("details").count();
+  expect(kinds).toBeGreaterThan(2);
   const total = first.locator("tfoot td").first();
-  await expect(total).toContainText("1.5");
+  const before = await total.innerText();
+  await expect(page.getByRole("cell", { name: / → / }).first()).toBeVisible();
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 
-  // Start the kind 1 higher, and give it a measure it does not use.
+  // Rate every typo as low as it goes, then as high, and give them all a measure to go by.
   let panel = await settings(page);
-  await unfold(panel, "Written Chinese");
-  await panel.getByLabel("start of Written Chinese, as a number").fill("3.5");
-  await panel
-    .getByRole("combobox", { name: "Add a factor" })
-    .locator("visible=true")
-    .selectOption("jyutpingWord");
-  await expect(
-    panel.getByLabel("neutralDistance of jyutpingWord, Written Chinese", { exact: true }),
-  ).toBeVisible();
+  await unfold(panel, "Added to all");
+  const start = panel.getByLabel("adjust of Added to all, as a number");
+  const back = () => view(page, "Typo").click();
+  for (const [added, rating] of [
+    ["-9", "1.0"],
+    ["9", "5.0"],
+  ] as const) {
+    await settings(page);
+    await start.fill(added);
+    await back();
+    await expect(total).toContainText(rating);
+  }
+  panel = await settings(page);
+  const add = panel.getByRole("combobox", { name: "Add a factor" }).locator("visible=true");
+  const measured = add.locator('optgroup[label="From a measure"] option').first();
+  const factor = await measured.innerText();
+  await add.selectOption(factor);
+  await expect(panel.getByRole("region", { name: `${factor}, Added to all` })).toBeVisible();
   await panel.getByText("Code for the pack").click();
   const code = panel.getByRole("region", { name: "Code for the pack" });
-  await expect(code).toContainText("const writtenDifficulty: DifficultyPart[] = [");
-  await expect(code).toContainText('measure: "jyutping"');
+  await expect(code).toContainText(`const ${factor} = likeness({`);
+  await expect(code).toContainText("const adjust: DifficultyPart[] = [");
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 
   // The lab remembers, and the game's own settings are untouched.
   const game = () => page.evaluate(() => localStorage.getItem("typo-hero:settings"));
-  const before = await game();
+  const saved = await game();
   await page.reload();
   await expect(ratings(page)).toBeVisible({ timeout: 20_000 });
-  await expect(ratings(page).locator("details").first()).toContainText("start 3.5");
-  await expect(ratings(page).locator("details").first()).toContainText("jyutpingWord");
-  expect(await game()).toBe(before);
+  await expect(total).toContainText("5.0");
+  expect(await game()).toBe(saved);
   panel = await settings(page);
   await panel.getByRole("button", { name: "Undo all changes" }).click();
-  const typo = page.getByRole("button", { name: "Typo", exact: true });
-  await typo.click();
-  await expect(total).toContainText("1.5");
+  await back();
+  await expect(total).toHaveText(before);
+  await expect(ratings(page).locator("details")).toHaveCount(kinds);
 });
 
 test("lines show how many typos there are and how likely each is", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Lines", exact: true }).click();
-  await page.getByLabel("Lines, one subtitle each").fill("They left their coats behind");
+  await view(page, "Lines").click();
+  // Two lines, since the typos of a single one are listed at once.
+  await page
+    .getByLabel("Lines, one subtitle each")
+    .fill("They left their coats behind\nIt was a long walk home");
   const spread = page.getByRole("table").first();
-  await expect(spread.getByRole("row", { name: /^Every kind/ })).toContainText("100%");
+  const all = spread.getByRole("row", { name: /^Every kind/ });
+  await expect(all).toContainText("100%");
   await expect(spread.getByRole("columnheader")).toHaveText([
     "Kind",
     /Mango/,
@@ -98,19 +108,19 @@ test("lines show how many typos there are and how likely each is", async ({ page
   await expectAccessible(page);
 
   // A cell lists its own typos, and a typo opens in the sandbox.
-  await spread
-    .getByRole("row", { name: /^Sound-alikes/ })
-    .getByRole("button")
+  await all.getByRole("button").first().click();
+  await expect(page.getByText("Show all")).toBeVisible();
+  await page
+    .locator("details summary")
+    .filter({ hasText: /\d typos?$/ })
     .first()
     .click();
-  await expect(page.getByText("Show all")).toBeVisible();
-  await page.getByRole("button", { name: "They left there coats behind" }).click();
-  await expect(page.getByLabel("With a typo")).toHaveValue("They left there coats behind");
-  await expect(ratings(page).locator("details").first()).toContainText("Sound-alikes");
+  const typo = page.getByTitle("Open in Typo").locator("visible=true").first();
+  const text = await typo.innerText();
+  await typo.click();
+  await expect(page.getByLabel("With a typo")).toHaveValue(text);
+  await expect(ratings(page).locator("details").first()).toContainText("planted as this");
 });
-
-const view = (page: Page, name: string) =>
-  page.getByRole("navigation", { name: "Views" }).getByRole("button", { name, exact: true });
 
 for (const pack of ["English", "Cantonese"])
   test(`a whole ${pack} story shows its spread, and settings move it`, async ({ page }) => {
@@ -119,10 +129,14 @@ for (const pack of ["English", "Cantonese"])
     const spread = page.getByRole("region", { name: "Spread of ratings" });
     await expect(spread.getByRole("button")).toHaveCount(21, { timeout: 60_000 });
     await expect(page.getByText("The pack's own", { exact: true })).toBeHidden();
-    // The easiest typos of all, some of them listed.
-    await spread.getByRole("button", { name: /^Rated 1.0:/ }).click();
+    // Any bar with typos in it lists some of them.
+    await spread
+      .getByRole("button", { name: /[1-9]\d* possible/ })
+      .first()
+      .click();
     const samples = page.getByRole("region", { name: "Samples" });
-    await expect(samples.getByRole("row").nth(1)).toContainText("1.0");
+    await expect(samples.getByTitle("Open in Typo").first()).toBeVisible();
+    await expect(page.getByText(/^As a clip, with no typos, it is rated/)).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
 
@@ -132,7 +146,8 @@ for (const pack of ["English", "Cantonese"])
     await unfold(panel, "Kind mix");
     await unfold(panel, "Typo density");
     // A pack without a mix can be given one.
-    if (pack === "English") await panel.getByRole("button", { name: "Add a kind mix" }).click();
+    const add = panel.getByRole("button", { name: "Add a kind mix" });
+    if (await add.isVisible()) await add.click();
     await expect(panel.getByLabel(/ at Plum$/).first()).toBeAttached();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
@@ -151,7 +166,7 @@ test("settings the core would refuse are explained", { tag: "@once" }, async ({ 
   await open(page);
   const panel = await settings(page);
   await unfold(panel, "Reading");
-  await panel.getByLabel("easy of reading, as a number").fill("15");
+  await panel.getByLabel("easy of reading, as a number").fill("99");
   await expect(panel.getByRole("alert")).toContainText('with "hard" the faster');
   await view(page, "Play").click();
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();

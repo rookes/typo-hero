@@ -104,6 +104,8 @@ The game pack is one object made with `defineGamePack`. It names its language, l
 
 **Proof's segments.** `segments` says how Proof and the daily climb fill a few lines played together, and what makes them a Mango or a Plum. The defaults suit English and Chinese, so most packs leave it out. `crowd` (default `[2.4, 3.6]`) is how many typos a segment gets for each one `density` gives, from the easiest to the hardest. `fewest` (2) and `mostInLine` (4) limit them, `aim` (0.4) is how closely each keeps to its rating, and `beside` (0.3) is the chance that one goes right beside another. A segment's rating is `start` (0.7), plus up to `mostTypos` (3.5) as its typos' mean rating goes over the range `typos` (`[1.3, 3.3]`), plus up to `mostDensity` and `mostRarity` (0.5 each) for fast speech and rare words. Each field is described in `packages/core/src/api/game-pack.ts`.
 
+Tools can find all of these numbers, with their defaults, ranges and what each does, in the core's `packSettings`; the lab makes its sliders from it.
+
 The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 
 ```ts
