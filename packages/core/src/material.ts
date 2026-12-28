@@ -238,8 +238,11 @@ export function spokenSeconds(lines: readonly Pick<SaidLine, "start" | "end">[])
   }, 0);
 }
 
-/** The share of what is said that is said while someone else speaks, from 0 to 1. */
-function overlapOf(setup: PackSetup, lines: readonly SaidLine[]): number {
+/**
+ * The share of what is said that is said while someone else speaks, from 0 to 1. A tool that chooses
+ * clips can leave out those that are nearly all talk at once.
+ */
+export function overlapOf(setup: PackSetup, lines: readonly SaidLine[]): number {
   const shared = lines.filter(({ original, start, end }, i) => {
     const [before, after] = [lines[i - 1], lines[i + 1]];
     return (

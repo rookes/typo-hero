@@ -128,6 +128,7 @@ export {
   easySeconds,
   LEVEL_SHARE,
   MATERIAL,
+  overlapOf,
   rateMaterial,
   rateReading,
   rateSegment,

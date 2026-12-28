@@ -6,6 +6,7 @@ import {
   defineGamePack,
   defineLanguage,
   loadPack,
+  overlapOf,
   rateMaterial,
   rateReading,
   rateSegment,
@@ -125,6 +126,15 @@ describe("rating a segment", () => {
     // Whether that is one subtitle or two that overlap, but not two that only touch.
     expect(await read(line(a, 0, 4), line(b, 1, 4))).toBeGreaterThan(alone + 0.9);
     expect(await read(line(a, 0, 2.05), line(b, 2, 4), line(c, 4, 6))).toBeCloseTo(alone, 1);
+  });
+
+  it("tells how much of it is said at once", async () => {
+    const setup = await loadPack(pack);
+    const [a, b] = [line(words(4), 0, 2), line(`-${words(2)}\n-${words(2, 2)}`, 2, 4)];
+    expect(overlapOf(setup, [a])).toBe(0);
+    expect(overlapOf(setup, [a, b])).toBeCloseTo(0.5);
+    expect(overlapOf(setup, [b])).toBe(1);
+    expect(overlapOf(setup, [])).toBe(0);
   });
 
   it("counts the harder of two typos side by side for more", async () => {
