@@ -1,7 +1,7 @@
 /**
  * What to draw on each line of a Proof: the player's marks while they mark, and once locked in,
- * how each went, with what the text should say. A segment is one text; each line gets its part,
- * counted from the line's own start.
+ * how each went. A segment is one text; each line gets its part, counted from the line's own
+ * start.
  */
 import {
   chars,
@@ -51,17 +51,6 @@ export function marksOn(
 const isGapRun = ({ spots }: ProofSegment, { from, to }: Range) =>
   spots.chars.slice(from, to).every((ch) => isSpace(ch));
 
-/**
- * What a typo's place should say, shown above it: the right text; a sign for spaces, which are
- * hard to see; or nothing for text that should not be there, whose juice says enough.
- */
-export function fixText({ original, edit }: ProofScore["typos"][number]): string {
-  const was = chars(original).slice(edit.start, edit.end).join("");
-  if (was.trim()) return was.trim();
-  if (was) return "␣";
-  return edit.replacement.trim() ? "✕" : "‿";
-}
-
 /** How a segment's marks went, on one line. */
 export function gradedOn(
   segment: ProofSegment,
@@ -79,15 +68,13 @@ export function gradedOn(
     ...score.typos.flatMap((typo, k) => {
       const { outcome, spots, marked } = grade.typos[k]!;
       const delay = k * step;
-      const fix = fixText(typo);
-      if (outcome === "missed") return put(typo.range, { look: outcome, delay, fix });
+      if (outcome === "missed") return put(typo.range, { look: outcome, delay });
       // What was marked is juice, which may be all of its word, or a part, whose rest is dry.
       const rest = outcome === "found" ? spots.filter((spot) => !marks.has(spot)) : [];
       const runs = (list: readonly Spot[]) => markRuns(segment.spots, list);
       return [
         ...runs(marked).flatMap((run) => put(run, { look: outcome, delay })),
         ...runs(rest).flatMap((run) => put(run, { look: "missed", delay })),
-        ...put(typo.range, { look: outcome, delay, fix }).map((mark) => ({ ...mark, bare: true })),
       ];
     }),
     ...markRuns(segment.spots, grade.near).flatMap((run) =>

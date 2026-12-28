@@ -1,11 +1,19 @@
 /**
  * Playing Proof or the daily climb: joins the game (in the core), the media player and the
- * screen. Each segment plays once by itself, its lines showing as they are said, and stops. The
+ * screen. Each segment plays once by itself, its lines showing as they are said, and stops. Short
+ * lines before it play too, that first time, and are gone when it starts. The
  * player may already mark by then, plays it again as often as they like, locks in, and goes on.
  * The clock runs from the end of a segment's first play until its marks are locked in, and
  * stands still while the menu is open.
  */
-import type { PlayerPlugin, ProofResult, ProofScore, ProofSegment, Spot } from "@typo-hero/core";
+import type {
+  PlannedLine,
+  PlayerPlugin,
+  ProofResult,
+  ProofScore,
+  ProofSegment,
+  Spot,
+} from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import type { Mark } from "../cards";
 import { showsPicture, type Prepared } from "../prepare";
@@ -30,6 +38,10 @@ export interface ProofState {
   shown: number;
   /** The line being said, if any. */
   speaking: number | null;
+  /** On the way to the segment, past short lines that are not part of it. */
+  passing: boolean;
+  /** Which of those is being said, if any. */
+  aside: PlannedLine | null;
   playing: boolean;
   /** It has played to its end once, so its marks can be locked in. */
   heard: boolean;
@@ -76,6 +88,8 @@ export function createProofPlay(options: ProofPlayOptions) {
   let over = false;
   let shown = 0;
   let speaking: number | null = null;
+  let passing = false;
+  let aside: PlannedLine | null = null;
   let playing = false;
   let waiting = false;
   let heard = false;
@@ -100,8 +114,12 @@ export function createProofPlay(options: ProofPlayOptions) {
     const { segment } = proof;
     if (!segment) return;
     let saying: number | null = null;
+    passing = false;
+    aside = null;
     if (stretcher.playing) {
       const t = player.time();
+      passing = !shown && segment.passed.length > 0 && t < segment.lines[0]!.start - EARLY;
+      if (passing) aside = segment.passed.find((l) => t >= l.start - EARLY && t < l.end) ?? null;
       for (const line of segment.lines)
         if (t >= line.start - EARLY) {
           shown = Math.max(shown, line.number + 1);
@@ -115,7 +133,7 @@ export function createProofPlay(options: ProofPlayOptions) {
         run(true);
       }
     }
-    const key = [shown, saying, stretcher.playing, stretcher.waiting].join();
+    const key = [shown, saying, passing, aside?.index, stretcher.playing, stretcher.waiting].join();
     if (key === moved) return;
     moved = key;
     speaking = saying;
@@ -134,6 +152,8 @@ export function createProofPlay(options: ProofPlayOptions) {
     segment: proof.segment,
     shown,
     speaking,
+    passing,
+    aside,
     playing,
     heard,
     skipping,
@@ -146,7 +166,7 @@ export function createProofPlay(options: ProofPlayOptions) {
   });
   const changed = () => onState(state());
 
-  /** Play the segment from its start to its end. */
+  /** Play the segment to its end: the first time from any lines that lead to it. */
   async function hear() {
     const { segment } = proof;
     if (!segment || over || closed || loading || held) return;
@@ -156,7 +176,8 @@ export function createProofPlay(options: ProofPlayOptions) {
     needsTap = false;
     changed();
     try {
-      if (!(await stretcher.play(segment.play))) return;
+      if (!(await stretcher.play({ ...segment.play, ...(!heard && { from: segment.start }) })))
+        return;
     } catch {
       if (mine === turn) needsTap = true;
     }
@@ -175,6 +196,8 @@ export function createProofPlay(options: ProofPlayOptions) {
     stretcher.stop();
     shown = 0;
     speaking = null;
+    passing = segment.passed.length > 0;
+    aside = null;
     heard = false;
     moved = "";
     clock = { spent: 0, since: null };
@@ -205,7 +228,7 @@ export function createProofPlay(options: ProofPlayOptions) {
     async start() {
       changed();
       try {
-        await player.load(media, proof.segment?.play.from ?? 0);
+        await player.load(media, proof.segment?.start ?? 0);
       } catch (problem) {
         if (closed) return;
         error = problem instanceof Error ? problem.message : String(problem);
@@ -255,6 +278,7 @@ export function createProofPlay(options: ProofPlayOptions) {
         stretcher.stop();
         playing = false;
         speaking = null;
+        aside = null;
         changed();
       } else {
         if (heard && !proof.grade) run(true);

@@ -1,7 +1,16 @@
 // What Proof draws on each line: a segment's marks, shared out between its lines.
-import { charSpot, createProof, gapSpot, revealStep, type Edit } from "@typo-hero/core";
+import {
+  charSpot,
+  createProof,
+  gapSpot,
+  revealStep,
+  wordsOf,
+  type Edit,
+  type Spot,
+} from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import { fixText, gradedOn, inLine, marksOn } from "../../src/lib/play/proof-marks";
+import { gradedOn, inLine, marksOn } from "../../src/lib/play/proof-marks";
+import { swapGroups, swapsOn, type Swap } from "../../src/lib/play/swaps";
 
 const edit = (start: number, end: number, replacement: string) =>
   ({ start, end, replacement, kind: "k", rule: "r", note: "", difficulty: 2 }) as Edit;
@@ -67,18 +76,16 @@ describe("marks once they are judged", () => {
     expect(first!.filter((m) => m.look === "wrong")).toEqual([
       { from: 0, to: 1, look: "wrong", delay: 2 * step },
     ]);
-    expect(first!.some((m) => m.look !== "wrong" && m.fix)).toBe(true);
-    expect(last).toEqual([{ from: 6, to: 6, look: "missed", delay: step, fix: "a" }]);
+    expect(last).toEqual([{ from: 6, to: 6, look: "missed", delay: step }]);
   });
 
-  it("turn a whole word to juice, with the right text over its typo", () => {
+  it("turn a whole word to juice", () => {
     const proof = begin();
     proof.mark([3, 4, 5, 6].map(charSpot), true);
     const score = proof.lock(2)!;
     const { segment, grade, marks } = proof;
     const judged = gradedOn(segment!, segment!.lines[0]!, score, grade!, marks);
-    expect(judged.filter((m) => !m.bare)).toEqual([{ from: 3, to: 7, look: "caught", delay: 0 }]);
-    expect(judged.filter((m) => m.bare)).toMatchObject([{ look: "caught", fix: "home" }]);
+    expect(judged).toEqual([{ from: 3, to: 7, look: "caught", delay: 0 }]);
   });
 
   it("only fade when they touch a typo and are forgiven", () => {
@@ -88,18 +95,87 @@ describe("marks once they are judged", () => {
     const score = proof.lock(2)!;
     const { segment, grade, marks } = proof;
     const judged = gradedOn(segment!, segment!.lines[0]!, score, grade!, marks);
-    expect(judged.filter((m) => !m.bare)).toMatchObject([
+    expect(judged).toMatchObject([
       { from: 2, to: 3, look: "caught" },
       { from: 3, to: 4, look: "near" },
     ]);
   });
+});
 
-  it("show the right text, a sign for a space, or that text should go", () => {
-    const fix = (original: string, e: Edit) =>
-      fixText({ original, edit: e } as Parameters<typeof fixText>[0]);
-    expect(fix("I went", edit(3, 4, "a"))).toBe("e");
-    expect(fix("I went", edit(1, 2, ""))).toBe("␣");
-    expect(fix("I went", edit(2, 2, "we "))).toBe("✕");
-    expect(fix("into", edit(2, 2, " "))).toBe("‿");
+describe("putting a segment right", () => {
+  /** What each line swaps, once these spots are locked in. */
+  function swapped(lines: ReturnType<typeof line>[], marks: Spot[] = []) {
+    const proof = createProof([{ rating: 3, seconds: 4, lines }]);
+    proof.mark(marks, true);
+    const score = proof.lock(2)!;
+    return proof.segment!.lines.map((l) => ({ text: l.shown, swaps: swapsOn(l, score, 10) }));
+  }
+  /** The text with its swaps made. */
+  const after = ({ text, swaps }: { text: string; swaps: Swap[] }) =>
+    swapGroups(text, swaps, wordsOf)
+      .flatMap(({ pieces }) => pieces.map((p) => (typeof p === "number" ? [...text][p] : p.now)))
+      .join("");
+  const short = ({ from, to, was, now }: Swap) => [from, to, was, now];
+
+  it("swaps only the characters that differ, each on its own line", () => {
+    const [first, last] = swapped(
+      [line(0, "go home now", edit(3, 7, "hame")), line(1, "and stay there", edit(6, 7, ""))],
+      [charSpot(4)],
+    );
+    expect(first!.swaps).toMatchObject([{ from: 4, to: 5, was: "a", now: "o", look: "caught" }]);
+    expect(last!.swaps).toMatchObject([{ from: 6, to: 6, was: "", now: "a", look: "missed" }]);
+    expect(last!.swaps[0]!.delay).toBe(10);
+    expect([first, last].map((l) => after(l!))).toEqual(["go home now", "and stay there"]);
+  });
+
+  it("puts any mix of typos right", () => {
+    const cases: [string, ...Edit[]][] = [
+      ["they receive it", edit(8, 10, "ie")],
+      ["they receive it", edit(4, 5, ""), edit(8, 10, "ie")],
+      ["into the woods", edit(2, 2, " "), edit(5, 9, "")],
+      ["a long way home", edit(0, 2, ""), edit(11, 15, "")],
+      ["their own", edit(3, 5, "re"), edit(9, 9, "s")],
+      ["one two", edit(0, 7, "three four five")],
+    ];
+    for (const [text, ...edits] of cases)
+      expect(swapped([line(0, text, ...edits)]).map(after)).toEqual([text]);
+  });
+
+  it("goes by the answer the player gave, where several are right", () => {
+    // "the the end": either copy may go.
+    const doubled = [line(0, "in the end", edit(3, 3, "the "))];
+    const [second] = swapped(doubled, [7, 8, 9].map(charSpot));
+    const [first] = swapped(doubled, [3, 4, 5].map(charSpot));
+    expect(second!.swaps[0]!.from).toBeGreaterThan(first!.swaps[0]!.from);
+    expect([first, second].map((l) => after(l!))).toEqual(["in the end", "in the end"]);
+    // "baloon": the l goes back on either side of the other.
+    const lost = [line(0, "a balloon", edit(4, 5, ""))];
+    for (const gap of [4, 5]) {
+      const [only] = swapped(lost, [gapSpot(gap)]);
+      expect(only!.swaps.map(short)).toEqual([[gap, gap, "", "l"]]);
+      expect(after(only!)).toBe("a balloon");
+    }
+  });
+
+  it("keeps a swap inside its word, so the line never breaks around it", () => {
+    const words = (l: ReturnType<typeof line>) => {
+      const [{ text, swaps }] = swapped([l]) as [{ text: string; swaps: Swap[] }];
+      return swapGroups(text, swaps, wordsOf).map(({ word, pieces }) => [word, pieces.length]);
+    };
+    // The last letter of "home", and the first.
+    const parts = [
+      [true, 2],
+      [false, 1],
+      [true, 4],
+      [false, 1],
+      [true, 3],
+    ];
+    expect(words(line(0, "go home now", edit(6, 7, "")))).toEqual(parts);
+    expect(words(line(0, "go home now", edit(3, 4, "")))).toEqual(parts);
+    // A whole word is a word of its own.
+    expect(words(line(0, "go now", edit(2, 6, "")))).toEqual([
+      [true, 2],
+      [true, 1],
+    ]);
   });
 });

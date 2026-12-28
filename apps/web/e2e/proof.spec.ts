@@ -30,6 +30,15 @@ const textOf = (line: Locator) =>
     [...element.querySelectorAll("[data-i]")].map((span) => span.textContent).join(""),
   );
 
+/** A line as it reads once locked in: its characters, and the ones put in place of wrong ones. */
+const rightTextOf = (line: Locator) =>
+  line.evaluate((element) =>
+    [...element.querySelectorAll("[data-i]:not([data-swap]), .now")]
+      .map((span) => span.textContent)
+      .join("")
+      .replaceAll("\u200b", ""),
+  );
+
 /** The part of a shown line that differs from the file: from, to, and what should be there. */
 function wrongPart(shown: string) {
   let best = { from: 0, to: 0, same: -1 };
@@ -124,7 +133,7 @@ test("the whole game can be played with the keyboard", { tag: "@once" }, async (
   await page.clock.runFor(1000);
   await page.keyboard.press("Enter");
   await expect(heard(page)).toHaveCount(0);
-  await expect(said(page)).toHaveText(/^Part 2 of 10/);
+  await expect(said(page)).toHaveText(/^Part 2 of \d+/);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeVisible();
 });
@@ -135,7 +144,9 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
   page.on("pageerror", (error) => errors.push(error.message));
   await startProof(page);
   const lock = page.locator(".lock");
-  for (let segment = 0; segment < 10; segment++) {
+  await playUntil(page, heard(page));
+  const segments = await page.locator(".tray .place").count();
+  for (let segment = 0; segment < segments; segment++) {
     await playUntil(page, heard(page));
     if (segment === 0) {
       // Played again, it is the same lines, and the marks stay.
@@ -157,11 +168,15 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
     await lock.click();
     await expect(marks(page)).toHaveCount(0);
     await page.clock.runFor(1000);
+    // The lines now read as the file has them, right or wrong as the marks were.
+    for (const line of await lines(page).all())
+      expect(originals).toContain(await rightTextOf(line));
+    await expectNoSidewaysScroll(page);
     if (segment === 1) await expectAccessible(page);
     await lock.click();
   }
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
-  await expect(page.locator(".card")).toHaveCount(10);
+  await expect(page.locator(".card")).toHaveCount(segments);
   // Most typos are alone in their line, where the difference from the file is just the typo.
   expect(await page.locator(".card.caught").count()).toBeGreaterThan(2);
   await expect(page.getByText("points", { exact: true })).toBeVisible();
@@ -195,7 +210,7 @@ test("a finger on the text sees what it marks, above it", async ({ page, isMobil
   await startProof(page);
   await playUntil(page, heard(page));
   await settle(page);
-  const box = (await lines(page).first().locator('[data-i="1"]').boundingBox())!;
+  const box = (await lines(page).first().locator('[data-i="0"]').boundingBox())!;
   const [x, y] = [box.x + box.width * 0.45, box.y + box.height / 2];
   const touch = await page.context().newCDPSession(page);
   await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });

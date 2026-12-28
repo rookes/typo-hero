@@ -78,6 +78,8 @@ export function markRuns(finder: SpotFinder, marks: Iterable<Spot>): Range[] {
 
 /** Marks that answer a typo: all of `need`, and any of `free`, which count neither way. */
 export interface Answer {
+  /** The characters this answer says to replace; an empty range where text was dropped. */
+  at: Range;
   need: readonly Spot[];
   free: readonly Spot[];
 }
@@ -146,7 +148,11 @@ export function markTypos(
     if (!solid(added)) {
       // Something is missing, or only the spacing is wrong: the gap itself is the answer.
       const steps = added.length || !removed.length ? [0] : slides(removed, at, at);
-      return steps.map((n) => ({ need: [spots.at(gapSpot(at + n))], free: [] }));
+      return steps.map((n) => ({
+        at: { from: at + n, to: end + n },
+        need: [spots.at(gapSpot(at + n))],
+        free: [],
+      }));
     }
     const whole = solidText(shown.slice(at, end));
     // Only another copy of the added text counts, not a piece of each ("the the").
@@ -164,7 +170,7 @@ export function markTypos(
       // Text replaced by text of another length may leave something missing beside it.
       if (removed.length && removed.length !== added.length)
         for (let i = at; i <= end; i++) free.push(spots.at(gapSpot(i)));
-      return { need, free };
+      return { at: { from: at + n, to: end + n }, need, free };
     });
   };
 
@@ -246,6 +252,8 @@ export interface TypoGrade {
   outcome: "caught" | "found" | "missed";
   /** Where to show it: the answer the player came closest to. */
   spots: readonly Spot[];
+  /** The characters that answer replaces (see `Answer.at`). */
+  at: Range;
   /** The marks that go with it: those that answer it, and any others in its word. */
   marked: Spot[];
 }
@@ -324,6 +332,7 @@ export function gradeMarks(
     return {
       outcome: whole ? "caught" : right || beside.length ? "found" : "missed",
       spots: best.need,
+      at: best.at,
       marked: marked.sort((a, b) => a - b),
     };
   });

@@ -1,13 +1,16 @@
 <!--
   A line of a Proof: its text, one `data-i` span per character, with the marks drawn behind it.
   It measures its own characters, so a mark fits what it covers in any font, script or size, and
-  finds the character or gap nearest a point.
+  finds the character or gap nearest a point. Once judged, its text is put right in place, and the
+  marks follow the characters as they move.
 -->
 <script lang="ts">
   import { chars, isSpace, type Range, type Spot, type WordFinder } from "@typo-hero/core";
-  import { onMount, tick } from "svelte";
-  import { charAt, gapPlaces, piecesOf, spotAt, type CharBox } from "../play/marking";
+  import { onMount, tick, untrack } from "svelte";
+  import { charAt, gapPlaces, piecesOf, spotAt, type Box, type CharBox } from "../play/marking";
   import { blob, gapBox, juice, scribble, stroke, wedge } from "../play/shapes";
+  import type { Swap } from "../play/swaps";
+  import CorrectedText from "./CorrectedText.svelte";
   import LineText from "./LineText.svelte";
 
   /**
@@ -21,10 +24,6 @@
     look: Look;
     /** Where it comes in the reveal, in milliseconds. */
     delay?: number;
-    /** What the text should say there, shown above it. */
-    fix?: string;
-    /** Only its correction is drawn. */
-    bare?: boolean;
   }
 
   interface Props {
@@ -33,17 +32,20 @@
     lang: string;
     words: WordFinder;
     marks: LineMark[];
+    /** What changes, once it is judged: null until then. */
+    swaps: Swap[] | null;
     /** The line has been said, or is being said now. */
     shown: boolean;
     speaking: boolean;
     /** Show where the gaps are, for a moment. */
     hint: boolean;
   }
-  let { text, number, lang, words, marks, shown, speaking, hint }: Props = $props();
+  let { text, number, lang, words, marks, swaps, shown, speaking, hint }: Props = $props();
 
   let line: HTMLElement;
   let boxes = $state.raw<CharBox[]>([]);
-  let width = $state(0);
+  /** Where each swap is now. */
+  let swapped = $state.raw<Box[]>([]);
   const letters = $derived(chars(text));
 
   function measure() {
@@ -52,17 +54,35 @@
     if (!own.width) return;
     // Letter spacing follows each character, so it is part of the gap and not of the character.
     const spacing = parseFloat(getComputedStyle(line).letterSpacing) || 0;
-    boxes = [...line.querySelectorAll<HTMLElement>("[data-i]")].map((span, i) => {
-      const box = span.getBoundingClientRect();
-      return {
-        left: box.left - own.left,
-        right: box.right - own.left - spacing,
-        top: box.top - own.top,
-        bottom: box.bottom - own.top,
-        space: isSpace(letters[i]),
-      };
+    const place = (box: DOMRect): Box => ({
+      left: box.left - own.left,
+      right: Math.max(box.left, box.right - spacing) - own.left,
+      top: box.top - own.top,
+      bottom: box.bottom - own.top,
     });
-    width = own.width;
+    const found: CharBox[] = Array(letters.length);
+    /** How tall a character is, which a swap, as tall as its row, does not tell. */
+    let tall = 0;
+    for (const span of line.querySelectorAll<HTMLElement>("[data-i]:not([data-swap])")) {
+      const box = span.getBoundingClientRect();
+      const i = Number(span.dataset.i);
+      tall ||= box.height;
+      found[i] = { ...place(box), space: isSpace(letters[i]) };
+    }
+    swapped = (swaps ?? []).map(({ number: k, from, to }) => {
+      const box = place(line.querySelector(`[data-swap="${k}"]`)!.getBoundingClientRect());
+      const middle = (box.top + box.bottom) / 2;
+      const half = (tall || (box.bottom - box.top) * 0.68) / 2;
+      Object.assign(box, { top: middle - half, bottom: middle + half });
+      // The characters that gave way share the place between them.
+      const each = (box.right - box.left) / Math.max(1, to - from);
+      for (let i = from; i < to; i++) {
+        const left = box.left + (i - from) * each;
+        found[i] = { ...box, left, right: left + each, space: isSpace(letters[i]) };
+      }
+      return box;
+    });
+    boxes = found;
   }
   onMount(() => {
     const observer = new ResizeObserver(measure);
@@ -79,6 +99,21 @@
     void tick().then(measure);
   });
 
+  // The marks follow the text while it is put right, and as a theme moves its words.
+  $effect(() => {
+    if (!swaps) return;
+    let frame = 0;
+    const follow = () => {
+      measure();
+      const moving = line
+        .getAnimations({ subtree: true })
+        .some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+      if (moving) frame = requestAnimationFrame(follow);
+    };
+    untrack(follow);
+    return () => cancelAnimationFrame(frame);
+  });
+
   const inside = (event: { clientX: number; clientY: number }): [number, number] => {
     const own = line.getBoundingClientRect();
     return [event.clientX - own.left, event.clientY - own.top];
@@ -93,14 +128,20 @@
   /** A mark's shapes: a gap may show in two places, and a stretch on several rows. */
   function drawn({ from, to, look }: LineMark): string[] {
     const isEmpty = !letters.slice(from, to).some((ch) => !isSpace(ch));
+    const seed = from * 31 + number;
     if (isEmpty) {
-      const places = gapPlaces(boxes, { from, to });
-      if (look === "caught") return places.map((p) => juice(gapBox(p)) + wedge(p));
-      return places.map((p) => wedge(p));
+      if (swaps && (look === "caught" || look === "missed")) {
+        // Text that goes back into a gap takes its mark over. The gap between two lines is on
+        // both, and only one of them gets the text.
+        const back = swaps.find((s) => from <= s.from && s.to <= to);
+        const box = back && swapped[back.number];
+        return box ? [look === "caught" ? juice(box, seed) : blob(box, seed)] : [];
+      }
+      return gapPlaces(boxes, { from, to }).map((p) => wedge(p));
     }
-    return piecesOf(boxes, { from, to }).map((box) => {
-      if (look === "caught") return juice(box);
-      return to - from === 1 ? blob(box) : stroke(box);
+    return piecesOf(boxes, { from, to }).map((box, i) => {
+      if (look === "caught") return juice(box, seed + i);
+      return to - from === 1 ? blob(box, seed) : stroke(box);
     });
   }
   const scribbles = ({ from, to }: Range) => {
@@ -112,25 +153,6 @@
   const keyOf = (mark: LineMark) =>
     `${mark.look}-${mark.from}-${mark.to === mark.from ? "gap" : mark.to - mark.from > 1}`;
 
-  /** The corrections, each above its typo, moved aside where two would meet. */
-  const fixes = $derived.by(() => {
-    const placed: { text: string; x: number; y: number; delay: number; look: Look }[] = [];
-    const em = parseFloat(line ? getComputedStyle(line).fontSize : "16") * 0.62;
-    const wide = (t: string) => chars(t).reduce((w, ch) => w + (ch > "\u2e80" ? em : em * 0.6), 0);
-    for (const mark of marks) {
-      if (!mark.fix || !boxes.length) continue;
-      const piece = piecesOf(boxes, mark)[0] ?? gapPlaces(boxes, mark)[0];
-      if (!piece) continue;
-      const half = wide(mark.fix) / 2 + em * 0.3;
-      let x = "x" in piece ? piece.x : (piece.left + piece.right) / 2;
-      const before = placed.at(-1);
-      if (before && Math.abs(before.y - piece.top) < 4)
-        x = Math.max(x, before.x + wide(before.text) / 2 + em * 0.3 + half);
-      x = Math.min(Math.max(x, half), Math.max(half, width - half));
-      placed.push({ text: mark.fix, x, y: piece.top, delay: mark.delay ?? 0, look: mark.look });
-    }
-    return placed;
-  });
   const gapsAt = $derived(
     hint && boxes.length
       ? letters.flatMap((_, i) => (i && boxes[i - 1]!.space ? [] : gapPlaces(boxes, gapAt(i))))
@@ -142,9 +164,7 @@
     return { from: i, to };
   }
   /** Characters beside a marked gap stand aside, so the line opens there. */
-  const open = $derived(
-    marks.filter((mark) => mark.look !== "ghost" && mark.look !== "cursor" && isEmptyAt(mark)),
-  );
+  const open = $derived(marks.filter((mark) => mark.look === "mark" && isEmptyAt(mark)));
   const isEmptyAt = ({ from, to }: Range) => from === to;
   $effect(() => {
     if (!line) return;
@@ -172,7 +192,9 @@
   {lang}
   aria-hidden={!shown || undefined}
 >
-  <span class="text"><LineText {text} {words} /></span>
+  <span class="text">
+    {#if swaps}<CorrectedText {text} {swaps} {words} />{:else}<LineText {text} {words} />{/if}
+  </span>
   <svg class="marks" aria-hidden="true">
     {#each gapsAt as place, i (i)}
       <circle
@@ -183,7 +205,7 @@
         style:animation-delay="{i * 14}ms"
       />
     {/each}
-    {#each marks.filter((mark) => !mark.bare) as mark (keyOf(mark))}
+    {#each marks as mark (keyOf(mark))}
       {#if JUDGED.includes(mark.look)}
         <!-- The player's mark stays until its turn to be judged. -->
         <g class="shape held" style:--at="{mark.delay ?? 0}ms">
@@ -204,21 +226,11 @@
       </g>
     {/each}
   </svg>
-  {#each fixes as fix, i (i)}
-    <span
-      class={["fix", fix.look]}
-      style:left="{fix.x}px"
-      style:top="{fix.y}px"
-      style:--at="{fix.delay}ms"
-    >
-      {fix.text}
-    </span>
-  {/each}
 </p>
 
 <style>
   .line {
-    /* The rows leave room above each for a correction. */
+    /* The rows leave room above each for the characters that gave way. */
     position: relative;
     max-width: 100%;
     margin: 0;
@@ -377,35 +389,13 @@
     }
   }
 
-  .fix {
-    position: absolute;
-    padding: 0 0.25em;
-    border-radius: 0.35em;
-    transform: translate(-50%, -78%);
-    background: #0c0a12;
-    color: color-mix(in oklab, var(--level) 62%, white);
-    font-size: 0.62em;
-    letter-spacing: 0;
-    line-height: 1.25;
-    white-space: pre;
-    pointer-events: none;
-    animation: rise 260ms calc(var(--at) + 90ms) ease-out backwards;
-  }
-  @keyframes rise {
-    from {
-      transform: translate(-50%, -20%);
-      opacity: 0;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .line :global([data-i]) {
       transition: none;
     }
     .shape,
     .scribble,
-    .pip,
-    .fix {
+    .pip {
       animation: none;
     }
   }

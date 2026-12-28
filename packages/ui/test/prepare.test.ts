@@ -141,7 +141,7 @@ describe("getting a game ready", () => {
     practice: false,
   } as const;
 
-  it("gives everyone the same daily climb: ten segments, each with something to find", async () => {
+  it("gives everyone the same daily climb: a few segments, each with something to find", async () => {
     const climb = async (seed: number) => {
       const game = await prepareDaily([source], { ...day, seed });
       if (game.mode !== "proof") throw new Error("not a Proof");
@@ -150,7 +150,8 @@ describe("getting a game ready", () => {
     const [first, again, other] = [await climb(77), await climb(77), await climb(78)];
     const plan = ({ proof }: typeof first) => proof.segments.map((s) => [s.text, s.level]);
     expect(first.daily).toMatchObject({ number: 2 });
-    expect(first.proof.segments).toHaveLength(10);
+    expect(first.proof.segments.length).toBeGreaterThanOrEqual(4);
+    expect(first.proof.segments.length).toBeLessThanOrEqual(10);
     expect(first.proof.segments.every((s) => s.typos.length > 0)).toBe(true);
     expect(plan(again)).toEqual(plan(first));
     expect(plan(other)).not.toEqual(plan(first));

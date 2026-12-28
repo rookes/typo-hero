@@ -152,10 +152,10 @@ export {
   type SceneOptions,
   type Span,
 } from "./scenes";
+export { cutScene, type Cut, type SizedLine } from "./segments";
 export {
   createPlanter,
   DENSITY,
-  segmentSizes,
   type PlannedLine,
   type PlannedSegment,
   type PlanterOptions,

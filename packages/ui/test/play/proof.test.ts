@@ -77,7 +77,7 @@ describe("playing Proof", () => {
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
   /** With media that shows no picture, it starts by itself. */
-  function begin(media: object = { kind: "url", type: "audio" }) {
+  function begin(media: object = { kind: "url", type: "audio" }, planned = plan()) {
     const { player, heard } = pretend();
     const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     const seen: ProofState[] = [];
@@ -85,7 +85,7 @@ describe("playing Proof", () => {
     const play = createProofPlay({
       prepared: {
         mode: "proof",
-        proof: createProof(plan()),
+        proof: createProof(planned),
         source: { media },
       } as unknown as Extract<Prepared, { mode: "proof" }>,
       players: [plugin as PlayerPlugin<HTMLElement>],
@@ -132,6 +132,25 @@ describe("playing Proof", () => {
     await wait(6);
     expect(heard).toHaveLength(3);
     expect(play.state.score).not.toBeNull();
+    play.destroy();
+  });
+
+  it("plays short lines on the way to a segment, the first time only", async () => {
+    const [segment] = plan();
+    const [oh, ...lines] = segment!.lines;
+    const { play, heard, seen } = begin(undefined, [
+      { ...segment!, lines, passed: [oh!] } as typeof segment & object,
+    ]);
+    await begun(play);
+    await wait(10);
+    const passing = seen.filter((s) => s.aside);
+    expect(passing.length).toBeGreaterThan(0);
+    for (const s of passing) expect(s).toMatchObject({ aside: oh, passing: true, shown: 0 });
+    expect(play.state).toMatchObject({ heard: true, passing: false, aside: null, shown: 1 });
+    void play.hear();
+    await wait(10);
+    expect(heard[0]!.from).toBeLessThan(10);
+    expect(heard[1]!.from).toBeCloseTo(11.8);
     play.destroy();
   });
 

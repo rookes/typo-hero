@@ -7,6 +7,7 @@ import {
   createProof,
   charSpot,
   type Cue,
+  cutScene,
   type Edit,
   gapSpot,
   type GameEventMap,
@@ -14,8 +15,6 @@ import {
   type MarkUnit,
   type PlannedSegment,
   PROOF_SCORE,
-  segmentSizes,
-  createRandom,
 } from "../src/index";
 import { generic } from "./fixtures/generic";
 
@@ -94,6 +93,19 @@ describe("a game of Proof", () => {
     expect(first!.play.to).toBeCloseTo(5.2);
     expect(last).toMatchObject({ level: 5, jump: true });
     expect(last!.play.from).toBeCloseTo(104.2);
+  });
+
+  it("plays the lines passed over on the way the first time only", () => {
+    const [one, other] = plan({ lines: [["go home now"]] }, { lines: [["oh"], ["the end"]] });
+    const [oh, end] = other!.lines;
+    const { proof } = begin([one!, { ...other!, lines: [end!], passed: [oh!] }]);
+    const [first, last] = proof.segments;
+    // The first stops short of the line to be passed over, and the next starts there.
+    expect(first!.play.to).toBeCloseTo(2.95);
+    expect(first!.start).toBe(first!.play.from);
+    expect(last).toMatchObject({ text: "the end", passed: [{ original: "oh" }], jump: false });
+    expect(last!.start).toBeCloseTo(2.8);
+    expect(last!.play.from).toBeCloseTo(4.8);
   });
 
   it("marks and clears spots, and says so only when something changed", () => {
@@ -241,29 +253,21 @@ describe("planning segments", () => {
   const planned = async (seed: number, lines = cues) =>
     (await createPlanter([{ id: "t", cues: lines }], generic, { seed })).segments();
 
-  it("holds from one to three lines each, short ones first", () => {
-    for (let seed = 1; seed < 20; seed++) {
-      const sizes = segmentSizes(createRandom(seed));
-      expect(sizes).toHaveLength(10);
-      expect(sizes[0]).toBe(1);
-      expect(Math.max(...sizes)).toBe(3);
-      expect(sizes.reduce((a, b) => a + b)).toBe(20);
-    }
-  });
-
   it("plants the same segments for the same seed", async () => {
     expect(await planned(3)).toEqual(await planned(3));
     expect(await planned(4)).not.toEqual(await planned(3));
   });
 
-  it("gives each segment a typo or more, that can each be marked", async () => {
+  it("gives nearly every segment several lines and typos, that can each be marked", async () => {
     let beside = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const segments = await planned(seed);
-      expect(segments).toHaveLength(10);
+      expect(segments.length).toBeGreaterThanOrEqual(4);
+      expect(segments.length).toBeLessThanOrEqual(10);
       for (const { lines, rating } of segments) {
         const typos = lines.flatMap((l) => l.typos);
-        expect(typos.length).toBeGreaterThan(0);
+        expect(lines.length).toBeGreaterThan(1);
+        expect(typos.length).toBeGreaterThan(1);
         expect(rating).toBeGreaterThanOrEqual(1);
         expect(rating).toBeLessThanOrEqual(5);
         expect(canTellApart(...joinLines(lines))).toBe(true);
@@ -274,9 +278,6 @@ describe("planning segments", () => {
             if (before && typo.start - before.end <= 2) beside++;
           }
       }
-      const count = (list: PlannedSegment[]) =>
-        list.flatMap((s) => s.lines.flatMap((l) => l.typos)).length;
-      expect(count(segments.slice(5))).toBeGreaterThan(count(segments.slice(0, 5)));
     }
     expect(beside).toBeGreaterThan(5);
   });
@@ -304,5 +305,78 @@ describe("planning segments", () => {
     const few = await planned(1, cues.slice(0, 4));
     expect(few.flatMap((s) => s.lines)).toHaveLength(4);
     expect(await planned(1, [])).toEqual([]);
+  });
+
+  it("passes over a short line by itself, and keeps one that is close to others", async () => {
+    // A single short line in each scene, first far from the lines around it and then close.
+    const withShort = (away: number) =>
+      cues.map((c, i) => {
+        const past = Math.floor((i + 5) / 10) * 2 * away + (i % 10 === 5 ? -away : 0);
+        const start = i * 2.5 + past;
+        return { start, end: start + 2.5, text: i % 10 === 5 ? "Oh, right." : c.text };
+      });
+    let passed = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      for (const segment of await planned(seed, withShort(3))) {
+        for (const line of segment.passed!) {
+          expect(line).toMatchObject({ original: "Oh, right.", typos: [] });
+          expect(line.start).toBeLessThan(segment.lines[0]!.start);
+          passed++;
+        }
+      }
+      for (const segment of await planned(seed, withShort(0))) expect(segment.passed).toEqual([]);
+    }
+    expect(passed).toBeGreaterThan(5);
+  });
+});
+
+describe("cutting a scene into segments", () => {
+  /** Lines of one second, each some seconds after the one before. */
+  const scene = (...lines: [size: number, silence: number][]) => {
+    let at = 0;
+    return lines.map(([size, silence]) => {
+      const start = at + silence;
+      at = start + 1;
+      return { start, end: at, size };
+    });
+  };
+  const cut = (...lines: [number, number][]) =>
+    cutScene(scene(...lines)).map((c) => [c.from, c.to]);
+
+  it("keeps lines that are close together in one, and breaks at a silence", () => {
+    expect(cut([0.3, 0], [0.3, 0], [0.3, 0], [0.3, 3], [0.3, 0], [0.3, 0])).toEqual([
+      [0, 2],
+      [3, 5],
+    ]);
+  });
+
+  it("goes by how much there is to read, not by how many lines", () => {
+    expect(cut([0.5, 0], [0.5, 0], [0.5, 0], [0.5, 0])).toEqual([
+      [0, 1],
+      [2, 3],
+    ]);
+    expect(cut([0.2, 0], [0.2, 0], [0.2, 0], [0.2, 0], [0.2, 0])).toEqual([[0, 4]]);
+  });
+
+  it("passes over a short line only when it is by itself", () => {
+    const three: [number, number][] = [
+      [0.3, 0],
+      [0.3, 0],
+      [0.3, 0],
+    ];
+    const later: [number, number][] = [[0.3, 3], ...three.slice(1)];
+    expect(cut(...three, [0.05, 3], ...later)).toEqual([
+      [0, 2],
+      [4, 6],
+    ]);
+    expect(cut(...three, [0.05, 0], ...later)).toEqual([
+      [0, 3],
+      [4, 6],
+    ]);
+  });
+
+  it("always finds one, unless there is nothing", () => {
+    expect(cut([0.02, 0])).toEqual([[0, 0]]);
+    expect(cut()).toEqual([]);
   });
 });

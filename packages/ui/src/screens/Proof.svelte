@@ -3,7 +3,8 @@
   one segment, in large type, which show as they are said and then wait. The player marks what is
   wrong: a tap on a character or on the gap between two, a drag along several, or the arrow keys
   and Space. One big button locks the marks in, and then goes on. Each segment has a fruit, whose
-  color the page and the marks take, and leaves its splotch in the row at the top.
+  color the page and the marks take, and leaves its splotch in the row at the top. A short line
+  that is in no segment shows by itself as it plays by.
 -->
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
@@ -15,6 +16,7 @@
     charSpot,
     gapSpot,
     isGap,
+    revealStep,
     type ProofLine as Line,
     type ProofResult,
     type ProofScore,
@@ -28,6 +30,7 @@
   import { levelName } from "../lib/levels";
   import { createProofPlay, type ProofPlay, type ProofState } from "../lib/play/proof";
   import { gradedOn, marksOn } from "../lib/play/proof-marks";
+  import { swapsOn } from "../lib/play/swaps";
   import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
   import { wrongText } from "../lib/results";
   import { theme } from "../lib/theme";
@@ -120,7 +123,16 @@
       void fit();
     });
     observer.observe(sheet);
-    return () => observer.disconnect();
+    // Lines put right may be a little longer than they were, and then need smaller type.
+    const grown = new ResizeObserver(() => {
+      if (!score || lineBox.offsetHeight <= sheet.clientHeight) return;
+      size = SIZES.find((next) => next < size) ?? size;
+    });
+    grown.observe(lineBox);
+    return () => {
+      observer.disconnect();
+      grown.disconnect();
+    };
   });
 
   // ---- Marking ----------------------------------------------------------------------------
@@ -365,6 +377,13 @@
     return marks;
   }
 
+  /** What each line of the segment changes, once it is locked in. */
+  const swaps = $derived.by(() => {
+    if (!segment || !score) return null;
+    const step = revealStep(score.typos.length + score.wrong.length);
+    return segment.lines.map((line) => swapsOn(line, score, step));
+  });
+
   /** The text around the spot under the finger, and whether it is marked. */
   const seen = $derived.by(() => {
     if (!loupe || !drag || !segment) return null;
@@ -458,7 +477,10 @@
       onpointercancel={release}
       onpointerleave={() => (ghost = null)}
     >
-      <div class="lines" bind:this={lineBox}>
+      {#if view?.aside}
+        <p class="aside" data-part="aside" {lang}>{view.aside.original}</p>
+      {/if}
+      <div class="lines" class:passing={view?.passing} bind:this={lineBox}>
         {#if segment && view}
           {#key segment.number}
             {#each segment.lines as line, i (line.number)}
@@ -469,6 +491,7 @@
                 {lang}
                 words={prepared.words}
                 marks={marksFor(line)}
+                swaps={swaps?.[i] ?? null}
                 shown={view.shown > i}
                 speaking={view.speaking === i}
                 hint={view.heard && !score}
@@ -712,6 +735,25 @@
     align-self: safe center;
     justify-items: center;
     padding: 2px;
+    transition: opacity 160ms;
+  }
+  .lines.passing {
+    opacity: 0;
+    transition: none;
+  }
+  .sheet > * {
+    grid-area: 1 / 1;
+  }
+  /* A line that only plays by: no plate, since there is nothing in it to mark. */
+  .aside {
+    align-self: center;
+    justify-self: center;
+    margin: 0;
+    padding-inline: 1rem;
+    color: var(--th-muted);
+    font: 700 0.8em / 1.4 var(--th-font-subtitle);
+    text-align: center;
+    white-space: pre-line;
   }
 
   .controls {
