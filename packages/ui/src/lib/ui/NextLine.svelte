@@ -38,6 +38,23 @@
     font: 700 0.75rem / 1 var(--th-font);
     opacity: 0.8;
   }
+  /* On a phone held sideways it stands in the margin, so its words go under its arrow. */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .next {
+      min-height: 0;
+    }
+    .next :global(.btn) {
+      flex-direction: column;
+      width: 100%;
+      min-height: 5.5rem;
+      padding: 0.5rem;
+      border-radius: 1.5rem;
+      font-size: 1.125rem;
+    }
+    kbd {
+      display: none;
+    }
+  }
   /* A phone has no Enter key to name. */
   @media (hover: none) {
     kbd {

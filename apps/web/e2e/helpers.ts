@@ -50,6 +50,32 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(await page.evaluate(over)).toBeLessThanOrEqual(0);
 }
 
+/**
+ * A phone held sideways: the whole screen fits without scrolling, and none of the controls
+ * lies over the picture or outside the screen.
+ */
+export async function expectFitsSideways(page: Page, picture: Locator, controls: Locator) {
+  await settle(page);
+  await expectNoSidewaysScroll(page);
+  const over = () => document.documentElement.scrollHeight - innerHeight;
+  expect(await page.evaluate(over)).toBeLessThanOrEqual(0);
+  const frame = (await picture.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(await controls.count()).toBeGreaterThan(0);
+  for (const control of await controls.all()) {
+    const box = (await control.boundingBox())!;
+    const name = (await control.getAttribute("aria-label")) ?? (await control.innerText());
+    expect(box.x, name).toBeGreaterThanOrEqual(0);
+    expect(box.y, name).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+    expect(box.y + box.height, name).toBeLessThanOrEqual(height);
+    const beside = box.x + box.width <= frame.x + 1 || box.x >= frame.x + frame.width - 1;
+    const above = box.y + box.height <= frame.y + 1;
+    const below = box.y >= frame.y + frame.height - 1;
+    expect(beside || above || below, `${name} is clear of the picture`).toBe(true);
+  }
+}
+
 /** Skip the walk to Last Word's street at night, as a key press does. */
 export async function skipWalk(page: Page) {
   const night = page.locator('[data-trip="night"]');

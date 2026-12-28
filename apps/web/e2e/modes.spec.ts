@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { endGame, expectAccessible, playUntil } from "./helpers";
+import { endGame, expectAccessible, expectFitsSideways, playUntil } from "./helpers";
 
 /**
  * Rush, Hunt and the daily climb. Rush and Hunt play the story file with no media, so the
@@ -253,6 +253,62 @@ test("a stage's news stays clear of the lines, the frenzy's included", async ({ 
       });
       expect(room, `${news} at ${width} by ${height}`).toBeGreaterThanOrEqual(0);
     }
+  }
+});
+
+/** Phones held sideways: a small one inside another app, which keeps a bar, and a large one. */
+const SIDEWAYS = [
+  { width: 640, height: 300 },
+  { width: 844, height: 361 },
+];
+
+/** Every button but the words of a line, and the picture itself, which stops and plays. */
+const CONTROLS = "main button:not([data-i], .tap-layer)";
+
+for (const size of SIDEWAYS)
+  test(`Rush sideways at ${size.width} by ${size.height}: a tall picture, with the lines at its foot`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.setViewportSize(size);
+    await page.goto("./");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
+    await page.getByRole("radio", { name: "Easy", exact: true }).check({ force: true });
+    await startOwn(page, "Rush");
+    const picture = page.locator('[data-part="media"]');
+    const upper = page.locator(".slot").first();
+    const next = page.locator('[data-part="next-line"] button');
+    const feet = new Set<number>();
+    for (let k = 0; k < 6; k++) {
+      await playUntil(page, next);
+      await expectFitsSideways(page, picture, page.locator(CONTROLS));
+      const frame = (await picture.boundingBox())!;
+      expect(frame.height).toBeGreaterThan(size.height * 0.85);
+      // The upper half of the picture stays clear, even with a line that takes two rows.
+      for (const line of await lines(page).all()) {
+        const box = (await line.boundingBox())!;
+        expect(box.y).toBeGreaterThan(frame.y + frame.height / 2);
+        expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height);
+      }
+      const slot = (await upper.boundingBox())!;
+      feet.add(Math.round(slot.y + slot.height));
+      await next.click();
+    }
+    // Whatever the lower line holds, the upper one stays where it is.
+    expect(feet.size).toBe(1);
+  });
+
+test("Clips and Hunt sideways: the controls stand beside the picture", async ({ page }) => {
+  for (const size of SIDEWAYS) {
+    await page.setViewportSize(size);
+    await startOwn(page, "Clips");
+    const picture = page.locator('[data-part="media"]');
+    await expect(picture).toBeVisible();
+    await expectFitsSideways(page, picture, page.locator(CONTROLS));
+    await startOwn(page, "Hunt");
+    await expect(lines(page)).toHaveCount(7);
+    await expectFitsSideways(page, lines(page).first(), page.locator(CONTROLS));
   }
 });
 

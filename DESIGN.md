@@ -295,7 +295,7 @@ The app draws the subtitles itself, so it can edit them. Each player is asked wh
 
 **Speed.** A player may offer `setRate`, for Last Word's slow replays.
 
-**Later:** audio-track choice for videos with several tracks, automatic advance, and fullscreen and landscape layouts.
+**Later:** audio-track choice for videos with several tracks, automatic advance, and a fullscreen layout.
 
 ## Editing
 
@@ -365,21 +365,23 @@ Typo Hero should feel like a game: uncluttered screens, one main action, large t
 
 ## Phones, offline and accessibility
 
-The game must be fully playable on a phone. Browser tests also run on an emulated Android phone, except those tagged `@once`, which depend on neither the size of the screen nor touch.
+The game must be fully playable on a phone. Browser tests also run on an emulated Android phone, except those tagged `@once`, which need neither its size nor touch.
 
-**Layout.** Screens are designed for a phone in portrait first. The media spans the width, progress sits above it, and a thumb-sized control bar (Previous line, Stop or Play, Next line, Confirm) sits below it. While editing, the subtitle stays visible above the keyboard.
+**Layout.** Screens are designed for a phone in portrait first: the media spans the width, with progress above it and thumb-sized controls below. While editing, the subtitle stays visible above the keyboard.
 
-**Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys are hidden on devices without a keyboard.
+**Held sideways,** a game fills the screen exactly. The picture takes the full height, and the controls stand in the margins beside it, under the thumbs. Rush's two lines sit at the picture's foot, where subtitles go. Last Word has the picture and lines on one side and the keys on the other; Hunt has the picture beside the page.
 
-**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is large, so it is saved once a game with it ends; YouTube videos cannot be saved, so those samples need a connection. The Chinese font (2 MB) is saved when first used; the app loads fonts before a game starts, so no character shows in a stand-in font. The player's own files are never saved.
+**Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys need a keyboard.
 
-Saving audio is hand-written, because a media element asks for pieces of a file, and a piece cannot be saved as the whole. The app fetches the whole file once; later plays cut pieces from that copy.
+**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts, so no character shows in a stand-in font.
+
+Saving audio is hand-written, because a media element asks for a file in pieces. The app fetches the whole file once; later plays cut pieces from that copy.
 
 **Updates.** A new version downloads in the background; the title screen then offers an Update button, so no game is reloaded halfway.
 
-**Accessibility.** Text contrast is at least 4.5:1, every control has a label and a visible focus ring, feedback is announced to screen readers, and keyboard-only play works. An automated check (axe) runs in the browser tests.
+**Accessibility.** Text contrast is at least 4.5:1, every control has a label and a visible focus ring, screen readers hear feedback, and keyboard-only play works. The browser tests run axe.
 
-**Later:** landscape and fullscreen layouts, swipes to jump lines, and testing on iPhone.
+**Later:** a fullscreen layout, swipes to jump lines, and testing on iPhone.
 
 ## App text and settings
 

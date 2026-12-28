@@ -427,13 +427,79 @@
     gap: clamp(0.6rem, 3vw, 1.25rem);
   }
 
-  /* On a phone held sideways, the prompt to go on sits beside the controls. */
-  @media (max-height: 30rem) {
-    .stage.prompts {
-      grid-template-columns: 1fr 1fr;
+  /*
+   * On a phone held sideways the picture takes the full height. The top bar becomes the margin on
+   * one side of it, and the controls stand in the other, under the prompt to go on.
+   */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .play {
+      --pad: 0.5rem;
+      --high: calc(var(--screen-height) - 2 * var(--pad));
+      --wide: min(var(--high) * 16 / 9, var(--screen-width) - 11.5rem - 4 * var(--pad));
+      grid-template: minmax(0, 1fr) / minmax(3.5rem, auto) auto;
+      justify-content: center;
+      gap: var(--pad);
+      height: var(--screen-height);
+      min-height: 0;
+      padding: var(--pad);
     }
-    .prompts .media {
-      grid-column: 1 / -1;
+    .bar,
+    .bar-end {
+      flex-direction: column;
+      justify-content: start;
+      gap: 0.4rem;
+      width: auto;
+    }
+    .bar-end {
+      order: -1;
+    }
+    .bar > :global(.btn) {
+      order: -2;
+    }
+    .bar > :global(.dots) {
+      flex-direction: column;
+    }
+    .stage,
+    .stage.prompts {
+      grid-template: minmax(0, 1fr) auto / var(--wide) 7rem;
+      justify-items: stretch;
+      gap: 0.6rem var(--pad);
+      height: 100%;
+      margin: 0;
+    }
+    .media {
+      grid-row: 1 / -1;
+      height: 100%;
+      max-height: none;
+      aspect-ratio: auto;
+    }
+    .subtitle {
+      bottom: 0.6rem;
+      font-size: clamp(1.25rem, 7dvh, 1.75rem);
+    }
+    .stage > :global([data-part="next-line"]) {
+      grid-area: 1 / 2;
+      align-self: end;
+    }
+    .controls {
+      grid-area: 2 / 2;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      justify-items: center;
+      gap: 0.4rem;
+    }
+    /* Back and forward above, then Stop and Confirm. */
+    .controls > :global(:nth-child(3)) {
+      order: -1;
+    }
+    .controls > :global(:first-child) {
+      order: -2;
+    }
+    .controls > :global(.btn),
+    .bar > :global(.btn),
+    .bar-end > :global(.btn) {
+      width: 50px;
+      height: 50px;
     }
   }
 
