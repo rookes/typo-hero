@@ -154,7 +154,7 @@ For each line, the engine:
 3. **Rates** each edit by adding up its difficulty parts (see Typo ratings).
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating. An edit the standard counts as the same line is set aside, and the pick is made again.
 
-**Names** have no one right spelling, so a track may list its own. Writing one as something that sounds much the same (托 as 託) is no typo; a slip that can be heard still is.
+**Names** have no one right spelling, so a track may list its own. Writing a character of one as any other (托 as 託) is no typo, nor is a word that sounds much the same (Jon for John). A dropped or doubled character still is.
 
 **Variety.** A run remembers its last 40 typos. It repeats a change only when nothing else is left, seldom changes a word twice, and favors kinds that have had less than their share.
 

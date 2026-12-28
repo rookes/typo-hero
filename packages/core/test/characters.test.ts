@@ -116,7 +116,7 @@ describe("names a track lists", () => {
       applyEdit(text, e),
     );
 
-  it("are never written as others that sound the same", () => {
+  it("are never written with other characters", () => {
     expect(shownWith([], "阿發嚟")).toContain("阿法嚟");
     expect(shownWith(["阿發"], "阿發嚟")).toEqual([]);
     // The same character outside the name is still fair.
@@ -129,8 +129,9 @@ describe("names a track lists", () => {
     for (const name of ["头发", "頭髮"]) expect(shownWith([name], "这个头发")).toEqual([]);
   });
 
-  it("change nothing in a language that cannot tell how they sound", () => {
-    expect(shownWith(["阿發"], "阿發嚟", setup())).toContain("阿法嚟");
+  it("are left alone in a language that cannot tell how they sound, too", () => {
+    expect(shownWith([], "阿發嚟", setup())).toContain("阿法嚟");
+    expect(shownWith(["阿發"], "阿發嚟", setup())).toEqual([]);
   });
 });
 
