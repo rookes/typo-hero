@@ -1,6 +1,5 @@
 /**
- * Rush, and the daily climb and trial, which are Rush on set sections: the rules of play,
- * with no screen attached.
+ * Rush, and the trial, which is a Rush on set sections: the rules of play, with no screen attached.
  *
  * A stretch of lines plays from start to end, whatever the player does: nobody can fail. Each
  * line shows until two more have started, in one of two fixed slots. All leave at the end of a

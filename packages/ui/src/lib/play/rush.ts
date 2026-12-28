@@ -1,5 +1,5 @@
 /**
- * Playing a Rush, a daily climb or the trial: the frame loop, joining the run, the media player and
+ * Playing a Rush or the trial: the frame loop, joining the run, the media player and
  * the screen. The run (in the core) decides what everything means; this passes it the
  * media's time on every frame and each tap, pauses the media after lines, and tells the
  * screen what to draw.

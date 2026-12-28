@@ -32,7 +32,7 @@ test("a first visit offers the trial, or a choice that later visits remember", a
   await expect(heading(page)).toBeVisible();
 });
 
-test("the trial suggests a difficulty, then goes on to the daily climb", async ({ page }) => {
+test("the trial suggests a difficulty, then goes on to setup", async ({ page }) => {
   // In Cantonese, whose samples play from YouTube's stand-in: its time can run on quickly.
   await page.clock.install();
   await page.route("https://www.youtube.com/iframe_api", (route) =>
@@ -40,7 +40,7 @@ test("the trial suggests a difficulty, then goes on to the daily climb", async (
   );
   await page.goto("./");
   await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
-  await page.getByRole("button", { name: /^Daily climb/ }).click();
+  await play(page).click();
   await page.getByRole("button", { name: "Start the trial" }).click();
   const tap = page.getByRole("button", { name: "Tap to start" });
   const lines = page.locator('[data-part="subtitle"][data-line]');
@@ -64,9 +64,8 @@ test("the trial suggests a difficulty, then goes on to the daily climb", async (
   await page.getByRole("radio", { name: "Normal", exact: true }).check({ force: true });
   await expect(page.getByRole("heading", { name: "Easy suits you" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: /^Daily climb #\d+$/ })).toBeAttached({
-    timeout: 20_000,
-  });
+  await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Normal", exact: true })).toBeChecked();
 });
 
 test("Normal's reading speed can be set by hand, until a difficulty is chosen", async ({

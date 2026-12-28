@@ -99,7 +99,7 @@ The game pack is one object made with `defineGamePack`. It names its language, l
 
 **Clip ratings.** The app rates how hard each clip is to read, from its reading load and its words. `material` tunes the second part, as ranges from easy to hard: `variety` (default `[0.6, 0.76]`) is the share of different words in every hundred, and `rareWords` (default `[0.05, 0.3]`) the share of words that are rare in your dictionary. A word is rare from `rareFrom` on the rarity measure (default 0.1, which suits rarity by rank; Cantonese, by count, uses 0.64). The defaults suit English and Cantonese; `npm run typos` prints a file's rating, so you can compare shows you know.
 
-**Density.** `density` sets how many typos fit in a line in Rush, Hunt and the daily climb: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
+**Density.** `density` sets how many typos fit in a line in Rush, Hunt and Proof, which plants them more thickly: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
 
 The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 

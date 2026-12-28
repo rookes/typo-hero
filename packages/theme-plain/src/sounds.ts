@@ -24,7 +24,10 @@ export type SoundName =
   | "choose"
   | "start"
   | "key"
-  | "erase";
+  | "erase"
+  | "mark"
+  | "unmark"
+  | "perfect";
 
 export interface Sounds {
   /** Play a sound. `step` raises a catch's pitch, one step of the scale per catch in a row. */
@@ -190,6 +193,24 @@ export function createSounds(desk: () => Desk | null): Sounds {
     erase() {
       tone({ f: 330, f2: 170, dur: 0.035, vol: 0.09, attack: 0.002 });
       noise({ dur: 0.02, vol: 0.08, f: 1300, q: 1.2 });
+    },
+    // Marking a character: the softest touch there is, a drop landing, a little different each time.
+    mark() {
+      const vary = 0.94 + Math.random() * 0.12;
+      tone({ f: 460 * vary, f2: 640 * vary, dur: 0.035, vol: 0.055, attack: 0.003 });
+      noise({ dur: 0.012, vol: 0.04, f: 2600 * vary, q: 1.2 });
+    },
+    // Clearing a mark: the drop lifts off, softer still.
+    unmark() {
+      const vary = 0.94 + Math.random() * 0.12;
+      tone({ f: 440 * vary, f2: 290 * vary, dur: 0.035, vol: 0.045, attack: 0.003 });
+    },
+    // Everything right: one warm chord, struck once, over a wash of juice.
+    perfect() {
+      noise({ dur: 0.5, vol: 0.14, f: 500, f2: 3200, type: "lowpass", q: 2 });
+      [0, 7, 12, 16, 19].forEach((s, i) =>
+        tone({ f: semitones(262, s), dur: 0.9, vol: 0.1 - i * 0.012, attack: 0.012 }),
+      );
     },
     wrong() {
       tone({ f: 150, f2: 92, type: "square", dur: 0.2, vol: 0.09 });

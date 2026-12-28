@@ -25,7 +25,7 @@ A game passes through these steps.
 1. **A library lists tracks.** Each track has media and subtitle text (`ContentLibrary`, `Track`).
 2. **The core reads the subtitles** into lines with start and end times (`parseSubtitles`).
 3. **The session builder picks clips** and asks the typo engine for typos (`buildSession`). The engine runs the language pack's rules on each line, rates what they suggest, and picks one near the rating its stage aims at, passing over any change that is still correct under the chosen standard.
-4. **The game runs the session** (`createGame`). Rush and the daily climb use `createPlanter` and `createRush` instead, Hunt `createHunt`, and Last Word `buildLastWord` and `createLastWord`; each works the same way, with its own actions. On every frame the screen calls `game.tick(time)` with the media's time. When the player stops, edits or jumps, the screen calls `stopAt`, `submit`, `resume` or `jumpTo`. The game decides what each action means, keeps time, and records what happened.
+4. **The game runs the session** (`createGame`). Proof and the daily climb use `createPlanter` and `createProof` instead, Rush `createPlanter` and `createRush`, Hunt `createHunt`, and Last Word `buildLastWord` and `createLastWord`; each works the same way, with its own actions. On every frame the screen calls `game.tick(time)` with the media's time. When the player stops, edits or jumps, the screen calls `stopAt`, `submit`, `resume` or `jumpTo`. The game decides what each action means, keeps time, and records what happened.
 5. **Events announce what happened.** The game emits events such as `catch` and `miss` on a typed event bus (`GameEvents`). The theme and the screens listen; nothing calls the theme directly.
 6. **The results add up the log** (`summarize`). The full log can be exported for tuning.
 
@@ -61,7 +61,7 @@ Another app can use the same screens with its own plug-ins and its own way in. `
 
 1. **Set up once,** before drawing anything: call `setUpApp` with the lists of packs, standards, libraries, players and themes, then `applyTheme` and `applySound`. Load `@typo-hero/ui/base.css`.
 2. **Get a game ready** with `prepare`, or `prepareDaily`, `prepareParticleDaily` or `prepareTrial`. Each gives a `Prepared` game.
-3. **Show its screen,** such as `RushScreen`, and then `ResultsScreen` with a report (`rushReport` and the like).
+3. **Show its screen,** such as `ProofScreen` for the daily climb, and then `ResultsScreen` with a report (`proofReport` and the like).
 
 `setUpApp` also takes three optional things, for an app that does them its own way:
 

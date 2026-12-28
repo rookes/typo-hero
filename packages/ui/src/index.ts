@@ -29,13 +29,21 @@ export { applySound, setSound, sound } from "./lib/sound.svelte";
 export { enterScene, LAST_WORD_SCENE, leaveScene, sightsOf } from "./lib/scene";
 
 // After a game.
-export { clipsReport, huntReport, lastWordReport, rushReport, type Report } from "./lib/results";
+export {
+  clipsReport,
+  huntReport,
+  lastWordReport,
+  proofReport,
+  rushReport,
+  type Report,
+} from "./lib/results";
 export type { Reported } from "./lib/report-line";
 
 // Whole screens.
 export { default as HuntScreen } from "./screens/Hunt.svelte";
 export { default as LastWordScreen } from "./screens/LastWord.svelte";
 export { default as PlayScreen } from "./screens/Play.svelte";
+export { default as ProofScreen } from "./screens/Proof.svelte";
 export { default as ResultsScreen } from "./screens/Results.svelte";
 export { default as RushScreen } from "./screens/Rush.svelte";
 export { default as TrialScreen } from "./screens/Trial.svelte";
@@ -51,6 +59,7 @@ export { default as Fruit } from "./lib/ui/Fruit.svelte";
 export { default as GameMenu } from "./lib/ui/GameMenu.svelte";
 export { default as HowToPlay } from "./lib/ui/HowToPlay.svelte";
 export { default as LineText } from "./lib/ui/LineText.svelte";
+export { default as ProofLine } from "./lib/ui/ProofLine.svelte";
 export { default as ParticleChartView } from "./lib/ui/ParticleChart.svelte";
 export { default as ProgressDots } from "./lib/ui/ProgressDots.svelte";
 export { default as Segmented } from "./lib/ui/Segmented.svelte";

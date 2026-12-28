@@ -9,6 +9,7 @@ import {
   createHunt,
   createLastWord,
   createPlanter,
+  createProof,
   createRandom,
   createRush,
   DIFFICULTIES,
@@ -35,6 +36,7 @@ import {
   type ParticleChart,
   type ParticleHistory,
   type PlannedLine,
+  type Proof,
   type Rush,
   type Standard,
   type SubtitleFormat,
@@ -45,7 +47,7 @@ import {
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import { app } from "./app";
-import { DAILY_STAGES, type Day } from "./daily";
+import type { Day } from "./daily";
 import { loadParticles } from "./particles";
 import type { Mode } from "./settings";
 
@@ -249,7 +251,8 @@ interface Common {
 /** A game ready to play, in one of the modes. The trial is a Rush that ends in a difficulty. */
 export type Prepared =
   | (Common & { mode: "clips"; game: Game })
-  | (Common & { mode: "rush"; rush: Rush; daily: Day | null })
+  | (Common & { mode: "proof"; proof: Proof; daily: Day | null })
+  | (Common & { mode: "rush"; rush: Rush })
   | (Common & { mode: "trial"; rush: Rush })
   | (Common & { mode: "hunt"; hunt: Hunt })
   | (Common & {
@@ -332,11 +335,16 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   const played = { ...choices, seed: planter.seed };
   await fonts;
   const { words } = planter;
+  if (choices.mode === "proof") {
+    const proof = createProof(planter.segments());
+    if (!proof.segments.length) throw new Error(m.error_no_lines());
+    return { mode: "proof", proof, daily: null, source, pack, choices: played, words, clip };
+  }
   if (choices.mode === "rush") {
     const lines = planter.run(sectionsOf(difficulty.stages, difficulty.pace));
     if (lines.length < 2) throw new Error(m.error_no_lines());
     const rush = createRush(lines, { words });
-    return { mode: "rush", rush, daily: null, source, pack, choices: played, words, clip };
+    return { mode: "rush", rush, source, pack, choices: played, words, clip };
   }
   const hunt = createHunt(planter, { stages: difficulty.stages, same: await same() });
   return { mode: "hunt", hunt, source, pack, choices: played, words, clip };
@@ -421,15 +429,11 @@ const textOf = (lines: readonly PlannedLine[]) =>
   lines.flatMap((l) => [l.original, ...l.typos.map((t) => t.replacement)]).join("\n");
 
 /**
- * The daily climb: a Rush on a stretch of the sample stories, picked by the day's seed, so
- * everyone plays the same lines and typos that day. It has its own stages, and uses the
- * language's default house style, not the player's choices; their difficulty sets its pace.
+ * The daily climb: a Proof on a stretch of the sample stories, picked by the day's seed, so
+ * everyone plays the same lines and typos that day. It uses the language's default house style,
+ * not the player's choices.
  */
-export async function prepareDaily(
-  sources: readonly Source[],
-  day: Day,
-  difficulty: Difficulty,
-): Promise<Prepared> {
+export async function prepareDaily(sources: readonly Source[], day: Day): Promise<Prepared> {
   const first = sources[0];
   if (!first) throw new Error(m.error_no_lines());
   const pack = packFor(first.language);
@@ -440,22 +444,24 @@ export async function prepareDaily(
     mine.map(async (s) => trackOf(s, (await open(s, standard?.id ?? null)).cues)),
   );
   const planter = await createPlanter(tracks, pack, { seed: day.seed, standard });
-  const lines = planter.run(sectionsOf(DAILY_STAGES, difficulty.pace));
+  const segments = planter.segments();
+  const lines = segments.flatMap((segment) => segment.lines);
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
   const { words } = planter;
-  const rush = createRush(lines, { words });
   await loadFonts(textOf(lines));
   const choices: Choices = {
-    mode: "rush",
-    difficulty,
+    mode: "proof",
+    // Proof has no difficulty; the easiest only fills its place.
+    difficulty: DIFFICULTIES[0],
     clips: 0,
     standard: standard?.id ?? null,
     seed: day.seed,
   };
   const { cues } = tracks.find((t) => t.id === source.id)!;
   const clip = rateMaterial(planter.setup, cues);
-  return { mode: "rush", rush, daily: day, source, pack, choices, words, clip };
+  const proof = createProof(segments);
+  return { mode: "proof", proof, daily: day, source, pack, choices, words, clip };
 }
 
 /** True when a language has a final particle daily: its default house style has a chart. */

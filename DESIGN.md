@@ -2,13 +2,13 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Five modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Next is the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Six modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Next is the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 **The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Typo ratings).
 
 ## Overview
 
-Typo Hero turns subtitle proofreading into a speed game. It plays short clips with their subtitles and quietly plants realistic typos in some lines. The player stops playback when they see a mistake, taps it, and may type the fix. There are no points: the results show how many typos were caught, the share caught and the time taken.
+Typo Hero turns subtitle proofreading into a game. It plays clips with their subtitles and quietly plants realistic typos in some lines, and the player finds them. The main game, Proof, is about care: mark every wrong character, then lock it in. The others are about speed.
 
 The app is open and moddable. The core knows nothing about any one language or any one source of videos. Everything specific lives in a plug-in:
 
@@ -47,7 +47,7 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
 - **Theme:** a style sheet that sets every design token, and a function that listens to game events. The screens mark the parts a theme may decorate (`data-part`).
 
-**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. Rush and Hunt, which show several lines, announce hits, wrong taps and missed lines by line number, and Rush each new stage; each line on screen is marked `data-line`. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
+**Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. Rush and Hunt, which show several lines, announce hits, wrong taps and missed lines by line number, and Rush each new stage. Proof announces each mark, and the answer once it is judged. Each line on screen is marked `data-line`. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
 
 ## Content libraries
 
@@ -78,17 +78,36 @@ A session is a run of clips picked at random from a track, each of whole lines w
 Each mode is a core state machine with its own screen.
 
 - **Clips:** the stop-and-edit game described under Editing.
-- **Rush:** five stages of a story play in order, and nobody can fail. Lines take turns in two fixed slots. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, Mango to Plum.
+- **Proof:** mark everything that is wrong, with no hurry (see Proof).
+- **Rush:** five stages of a story play in order, and nobody can fail. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, Mango to Plum.
 - **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes earn time; wrong edits cost it.
-- **Daily climb:** a Rush on the chosen language's samples, with its own stages. Everyone gets the same typos, at their own pace: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
+- **Daily climb:** a Proof on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
 - **Last Word:** name the particles that end a line, by ear.
 
-**Scenes.** Jumps are jarring, so a run has at most two scenes: three stages, then the frenzy. A scene is lines in a row, with no silence over five seconds and few lines too short for a typo, or as near as the story allows. At its end the media stops and a **Next scene** button waits; its last lines can still be tapped. Where the story carries straight on there is no break.
+**Scenes.** Jumps are jarring, so a run has at most two scenes; in Rush, three stages, then the frenzy. A scene is lines in a row, with no silence over five seconds and few lines too short for a typo, or as near as the story allows. At its end Rush waits on a **Next scene** button.
 
-**Several typos a line.** In a run's last two stages, a line with a typo may get a second or a third, a whole word apart. The first opens with a **frenzy**: a shake and drifting embers (a hand-written canvas). Its news stays above the lines.
+**Several typos a line.** In the last two stages of a Rush, a line with a typo may get a second or a third, a whole word apart. The first opens with a **frenzy**: a shake and drifting embers (a hand-written canvas).
 
 **Later:** rank titles for streaks of daily climbs, and history across days.
+
+## Proof
+
+Proof trains an editor's eye. One to three lines play and stop, and the player marks **every wrong character** at leisure. A padlock locks the marks in, and a second press goes on. The excerpt can be replayed whole, at normal speed.
+
+**One gesture marks everything.** A line is made of characters and the places between them, and both can be tapped. A place between two opens, with a wedge in it, because something belongs there. So dropped text needs no special move. A space and both its sides are one place. As play stops, dots run along the places. Dragging marks a stretch; a second tap clears. A finger hides the text, so a lens above it shows what it is on.
+
+**Highlights:** one character is a round blob, a stretch one long stroke. They are drawn by hand, since the browser's selection has one shape and cannot select a gap.
+
+**Judging.** Where several answers explain a typo ("the the", balloon as baloon), any one counts. A typo is caught when marked whole, and found when marked in part. Every other mark is wrong.
+
+**Score.** A caught typo earns 100, a found one up to half that, and each wrong mark costs 20, down to nothing. A perfect segment earns half as much again, and a quick answer up to a fifth more. The clock starts once a segment has played.
+
+**A fruit is a whole segment.** Its rating adds its length, how rare its words are, and how subtle its typos are. Marks and splotches wear its color.
+
+**The reveal.** One by one, right marks burst into splotches, wrong ones get a cold scribble, and missed typos a dashed outline, with the right text above. A perfect segment sends a wave through its lines.
+
+**Typos** are much thicker than in Rush, some side by side.
 
 ## Last Word
 
@@ -170,9 +189,9 @@ Three things can be hard, and each has one owner.
 | **Clip rating**       | how hard a clip is to read, before any typo | worked out in the core from its subtitles                      |
 | **Player difficulty** | what this player asked for                  | data in the core; its names and the player's choice in the app |
 
-**Clip rating.** From 1 to 5, never set by hand, so it works for own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. Peppa Pig rates about 2.4 in Cantonese, Attack on Titan 4.1.
+**Clip rating.** From 1 to 5, never set by hand, so it works for own files. It is 1 plus the mean reading load at normal speed, up to 1.5 for **variety** (different words in every hundred) and up to 0.75 for **rare words**. A pack's `material` tunes these. Peppa Pig rates about 2.4.
 
-**Player difficulty.** Three choices, set apart by what follows each line:
+**Player difficulty.** Proof and both dailies have none. The rest offer three choices, set apart by what follows each line:
 
 - **Easy** holds it until the player goes on, with a prompt.
 - **Normal** pauses by itself after a line too fast for the player's **reading speed**.
@@ -182,11 +201,11 @@ No game plays faster than speech. The typos are nearly the same at each. A diffi
 
 **Reading speed** is Normal's own setting, in steps, shown in the language's units. It is a place on the pack's scale: 0 its easy speed, 1 its hard one. In Hunt, difficulty changes only the typos.
 
-**The trial.** The first play in a language offers a short Rush, a section per difficulty, easiest first. It suggests the hardest passed (60% of typos caught, less wrong taps) along with every easier one. It can be skipped or taken again.
+**The trial.** The first game that needs a difficulty offers a short Rush, a section per difficulty, easiest first. It suggests the hardest passed (60% of typos caught, less wrong taps) along with every easier one.
 
 ## Typo ratings
 
-Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own) and the pack's `adjust` list, then its reading. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. A run's stages are fruits too; the player's difficulty never is.
+Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own) and the pack's `adjust` list, then its reading. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. A Rush's stages and Proof's segments are fruits too; the player's difficulty never is.
 
 A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot. A factor **reads** a number from the typo (a distance, a length), then **rates** it with its **settings**. The core's factors work in any language:
 
@@ -194,7 +213,7 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **looksAlike**, **soundsAlike**: how close it is by sight or sound.
 - **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
 - **commonWord**, **familiarForm**, **rarerText**: how common the word and the form written are; is the new text rarer than the old?
-- **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest? The start is much easier to spot, the end slightly.
+- **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
 - **acrossLineBreak**, **longLine**, **fastLine**: where it sits; how long and fast its line is.
 
 A pack may add its own with `defineFactor`.
@@ -285,13 +304,13 @@ The app draws the subtitles itself, so it can edit them. Each player is asked wh
 
 **Starting.** A video can take many seconds to load, so a cover hides it, and the site's own buttons, while lines of a subtitle fill in. Once it is ready the cover offers a start button, which also gives browsers the tap they want before playing sound. Audio starts by itself, except in Last Word. When it stops part-way to load more, every mode waits with it.
 
-**Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Numbers stay off the play screen.
+**Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Only Proof shows a number, its score.
 
 **Clips.** A clip stops at its end and waits, showing a Next button, before the next one starts. The player can skip a clip.
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
-**Going on.** When a line waits for the player (Easy), or a scene ends, a button to go on appears under the picture. Enter does the same; in Rush, so does Space.
+**Going on.** When a line waits for the player (Easy), or a scene ends, a button to go on appears under the picture. Enter does the same.
 
 **Speed.** A player may offer `setRate`, for Last Word's slow replays.
 
@@ -315,7 +334,7 @@ After a catch, a false alarm or a typo found too late, play carries on by itself
 
 ## Stats
 
-There are no points, because point values were arbitrary and meant nothing to players. Each session records simple counts and times instead.
+Only Proof has points, to weigh care against speed (see Proof). Each session records simple counts and times.
 
 - **Caught** and **missed** typos, and the **percent caught** (caught ÷ typos that played).
 - **Time spent** playing (stopped time included, loading and waiting between clips left out), and **time per character**: time spent ÷ characters in the lines that played.
@@ -333,15 +352,15 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 ## Results
 
-Every mode ends on the same results screen. It leads with the headline (typos caught, or pages cleared) and a verdict in words, colored by the hardest fruit caught. Then accuracy, longest streak, reaction, reading speed.
+Every mode ends on the same results screen. It leads with the headline (typos caught, pages cleared, or Proof's score) and a verdict in words, colored by the hardest fruit caught.
 
 **Report.** A line can be reported as wrong, here and during Last Word: this copies its source, time, text and links (the moment, and its place in the subtitle file, such as CantoCaptions' on GitHub) for the player to paste. An app may send it somewhere instead.
 
 **Highlights.** A few cards show the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the player's difficulty.
 
-**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo in order: full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read and, opened up, as the player saw it. A splotch and its card light each other up. Details add each typo's kind, change, rating and what the player typed.
+**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo (in Proof, one per segment): full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read and, opened up, as the player saw it. Proof's cards show a segment's start and its typos, and open to its whole text. A splotch and its card light each other up. Details add each typo's kind, change, rating and what the player typed.
 
-**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied, or saved when copying is blocked. It is drawn by hand on a canvas, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
+**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied. It is drawn by hand on a canvas, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 
 Clips also shows wrong spots, stops with no edit and correct fixes under Details, with the seed and **Export JSON** for the full log.
 
@@ -349,15 +368,13 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 Typo Hero should feel like a game: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
 
-**Title screen.** The title plays its own typo: "Tyop" swaps its letters. A language choice below it (when several have samples) sets `data-language` on the page. Tapping a fruit plays a soft note and tints the page for a while.
+**Title screen.** The title plays its own typo: "Tyop" swaps its letters. Tapping a fruit plays a soft note and tints the page for a while.
 
-**The way home.** A Home button sits at the top left of every game and its results; where a game scrolls by itself, the button stays put. In a game it opens a menu, as Esc does: resume, end and see the results, or go home without saving. Everything waits meanwhile. Before anything has played, it leads straight home.
+**The way home.** A Home button sits at the top left of every game and its results. In a game it opens a menu, as Esc does: resume, end and see the results, or go home without saving. Before anything has played, it leads straight home.
 
-**Themes.** A theme sets design tokens, decorates the parts screens mark (`data-part`), and plays feedback for game events.
+**Plain** is the first theme (see Plug-in interfaces), with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a solid dark plate that hides any text in the picture, over a stage lit by a fruit: the segment's in Proof, the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
 
-**Plain** is the first theme, with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a solid dark plate that hides any text in the picture, over a stage lit by a fruit: the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop; fixed words keep their splotch while the line shows. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
-
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy. Controls make small taps, unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a warm chord for a perfect segment. Marking a character is a soft drop, barely heard. Controls make small taps, unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
 
 **Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
 
@@ -369,9 +386,9 @@ The game must be fully playable on a phone. Browser tests also run on an emulate
 
 **Layout.** Screens are designed for a phone in portrait first: the media spans the width, with progress above it and thumb-sized controls below. While editing, the subtitle stays visible above the keyboard.
 
-**Held sideways,** a game fills the screen exactly. The picture takes the full height, and the controls stand in the margins beside it, under the thumbs. Rush's two lines sit at the picture's foot, where subtitles go. Last Word has the picture and lines on one side and the keys on the other; Hunt has the picture beside the page.
+**Held sideways,** a game fills the screen exactly. The picture takes the full height, and the controls stand in the margins beside it, under the thumbs. Rush's two lines sit at the picture's foot. Last Word has the picture and lines on one side and the keys on the other; Hunt and Proof have the picture beside the text.
 
-**Touch.** Tapping the subtitle stops play and selects that character. Tapping the media stops or resumes it. Hints about keys need a keyboard.
+**Touch.** In Clips, tapping the subtitle stops play and selects that character. Hints about keys need a keyboard.
 
 **Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts, so no character shows in a stand-in font.
 
@@ -391,7 +408,7 @@ App text is kept apart from language packs. Language packs describe the subtitle
 
 **Subtitle language.** Subtitles, and lines quoted on the results screen, carry the pack's language code (`lang`), so the browser picks fonts and glyph shapes that suit the script, such as Hong Kong forms for Cantonese.
 
-**Settings screen.** It opens from the title and setup screens, and goes back to where it was opened. It holds what lasts from game to game: the language, that language's difficulty, reading speed and house style, the trial, to take at any time, and sound. Each change is kept at once. The version is at its foot. Setup shows the difficulty and the house style too, for the game at hand; they are the same settings, not copies.
+**Settings screen.** It opens from the title and setup screens, and goes back to where it was opened. It holds what lasts from game to game: the language, that language's difficulty, reading speed and house style, the trial, to take at any time, and sound. Each change is kept at once. The version is at its foot. Setup shows the difficulty (for modes that have one) and the house style too; they are the same settings, not copies.
 
 **Saving.** Choices such as the language, the mode, each language's difficulty and the number of clips are remembered on the device in local storage (which does a cookie's job on a site with no server). The stored settings carry a version number, so a later release can update old settings instead of losing them.
 

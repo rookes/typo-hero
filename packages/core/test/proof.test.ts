@@ -1,0 +1,264 @@
+// Proof: planning its segments, and the rules of play.
+import { describe, expect, it } from "vitest";
+import {
+  canTellApart,
+  createGameEvents,
+  createPlanter,
+  createProof,
+  charSpot,
+  type Cue,
+  type Edit,
+  gapSpot,
+  type GameEventMap,
+  joinLines,
+  type PlannedSegment,
+  PROOF_SCORE,
+  segmentSizes,
+  createRandom,
+} from "../src/index";
+import { generic } from "./fixtures/generic";
+
+const edit = (start: number, end: number, replacement: string, difficulty = 3): Edit => ({
+  start,
+  end,
+  replacement,
+  kind: "k",
+  rule: "r",
+  note: "",
+  weight: 1,
+  features: {},
+  difficulty,
+  difficultyParts: [],
+  factorValues: {},
+});
+
+type Text = [text: string, ...typos: Edit[]];
+
+/** Segments of two-second lines, one straight after another; each new scene is later on. */
+function plan(...segments: { lines: Text[]; scene?: number; rating?: number }[]): PlannedSegment[] {
+  let index = 0;
+  return segments.map(({ lines, scene = 0, rating = 3 }, section) => ({
+    rating,
+    seconds: 4,
+    lines: lines.map(([original, ...typos]) => {
+      const start = index++ * 2 + scene * 100 + 1;
+      return {
+        track: "t",
+        index,
+        start,
+        end: start + 2,
+        original,
+        section,
+        scene,
+        hot: false,
+        pause: Infinity,
+        typos,
+      };
+    }),
+  }));
+}
+
+describe("a game of Proof", () => {
+  // "go hame now / and sty there": a wrong letter, and a missing one.
+  const two = () =>
+    plan(
+      {
+        lines: [
+          ["go home now", edit(4, 5, "a")],
+          ["and stay there", edit(6, 7, "")],
+        ],
+      },
+      { lines: [["the end", edit(4, 5, "a")]], scene: 1, rating: 4.6 },
+    );
+  const a = charSpot(4);
+  const gap = gapSpot(12 + 6);
+
+  function begin(planned = two()) {
+    const events = createGameEvents();
+    const seen: { type: keyof GameEventMap; e: unknown }[] = [];
+    events.on("*", (type, e) => seen.push({ type, e }));
+    return { proof: createProof(planned, { events }), seen };
+  }
+
+  it("shows a segment's lines as one text, and plays just them", () => {
+    const { proof } = begin();
+    const [first, last] = proof.segments;
+    expect(first).toMatchObject({ text: "go hame now\nand sty there", level: 3, jump: false });
+    expect(first!.lines.map((l) => [l.number, l.from, l.shown])).toEqual([
+      [0, 0, "go hame now"],
+      [1, 12, "and sty there"],
+    ]);
+    // It stops just short of a line that follows at once, and a new scene has a lead-in.
+    expect(first!.play.from).toBeCloseTo(0.2);
+    expect(first!.play.to).toBeCloseTo(5.2);
+    expect(last).toMatchObject({ level: 5, jump: true });
+    expect(last!.play.from).toBeCloseTo(104.2);
+  });
+
+  it("marks and clears spots, and says so only when something changed", () => {
+    const { proof, seen } = begin();
+    expect(proof.mark([a, a], true)).toBe(true);
+    expect(proof.mark([a], true)).toBe(false);
+    // Anywhere in a space is the one gap.
+    proof.mark([charSpot(2)], true);
+    expect([...proof.marks]).toEqual([a, gapSpot(2)]);
+    expect(proof.mark([gapSpot(3)], false)).toBe(true);
+    expect(seen.map((s) => s.e)).toEqual([
+      { on: true, marks: 1 },
+      { on: true, marks: 2 },
+      { on: false, marks: 1 },
+    ]);
+  });
+
+  it("judges the marks once they are locked in, and goes on when asked", () => {
+    const { proof, seen } = begin();
+    proof.next();
+    expect(proof.segment!.number).toBe(0); // not before it is locked in
+    proof.mark([a, gap], true);
+    const score = proof.lock(1)!;
+    expect(score).toMatchObject({ perfect: true, wrong: [], seconds: 1 });
+    expect(score.typos.map((t) => [t.original, t.outcome, t.range])).toEqual([
+      ["go home now", "caught", { from: 4, to: 5 }],
+      ["and stay there", "caught", { from: 18, to: 18 }],
+    ]);
+    // Events name each line, and count its own characters.
+    expect(seen.at(-1)).toEqual({
+      type: "answer",
+      e: {
+        level: 3,
+        typos: [
+          { line: 0, range: { from: 4, to: 5 }, outcome: "caught" },
+          { line: 1, range: { from: 6, to: 6 }, outcome: "caught" },
+        ],
+        wrong: [],
+        perfect: true,
+        points: score.points,
+      },
+    });
+    expect(proof.lock(1)).toBeNull();
+    expect(proof.mark([a], false)).toBe(false);
+    proof.next();
+    expect(proof.segment!.number).toBe(1);
+    expect(proof.marks.size).toBe(0);
+    proof.lock(1);
+    expect(proof.next()).toBeNull();
+    expect(proof.finish()).toMatchObject({ complete: true, planned: 2, planted: 3, seconds: 6 });
+  });
+
+  it("counts only the segments that were answered when it ends early", () => {
+    const { proof, seen } = begin();
+    proof.lock(1);
+    proof.next();
+    proof.mark([1], true);
+    const result = proof.finish();
+    expect(result).toMatchObject({ complete: false, planned: 2, planted: 3, points: 0 });
+    expect(result.segments).toHaveLength(1);
+    expect(proof.lock(1)).toBeNull();
+    proof.finish();
+    expect(seen.filter((s) => s.type === "run-end")).toHaveLength(1);
+  });
+
+  it("scores care first, then a whole segment, and speed a little", () => {
+    const { caught, found, wrong, perfect, speed } = PROOF_SCORE;
+    const points = (marks: number[], seconds = 1000) => {
+      const { proof } = begin();
+      proof.mark(marks, true);
+      return proof.lock(seconds)!.points;
+    };
+    expect(points([])).toBe(0);
+    expect(points([a])).toBe(caught);
+    expect(points([a, gap])).toBe(2 * caught * perfect);
+    expect(points([a, gap, charSpot(0)])).toBe(2 * caught - wrong);
+    // Marking everything earns nothing.
+    expect(points(begin().proof.segment!.spots.all)).toBe(0);
+    // Two typos and four seconds' reading: ten seconds is quick, and forty is not.
+    expect(points([a], 10)).toBeCloseTo(caught * (1 + speed));
+    expect(points([a], 25)).toBeCloseTo(caught * (1 + speed / 2));
+    expect(points([a], 40)).toBe(caught);
+    // Half a typo is worth half of a found one.
+    const { proof } = begin(plan({ lines: [["their hat", edit(3, 5, "re")]] }));
+    proof.mark([charSpot(3)], true);
+    expect(proof.lock(1000)!.points).toBe(found / 2);
+  });
+
+  it("rewards leaving a segment with no typos alone", () => {
+    const { proof } = begin(plan({ lines: [["all right"]] }));
+    expect(proof.lock(1000)).toMatchObject({ perfect: true, points: 150 });
+  });
+});
+
+describe("planning segments", () => {
+  const words = "many quiet lines about nothing much were spoken slowly there".split(" ");
+  const cues: Cue[] = Array.from({ length: 60 }, (_, i) => ({
+    start: i * 3,
+    end: i * 3 + 2.5,
+    text: Array.from({ length: 6 }, (_, k) => words[(i * 3 + k) % words.length]).join(" "),
+  }));
+  const planned = async (seed: number, lines = cues) =>
+    (await createPlanter([{ id: "t", cues: lines }], generic, { seed })).segments();
+
+  it("holds from one to three lines each, short ones first", () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const sizes = segmentSizes(createRandom(seed));
+      expect(sizes).toHaveLength(10);
+      expect(sizes[0]).toBe(1);
+      expect(Math.max(...sizes)).toBe(3);
+      expect(sizes.reduce((a, b) => a + b)).toBe(20);
+    }
+  });
+
+  it("plants the same segments for the same seed", async () => {
+    expect(await planned(3)).toEqual(await planned(3));
+    expect(await planned(4)).not.toEqual(await planned(3));
+  });
+
+  it("gives each segment a typo or more, that can each be marked", async () => {
+    let beside = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const segments = await planned(seed);
+      expect(segments).toHaveLength(10);
+      for (const { lines, rating } of segments) {
+        const typos = lines.flatMap((l) => l.typos);
+        expect(typos.length).toBeGreaterThan(0);
+        expect(rating).toBeGreaterThanOrEqual(1);
+        expect(rating).toBeLessThanOrEqual(5);
+        expect(canTellApart(...joinLines(lines))).toBe(true);
+        for (const { typos } of lines)
+          for (const [i, typo] of typos.entries()) {
+            const before = typos[i - 1];
+            if (before) expect(typo.start).toBeGreaterThanOrEqual(before.end);
+            if (before && typo.start - before.end <= 2) beside++;
+          }
+      }
+      const count = (list: PlannedSegment[]) =>
+        list.flatMap((s) => s.lines.flatMap((l) => l.typos)).length;
+      expect(count(segments.slice(5))).toBeGreaterThan(count(segments.slice(0, 5)));
+    }
+    expect(beside).toBeGreaterThan(5);
+  });
+
+  it("plays on through the story, and never splits a segment between scenes", async () => {
+    // Every twelfth line follows a long silence.
+    const apart = cues.map((c, i) => {
+      const later = Math.floor(i / 12) * 60;
+      return { ...c, start: c.start + later, end: c.end + later };
+    });
+    for (let seed = 1; seed <= 12; seed++) {
+      const segments = await planned(seed, apart);
+      const at = segments.flatMap((s) => s.lines.map((l) => l.index));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      for (const { lines } of segments) {
+        expect(new Set(lines.map((l) => l.scene)).size).toBe(1);
+        for (const [i, line] of lines.entries())
+          if (i) expect(line.start - lines[i - 1]!.end).toBeLessThan(5);
+      }
+      expect(segments.at(-1)!.lines[0]!.scene).toBeGreaterThan(0);
+    }
+  });
+
+  it("makes do with a story that is too short, or has nothing in it", async () => {
+    const few = await planned(1, cues.slice(0, 4));
+    expect(few.flatMap((s) => s.lines)).toHaveLength(4);
+    expect(await planned(1, [])).toEqual([]);
+  });
+});

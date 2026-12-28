@@ -1,6 +1,6 @@
 # Typo Hero
 
-Typo Hero is a game that trains you to read and correct subtitles quickly. It plays short clips and quietly plants realistic typos in some of the subtitles. Stop the clip when you spot one, tap it, and type the fix. Rush, Hunt and a daily climb that everyone plays the same way each day offer faster ways to play.
+Typo Hero is a game that trains you to read and correct subtitles quickly. It plays short clips and quietly plants realistic typos in some of the subtitles. Stop the clip when you spot one, tap it, and type the fix. In Proof, a few lines play and wait while you mark every wrong character, and the daily climb gives everyone the same ones each day. Rush and Hunt are faster ways to play.
 
 **Play it at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/).** It installs on your phone or computer and plays offline.
 

@@ -1,0 +1,275 @@
+/**
+ * Playing Proof or the daily climb: joins the game (in the core), the media player and the
+ * screen. Each segment plays once by itself, its lines showing as they are said, and stops. The
+ * player may already mark by then, plays it again as often as they like, locks in, and goes on.
+ * The clock runs from the end of a segment's first play until its marks are locked in, and
+ * stands still while the menu is open.
+ */
+import type { PlayerPlugin, ProofResult, ProofScore, ProofSegment, Spot } from "@typo-hero/core";
+import { m } from "../../paraglide/messages.js";
+import type { Mark } from "../cards";
+import { showsPicture, type Prepared } from "../prepare";
+import { createStretcher } from "./stretch";
+
+/** How long the picture takes to go dark on the way to the next scene, in milliseconds. */
+const CUT_MS = 220;
+/** A line shows this long before it is said, in seconds. */
+const EARLY = 0.05;
+/** A second press this soon after locking in was meant for the lock, in milliseconds. */
+const SETTLE_MS = 450;
+
+export interface ProofState {
+  loading: boolean;
+  /** The media was asked to play, and does not yet. */
+  starting: boolean;
+  /** Ready to start on a press: a video has loaded, or the browser wants a tap before sound. */
+  needsTap: boolean;
+  error: string | null;
+  segment: ProofSegment | null;
+  /** How many of its lines show. */
+  shown: number;
+  /** The line being said, if any. */
+  speaking: number | null;
+  playing: boolean;
+  /** It has played to its end once, so its marks can be locked in. */
+  heard: boolean;
+  /** On the way to the next scene: the picture is dark until it plays. */
+  skipping: boolean;
+  /** The player opened the menu, and nothing plays. */
+  held: boolean;
+  marks: ReadonlySet<Spot>;
+  /** How the marks were judged, once locked in. */
+  score: ProofScore | null;
+  points: number;
+  /** How each segment went so far, in order, as the results will show it. */
+  done: { level: ProofSegment["level"]; mark: Mark }[];
+  total: number;
+}
+
+export interface ProofPlayOptions {
+  prepared: Extract<Prepared, { mode: "proof" }>;
+  players: readonly PlayerPlugin<HTMLElement>[];
+  mediaHost: HTMLElement;
+  onState(state: ProofState): void;
+  onDone(result: ProofResult): void;
+}
+
+export type ProofPlay = ReturnType<typeof createProofPlay>;
+
+/** A segment as one mark: whole when it was perfect, in part, or with nothing right in it. */
+export const segmentMark = ({ perfect, points, typos }: ProofScore): Mark =>
+  perfect ? "caught" : points > 0 || typos.some((t) => t.outcome === "caught") ? "found" : "missed";
+
+export function createProofPlay(options: ProofPlayOptions) {
+  const { prepared, onState, onDone } = options;
+  const { proof } = prepared;
+  const media = prepared.source.media;
+  const plugin = options.players.find((p) => p.canPlay(media));
+  if (!plugin) throw new Error(m.error_no_player());
+  const player = plugin.create(options.mediaHost);
+
+  let loading = true;
+  let starting = false;
+  let needsTap = false;
+  let error: string | null = null;
+  let closed = false;
+  let over = false;
+  let shown = 0;
+  let speaking: number | null = null;
+  let playing = false;
+  let waiting = false;
+  let heard = false;
+  let skipping = false;
+  let held = false;
+  /** The menu cut off what was playing. */
+  let cut = false;
+  /** Seconds on the clock before it was last stopped, and when it was last started. */
+  let clock = { spent: 0, since: null as number | null };
+  let lockedAt = 0;
+  /** Counts the times something was asked for, so an older one does not carry on. */
+  let turn = 0;
+
+  const now = () => performance.now() / 1000;
+  const spent = () => clock.spent + (clock.since === null ? 0 : now() - clock.since);
+  function run(on: boolean) {
+    clock = { spent: spent(), since: on ? now() : null };
+  }
+
+  const stretcher = createStretcher(player, () => {
+    if (closed || over) return;
+    const { segment } = proof;
+    if (!segment) return;
+    let saying: number | null = null;
+    if (stretcher.playing) {
+      const t = player.time();
+      for (const line of segment.lines)
+        if (t >= line.start - EARLY) {
+          shown = Math.max(shown, line.number + 1);
+          if (t < line.end) saying = line.number;
+        }
+    } else if (!held) {
+      // It played to its end. From here on it waits for the player.
+      shown = segment.lines.length;
+      if (!heard) {
+        heard = true;
+        run(true);
+      }
+    }
+    const key = [shown, saying, stretcher.playing, stretcher.waiting].join();
+    if (key === moved) return;
+    moved = key;
+    speaking = saying;
+    playing = stretcher.playing;
+    waiting = stretcher.waiting;
+    changed();
+  });
+  /** What the last move showed, so the screen is told only of changes. */
+  let moved = "";
+
+  const state = (): ProofState => ({
+    loading,
+    starting: starting || waiting,
+    needsTap,
+    error,
+    segment: proof.segment,
+    shown,
+    speaking,
+    playing,
+    heard,
+    skipping,
+    held,
+    marks: proof.marks,
+    score: proof.grade ? proof.scores.at(-1)! : null,
+    points: proof.points,
+    done: proof.scores.map((score) => ({ level: score.level, mark: segmentMark(score) })),
+    total: proof.segments.length,
+  });
+  const changed = () => onState(state());
+
+  /** Play the segment from its start to its end. */
+  async function hear() {
+    const { segment } = proof;
+    if (!segment || over || closed || loading || held) return;
+    turn++;
+    const mine = turn;
+    starting = true;
+    needsTap = false;
+    changed();
+    try {
+      if (!(await stretcher.play(segment.play))) return;
+    } catch {
+      if (mine === turn) needsTap = true;
+    }
+    if (closed || mine !== turn) return;
+    starting = false;
+    skipping = false;
+    changed();
+  }
+
+  /** The next segment, or the results after the last. A jump goes behind a dark picture. */
+  async function next() {
+    const segment = proof.next();
+    if (!segment) return quit();
+    turn++;
+    const mine = turn;
+    stretcher.stop();
+    shown = 0;
+    speaking = null;
+    heard = false;
+    moved = "";
+    clock = { spent: 0, since: null };
+    if (segment.jump) {
+      skipping = true;
+      changed();
+      await new Promise((resolve) => setTimeout(resolve, CUT_MS));
+      if (closed || over || mine !== turn) return;
+      // The menu opened meanwhile, and closing it plays on.
+      if (held) return void (cut = true);
+    }
+    await hear();
+  }
+
+  function quit() {
+    if (over) return;
+    over = true;
+    stretcher.stop();
+    onDone(proof.finish());
+  }
+
+  return {
+    proof,
+    get state() {
+      return state();
+    },
+
+    async start() {
+      changed();
+      try {
+        await player.load(media, proof.segment?.play.from ?? 0);
+      } catch (problem) {
+        if (closed) return;
+        error = problem instanceof Error ? problem.message : String(problem);
+        loading = false;
+        return changed();
+      }
+      if (closed) return;
+      loading = false;
+      if (!showsPicture(media)) return hear();
+      needsTap = true;
+      changed();
+    },
+
+    /** Play the segment, or play it again. */
+    hear,
+
+    /** Mark some spots, or clear them. */
+    mark(spots: readonly Spot[], on: boolean) {
+      if (over || held) return;
+      if (proof.mark(spots, on)) changed();
+    },
+
+    /** Lock the marks in, once the segment has been heard, or go on if they are. */
+    goOn() {
+      if (over || held || loading) return;
+      if (proof.grade) {
+        if (performance.now() - lockedAt >= SETTLE_MS) void next();
+        return;
+      }
+      if (!heard) return;
+      run(false);
+      lockedAt = performance.now();
+      stretcher.stop();
+      proof.lock(clock.spent);
+      changed();
+    },
+
+    /** The menu opened, and everything stops, or it closed, and what played starts again. */
+    hold(on: boolean) {
+      if (held === on || over) return;
+      held = on;
+      if (on) {
+        cut = starting || skipping || stretcher.playing;
+        turn++;
+        starting = false;
+        run(false);
+        stretcher.stop();
+        playing = false;
+        speaking = null;
+        changed();
+      } else {
+        if (heard && !proof.grade) run(true);
+        changed();
+        if (cut) void hear();
+        cut = false;
+      }
+    },
+
+    quit,
+
+    destroy() {
+      closed = true;
+      stretcher.stop();
+      player.destroy();
+    },
+  };
+}

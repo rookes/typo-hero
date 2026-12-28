@@ -11,8 +11,12 @@ export const CLIP_CHOICES = [3, 5, 10] as const;
  * The ways to play from the setup screen, though Last Word needs a standard with a particle
  * chart (see `modesFor`). The daily climb starts from the title screen.
  */
-export const MODES = ["clips", "rush", "hunt", "last-word"] as const;
+export const MODES = ["proof", "rush", "hunt", "clips", "last-word"] as const;
 export type Mode = (typeof MODES)[number];
+
+/** The modes that are the same for every player, with no difficulty to choose. */
+const FOR_ALL: readonly Mode[] = ["proof", "last-word"];
+export const hasDifficulty = (mode: Mode): boolean => !FOR_ALL.includes(mode);
 
 /** The modes to offer, and the one to start on: the player's own, or the default. */
 export function modesFor(hasParticles: boolean, saved: Mode): { offered: Mode[]; mode: Mode } {

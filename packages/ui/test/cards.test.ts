@@ -1,10 +1,28 @@
 import type { Edit } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import { changeText, markShown, markTypo } from "../src/lib/cards";
+import { changeText, markShown, markTypo, piecesOf } from "../src/lib/cards";
 
 const typo = (start: number, end: number, replacement: string) =>
   ({ start, end, replacement }) as Edit;
 const line = (original: string, edit: Edit | null = null) => ({ original, edit });
+
+describe("piecesOf", () => {
+  it("splits a text at its marks, and keeps gaps, which have no text", () => {
+    const marks = [
+      { from: 6, to: 6, mark: "missed" as const },
+      { from: 3, to: 5, mark: "caught" as const },
+      { from: 4, to: 7, mark: "wrong" as const }, // meets the one before it
+    ];
+    expect(piecesOf("go hame now", marks)).toEqual([
+      { text: "go ", mark: null },
+      { text: "ha", mark: "caught" },
+      { text: "m", mark: null },
+      { text: "", mark: "missed" },
+      { text: "e now", mark: null },
+    ]);
+    expect(piecesOf("all well", [])).toEqual([{ text: "all well", mark: null }]);
+  });
+});
 
 describe("markTypo", () => {
   it("picks out the characters the typo changed", () => {

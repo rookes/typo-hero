@@ -26,8 +26,11 @@ describe("the daily climb", () => {
   it("counts the first play of a day, and makes later ones practice", () => {
     const store = memory();
     const day = dayOf("climb", "english", new Date(2026, 11, 20), store);
-    saveDay(day, { caught: 9, typos: 12 }, store);
-    expect(loadDays("climb", "english", store)["2026-12-20"]).toMatchObject({ caught: 9 });
+    saveDay(day, { caught: 9, typos: 12, points: 1200 }, store);
+    expect(loadDays("climb", "english", store)["2026-12-20"]).toMatchObject({
+      caught: 9,
+      points: 1200,
+    });
     const again = dayOf("climb", "english", new Date(2026, 11, 20), store);
     expect(again.practice).toBe(true);
     saveDay(again, { caught: 12, typos: 12 }, store);

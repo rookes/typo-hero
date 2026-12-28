@@ -1,0 +1,855 @@
+<!--
+  The Proof screen, also used for the daily climb. The picture is above, and under it the lines of
+  one segment, in large type, which show as they are said and then wait. The player marks what is
+  wrong: a tap on a character or on the gap between two, a drag along several, or the arrow keys
+  and Space. One big button locks the marks in, and then goes on. Each segment has a fruit, whose
+  color the page and the marks take, and leaves its splotch in the row at the top.
+-->
+<script lang="ts">
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import House from "@lucide/svelte/icons/house";
+  import Lock from "@lucide/svelte/icons/lock-keyhole";
+  import LockOpen from "@lucide/svelte/icons/lock-keyhole-open";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import {
+    charSpot,
+    gapSpot,
+    isGap,
+    type ProofLine as Line,
+    type ProofResult,
+    type ProofScore,
+    type Spot,
+  } from "@typo-hero/core";
+  import { onMount, tick } from "svelte";
+  import { m } from "../paraglide/messages.js";
+  import { app } from "../lib/app";
+  import { changeText } from "../lib/cards";
+  import { dayTitle } from "../lib/daily";
+  import { levelName } from "../lib/levels";
+  import { createProofPlay, type ProofPlay, type ProofState } from "../lib/play/proof";
+  import { gradedOn, marksOn } from "../lib/play/proof-marks";
+  import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
+  import { wrongText } from "../lib/results";
+  import { theme } from "../lib/theme";
+  import Button from "../lib/ui/Button.svelte";
+  import Fruit from "../lib/ui/Fruit.svelte";
+  import GameMenu from "../lib/ui/GameMenu.svelte";
+  import MediaCover from "../lib/ui/MediaCover.svelte";
+  import ProofLine, { type LineMark } from "../lib/ui/ProofLine.svelte";
+  import SoundToggle from "../lib/ui/SoundToggle.svelte";
+  import Splotch from "../lib/ui/Splotch.svelte";
+
+  interface Props {
+    prepared: Extract<Prepared, { mode: "proof" }>;
+    ondone: (result: ProofResult) => void;
+    onback: () => void;
+    onhome: () => void;
+  }
+  let { prepared, ondone, onback, onhome }: Props = $props();
+
+  let stage: HTMLElement;
+  let mediaHost: HTMLElement;
+  let sheet: HTMLElement;
+  let lineBox: HTMLElement;
+  let play: ProofPlay | undefined;
+  let view = $state.raw<ProofState | null>(null);
+  let said = $state("");
+
+  const source = $derived(prepared.source);
+  const video = $derived(showsPicture(source.media));
+  const lang = $derived(prepared.pack.language.code);
+  const label = $derived(prepared.daily ? dayTitle(prepared.daily) : m.mode_proof());
+  const segment = $derived(view?.segment ?? null);
+  const story = $derived(namedAt(source, segment?.lines[0]?.start ?? 0));
+  const score = $derived(view?.score ?? null);
+  /** The player can mark now: something shows, and it is not locked in. */
+  const open = $derived(!!segment && !score && !!view?.shown);
+
+  onMount(() => {
+    const controller = createProofPlay({
+      prepared,
+      players: app().players,
+      mediaHost,
+      onState: (state) => (view = state),
+      onDone: ondone,
+    });
+    play = controller;
+    const detachTheme = theme().attach(controller.proof.events, stage);
+    void controller.start();
+    return () => {
+      detachTheme();
+      controller.destroy();
+    };
+  });
+
+  // The page takes the segment's fruit color. The app takes it off again.
+  $effect(() => {
+    if (segment) document.documentElement.dataset.level = String(segment.level);
+  });
+
+  // ---- The size of the type ---------------------------------------------------------------
+
+  /** Sizes to try, largest first, in rem: the first that fits the room under the picture. */
+  const SIZES = [3.25, 2.75, 2.375, 2.125, 1.9375, 1.75, 1.5625, 1.4375, 1.3125, 1.1875, 1.0625];
+  let size = $state(SIZES[5]!);
+  /** The largest are for wide screens, where a line still fits on a row or two. */
+  const WIDE = 640;
+  /** Counts the fits, so a newer one stops an older one from measuring its sizes. */
+  let fits = 0;
+  async function fit() {
+    if (!sheet?.clientHeight) return;
+    const mine = ++fits;
+    for (const next of SIZES) {
+      if (next > 2.5 && sheet.clientWidth < WIDE) continue;
+      size = next;
+      await tick();
+      if (mine !== fits || !sheet || lineBox.offsetHeight <= sheet.clientHeight) return;
+    }
+  }
+  $effect(() => {
+    void segment;
+    void tick().then(fit);
+  });
+  onMount(() => {
+    let last = "";
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      const now = `${Math.round(width)}x${Math.round(height)}`;
+      if (now === last) return;
+      last = now;
+      void fit();
+    });
+    observer.observe(sheet);
+    return () => observer.disconnect();
+  });
+
+  // ---- Marking ----------------------------------------------------------------------------
+
+  let lineViews = $state<(ProofLine | null)[]>([]);
+  /** The spot under the pointer, and the keyboard's, in the segment's own numbers. */
+  let ghost = $state<Spot | null>(null);
+  let cursor = $state<Spot | null>(null);
+  /** What the finger is on, magnified above it, since a finger hides what it touches. */
+  let loupe = $state<{ x: number; y: number } | null>(null);
+  $effect(() => {
+    void segment;
+    ghost = cursor = loupe = null;
+    drag = null;
+  });
+
+  interface Drag {
+    id: number;
+    /** Where it began: a spot, and whether it marks or clears. */
+    spot: Spot;
+    on: boolean;
+    /** The spot it is on now. */
+    at: Spot;
+    x: number;
+    y: number;
+    /** The marks before it, and what it has changed since. */
+    before: ReadonlySet<Spot>;
+    touched: Set<Spot>;
+    painting: boolean;
+  }
+  let drag: Drag | null = null;
+  /** A pointer moves this far before it paints, so a tap that wobbles is a tap. */
+  const WOBBLE = { mouse: 5, touch: 10 };
+
+  /** The line a point is on, or nearest to, among those that show. */
+  function lineAt(y: number): Line | null {
+    let best: { line: Line; away: number } | null = null;
+    for (const line of segment?.lines.slice(0, view?.shown) ?? []) {
+      const box = stage.querySelector(`[data-line="${line.number}"]`)?.getBoundingClientRect();
+      if (!box) continue;
+      const away = Math.max(box.top - y, 0, y - box.bottom);
+      if (!best || away < best.away) best = { line, away };
+    }
+    return best?.line ?? null;
+  }
+  function spotNear(event: PointerEvent): Spot | null {
+    const line = lineAt(event.clientY);
+    const spot = line && lineViews[line.number]?.spotNear(event);
+    return line && spot != null ? segment!.spots.at(spot + 2 * line.from) : null;
+  }
+  function charNear(event: PointerEvent): number | null {
+    const line = lineAt(event.clientY);
+    const at = line && lineViews[line.number]?.charNear(event);
+    return line && at != null ? at + line.from : null;
+  }
+
+  function press(event: PointerEvent) {
+    if (!open || !play || event.button !== 0 || drag) return;
+    const spot = spotNear(event);
+    if (spot === null) return;
+    event.preventDefault();
+    cursor = ghost = null;
+    const before = view!.marks;
+    const on = !before.has(spot);
+    const { clientX: x, clientY: y, pointerId: id } = event;
+    drag = { id, spot, on, at: spot, x, y, before, touched: new Set([spot]), painting: false };
+    sheet.setPointerCapture(id);
+    play.mark([spot], on);
+    if (event.pointerType !== "mouse") loupe = { x, y };
+  }
+
+  function move(event: PointerEvent) {
+    if (!drag) {
+      ghost = open && event.pointerType === "mouse" ? spotNear(event) : null;
+      return;
+    }
+    if (drag.id !== event.pointerId || !play) return;
+    const { clientX: x, clientY: y } = event;
+    const far = Math.hypot(x - drag.x, y - drag.y);
+    const wobble = event.pointerType === "mouse" ? WOBBLE.mouse : WOBBLE.touch;
+    if (loupe) loupe = { x, y };
+    if (!drag.painting && far < wobble) return;
+    const to = charNear(event);
+    if (to === null) return;
+    // From the character it began on, or from a gap, the first one on the way.
+    const start = isGap(drag.spot)
+      ? to * 2 < drag.spot
+        ? segment!.spots.range(drag.spot).from - 1
+        : segment!.spots.range(drag.spot).to
+      : (drag.spot - 1) / 2;
+    if (!drag.painting && to === start && !isGap(drag.spot)) return;
+    drag.painting = true;
+    drag.at = segment!.spots.at(charSpot(to));
+    const first = Math.min(start, to);
+    const passed = Array.from({ length: Math.abs(start - to) + 1 }, (_, i) =>
+      segment!.spots.at(charSpot(first + i)),
+    );
+    const wanted = new Set(passed.filter((spot) => !isGap(spot)));
+    // What it passed and left again goes back to how it was.
+    const back = [...drag.touched].filter((spot) => !wanted.has(spot));
+    play.mark(
+      back.filter((spot) => drag!.before.has(spot)),
+      true,
+    );
+    play.mark(
+      back.filter((spot) => !drag!.before.has(spot)),
+      false,
+    );
+    play.mark([...wanted], drag.on);
+    drag.touched = wanted;
+  }
+
+  function release(event: PointerEvent) {
+    if (drag?.id !== event.pointerId) return;
+    // The browser took the touch for something of its own, so nothing was meant by it.
+    if (event.type === "pointercancel" && play) {
+      play.mark(
+        [...drag.touched].filter((s) => drag!.before.has(s)),
+        true,
+      );
+      play.mark(
+        [...drag.touched].filter((s) => !drag!.before.has(s)),
+        false,
+      );
+    }
+    drag = null;
+    loupe = null;
+  }
+
+  // ---- Keys -------------------------------------------------------------------------------
+
+  /** The spots of the lines that show, in order. */
+  const reachable = $derived.by(() => {
+    const last = segment?.lines[(view?.shown ?? 0) - 1];
+    if (!segment || !last) return [];
+    const end = gapSpot(last.from + [...last.shown].length);
+    return segment.spots.all.filter((spot) => spot <= end);
+  });
+  function step(key: string) {
+    const spots = reachable;
+    if (!spots.length || !segment) return;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const by = key === "ArrowLeft" ? -1 : 1;
+      // It starts at the first character, or at the end.
+      const at = cursor === null ? (by > 0 ? 0 : spots.length) : spots.indexOf(cursor);
+      cursor = spots[Math.min(spots.length - 1, Math.max(0, at + by))]!;
+    } else {
+      const at = cursor ?? 0;
+      const own = segment.lines.findLast((l) => at >= 2 * l.from) ?? segment.lines[0]!;
+      const by = key === "ArrowUp" ? -1 : 1;
+      const to = segment.lines[own.number + by];
+      if (!to || to.number >= (view?.shown ?? 0)) return;
+      const place = Math.min(at - 2 * own.from, 2 * [...to.shown].length);
+      cursor = segment.spots.at(2 * to.from + place);
+    }
+    say(nameOf(cursor));
+  }
+  /** A spot in words, for a screen reader. */
+  function nameOf(spot: Spot): string {
+    const { chars: text } = segment!.spots;
+    const { from, to } = segment!.spots.range(spot);
+    const [before, after] = [text[from - 1], text[to]];
+    const name = !isGap(spot)
+      ? text[from]!
+      : before && after
+        ? m.proof_between({ before, after })
+        : after
+          ? m.proof_start({ after })
+          : m.proof_finish({ before: before ?? "" });
+    return view!.marks.has(spot) ? m.proof_marked({ spot: name }) : name;
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (!play || !view || view.held || event.altKey || event.ctrlKey || event.metaKey) return;
+    const { key } = event;
+    if (key === "Escape") {
+      event.preventDefault();
+      return play.hold(true);
+    }
+    if (key.startsWith("Arrow")) {
+      if (!open) return;
+      event.preventDefault();
+      return step(key);
+    }
+    if ((event.target as HTMLElement)?.closest?.("button, a")) return;
+    if (key !== " " && key !== "Enter") return;
+    event.preventDefault();
+    if (view.needsTap) void play.hear();
+    else if (key === "Enter") {
+      if (!event.repeat) play.goOn();
+    } else if (cursor !== null && open) {
+      play.mark([cursor], !view.marks.has(cursor));
+      say(nameOf(cursor));
+    } else if (!event.repeat) void play.hear();
+  }
+
+  // ---- What it says -----------------------------------------------------------------------
+
+  function say(text: string) {
+    said = "";
+    void tick().then(() => (said = text));
+  }
+  function verdict({ typos, wrongMarks, perfect, points }: ProofScore): string {
+    if (perfect) return m.proof_say_perfect({ points });
+    const caught = typos.filter((t) => t.outcome === "caught").length;
+    const missed = typos.filter((t) => t.outcome !== "caught");
+    return [
+      m.proof_say({ caught, total: typos.length, points }),
+      ...(wrongMarks ? [wrongText(wrongMarks)] : []),
+      ...(missed.length
+        ? [
+            m.proof_say_missed({
+              changes: missed.map((t) => changeText(t.original, t.edit)).join(", "),
+            }),
+          ]
+        : []),
+    ].join(" ");
+  }
+  $effect(() => {
+    if (score) say(verdict(score));
+  });
+  $effect(() => {
+    if (!segment) return;
+    const { number, level } = segment;
+    say(
+      m.proof_segment({
+        number: number + 1,
+        total: prepared.proof.segments.length,
+        fruit: levelName(level),
+      }),
+    );
+  });
+
+  function marksFor(line: Line): LineMark[] {
+    if (!segment || !view) return [];
+    const { grade } = prepared.proof;
+    if (score && grade) return gradedOn(segment, line, score, grade, view.marks);
+    const marks = marksOn(segment, line, view.marks, "mark");
+    if (ghost !== null && !view.marks.has(ghost))
+      marks.push(...marksOn(segment, line, [ghost], "ghost"));
+    if (cursor !== null) marks.push(...marksOn(segment, line, [cursor], "cursor"));
+    return marks;
+  }
+
+  /** The text around the spot under the finger, and whether it is marked. */
+  const seen = $derived.by(() => {
+    if (!loupe || !drag || !segment) return null;
+    void view;
+    const { chars: text, range } = segment.spots;
+    const spot = drag.at;
+    const { from, to } = range(spot);
+    return {
+      before: text.slice(Math.max(0, from - 4), from).join(""),
+      at: isGap(spot) ? "" : text[from],
+      after: text.slice(to, to + 4).join(""),
+      on: view!.marks.has(spot),
+    };
+  });
+
+  const goHome = () =>
+    !view || view.error || view.loading || view.needsTap ? onhome() : play?.hold(true);
+  const lockLabel = $derived(
+    !score
+      ? m.proof_lock()
+      : segment!.number + 1 < prepared.proof.segments.length
+        ? m.proof_next()
+        : m.proof_results(),
+  );
+</script>
+
+<svelte:window {onkeydown} />
+
+<main class="proof" data-part="screen">
+  <h1 class="sr-only">{label}</h1>
+  <header class="hud">
+    <Button variant="secondary" icon={House} label={m.menu_home()} onclick={goHome} />
+    <!-- A splotch for each segment answered, the fruit of this one, and a place for the rest. -->
+    <div class="tray" data-part="progress" aria-hidden="true">
+      {#each { length: view?.total ?? prepared.proof.segments.length } as _, i (i)}
+        {@const done = view?.done[i]}
+        <span class={["place", done?.mark, i === segment?.number && "now"]}>
+          {#if done}
+            <Splotch seed={i} level={done.level} mark={done.mark} />
+          {:else if i === segment?.number}
+            <Fruit level={segment.level} size={24} />
+          {/if}
+        </span>
+      {/each}
+    </div>
+    <p class="points" aria-label={m.proof_points({ points: view?.points ?? 0 })}>
+      {#key view?.points}<b>{view?.points ?? 0}</b>{/key}
+      {#if score?.points}
+        {#key score}<span class="plus" aria-hidden="true">+{score.points}</span>{/key}
+      {/if}
+    </p>
+    <SoundToggle />
+  </header>
+
+  <div class="stage" data-part="stage" bind:this={stage}>
+    <div class="media" class:video data-part="media">
+      <div class="host" class:skipping={view?.skipping} bind:this={mediaHost}></div>
+      {#if !video}
+        <div class="card" aria-hidden="true">
+          <p class="story">{story.title}</p>
+          {#if story.byline}<p class="byline">{story.byline}</p>{/if}
+        </div>
+      {/if}
+      {#if view?.error}
+        <div class="overlay" role="alert">
+          <p class="message">{view.error}</p>
+          <Button onclick={onback}>{m.play_error_back()}</Button>
+        </div>
+      {:else if !view || view.loading || view.needsTap || (view.starting && !view.shown)}
+        <MediaCover
+          ready={!!view?.needsTap}
+          quiet={!video || !!segment?.number}
+          onstart={() => play?.hear()}
+        />
+      {/if}
+    </div>
+
+    <!-- Marking has its own keys, which work wherever the focus is. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div
+      class="sheet"
+      class:open
+      role="group"
+      aria-label={m.proof_text()}
+      tabindex="0"
+      style:font-size="{size}rem"
+      bind:this={sheet}
+      onpointerdown={press}
+      onpointermove={move}
+      onpointerup={release}
+      onpointercancel={release}
+      onpointerleave={() => (ghost = null)}
+    >
+      <div class="lines" bind:this={lineBox}>
+        {#if segment && view}
+          {#key segment.number}
+            {#each segment.lines as line, i (line.number)}
+              <ProofLine
+                bind:this={lineViews[i]}
+                text={line.shown}
+                number={line.number}
+                {lang}
+                words={prepared.words}
+                marks={marksFor(line)}
+                shown={view.shown > i}
+                speaking={view.speaking === i}
+                hint={view.heard && !score}
+              />
+            {/each}
+          {/key}
+        {/if}
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <Button
+      variant="secondary"
+      size="lg"
+      icon={RotateCcw}
+      label={m.proof_replay()}
+      class={["replay", view?.playing && view.heard && "on"]}
+      disabled={!view || view.loading || view.needsTap || !view.heard}
+      onclick={() => play?.hear()}
+    />
+    <Button
+      size="xl"
+      icon={score ? ArrowRight : view?.marks.size ? Lock : LockOpen}
+      label={lockLabel}
+      class={["lock", !score && !view?.marks.size && "bare"]}
+      disabled={!view?.heard}
+      onclick={() => play?.goOn()}
+    />
+    <span class="keys" aria-hidden="true"><kbd>Enter</kbd></span>
+  </div>
+  <p class="sr-only" aria-live="polite" aria-atomic="true">{said}</p>
+</main>
+
+{#if loupe && seen}
+  <div class="loupe" aria-hidden="true" {lang} style:left="{loupe.x}px" style:top="{loupe.y}px">
+    <span class="before">{seen.before}</span><b class:gap={!seen.at} class:on={seen.on}>
+      {seen.at}
+    </b><span class="after">{seen.after}</span>
+  </div>
+{/if}
+
+<GameMenu
+  open={!!view?.held}
+  end={m.proof_end()}
+  onresume={() => play?.hold(false)}
+  onend={() => play?.quit()}
+  {onhome}
+/>
+
+<style>
+  /* It fills the screen, so nothing scrolls under a finger that is marking. */
+  .proof {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    gap: 0.6rem;
+    height: var(--screen-height);
+    padding: 0.5rem clamp(0.5rem, 3vw, 2rem) max(0.6rem, env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+  .proof > :not(:global(.sr-only)) {
+    width: 100%;
+    max-width: 60rem;
+    margin-inline: auto;
+  }
+
+  .hud {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .hud > :global(.btn) {
+    flex: none;
+    width: 48px;
+    height: 48px;
+  }
+  .tray {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(1px, 0.6vw, 6px);
+    min-width: 0;
+  }
+  .place {
+    flex: 0 1 28px;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    height: 28px;
+  }
+  .place :global(.splotch) {
+    animation: land 380ms var(--th-ease) backwards;
+  }
+  .place:empty::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--th-text) 26%, transparent);
+  }
+  .now {
+    flex-shrink: 0;
+    animation: land 380ms var(--th-ease) backwards;
+  }
+  @keyframes land {
+    from {
+      transform: scale(0.3) rotate(-30deg);
+      opacity: 0;
+    }
+  }
+  .points {
+    position: relative;
+    flex: none;
+    min-width: 3.2rem;
+    margin: 0;
+    font: 800 1.5rem / 1 var(--th-font-heading);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .points b {
+    display: inline-block;
+    animation: count 320ms var(--th-ease);
+  }
+  @keyframes count {
+    40% {
+      transform: scale(1.22);
+    }
+  }
+  .plus {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 4;
+    padding: 0.15em 0.45em;
+    border-radius: 999px;
+    background: var(--level);
+    color: var(--on-level);
+    font-size: 1.0625rem;
+    pointer-events: none;
+    animation: plus 1700ms ease-out forwards;
+  }
+  @keyframes plus {
+    0% {
+      opacity: 0;
+      transform: translateY(0.9rem) scale(0.7);
+    }
+    14%,
+    72% {
+      opacity: 1;
+      transform: translateY(0.35rem);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-0.2rem);
+    }
+  }
+
+  .stage {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    gap: 0.6rem;
+    min-height: 0;
+  }
+  .media {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: clamp(5.5rem, 17dvh, 10rem);
+    overflow: clip;
+    user-select: none;
+  }
+  /* YouTube asks for a player of at least 200 pixels each way. */
+  .media.video {
+    width: min(100%, max(200px, 40dvh) * 16 / 9);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    min-height: 200px;
+    max-height: max(200px, 40dvh);
+    margin-inline: auto;
+  }
+  .host {
+    position: absolute;
+    inset: 0;
+    transition: opacity 220ms;
+  }
+  .host.skipping {
+    opacity: 0;
+  }
+  .media:not(.video) .host {
+    visibility: hidden;
+  }
+  .card {
+    padding: 0.5rem 1.5rem;
+    text-align: center;
+    pointer-events: none;
+  }
+  .story {
+    margin: 0;
+    color: color-mix(in oklab, var(--level) 45%, white);
+    font: 800 clamp(1.375rem, 5vw, 2.25rem) / 1.05 var(--th-font-heading);
+  }
+  .byline {
+    margin: 0.35rem 0 0;
+    color: #b9b0ca;
+    font-size: 0.9375rem;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: #0c0a12;
+    color: white;
+    text-align: center;
+  }
+  .message {
+    max-width: 30rem;
+    margin: 0;
+  }
+
+  .sheet {
+    display: grid;
+    min-height: 0;
+    overflow: hidden auto;
+    border-radius: var(--th-radius);
+    outline-offset: -3px;
+  }
+  .sheet.open {
+    cursor: pointer;
+    touch-action: none;
+  }
+  .lines {
+    display: grid;
+    gap: 0.3em;
+    align-self: safe center;
+    justify-items: center;
+    padding: 2px;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 1rem;
+    min-height: calc(76px + var(--th-depth));
+  }
+  .controls > :global(.replay) {
+    justify-self: end;
+  }
+  .controls > :global(.lock) {
+    width: 8.5rem;
+    height: 76px;
+  }
+  /* With nothing marked it can still be locked, but does not ask to be. */
+  .controls > :global(.lock.bare:not(:disabled)) {
+    --face: color-mix(in oklab, var(--level) 45%, var(--th-raised));
+    --ink: var(--th-text);
+  }
+  kbd {
+    padding: 0.2rem 0.35rem;
+    border: 1.5px solid currentColor;
+    border-radius: 0.375rem;
+    color: var(--th-muted);
+    font: 700 0.75rem / 1 var(--th-font);
+  }
+
+  .loupe {
+    position: fixed;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    width: 9.5rem;
+    height: 3.5rem;
+    border: 3px solid var(--level);
+    border-radius: 1.75rem;
+    background: #0c0a12;
+    color: white;
+    font: 700 2rem / 1 var(--th-font-subtitle);
+    white-space: pre;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 2.6rem));
+    box-shadow: var(--th-shadow);
+  }
+  .loupe span {
+    overflow: hidden;
+    opacity: 0.75;
+  }
+  .loupe .before {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .loupe b {
+    padding: 0.12em 0.14em;
+    border-radius: 0.5em;
+  }
+  .loupe b.on {
+    background: color-mix(in oklab, var(--level) 75%, #0c0a12);
+  }
+  .loupe b.gap {
+    width: 0.22em;
+    height: 1.25em;
+    margin-inline: 0.12em;
+    padding: 0;
+    border-radius: 0.1em 0.1em 0.2em 0.2em;
+    box-shadow: inset 0 0 0 2px var(--level);
+  }
+
+  /*
+   * On a phone held sideways the picture is on the left and the lines beside it, with the button
+   * under them.
+   */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .proof {
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+      gap: 0.4rem 0.6rem;
+      padding: 0.4rem;
+    }
+    .proof > :not(:global(.sr-only)) {
+      max-width: none;
+    }
+    .hud {
+      grid-column: 1 / -1;
+    }
+    .stage {
+      grid-template: minmax(0, 1fr) / minmax(200px, 38vw) minmax(0, 1fr);
+    }
+    .media,
+    .media.video {
+      width: 100%;
+      height: auto;
+      min-height: 200px;
+      max-height: 100%;
+      align-self: center;
+      aspect-ratio: 16 / 9;
+    }
+    .controls {
+      grid-template: 1fr auto / auto;
+      justify-items: center;
+      gap: 0.5rem;
+      width: auto;
+      min-height: 0;
+    }
+    .controls > :global(.replay) {
+      align-self: end;
+      justify-self: center;
+    }
+    .controls > :global(.lock) {
+      width: 5.5rem;
+    }
+    .controls .keys {
+      display: none;
+    }
+  }
+  @media (max-width: 26rem) {
+    .hud {
+      gap: 0.3rem;
+    }
+    .points {
+      min-width: 2.7rem;
+      font-size: 1.25rem;
+    }
+    .place {
+      height: 22px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .place :global(.splotch),
+    .now,
+    .points b {
+      animation: none;
+    }
+    .plus {
+      animation-timing-function: step-end;
+    }
+  }
+</style>

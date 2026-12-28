@@ -50,6 +50,21 @@ export type GameEventMap = {
    * several typos; `spike`: it is the first that does.
    */
   stage: { stage: number; of: number; hot: boolean; spike: boolean };
+  /** Proof: the player marked something, or took a mark away; `marks` is how many there are now. */
+  mark: { on: boolean; marks: number };
+  /**
+   * Proof: the player locked in their marks. `line` is a line's place in the segment, from 0. A
+   * range is empty for dropped text, which is the place before the character it starts at.
+   * `level` is the whole segment's; `perfect`: every typo was marked whole, and nothing else.
+   * The screen shows the typos and then the wrong marks one by one, `revealStep` apart.
+   */
+  answer: {
+    level: Level;
+    typos: { line: number; range: Range; outcome: "caught" | "found" | "missed" }[];
+    wrong: { line: number; range: Range }[];
+    perfect: boolean;
+    points: number;
+  };
   /** Hunt's page has no typos left; `page` counts the pages cleared so far. */
   "page-clear": { page: number };
   /**

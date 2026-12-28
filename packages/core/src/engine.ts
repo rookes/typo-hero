@@ -249,6 +249,8 @@ export interface PickOptions {
   target?: number | null;
   /** What was planted before this line, to keep a run varied (see `createVariety`). */
   variety?: LineVariety | null;
+  /** Leave out edits this says no to, such as any that would touch another typo. */
+  allow?: (edit: Edit) => boolean;
   rng: Rng;
 }
 
@@ -258,9 +260,9 @@ export interface PickOptions {
  */
 export function pick(
   cands: readonly Edit[],
-  { kinds = null, mix = null, target = null, variety = null, rng }: PickOptions,
+  { kinds = null, mix = null, target = null, variety = null, allow, rng }: PickOptions,
 ): Edit | null {
-  const allowed = kinds ? cands.filter((c) => kinds.includes(c.kind)) : cands;
+  const allowed = cands.filter((c) => (!kinds || kinds.includes(c.kind)) && (!allow || allow(c)));
   const byKind = new Map<string, Edit[]>();
   for (const c of allowed) {
     const group = byKind.get(c.kind);
@@ -299,7 +301,7 @@ export function pick(
 export function plantTypo(
   cue: Cue,
   ctx: TrackContext,
-  { reading = null, ...options }: PickOptions & { reading?: ReadingLoad | null },
+  { reading = null, allow, ...options }: PickOptions & { reading?: ReadingLoad | null },
 ): Edit | null {
   const { line, edits, read } = suggestions(cue, ctx, options.rng, {});
   // Each level of rating has its own mix of kinds.
@@ -309,7 +311,7 @@ export function plantTypo(
       : options.target == null
         ? null
         : mixFor(ctx.pack, options.target);
-  let left = edits;
+  let left = allow ? edits.filter(allow) : edits;
   for (;;) {
     const edit = pick(left, { ...options, mix });
     if (!edit) return null;

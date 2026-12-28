@@ -1,5 +1,5 @@
 <!--
-  The Rush screen, also used for the daily climb and the trial: typos caught and the streak,
+  The Rush screen, also used for the trial: typos caught and the streak,
   how far through the run it is, then the story's card with two fixed line slots. Lines take
   turns in the slots, so a line never moves under the pointer. When a scene ends, a button
   leads to the next one. A tap on a word or a gap goes
@@ -14,7 +14,6 @@
   import { DIFFICULTIES, difficultyName } from "../lib/difficulty";
   import { levelName, stageLevel } from "../lib/levels";
   import { createRushPlay, type RushPlay, type RushState } from "../lib/play/rush";
-  import { dayTitle } from "../lib/daily";
   import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
   import { changeText } from "../lib/cards";
   import { theme } from "../lib/theme";
@@ -73,13 +72,7 @@
   const story = $derived(
     namedAt(source, prepared.rush.lines.find((l) => l.section === view.section)?.start ?? 0),
   );
-  const label = $derived(
-    prepared.mode === "trial"
-      ? m.trial_name()
-      : !prepared.daily
-        ? m.mode_rush()
-        : dayTitle(prepared.daily),
-  );
+  const label = $derived(prepared.mode === "trial" ? m.trial_name() : m.mode_rush());
   const lang = $derived(prepared.pack.language.code);
   /**
    * What the lower slot will hold, unseen in it from the start: the slot is then as tall as its

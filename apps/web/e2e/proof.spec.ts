@@ -1,0 +1,232 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  endGame,
+  expectAccessible,
+  expectFitsSideways,
+  expectNoSidewaysScroll,
+  playUntil,
+  settle,
+} from "./helpers";
+
+/**
+ * Proof, and the daily climb, which is one. Proof plays the story file with no media, so the
+ * timer player runs it and every line is known: what differs from the file is what to mark.
+ */
+const story = new URL("./fixtures/story.srt", import.meta.url);
+const originals = readFileSync(story, "utf8")
+  .split(/\r?\n\r?\n/)
+  .map((block) => block.split(/\r?\n/).slice(2).join(" ").trim())
+  .filter(Boolean);
+
+const lines = (page: Page) => page.locator('[data-part="subtitle"][data-line]');
+const marks = (page: Page, look = "mark") => page.locator(`[data-mark="${look}"]`);
+const heard = (page: Page) => page.locator(".lock:enabled");
+const said = (page: Page) => page.locator("main [aria-live]");
+
+const textOf = (line: Locator) =>
+  line.evaluate((element) =>
+    [...element.querySelectorAll("[data-i]")].map((span) => span.textContent).join(""),
+  );
+
+/** The part of a shown line that differs from the file: from, to, and what should be there. */
+function wrongPart(shown: string) {
+  let best = { from: 0, to: 0, same: -1 };
+  for (const text of originals) {
+    if (text === shown) return null;
+    const most = Math.min(text.length, shown.length);
+    let start = 0;
+    while (start < most && text[start] === shown[start]) start++;
+    let end = 0;
+    while (end < most - start && text.at(-1 - end) === shown.at(-1 - end)) end++;
+    if (start + end > best.same) best = { from: start, to: shown.length - end, same: start + end };
+  }
+  return best;
+}
+
+/** Press a character, in its middle, or the gap before it. */
+async function press(page: Page, line: Locator, i: number, where: "middle" | "gap" = "middle") {
+  const box = (await line.locator(`[data-i="${i}"]`).boundingBox())!;
+  const x = where === "gap" ? box.x + 0.5 : box.x + box.width * 0.45;
+  await page.mouse.click(x, box.y + box.height / 2);
+}
+
+async function startProof(page: Page) {
+  await page.clock.install();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Proof", exact: true }).check({ force: true });
+  // It is the same for everyone.
+  await expect(page.getByRole("radio", { name: "Hard", exact: true })).toHaveCount(0);
+  await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
+  await page.getByLabel(/^Subtitles/).setInputFiles(fileURLToPath(story));
+  await page.getByText("More options").click();
+  await page.getByLabel("Seed").fill("7");
+  await page.getByRole("button", { name: "Start" }).click();
+}
+
+test("a tap marks a character or a gap, a drag marks a stretch, and either clears", async ({
+  page,
+}) => {
+  await startProof(page);
+  const lock = page.locator(".lock");
+  await expect(lock).toBeDisabled();
+  await playUntil(page, heard(page));
+  await settle(page);
+  const line = lines(page).first();
+
+  await press(page, line, 1);
+  await expect(marks(page)).toHaveCount(1);
+  const single = await marks(page).locator("path").getAttribute("d");
+  await press(page, line, 6, "gap");
+  await expect(marks(page)).toHaveCount(2);
+  await press(page, line, 6, "gap");
+  await press(page, line, 1);
+  await expect(marks(page)).toHaveCount(0);
+
+  // Dragging marks what it passes, as one long shape, and gives up what it goes back over.
+  const at = async (i: number) => {
+    const box = (await line.locator(`[data-i="${i}"]`).boundingBox())!;
+    return [box.x + box.width * 0.45, box.y + box.height / 2] as const;
+  };
+  await page.mouse.move(...(await at(0)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(2)), { steps: 4 });
+  await page.mouse.up();
+  await expect(marks(page)).toHaveCount(1);
+  expect(await marks(page).locator("path").getAttribute("d")).not.toBe(single);
+  await page.mouse.move(...(await at(0)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(2)), { steps: 4 });
+  await page.mouse.up();
+  await expect(marks(page)).toHaveCount(0);
+
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+});
+
+test("the whole game can be played with the keyboard", { tag: "@once" }, async ({ page }) => {
+  await startProof(page);
+  await playUntil(page, heard(page));
+  // Each step names where it is. The first is the line's first character, with a gap before it.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect(said(page)).toHaveText(/^before /);
+  await page.keyboard.press("ArrowRight");
+  await expect(said(page)).toHaveText(/^\S$/);
+  await page.keyboard.press("Space");
+  await expect(said(page)).toHaveText(/, marked$/);
+  await expect(marks(page)).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(said(page)).toContainText("caught");
+  await expect(marks(page, "wrong").or(marks(page, "caught")).first()).toBeAttached();
+  await page.clock.runFor(1000);
+  await page.keyboard.press("Enter");
+  await expect(heard(page)).toHaveCount(0);
+  await expect(said(page)).toHaveText(/^Part 2 of 10/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("a whole game: mark, lock in, and see each segment as a fruit", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await startProof(page);
+  const lock = page.locator(".lock");
+  for (let segment = 0; segment < 10; segment++) {
+    await playUntil(page, heard(page));
+    if (segment === 0) {
+      // Played again, it is the same lines, and the marks stay.
+      await press(page, lines(page).first(), 0);
+      await page.getByRole("button", { name: "Play it again" }).click();
+      await page.clock.runFor(12_000);
+      await expect(marks(page)).toHaveCount(1);
+      await press(page, lines(page).first(), 0);
+    }
+    for (const line of await lines(page).all()) {
+      const text = await textOf(line);
+      const part = wrongPart(text);
+      if (!part) continue;
+      if (part.from === part.to) {
+        if (part.from < text.length) await press(page, line, part.from, "gap");
+      } else
+        for (let i = part.from; i < part.to; i++) if (text[i] !== " ") await press(page, line, i);
+    }
+    await lock.click();
+    await expect(marks(page)).toHaveCount(0);
+    await page.clock.runFor(1000);
+    if (segment === 1) await expectAccessible(page);
+    await lock.click();
+  }
+  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
+  await expect(page.locator(".card")).toHaveCount(10);
+  // Most typos are alone in their line, where the difference from the file is just the typo.
+  expect(await page.locator(".card.caught").count()).toBeGreaterThan(2);
+  await expect(page.getByText("points", { exact: true })).toBeVisible();
+  await expect(page.locator("img.share-image")).toHaveAttribute("alt", /^Typo Hero · Proof\n/);
+
+  // A chosen card opens to the whole text, as it was shown and as it should read.
+  await page.locator("button.spot").first().click();
+  const versions = page.locator(".card.chosen .version");
+  await expect(versions).toHaveCount(2);
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+  expect(errors).toEqual([]);
+});
+
+test("Proof fits a phone held sideways", { tag: "@once" }, async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await startProof(page);
+  await playUntil(page, heard(page));
+  await expectFitsSideways(page, page.locator(".media"), page.locator("main button"));
+  // The lines are beside the picture, and all of them show.
+  const media = (await page.locator(".media").boundingBox())!;
+  for (const line of await lines(page).all()) {
+    const box = (await line.boundingBox())!;
+    expect(box.x).toBeGreaterThan(media.x + media.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(360);
+  }
+});
+
+test("a finger on the text sees what it marks, above it", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for touch screens");
+  await startProof(page);
+  await playUntil(page, heard(page));
+  await settle(page);
+  const box = (await lines(page).first().locator('[data-i="1"]').boundingBox())!;
+  const [x, y] = [box.x + box.width * 0.45, box.y + box.height / 2];
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  const loupe = page.locator(".loupe");
+  await expect(loupe.locator("b.on")).toHaveText(/\S/);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(loupe).toHaveCount(0);
+  await expect(marks(page)).toHaveCount(1);
+});
+
+test("the daily climb starts from the title, and a second play is practice", async ({ page }) => {
+  await page.goto("./");
+  const daily = page.getByRole("button", { name: /^Daily climb #\d+$/ });
+  await daily.click();
+  const tap = page.getByRole("button", { name: "Tap to start" });
+  // A line's place is there before it is said, so wait for a line that shows.
+  const line = page.locator('[data-part="subtitle"][data-line]:not([aria-hidden])').first();
+  await expect(tap.or(line).first()).toBeVisible({ timeout: 20_000 });
+  if (await tap.isVisible()) await tap.click();
+  await expect(line).toBeVisible({ timeout: 15_000 });
+  await endGame(page, "game");
+  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
+  await expect(page.locator("img.share-image")).toHaveAttribute(
+    "alt",
+    /^Typo Hero · Daily climb #\d+\n/,
+  );
+
+  await page.getByRole("button", { name: "Home" }).first().click();
+  await expect(page.getByText(/^Today: 0 points\.$/)).toBeVisible();
+  await daily.click();
+  await expect(page.getByText(/Daily climb #\d+ · practice/).first()).toBeAttached({
+    timeout: 20_000,
+  });
+});

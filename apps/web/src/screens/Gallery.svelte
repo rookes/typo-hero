@@ -82,6 +82,18 @@
   const fire = <K extends keyof GameEventMap>(name: K, event: GameEventMap[K]) =>
     events.emit(name, event);
 
+  const answer = (perfect: boolean) =>
+    fire("answer", {
+      level,
+      typos: [
+        { line: 0, range: { from: 25, to: 27 }, outcome: "caught" },
+        ...(perfect ? [] : [{ line: 0, range: { from: 13, to: 15 }, outcome: "missed" as const }]),
+      ],
+      wrong: perfect ? [] : [{ line: 0, range: aunt }],
+      perfect,
+      points: 100,
+    });
+
   const effects = [
     {
       label: m.effect_catch,
@@ -108,6 +120,11 @@
         clip = (clip + 1) % 5;
       },
     },
+    // Proof: a mark, and a segment judged with something right, wrong and missed, or all right.
+    { label: m.effect_mark, run: () => fire("mark", { on: true, marks: 1 }) },
+    { label: m.effect_unmark, run: () => fire("mark", { on: false, marks: 0 }) },
+    { label: m.effect_answer, run: () => answer(false) },
+    { label: m.effect_perfect, run: () => answer(true) },
   ];
 
   // Last Word's own effects, and the way there and back.
@@ -252,7 +269,7 @@
           <p class="story">The Open Window</p>
           <p class="byline">Saki</p>
         </div>
-        <p class="subtitle" data-part="subtitle">
+        <p class="subtitle" data-part="subtitle" data-line="0">
           <LineText text={shown} />
         </p>
       </div>

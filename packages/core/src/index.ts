@@ -114,7 +114,15 @@ export {
   type SectionScore,
   type Stage,
 } from "./difficulty";
-export { LEVEL_SHARE, MATERIAL, rateMaterial, readingLevel, type MaterialRating } from "./material";
+export {
+  easySeconds,
+  LEVEL_SHARE,
+  MATERIAL,
+  rateMaterial,
+  rateSegment,
+  readingLevel,
+  type MaterialRating,
+} from "./material";
 export { createVariety, type LineVariety, type Variety } from "./variety";
 export { createRandom, newSeed, weightedPick, type Rng } from "./random";
 export { buildSession, pickClip, shuffle, type SessionOptions, type TrackCues } from "./session";
@@ -147,12 +155,32 @@ export {
 export {
   createPlanter,
   DENSITY,
+  segmentSizes,
   type PlannedLine,
+  type PlannedSegment,
   type PlanterOptions,
   type PlantOptions,
   type Planter,
   type RunOptions,
+  type SegmentOptions,
 } from "./plan";
+export {
+  canTellApart,
+  charSpot,
+  gapSpot,
+  gradeMarks,
+  isGap,
+  joinLines,
+  markRuns,
+  markTypos,
+  spotsOf,
+  type Answer,
+  type MarkedTypo,
+  type MarkGrade,
+  type Spot,
+  type SpotFinder,
+  type TypoGrade,
+} from "./spots";
 export {
   apart,
   compose,
@@ -213,6 +241,17 @@ export {
   type LastWordRoundOptions,
   type ParticleHistory,
 } from "./last-word";
+export {
+  createProof,
+  PROOF_SCORE,
+  proofPoints,
+  revealStep,
+  type Proof,
+  type ProofLine,
+  type ProofResult,
+  type ProofScore,
+  type ProofSegment,
+} from "./proof";
 export {
   createHunt,
   type Hunt,

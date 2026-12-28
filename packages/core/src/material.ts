@@ -117,3 +117,62 @@ function varietyOf(words: readonly string[]): number | null {
   });
   return sum / (words.length - WINDOW + 1);
 }
+
+/** What makes a segment hard, each as [easy, hard], and the most each part adds. */
+const SEGMENT = {
+  /** The seconds it takes to read at the pack's easy speed. */
+  seconds: [2, 8],
+  /** How rare its words are, as a share of what counts as rare (`Material.rareFrom`). */
+  rarity: [0.2, 0.8],
+  /** The mean rating of its typos. */
+  typos: [1.5, 3.5],
+  most: { seconds: 2.25, rarity: 1.5, typos: 1.5 },
+} as const;
+/** Letters read in a second, for a pack that gives no reading speed. */
+const LETTERS_A_SECOND = 10;
+
+/**
+ * Rate lines played together, from 1 to 5 in tenths, by how much there is to read, how rare its
+ * words are and how subtle its typos are. Players see it as the segment's fruit.
+ */
+export function rateSegment(
+  setup: PackSetup,
+  lines: readonly { original: string; typos: readonly { difficulty: number }[] }[],
+): number {
+  const texts = lines.map((line) => line.original);
+  const typos = lines.flatMap((line) => line.typos.map((t) => t.difficulty));
+  const { most } = SEGMENT;
+  const total =
+    1 +
+    most.seconds * share(easySeconds(setup, texts), SEGMENT.seconds) +
+    most.rarity * share(rarityOf(setup, texts), SEGMENT.rarity) +
+    most.typos * share(mean(typos), SEGMENT.typos);
+  return tenths(clamp(total, 1, 5));
+}
+
+/** The seconds it takes to read some lines at the pack's easy speed. */
+export function easySeconds(setup: PackSetup, texts: readonly string[]): number {
+  const { reading } = setup.pack;
+  const count = createReader(reading, setup.words).count(texts.join("\n"));
+  return count / (reading?.easy ?? LETTERS_A_SECOND);
+}
+
+/**
+ * How rare the words of some lines are, from 0 to 1, where 1 is a word that counts as rare. In
+ * a language written without spaces each character counts too, since a common word may be
+ * written with rare ones. Without word frequencies nothing is known to be rare.
+ */
+function rarityOf(setup: PackSetup, texts: readonly string[]): number {
+  if (!setup.lexicon.frequencies().size) return 0;
+  const { rareFrom } = { ...MATERIAL, ...setup.pack.material };
+  const words = texts.flatMap((text) => wordsIn(text, setup));
+  const alone =
+    setup.language.wordBreaks === "segmenter"
+      ? words.flatMap((word) => chars(word).filter((ch) => isLetter(ch)))
+      : [];
+  const rarity = (text: string) => {
+    const at = setup.measures.encode("rarity", text);
+    return typeof at === "number" ? Math.min(1, at / rareFrom) : 0;
+  };
+  return mean([mean(words.map(rarity)), ...(alone.length ? [mean(alone.map(rarity))] : [])]);
+}

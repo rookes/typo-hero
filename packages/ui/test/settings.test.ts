@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULTS,
+  hasDifficulty,
   loadSettings,
+  MODES,
   modesFor,
   saveSettings,
   upgrade,
@@ -25,9 +27,15 @@ describe("the modes offered", () => {
     expect(modesFor(true, "last-word").mode).toBe("last-word");
     expect(modesFor(true, "hunt").offered).toContain("last-word");
     expect(modesFor(false, "last-word")).toEqual({
-      offered: ["clips", "rush", "hunt"],
+      offered: ["proof", "rush", "hunt", "clips"],
       mode: "rush",
     });
+  });
+});
+
+describe("difficulty", () => {
+  it("is for the modes that have it: Proof is the same for everyone", () => {
+    expect(MODES.filter(hasDifficulty)).toEqual(["rush", "hunt", "clips"]);
   });
 });
 

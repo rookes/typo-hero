@@ -83,7 +83,7 @@ beforeEach(() => {
   host.innerHTML = `
     <div data-part="progress"><span data-clip="0"></span><span data-clip="1"></span></div>
     <div data-part="media" style="position: relative; height: 120px"></div>
-    <p data-part="subtitle" style="display: inline-block; font-size: 24px; padding: 4px 12px">${lineHtml(shown)}</p>
+    <p data-part="subtitle" data-line="0" style="display: inline-block; font-size: 24px; padding: 4px 12px">${lineHtml(shown)}</p>
     <div data-part="controls"></div>`;
   document.body.append(host);
   events = createGameEvents();
@@ -316,6 +316,63 @@ describe("sound", () => {
     delete document.documentElement.dataset.sound;
     emit("catch", { level: 1, rare: false });
     expect(tones).toHaveBeenCalled();
+  });
+});
+
+describe("Proof: a segment's marks, judged one after another", () => {
+  type Answer = GameEventMap["answer"];
+  const right = { line: 0, range: { from: 25, to: 27 }, outcome: "caught" } as const;
+  const gone = { line: 0, range: { from: 12, to: 12 }, outcome: "missed" } as const;
+  const answer = (event: Partial<Answer>) =>
+    events.emit("answer", { level: 3, typos: [], wrong: [], perfect: false, points: 0, ...event });
+  const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const drawn = (name: string) => host.querySelectorAll(`[data-effect="${name}"]`).length;
+
+  it("sprays juice from what was right, and shakes what was wrong", async () => {
+    answer({ typos: [right, gone], wrong: [{ line: 0, range: aunt }] });
+    await vi.waitFor(() => expect(drawn("spray")).toBe(1));
+    const spray = host.querySelector('[data-effect="spray"]')!;
+    for (const a of spray.getAnimations({ subtree: true })) a.finish();
+    const word = wordOf(25).getBoundingClientRect();
+    const drops = spray.querySelector("circle")!.getBoundingClientRect();
+    expect(Math.abs(drops.left - centerX(word))).toBeLessThan(120);
+    expect(colorsUsed()).toContain("var(--th-level-");
+    // The wrong one comes after both typos.
+    expect(wordOf(3).getAnimations()).toHaveLength(0);
+    await vi.waitFor(() => expect(wordOf(3).getAnimations().some(moves)).toBe(true));
+    expect(drawn("wave")).toBe(0);
+  });
+
+  it("draws at a gap, even at the ends of a line", async () => {
+    const ends = [0, shown.length].map((at) => ({ ...right, range: { from: at, to: at } }));
+    answer({ typos: ends });
+    await vi.waitFor(() => expect(drawn("spray")).toBe(2));
+  });
+
+  it("sends a wave through a perfect segment, in good time", async () => {
+    answer({ typos: [right], perfect: true });
+    await vi.waitFor(() => expect(drawn("wave")).toBe(1));
+    expect(drawn("glints")).toBe(1);
+    for (const i of [0, 3, 25]) expect(wordOf(i).getAnimations().some(moves)).toBe(true);
+    for (const a of animationsOf(host)) {
+      const end = Number((a.effect as KeyframeEffect).getComputedTiming().endTime);
+      expect(end, [...changes(a)].join()).toBeLessThanOrEqual(moves(a) ? MOTION : LINGER);
+    }
+  });
+
+  it("moves nothing with reduced motion, but still shows what happened", async () => {
+    reduceMotion(true);
+    answer({ typos: [right], perfect: true });
+    await vi.waitFor(() => expect(drawn("wave")).toBe(1));
+    expect(drawn("spray")).toBe(1);
+    for (const a of animationsOf(host)) expect(moves(a), [...changes(a)].join()).toBe(false);
+  });
+
+  it("shows nothing more once detached", async () => {
+    answer({ typos: [right, right, right], perfect: true });
+    detach();
+    await later(500);
+    expect(host.querySelector("[data-effect]")).toBeNull();
   });
 });
 
