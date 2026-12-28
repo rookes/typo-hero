@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runsOf } from "../../src/lib/play/words";
+import { runsOf, tied } from "../../src/lib/play/words";
 
 describe("runsOf", () => {
   it("splits a line into words and the spaces between them", () => {
@@ -45,5 +45,24 @@ describe("runsOf", () => {
       [2, 3, true],
       [3, 4, false],
     ]);
+  });
+});
+
+describe("tied", () => {
+  const groups = (...parts: string[]) =>
+    tied(parts, (part) => [part.at(0), part.at(-1)]).map((group) => group.join(""));
+
+  it("keeps a comma with the word before it, and a bracket with the word inside it", () => {
+    expect(groups("電影村", "呀", "，", "好似")).toEqual(["電影村", "呀，", "好似"]);
+    expect(groups("佢", "話", "：「", "好", "！」", "跟住", "……")).toEqual([
+      "佢",
+      "話：「好！」",
+      "跟住……",
+    ]);
+  });
+
+  it("leaves words with spaces between them alone", () => {
+    expect(groups("My", " ", "aunt,", " ", "too")).toEqual(["My", " ", "aunt,", " ", "too"]);
+    expect(groups("，", "好")).toEqual(["，", "好"]);
   });
 });

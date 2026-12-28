@@ -129,6 +129,45 @@ test("a tap marks a character or a gap, a drag marks a stretch, and either clear
   await expectAccessible(page);
 });
 
+test("a press that never ends does not keep the next one from marking", async ({ page }) => {
+  await startProof(page);
+  await playUntil(page, heard(page));
+  await settle(page);
+  const line = lines(page).first();
+  // Turning a phone or leaving the app can lose the end of a touch.
+  await line.locator('[data-i="1"]').evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const at = { clientX: x + width * 0.45, clientY: y + height / 2 };
+    const touch = { pointerId: 77, pointerType: "touch", isPrimary: true, bubbles: true };
+    element.dispatchEvent(new PointerEvent("pointerdown", { ...at, ...touch }));
+  });
+  await expect(marks(page)).toHaveCount(1);
+  await expect(page.locator(".loupe")).toHaveCount(0);
+  await press(page, line, 1);
+  await expect(marks(page)).toHaveCount(0);
+
+  // Turned in the middle of a press, the text is let go, and can be marked where it is now.
+  const box = (await line.locator('[data-i="1"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.setViewportSize({ width: 740, height: 360 });
+  await settle(page);
+  await page.mouse.up();
+  await expect(marks(page)).toHaveCount(1);
+  await press(page, line, 1);
+  await expect(marks(page)).toHaveCount(0);
+});
+
+test("the line being said is marked, and only while it is", { tag: "@once" }, async ({ page }) => {
+  await startProof(page);
+  const speaking = page.locator(".line.speaking");
+  await playUntil(page, speaking);
+  await expect(speaking).toHaveCount(1);
+  await expect(speaking).toHaveAttribute("data-line", "0");
+  await playUntil(page, heard(page));
+  await expect(speaking).toHaveCount(0);
+});
+
 test("the whole game can be played with the keyboard", { tag: "@once" }, async ({ page }) => {
   await startProof(page);
   await playUntil(page, heard(page));

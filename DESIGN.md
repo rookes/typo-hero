@@ -93,21 +93,23 @@ Each mode is a core state machine with its own screen.
 
 ## Proof
 
-A few lines play and stop, and the player marks **every wrong character** at leisure. A check mark locks the marks in. The lines can be replayed.
+A few lines play and stop. The player marks **every wrong character** at leisure, may replay the lines, and locks in.
 
-**Segments.** A scene of ten lines makes two to five, of up to five lines and several typos. A short line alone plays by unstopped. `cutScene` weighs text (by the pack's `density`) against silence, aiming at varied sizes.
+**Segments.** Ten lines make two to four, of two to five lines and several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
 
-**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and both its sides are one gap. Dragging marks a stretch, or clears it, gaps and all. A lens shows what a finger is on. Marks are hand-drawn: browsers cannot select a gap.
+**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on. Marks are hand-drawn, as browsers cannot select gaps.
 
 **Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
 
-**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. A typo marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that all touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
+**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that all touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by its length, how rare its words are and how subtle its typos. Each game is spread over the ratings: harder lines get subtler typos.
+**A fruit is a whole segment,** rated by how rare its words are, how subtle its typos and, a little, its length, so a Mango can be long. Harder lines get subtler typos, so each game has several fruits.
 
-**Later:** players keep each fruit they get perfect on one listen.
+**Type** has a largest size, and shrinks to give each line a row.
 
-**The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Right marks burst, mistakes get a scribble, missed typos a dashed outline.
+**Later:** players keep fruit perfect on one listen.
+
+**The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Mistakes get a scribble, missed typos a dashed outline.
 
 ## Last Word
 
@@ -171,7 +173,7 @@ A rule describes one mistake in plain terms, so anyone can add one. Each rule is
 
 A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
-**Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps, and that hop, come from its segmenter.
+**Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps, and that hop, come from its segmenter. Commas are tied to words by hand, as browsers let a row start with one after a boxed word.
 
 **Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one. A typo keeps its line's style, unless its rule plants the other form (`asWritten`), as house-style typos do.
 

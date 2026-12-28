@@ -325,6 +325,11 @@ export interface Material {
    * Default 0.1, which suits rarity by rank.
    */
   rareFrom?: number;
+  /**
+   * How rare the words of a few lines are on average, for rating Proof's segments. Each word
+   * counts from 0 to 1, where 1 is as rare as `rareFrom` or rarer. Default [0, 0.35].
+   */
+  rarity?: readonly [easy: number, hard: number];
 }
 
 /**

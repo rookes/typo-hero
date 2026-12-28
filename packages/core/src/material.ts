@@ -18,6 +18,7 @@ export const MATERIAL = {
   variety: [0.6, 0.76],
   rareWords: [0.05, 0.3],
   rareFrom: 0.1,
+  rarity: [0, 0.35],
 } as const;
 
 /** The most each part adds. The reading load adds up to the pack's own `reading.most`. */
@@ -118,22 +119,25 @@ function varietyOf(words: readonly string[]): number | null {
   return sum / (words.length - WINDOW + 1);
 }
 
-/** What makes a segment hard, each as [easy, hard], and the most each part adds. */
+/**
+ * What makes a segment hard, each as [easy, hard], and the most each part adds. Its words and its
+ * typos count for most, so an easy segment can be as long as a hard one.
+ */
 const SEGMENT = {
   /** The seconds it takes to read at the pack's easy speed. */
-  seconds: [5, 11.5],
-  /** How rare its words are, as a share of what counts as rare (`Material.rareFrom`). */
-  rarity: [0.35, 0.75],
+  seconds: [6, 14],
   /** The mean rating of its typos. */
-  typos: [1.9, 3.6],
-  most: { seconds: 2.25, rarity: 1.25, typos: 2 },
+  typos: [1.8, 3.1],
+  /** What it starts from. It is below 1 since nearly every segment has something hard in it. */
+  start: 0.3,
+  most: { seconds: 0.75, rarity: 2, typos: 3.25 },
 } as const;
 /** Letters read in a second, for a pack that gives no reading speed. */
 const LETTERS_A_SECOND = 10;
 
 /**
- * Rate lines played together, from 1 to 5 in tenths, by how much there is to read, how rare its
- * words are and how subtle its typos are. Players see it as the segment's fruit.
+ * Rate lines played together, from 1 to 5 in tenths, by how rare its words are, how subtle its
+ * typos are and, a little, how much there is to read. Players see it as the segment's fruit.
  */
 export function rateSegment(
   setup: PackSetup,
@@ -149,14 +153,15 @@ export function rateSegment(
   return tenths(clamp(total, 1, 5));
 }
 
-/** The part of a segment's rating that its lines give it, before any typos: from 1 up. */
+/** The part of a segment's rating that its lines give it, before any typos. */
 export function rateReading(setup: PackSetup, texts: readonly string[]): number {
-  const { most } = SEGMENT;
-  return (
-    1 +
-    most.seconds * share(easySeconds(setup, texts), SEGMENT.seconds) +
-    most.rarity * share(rarityOf(setup, texts), SEGMENT.rarity)
-  );
+  const { start, most } = SEGMENT;
+  const range = { ...MATERIAL, ...setup.pack.material }.rarity;
+  const length = share(easySeconds(setup, texts), SEGMENT.seconds);
+  const rarity = rarityOf(setup, texts);
+  // Where nobody knows which words are rare, how much there is to read stands in for them.
+  const words = rarity === null ? length : share(rarity, range);
+  return start + most.seconds * length + most.rarity * words;
 }
 
 /** The mean rating its typos need, for lines with this much from their reading to reach `rating`. */
@@ -175,10 +180,10 @@ export function easySeconds(setup: PackSetup, texts: readonly string[]): number 
 /**
  * How rare the words of some lines are, from 0 to 1, where 1 is a word that counts as rare. In
  * a language written without spaces each character counts too, since a common word may be
- * written with rare ones. Without word frequencies nothing is known to be rare.
+ * written with rare ones. Null without word frequencies, since then nothing is known.
  */
-function rarityOf(setup: PackSetup, texts: readonly string[]): number {
-  if (!setup.lexicon.frequencies().size) return 0;
+function rarityOf(setup: PackSetup, texts: readonly string[]): number | null {
+  if (!setup.lexicon.frequencies().size) return null;
   const { rareFrom } = { ...MATERIAL, ...setup.pack.material };
   const words = texts.flatMap((text) => wordsIn(text, setup));
   const alone =

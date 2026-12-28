@@ -112,5 +112,5 @@ export const cantonese = defineGamePack({
   reading: { easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } },
   // Rarity goes by count here (see the language), where a word used about 40 times in the
   // 920,000 characters counted is this rare.
-  material: { rareFrom: 0.64 },
+  material: { rareFrom: 0.64, rarity: [0.28, 0.55] },
 });

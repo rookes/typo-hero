@@ -44,3 +44,28 @@ export function runsOf(text: string, marks: Marks = [], words: WordFinder = word
   if (at < length) runs.push({ from: at, to: length, word: false, mark: null, level: null });
   return runs;
 }
+
+/** Punctuation that never starts a row, and that never ends one. A plain quote may be either. */
+const CLOSES = /^[\p{Pe}\p{Pf}\p{Po}\u2014\u2026\uff5e]$/u;
+const OPENS = /^[\p{Ps}\p{Pi}\u00bf\u00a1"']$/u;
+const NEVER_CLOSES = /^[\u00bf\u00a1]$/;
+
+/**
+ * Parts of a line, grouped so that no row starts with a comma or ends with an opening bracket.
+ * Browsers see to that in plain text, but allow a new row on either side of a word drawn as a
+ * box. `ends` gives a part's first and last characters.
+ */
+export function tied<T>(parts: readonly T[], ends: (part: T) => [string?, string?]): T[][] {
+  const groups: T[][] = [];
+  let last: string | undefined;
+  for (const part of parts) {
+    const [from = "", to = ""] = ends(part);
+    const group = groups.at(-1);
+    const stays =
+      (last !== undefined && OPENS.test(last)) || (CLOSES.test(from) && !NEVER_CLOSES.test(from));
+    if (group && stays) group.push(part);
+    else groups.push([part]);
+    last = to;
+  }
+  return groups;
+}
