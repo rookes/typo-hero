@@ -330,13 +330,14 @@
     const { chars: text } = segment!.spots;
     const { from, to } = segment!.spots.range(spot);
     const [before, after] = [text[from - 1], text[to]];
-    const name = !isGap(spot)
+    const place = !isGap(spot)
       ? text[from]!
       : before && after
         ? m.proof_between({ before, after })
         : after
           ? m.proof_start({ after })
           : m.proof_finish({ before: before ?? "" });
+    const name = segment!.free.has(spot) ? m.proof_in_name({ spot: place }) : place;
     return view!.marks.has(spot) ? m.proof_marked({ spot: name }) : name;
   }
 
@@ -412,6 +413,9 @@
     return marks;
   }
 
+  /** Something is marked that counts, so there is an answer to lock in. */
+  const counted = $derived([...(view?.marks ?? [])].some((spot) => !segment?.free.has(spot)));
+
   /** What each line of the segment changes, once it is locked in. */
   const swaps = $derived.by(() => {
     if (!segment || !score) return null;
@@ -431,6 +435,7 @@
       at: isGap(spot) ? "" : text[from],
       after: text.slice(to, to + 4).join(""),
       on: view!.marks.has(spot),
+      free: segment.free.has(spot),
     };
   });
 
@@ -524,6 +529,7 @@
                 {lang}
                 words={prepared.words}
                 marks={marksFor(line)}
+                names={line.names}
                 swaps={swaps?.[i] ?? null}
                 shown={view.shown > i}
                 speaking={view.speaking === i}
@@ -560,7 +566,7 @@
       size="xl"
       icon={score ? ArrowRight : Check}
       label={lockLabel}
-      class={["lock", !score && !view?.marks.size && "bare"]}
+      class={["lock", !score && !counted && "bare"]}
       disabled={!view?.heard}
       onclick={() => play?.goOn()}
     />
@@ -571,7 +577,11 @@
 
 {#if loupe && seen}
   <div class="loupe" aria-hidden="true" {lang} style:left="{loupe.x}px" style:top="{loupe.y}px">
-    <span class="before">{seen.before}</span><b class:gap={!seen.at} class:on={seen.on}>
+    <span class="before">{seen.before}</span><b
+      class:gap={!seen.at}
+      class:on={seen.on}
+      class:free={seen.free}
+    >
       {seen.at}
     </b><span class="after">{seen.after}</span>
   </div>
@@ -904,6 +914,10 @@
   }
   .loupe b.on {
     background: color-mix(in oklab, var(--level) 75%, #0c0a12);
+  }
+  .loupe b.on.free {
+    background: none;
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.6);
   }
   .loupe b.gap {
     width: 0.22em;

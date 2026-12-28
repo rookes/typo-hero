@@ -13,6 +13,7 @@ import {
   markUnitOf,
   markTypos,
   type Spot,
+  spotsInside,
   spotsOf,
 } from "../src/index";
 
@@ -107,6 +108,17 @@ describe("spots", () => {
       [1, 2],
       [2, 3],
     ]);
+  });
+});
+
+describe("spots inside a stretch", () => {
+  it("are its characters and the gaps between them, not those at its ends", () => {
+    const inside = (from: number, to: number) => [
+      ...spotsInside(spotsOf("我係大雄呀"), [{ from, to }]),
+    ];
+    expect(inside(2, 4)).toEqual([charSpot(2), gapSpot(3), charSpot(3)]);
+    expect(inside(2, 3)).toEqual([charSpot(2)]);
+    expect(inside(2, 2)).toEqual([]);
   });
 });
 
@@ -234,6 +246,41 @@ describe("judging marks by the character", () => {
 
   it("forgives nothing when everything was marked", () => {
     expect(judge("去飲茶", [edit(1, 2, "欽")], "[去欽茶]")).toMatchObject({ mistakes: 2, near: 0 });
+  });
+});
+
+describe("judging marks on names", () => {
+  const grade = (
+    drawing: string,
+    original: string,
+    edits: Edit[],
+    name: string,
+    unit: MarkUnit,
+  ) => {
+    const { text, typos } = markTypos(original, edits);
+    const spots = spotsOf(text);
+    const from = chars(text.slice(0, text.indexOf(name))).length;
+    const free = spotsInside(spots, [{ from, to: from + chars(name).length }]);
+    return gradeMarks(spots, typos, marksIn(drawing), unit, free);
+  };
+
+  it("counts them neither as mistakes nor as right characters", () => {
+    const one = [edit(4, 5, "起")];
+    const judge = (drawing: string) => grade(drawing, "我係大雄去飲茶", one, "大雄", "character");
+    expect(judge("我係大雄[起]飲茶")).toMatchObject({ perfect: true, mistakes: 0, clean: 4 });
+    expect(judge("我係[大^雄起]飲茶")).toMatchObject({
+      ...{ perfect: true, mistakes: 0, clean: 4 },
+      ...{ wrong: [], near: [] },
+    });
+    // Those on other characters count as ever.
+    expect(judge("[我]係[大雄起]飲茶")).toMatchObject({ perfect: false, mistakes: 1 });
+  });
+
+  it("does so by the word too", () => {
+    const judge = (drawing: string) =>
+      grade(drawing, "I met Mary there", [edit(11, 16, "their")], "Mary", "word");
+    expect(judge("I met [Mary] [their]")).toMatchObject({ perfect: true, mistakes: 0, clean: 2 });
+    expect(judge("[I] met [Mary] [their]")).toMatchObject({ perfect: false, mistakes: 1 });
   });
 });
 

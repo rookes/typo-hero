@@ -95,9 +95,11 @@ Each mode is a core state machine with its own screen.
 
 A few lines play and stop. The player marks **every wrong character** at leisure, may replay it, and locks in.
 
-**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
+**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence.
 
-**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on. Marks are hand-drawn, as browsers cannot select gaps.
+**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on.
+
+**Names,** lightly tinted, are not checked: a mark on one is hollow and counts for nothing.
 
 **Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
 
@@ -105,7 +107,7 @@ A few lines play and stop. The player marks **every wrong character** at leisure
 
 **A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
 
-**Type** has a largest size, and shrinks to give each line a row.
+**Type** shrinks to give each line a row.
 
 **Later:** players keep fruit perfect on one listen.
 
@@ -154,7 +156,7 @@ For each line, the engine:
 3. **Rates** each edit by adding up its difficulty parts (see Typo ratings).
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating. An edit the standard counts as the same line is set aside, and the pick is made again.
 
-**Names** have no one right spelling, so a track may list its own. Writing a character of one as any other (托 as 託) is no typo, nor is a word that sounds much the same (Jon for John). A dropped or doubled character still is.
+**Names** have no one right spelling, so a track may list its own, and nothing in one is changed. Proof shows them (see Proof).
 
 **Variety.** A run remembers its last 40 typos. It repeats a change only when nothing else is left, seldom changes a word twice, and favors kinds that have had less than their share.
 

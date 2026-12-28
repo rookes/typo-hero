@@ -1,6 +1,6 @@
 {
   "name": "@typo-hero/web",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "private": true,
   "description": "The Typo Hero web app.",
   "license": "MIT",

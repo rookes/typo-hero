@@ -67,6 +67,23 @@ export function stroke(box: Box): string {
   ]);
 }
 
+/** A plate for a name: flat, with even corners, so that it looks like no mark. */
+export function plate(box: Box): string {
+  const { y, ry, em } = band(box);
+  const half = ry * 0.92;
+  const [left, right] = [box.left - em * 0.05, box.right + em * 0.05];
+  const r = Math.min(em * 0.16, (right - left) / 2);
+  const f = (n: number) => n.toFixed(2);
+  const corner = (dx: number, dy: number) => `a${f(r)},${f(r)} 0 0 1 ${f(dx * r)},${f(dy * r)}`;
+  return [
+    `M${f(left + r)},${f(y - half)}`,
+    `H${f(right - r)}${corner(1, 1)}`,
+    `V${f(y + half - r)}${corner(-1, 1)}`,
+    `H${f(left + r)}${corner(-1, -1)}`,
+    `V${f(y - half + r)}${corner(1, -1)}Z`,
+  ].join("");
+}
+
 /** A wedge for a gap: a stem as tall as the text, spreading into a drop at its foot. */
 export function wedge({ x, top, bottom, width }: GapPlace): string {
   const height = bottom - top;

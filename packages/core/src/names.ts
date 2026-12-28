@@ -1,20 +1,21 @@
 /**
- * Names in the subtitles. A name has no one right spelling a player could know. Where a language
- * is written in characters, any other character may look like part of the name, so writing one as
- * another is no typo. Where it is written in words, only one that sounds much the same is none,
- * such as Jon for John: a slip like Jhon can be seen. A dropped or doubled character is always a
- * typo. A track lists its names (see `Track.names`).
+ * Names in the subtitles. A name has no one right spelling a player could know: 托 and 託 sound
+ * the same, and so do Jon and John. So nothing in one is ever changed, and a mark on one counts
+ * for nothing. A track lists its names (see `Track.names`).
  */
-import type { LineView, RawEdit, RuleContext } from "./api/game-pack";
-import type { Script } from "./api/language";
-import type { Change } from "./edits";
+import type { LineView } from "./api/game-pack";
+import type { Language, Script } from "./api/language";
+import type { Change, Range } from "./edits";
 import type { Lexicon } from "./lexicon";
-import { originalWord, shownWord } from "./rulekit";
 import { markUnitOf } from "./spots";
 import { chars, isLetter } from "./text";
 
-/** How far apart two texts may be on the sound measure, from 0 to 1, and still sound alike. */
-const ALIKE = 0.25;
+/** What finding names needs to know of a track (see `TrackContext`). */
+export interface NameContext {
+  names: readonly string[];
+  language: Pick<Language, "wordBreaks">;
+  lexicon: Lexicon;
+}
 
 /** A track's names as its lines are read: in the dictionary's script, variants written one way. */
 export function readNames(
@@ -26,42 +27,50 @@ export function readNames(
   return [...new Set(written.map((name) => lexicon.fold(name.trim())))].filter(Boolean);
 }
 
-/** True when an edit only writes a name another way, so that no one could tell which is right. */
-export function respellsName(
-  edit: RawEdit,
-  line: LineView,
-  ctx: Pick<RuleContext, "language" | "measures"> & { names: readonly string[] },
-): boolean {
-  if (!ctx.names.length || !edit.replacement) return false;
-  const byWord = markUnitOf(ctx.language) === "word";
-  if (!touchesName(edit, line, ctx.names, byWord)) return false;
-  // One character for another, whatever its sound. One that is only added replaces nothing.
-  if (!byWord) return edit.end > edit.start;
-  // Letters have no sound by themselves, so whole words are compared.
-  const was = originalWord(edit, line);
-  const now = shownWord(edit, line);
-  if (!was || !now || !ctx.measures.has("sound")) return false;
-  // Without a known sound for both, nothing says they sound alike.
-  if ([was, now].some((text) => ctx.measures.encode("sound", text) == null)) return false;
-  return ctx.measures.distance("sound", was, now) <= ALIKE;
+/**
+ * Where the names are in a text that is in the dictionary's script, in order. Names that overlap
+ * are one. In a language written with spaces a name is a whole word, so Al is not found in Also.
+ */
+export function namesIn(text: string, { names, language, lexicon }: NameContext): Range[] {
+  if (!names.length) return [];
+  const byWord = markUnitOf(language) === "word";
+  const read = lexicon.fold(text);
+  const c = chars(read);
+  const found: Range[] = [];
+  for (const name of names)
+    for (let at = read.indexOf(name); at >= 0; at = read.indexOf(name, at + 1)) {
+      const from = chars(read.slice(0, at)).length;
+      const to = from + chars(name).length;
+      if (!byWord || (!isLetter(c[from - 1]) && !isLetter(c[to]))) found.push({ from, to });
+    }
+  const joined: Range[] = [];
+  for (const range of found.sort((a, b) => a.from - b.from)) {
+    const last = joined.at(-1);
+    if (last && range.from < last.to) last.to = Math.max(last.to, range.to);
+    else joined.push(range);
+  }
+  return joined;
 }
 
-/** True when an edit changes a character of a name. With `byWord`, Al is not found in Also. */
-function touchesName(
-  { start, end }: Change,
-  line: LineView,
-  names: readonly string[],
-  byWord: boolean,
-): boolean {
-  const text = line.lexicon.fold(line.text);
-  return names.some((name) => {
-    const size = chars(name).length;
-    for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
-      const from = chars(text.slice(0, at)).length;
-      const to = from + size;
-      const whole = !byWord || (!isLetter(line.chars[from - 1]) && !isLetter(line.chars[to]));
-      if (whole && start < to && end > from) return true;
-    }
-    return false;
+/**
+ * True when an edit changes a name, or may seem to. Beside a name, that is text added or dropped
+ * that matches its edge, as nobody can tell which copy is the extra one, and in a language
+ * written with spaces, a letter that would join its word.
+ */
+export function touchesName(edit: Change, line: LineView, ctx: NameContext): boolean {
+  const { start, end } = edit;
+  const byWord = markUnitOf(ctx.language) === "word";
+  const was = line.chars.slice(start, end);
+  const now = chars(edit.replacement);
+  /** What was only added, or only dropped. */
+  const block = !was.length ? now : !now.length ? was : [];
+  return namesIn(line.text, ctx).some(({ from, to }) => {
+    if (start === to)
+      return block.at(-1) === line.chars[to - 1] || (byWord && isLetter(now[0] ?? line.chars[end]));
+    if (end === from)
+      return (
+        block[0] === line.chars[from] || (byWord && isLetter(now.at(-1) ?? line.chars[start - 1]))
+      );
+    return start < to && end > from;
   });
 }

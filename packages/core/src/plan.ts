@@ -8,6 +8,7 @@
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Standard } from "./api/standard";
 import type { Section, Stage } from "./difficulty";
+import type { Range } from "./edits";
 import {
   candidates,
   fitScript,
@@ -22,6 +23,7 @@ import { loadPack } from "./load";
 import { apart } from "./marks";
 import { easySeconds, rateReading, rateSegment, readingLevel, typosToReach } from "./material";
 import type { Warn } from "./measures";
+import { namesIn } from "./names";
 import { createRandom, newSeed, weightedPick } from "./random";
 import { createReader, type ReadingLoad } from "./reading";
 import { SCENE, SCENE_LIMITS, sceneRuns, sceneSpans, shareOut } from "./scenes";
@@ -50,6 +52,8 @@ export interface PlannedLine {
   pause: number;
   /** Edits to the original line, in order and never overlapping. */
   typos: Edit[];
+  /** Where the original line has names, which hold no typos. Only Proof's lines say. */
+  names?: readonly Range[];
 }
 
 /** How typos are planted in a run of lines. */
@@ -497,7 +501,12 @@ export async function createPlanter(
       });
       const variety = createVariety(setup.words);
       const segments = groups.map(({ scene, ...group }, section) => {
-        const line = (k: number) => bare(track, k, { section, scene, pace: "wait" });
+        const ctx = contexts.get(track)!;
+        const line = (k: number): PlannedLine => {
+          const planned = bare(track, k, { section, scene, pace: "wait" });
+          const names = namesIn(ctx.script?.toLexicon(planned.original) ?? planned.original, ctx);
+          return names.length ? { ...planned, names } : planned;
+        };
         const lines = group.lines.map(line);
         const texts = lines.map(({ original }) => original);
         const passed = group.passed.map(line);
