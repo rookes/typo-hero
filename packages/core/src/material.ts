@@ -11,6 +11,7 @@ import type { Range } from "./edits";
 import { fitScript } from "./engine";
 import type { PackSetup } from "./load";
 import { createReader } from "./reading";
+import { segmentsOf } from "./segments";
 import { type Cue, voicesIn } from "./subtitles";
 import { chars, clamp, isLetter, lettersIn } from "./text";
 
@@ -128,28 +129,6 @@ function varietyOf(words: readonly string[]): number | null {
   return sum / (words.length - WINDOW + 1);
 }
 
-/**
- * What makes a segment hard, and the most each part adds. Its typos are most of it, since nothing
- * hurries the player. Then comes what is said: how much, how fast, how much of it at once, and in
- * how rare words.
- */
-export const SEGMENT = {
-  /** What it starts from. It is below 1 since nearly every segment has something hard in it. */
-  start: 0.5,
-  most: { typos: 3.5, speed: 1.2, overlap: 1, length: 0.5, rarity: 0.5 },
-  /** The mean rating of its typos, from easy to hard. */
-  typos: [1.3, 3.3],
-  /** How much text it holds, as the typos it would bring at the pack's usual `density`. */
-  length: [0.8, 2],
-  /**
-   * How much harder the harder of two typos is when they are side by side, since each hides the
-   * other, and the most characters between them.
-   */
-  beside: 0.5,
-  near: 1,
-  /** How much the text of a name counts for: it is read past, as nothing in it is ever wrong. */
-  names: 0.2,
-} as const;
 /** Letters read in a second at the easy speed and the hard, for a pack that gives neither. */
 const LETTERS_A_SECOND = { easy: 10, hard: 20 };
 /**
@@ -174,26 +153,29 @@ export type PlacedTypo = Pick<Edit, "start" | "end" | "difficulty">;
 
 /**
  * Rate lines played together, from 1 to 5 in tenths, by how subtle their typos are, then by what
- * is said in them (see `rateReading`). Players see it as the segment's fruit.
+ * is said in them (see `rateReading`). Players see it as the segment's fruit. The numbers are the
+ * pack's `segments`.
  */
 export function rateSegment(
   setup: PackSetup,
   lines: readonly (SaidLine & { typos: readonly PlacedTypo[] })[],
 ): number {
-  const typos = lines.flatMap((line) => rateTogether(line.typos));
-  const total = rateReading(setup, lines) + SEGMENT.most.typos * share(mean(typos), SEGMENT.typos);
+  const { typos: range, mostTypos } = segmentsOf(setup.pack);
+  const typos = lines.flatMap((line) => rateTogether(setup, line.typos));
+  const total = rateReading(setup, lines) + mostTypos * share(mean(typos), range);
   return tenths(clamp(total, 1, 5));
 }
 
 /** The ratings of one line's typos, in order. In each group side by side, the hardest gains. */
-export function rateTogether(typos: readonly PlacedTypo[]): number[] {
+export function rateTogether(setup: PackSetup, typos: readonly PlacedTypo[]): number[] {
+  const { mostBeside, besideNear } = segmentsOf(setup.pack);
   const sorted = [...typos].sort((a, b) => a.start - b.start);
   const ratings = sorted.map((t) => t.difficulty);
   for (let from = 0, to = 1; to <= sorted.length; to++) {
-    if (to < sorted.length && sorted[to]!.start - sorted[to - 1]!.end <= SEGMENT.near) continue;
+    if (to < sorted.length && sorted[to]!.start - sorted[to - 1]!.end <= besideNear) continue;
     if (to - from > 1) {
       const hardest = Math.max(...ratings.slice(from, to));
-      ratings[ratings.indexOf(hardest, from)] = Math.min(5, hardest + SEGMENT.beside);
+      ratings[ratings.indexOf(hardest, from)] = Math.min(5, hardest + mostBeside);
     }
     from = to;
   }
@@ -202,9 +184,9 @@ export function rateTogether(typos: readonly PlacedTypo[]): number[] {
 
 /** The part of a segment's rating that its lines give it, before any typos. */
 export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): number {
-  const { start, most } = SEGMENT;
+  const holds = segmentsOf(setup.pack);
   const { easy, hard } = setup.pack.reading ?? LETTERS_A_SECOND;
-  const count = toCheck(lines, (text) => countOf(setup, [text]));
+  const count = toCheck(setup, lines, (text) => countOf(setup, [text]));
   const seconds = spokenSeconds(lines);
   // Plain speech is about halfway up the pack's scale, so only what is faster counts, up to as far
   // past the scale's end. Two people at once get there.
@@ -214,12 +196,12 @@ export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): numbe
   const rarity = rarityOf(setup, lines);
   const range = { ...MATERIAL, ...setup.pack.material }.rarity;
   return (
-    start +
-    most.speed * speed +
-    most.overlap * overlapOf(setup, lines) +
-    most.length * share(toCheck(lines, lettersIn) / perTypo, SEGMENT.length) +
+    holds.start +
+    holds.mostSpeed * speed +
+    holds.mostOverlap * overlapOf(setup, lines) +
+    holds.mostLength * share(toCheck(setup, lines, lettersIn) / perTypo, holds.length) +
     // Where nobody knows which words are rare, how fast they come stands in for them.
-    most.rarity * (rarity === null ? speed : share(rarity, range))
+    holds.mostRarity * (rarity === null ? speed : share(rarity, range))
   );
 }
 
@@ -255,21 +237,29 @@ export function overlapOf(setup: PackSetup, lines: readonly SaidLine[]): number 
       (after && end - after.start > AT_ONCE)
     );
   });
-  const count = (some: readonly SaidLine[]) => toCheck(some, (text) => countOf(setup, [text]));
+  const count = (some: readonly SaidLine[]) =>
+    toCheck(setup, some, (text) => countOf(setup, [text]));
   return shared.length ? count(shared) / (count(lines) || 1) : 0;
 }
 
 /** How much some lines hold by a count of their text, where names count for little. */
-const toCheck = (lines: readonly SaidLine[], count: (text: string) => number): number =>
-  lines.reduce((sum, { original, names = [] }) => {
+function toCheck(
+  setup: PackSetup,
+  lines: readonly SaidLine[],
+  count: (text: string) => number,
+): number {
+  const { nameShare } = segmentsOf(setup.pack);
+  return lines.reduce((sum, { original, names = [] }) => {
     const inNames = names.map(({ from, to }) => count(chars(original).slice(from, to).join("")));
-    return sum + count(original) - (1 - SEGMENT.names) * inNames.reduce((a, n) => a + n, 0);
+    return sum + count(original) - (1 - nameShare) * inNames.reduce((a, n) => a + n, 0);
   }, 0);
+}
 
 /** The mean rating its typos need, for lines with this much from their reading to reach `rating`. */
-export function typosToReach(rating: number, reading: number): number {
-  const [easy, hard] = SEGMENT.typos;
-  return easy + clamp((rating - reading) / SEGMENT.most.typos, 0, 1) * (hard - easy);
+export function typosToReach(setup: PackSetup, rating: number, reading: number): number {
+  const { typos, mostTypos } = segmentsOf(setup.pack);
+  const [easy, hard] = typos;
+  return easy + clamp((rating - reading) / mostTypos, 0, 1) * (hard - easy);
 }
 
 /** The seconds it takes to read some lines at the pack's easy speed. */
@@ -288,6 +278,7 @@ const countOf = (setup: PackSetup, texts: readonly string[]): number =>
 function rarityOf(setup: PackSetup, lines: readonly SaidLine[]): number | null {
   if (!setup.lexicon.frequencies().size) return null;
   const { rareFrom } = { ...MATERIAL, ...setup.pack.material };
+  const { nameShare } = segmentsOf(setup.pack);
   const rarity = (text: string) => {
     const at = setup.measures.encode("rarity", text);
     return typeof at === "number" ? Math.min(1, at / rareFrom) : 0;
@@ -295,7 +286,7 @@ function rarityOf(setup: PackSetup, lines: readonly SaidLine[]): number | null {
   const words = lines.flatMap(({ original, names = [] }) =>
     wordsIn(original, setup).map(({ from, to, text }) => {
       const named = names.some((name) => name.from < to && from < name.to);
-      return { text, weight: named ? SEGMENT.names : 1 };
+      return { text, weight: named ? nameShare : 1 };
     }),
   );
   const alone =

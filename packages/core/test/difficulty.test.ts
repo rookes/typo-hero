@@ -138,6 +138,26 @@ describe("difficulty factors", () => {
     expect(() => defineFactor({ ...factor, settings: { wide } })).toThrow(/min ≤ value ≤ max/);
   });
 
+  it("takes a formula that uses only the number read, the settings and clamp", () => {
+    const { factor } = counting();
+    const formula = "clamp(place * perPlace, 0, 3)";
+    expect(defineFactor({ ...factor, reads: "place", formula }).formula).toBe(formula);
+    expect(() => defineFactor({ ...factor, formula })).toThrow(/needs|with "reads" beside it/);
+    expect(() => defineFactor({ ...factor, reads: "place", formula: "place * perWord" })).toThrow(
+      /uses "perWord", but it may only use: place, perPlace, clamp/,
+    );
+  });
+
+  it("rates a change with the features its rule would give it", () => {
+    const pack = packWith([drop], [2, R.use(factors.fitsBothSides, { ifOneSide: -1, ifBoth: 1 })]);
+    const ctx = prepareTrack(setupPack(pack, createLexicon()), []);
+    const change = { start: 1, end: 1, replacement: "x", kind: "omit" };
+    expect(rateChange(cue("abcd"), change, ctx).difficulty).toBe(2);
+    const rate = (bothSides: number) =>
+      rateChange(cue("abcd"), { ...change, features: { bothSides } }, ctx).difficulty;
+    expect([rate(0), rate(1)]).toEqual([1, 3]);
+  });
+
   it("rejects a kind that uses the same factor twice", () => {
     const { factor } = counting();
     expect(() => packWith([drop], [R.use(factor), R.use(factor)])).toThrow(/"place" twice/);

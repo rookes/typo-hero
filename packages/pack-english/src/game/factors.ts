@@ -26,6 +26,8 @@ export const soundsTheSame = defineFactor({
   about:
     "Whether the typo sounds exactly like the word, by the dictionary's pronunciations, such as 'there' for 'their'.",
   byWord: true,
+  reads: "same",
+  formula: "same ? amount : 0",
   settings: {
     amount: {
       value: 0.5,

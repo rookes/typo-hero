@@ -168,6 +168,17 @@ export interface Factor {
   about: string;
   settings: Readonly<Record<string, FactorSetting>>;
   /**
+   * A name for the number it reads, written like a variable, such as "distance". Tools show it
+   * beside the number, and `formula` uses it.
+   */
+  reads?: string;
+  /**
+   * What `rate` adds, written out for people building a pack: an expression of `reads`, the
+   * settings and `clamp(x, min, max)`, such as "isWord ? ifWord : ifNotAWord". Tools only show
+   * it, and `rate` is what counts, so test that the two agree (see tools/formulas.test.ts).
+   */
+  formula?: string;
+  /**
    * The number it reads from a typo, such as a distance, or null when it does not apply.
    * It must not depend on the settings, so tools can re-rate typos without reading again.
    */
@@ -299,6 +310,11 @@ export interface GamePack {
    * Chinese holds far fewer characters than a line of English. Each field has a default.
    */
   density?: Density;
+  /**
+   * How Proof and the daily climb fill a segment (a few lines marked together) with typos, and
+   * what makes one easy or hard. Each field has a default, which suits English and Chinese.
+   */
+  segments?: Segments;
 }
 
 /** How many typos fit in lines of a given size. See `GamePack.density`. */
@@ -311,6 +327,78 @@ export interface Density {
   fewestLetters?: number;
   /** Lines with fewer letters than this are passed over when a stage needs more typos. Default 10. */
   fewestToTopUp?: number;
+}
+
+/** What Proof's segments hold, and how they are rated. See `GamePack.segments`. */
+export interface Segments {
+  /**
+   * How much text a segment aims to hold, in typos' worth at `density.lettersPerTypo`. A scene
+   * takes these sizes in an order of its own. Default [1.2, 1.5, 1.8], about four lines.
+   */
+  sizes?: readonly number[];
+  /**
+   * The ratings a game's segments are spread over, so it holds most fruits. Default [1, 4.6]: the
+   * top is just inside the hardest fruit, so that about half of daily climbs have one.
+   */
+  ratings?: readonly [easy: number, hard: number];
+  /**
+   * Typos planted for each one `density.lettersPerTypo` gives, from the easiest segment to the
+   * hardest. Default [2.4, 3.6].
+   */
+  crowd?: readonly [easy: number, hard: number];
+  /** The fewest typos in a segment, where its lines have room. Default 2. */
+  fewest?: number;
+  /** The most typos in one line. Default 4. */
+  mostInLine?: number;
+  /**
+   * How closely each typo keeps to the rating it should have, as a standard deviation: smaller
+   * is closer (see `PickOptions.aim`). Default 0.4.
+   */
+  aim?: number;
+  /** The chance that a typo goes right beside another, from 0 to 1. Default 0.3. */
+  beside?: number;
+  /** How near that is, in characters. Default 2. */
+  near?: number;
+  /**
+   * What a segment's rating starts from, before its parts are added. It is below 1 since nearly
+   * every segment has something hard in it. Default 0.5.
+   */
+  start?: number;
+  /**
+   * The mean rating of a segment's typos that adds nothing to its own, and the one that adds
+   * all of `mostTypos`. Default [1.3, 3.3].
+   */
+  typos?: readonly [easy: number, hard: number];
+  /** The most its typos add to its rating. Default 3.5. */
+  mostTypos?: number;
+  /**
+   * How much harder the hardest of some typos side by side is, since each hides the others.
+   * Default 0.5.
+   */
+  mostBeside?: number;
+  /** The most characters between two typos for them to be side by side. Default 1. */
+  besideNear?: number;
+  /**
+   * The most that fast speech adds. It counts from halfway between `reading`'s speeds, up to as
+   * far past the hard one. Default 1.2.
+   */
+  mostSpeed?: number;
+  /** What it adds that everything is said while someone else speaks. Default 1. */
+  mostOverlap?: number;
+  /**
+   * How much text adds nothing, and how much adds all of `mostLength`, in typos' worth at
+   * `density.lettersPerTypo`. Default [0.8, 2].
+   */
+  length?: readonly [easy: number, hard: number];
+  /** The most that having much text adds. Default 0.5. */
+  mostLength?: number;
+  /** The most that rare words add (see `Material.rarity`). Default 0.5. */
+  mostRarity?: number;
+  /**
+   * How much the text of a name counts for in all of that, from 0 to 1: it is read past, as
+   * nothing in it is ever wrong. Default 0.2.
+   */
+  nameShare?: number;
 }
 
 /** What counts as easy and hard text, as ranges from easy to hard. See `GamePack.material`. */

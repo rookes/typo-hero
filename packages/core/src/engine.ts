@@ -179,11 +179,12 @@ function rating(rule: Rule | null, edit: RawEdit, line: LineView, ctx: RuleConte
 /**
  * Rate any change to a line as the pack would rate a typo of that kind, whether or not a
  * rule would make it: for tools that compare ratings, such as "bust" and "bdt" for "but".
- * Name a rule to use its own parts, if it has any.
+ * Name a rule to use its own parts, if it has any, and give any `features` it would (see
+ * `Suggestion`). Like rules, it takes a line and a change in the dictionary's script.
  */
 export function rateChange(
   cue: Cue,
-  change: Change & { kind: string; rule?: string },
+  change: Change & { kind: string; rule?: string; features?: Record<string, number> },
   ctx: TrackContext,
 ): Pick<Edit, "difficulty" | "difficultyParts" | "factorValues"> {
   const line = readLine(cue, ctx.language, ctx.lexicon);
@@ -196,7 +197,7 @@ export function rateChange(
     rule: change.rule ?? "",
     note: "",
     weight: 1,
-    features: {},
+    features: change.features ?? {},
   };
   return rating(rule, edit, line, { ...ctx, rng: createRandom(1) });
 }
@@ -272,13 +273,13 @@ export interface PickOptions {
 }
 
 /**
- * Choose one edit. A kind is chosen first, so a kind with many candidates (such as dropping
- * any letter) does not crowd out the rest. Then an edit of that kind is chosen.
+ * How `pick` weighs edits. They are grouped by kind; each group has a weight, and so does each
+ * edit in it.
  */
-export function pick(
+function weigh(
   cands: readonly Edit[],
-  { kinds = null, mix = null, aim, target = null, variety = null, allow, rng }: PickOptions,
-): Edit | null {
+  { kinds = null, mix = null, aim, target = null, variety = null, allow }: Omit<PickOptions, "rng">,
+) {
   const allowed = cands.filter((c) => (!kinds || kinds.includes(c.kind)) && (!allow || allow(c)));
   const byKind = new Map<string, Edit[]>();
   for (const c of allowed) {
@@ -287,27 +288,54 @@ export function pick(
     else byKind.set(c.kind, [c]);
   }
   const fresh = new Map(allowed.map((c) => [c, variety?.edit(c) ?? 1]));
-  // With a mix, each kind has its share, made up over the run, unless all it offers are
-  // repeats. Without one, a kind whose best candidate is implausible or off-target is chosen
-  // less often.
-  const group = weightedPick(
-    [...byKind.values()],
-    mix
-      ? (g) => {
-          const { kind } = g[0]!;
-          const share = (mix[kind] ?? 0) * (variety?.kind(kind, mix) ?? 1);
-          const best = (c: Edit) => fresh.get(c)! * (aim ? fit(c.difficulty, target, aim) : 1);
-          return share * Math.max(...g.map(best));
-        }
-      : (g) =>
-          Math.max(
-            ...g.map((c) => Math.min(1, c.weight) * fit(c.difficulty, target) * fresh.get(c)!),
-          ),
-    rng,
-  );
-  return group
-    ? weightedPick(group, (c) => c.weight * fit(c.difficulty, target, aim) * fresh.get(c)!, rng)
-    : null;
+  return {
+    groups: [...byKind.values()],
+    // With a mix, each kind has its share, made up over the run, unless all it offers are
+    // repeats. Without one, a kind whose best candidate is implausible or off-target is chosen
+    // less often.
+    ofGroup(g: readonly Edit[]): number {
+      if (!mix)
+        return Math.max(
+          ...g.map((c) => Math.min(1, c.weight) * fit(c.difficulty, target) * fresh.get(c)!),
+        );
+      const { kind } = g[0]!;
+      const share = (mix[kind] ?? 0) * (variety?.kind(kind, mix) ?? 1);
+      const best = (c: Edit) => fresh.get(c)! * (aim ? fit(c.difficulty, target, aim) : 1);
+      return share * Math.max(...g.map(best));
+    },
+    ofEdit: (c: Edit): number => c.weight * fit(c.difficulty, target, aim) * fresh.get(c)!,
+  };
+}
+
+/**
+ * Choose one edit. A kind is chosen first, so a kind with many candidates (such as dropping
+ * any letter) does not crowd out the rest. Then an edit of that kind is chosen.
+ */
+export function pick(cands: readonly Edit[], { rng, ...options }: PickOptions): Edit | null {
+  const { groups, ofGroup, ofEdit } = weigh(cands, options);
+  const group = weightedPick(groups, ofGroup, rng);
+  return group ? weightedPick(group, ofEdit, rng) : null;
+}
+
+/**
+ * The chance that `pick` chooses each edit, for tools that show what a line may get. They add
+ * up to 1, or are all 0 when nothing can be picked.
+ */
+export function pickChances<E extends Edit>(
+  cands: readonly E[],
+  options: Omit<PickOptions, "rng"> = {},
+): Map<E, number> {
+  const { groups, ofGroup, ofEdit } = weigh(cands, options);
+  const sum = (list: readonly number[]) => list.reduce((total, x) => total + x, 0);
+  const total = sum(groups.map(ofGroup));
+  const chances = new Map(cands.map((c) => [c, 0]));
+  for (const group of groups) {
+    const inGroup = sum(group.map(ofEdit));
+    if (!(total > 0 && inGroup > 0)) continue;
+    const share = ofGroup(group) / total / inGroup;
+    for (const c of group) chances.set(c as E, share * ofEdit(c));
+  }
+  return chances;
 }
 
 /**

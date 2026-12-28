@@ -35,7 +35,7 @@ import { namesIn } from "./names";
 import { createRandom, newSeed, weightedPick } from "./random";
 import { createReader, type ReadingLoad } from "./reading";
 import { SCENE, SCENE_LIMITS, sceneRuns, sceneSpans, shareOut } from "./scenes";
-import { cutScene } from "./segments";
+import { cutScene, segmentsOf } from "./segments";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import { canTellApart, joinLines } from "./spots";
 import type { Cue } from "./subtitles";
@@ -125,28 +125,8 @@ export interface SegmentOptions {
  */
 export const CLIMB_SCENES: readonly number[] = [24, 16];
 
-/** What Proof's segments hold. */
-const SEGMENTS = {
-  scenes: [12, 12],
-  /** The sizes in a scene, in an order of their own each time: about four lines (see `cutScene`). */
-  sizes: [1.2, 1.5, 1.8],
-  /**
-   * The ratings a game is spread over, so that it holds most fruits. The top one is just inside
-   * the hardest fruit, so that about half of daily climbs have one.
-   */
-  ratings: [1, 4.6],
-  /** How closely each typo keeps to the rating it should have (see `PickOptions.aim`). */
-  aim: 0.4,
-  /** Typos for each one the pack's `density` gives, from the easiest segment to the hardest. */
-  crowd: [2.4, 3.6],
-  /** The fewest typos, where its lines have room. */
-  fewest: 2,
-  /** The most typos a line holds. */
-  mostInLine: 4,
-  /** The chance that a typo goes right beside another, and how near that is, in characters. */
-  beside: 0.3,
-  near: 2,
-} as const;
+/** The lines in each scene of a game of Proof. */
+const PROOF_SCENES: readonly number[] = [12, 12];
 
 export type Planter = Awaited<ReturnType<typeof createPlanter>>;
 
@@ -169,6 +149,7 @@ export async function createPlanter(
     .map((t) => ({ ...t, cues: fitScript(setup, t.cues) }));
   const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues, t.names)]));
   const density = { ...DENSITY, ...pack.density };
+  const holds = segmentsOf(pack);
   const { kinds = null } = options;
   const lettersPerTypo = options.lettersPerTypo ?? density.lettersPerTypo;
   const reader = createReader(pack.reading, setup.words);
@@ -302,7 +283,7 @@ export async function createPlanter(
     const room = ({ original, typos }: PlannedLine) => {
       const n = letters(original);
       const most = n < density.fewestLetters ? 0 : Math.max(1, n / density.lettersPerExtraTypo);
-      return Math.max(0, Math.min(SEGMENTS.mostInLine, Math.floor(most)) - typos.length);
+      return Math.max(0, Math.min(holds.mostInLine, Math.floor(most)) - typos.length);
     };
     let open = lines.filter((line) => room(line) > 0);
     while (open.length) {
@@ -322,19 +303,19 @@ export async function createPlanter(
         );
       const beside = (edit: Edit) =>
         line.typos.some(
-          (t) => edit.start - t.end <= SEGMENTS.near && t.start - edit.end <= SEGMENTS.near,
+          (t) => edit.start - t.end <= holds.near && t.start - edit.end <= holds.near,
         );
       const plantWhere = (allow: (edit: Edit) => boolean) =>
         plantTypo(cue, contexts.get(track)!, {
           kinds,
           target,
-          aim: SEGMENTS.aim,
+          aim: holds.aim,
           variety: before,
           allow,
           confirm,
           rng,
         });
-      const near = line.typos.length > 0 && rng() < SEGMENTS.beside;
+      const near = line.typos.length > 0 && rng() < holds.beside;
       const edit = (near && plantWhere((e) => beside(e) && fits(e))) || plantWhere(fits);
       if (edit) {
         line.typos = withEdit(edit);
@@ -473,7 +454,7 @@ export async function createPlanter(
      * A game's segments are spread over the ratings, so there is a variety of fruit in each: the
      * lines that are hardest to read get the subtlest typos, and the easiest the plainest.
      */
-    segments({ scenes: wanted = SEGMENTS.scenes }: SegmentOptions = {}): PlannedSegment[] {
+    segments({ scenes: wanted = PROOF_SCENES }: SegmentOptions = {}): PlannedSegment[] {
       const chosen = scenesFor(wanted, wanted.length);
       if (!chosen) return [];
       const { track, at } = chosen;
@@ -490,7 +471,7 @@ export async function createPlanter(
         const cues = own.map((k) => track.cues[k]!);
         const cuts = cutScene(
           cues.map((c) => ({ ...c, size: sizeOf(c.text) })),
-          shuffle([...SEGMENTS.sizes], rng),
+          shuffle([...holds.sizes], rng),
         );
         return cuts.map(({ from, to }, i) => {
           const before = cuts[i - 1];
@@ -519,14 +500,14 @@ export async function createPlanter(
         const { lines, passed, texts, reading } = segment;
         const place = byReading.indexOf(segment) / Math.max(1, segments.length - 1);
         const at = ([from, to]: readonly [number, number]) => from + (to - from) * place;
-        const wanted = typosToReach(at(SEGMENTS.ratings), reading);
+        const wanted = typosToReach(setup, at(holds.ratings), reading);
         const count = Math.max(
-          SEGMENTS.fewest,
-          Math.floor(sizeOf(texts.join("\n")) * at(SEGMENTS.crowd) + rng()),
+          holds.fewest,
+          Math.floor(sizeOf(texts.join("\n")) * at(holds.crowd) + rng()),
         );
         for (let k = 0; k < count; k++) {
           // Each makes up for how far the ones before it were off.
-          const have = sum(lines.flatMap((l) => rateTogether(l.typos)));
+          const have = sum(lines.flatMap((l) => rateTogether(setup, l.typos)));
           if (!addTo(lines, track, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
         }
         const rating = rateSegment(setup, lines);

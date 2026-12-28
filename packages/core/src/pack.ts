@@ -167,6 +167,25 @@ export function defineGamePack(pack: GamePack): GamePack {
       if (!(Number.isFinite(value) && value > 0))
         fail(`"density.${key}" must be a number above 0.`);
   }
+  if (pack.segments != null) {
+    const { sizes, ratings, crowd, typos, length, ...numbers } = pack.segments;
+    if (sizes != null && !(Array.isArray(sizes) && sizes.length && sizes.every((x) => x > 0)))
+      fail(`"segments.sizes" must be a list of sizes above 0, such as [1.2, 1.5, 1.8].`);
+    for (const [key, range] of Object.entries({ ratings, crowd, typos, length })) {
+      if (range == null) continue;
+      const [easy = NaN, hard = NaN] = Array.isArray(range) ? range : [];
+      if (!(range.length === 2 && easy >= 0 && hard >= easy && Number.isFinite(hard)))
+        fail(`"segments.${key}" must be two numbers, easy first, such as [1, 5].`);
+      if ((key === "typos" || key === "length") && easy === hard)
+        fail(`"segments.${key}" must end above where it starts.`);
+    }
+    for (const [key, value] of Object.entries(numbers))
+      if (!(Number.isFinite(value) && value >= 0))
+        fail(`"segments.${key}" must be a number, 0 or more.`);
+    for (const key of ["aim", "mostTypos"] as const)
+      if (numbers[key] === 0) fail(`"segments.${key}" must be a number above 0.`);
+    if ((numbers.nameShare ?? 0) > 1) fail(`"segments.nameShare" must be a share from 0 to 1.`);
+  }
   if (pack.adjust != null) {
     const problem = Array.isArray(pack.adjust) ? partsProblem(pack.adjust) : "must be a list.";
     if (problem) fail(`"adjust" ${problem}`);

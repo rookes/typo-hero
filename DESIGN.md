@@ -223,7 +223,7 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
 - **acrossLineBreak**, **longLine**, **fastLine**: what is its line like?
 
-A pack may add its own with `defineFactor`.
+A pack may add its own with `defineFactor`. A factor's `formula` writes it out for tools to show; a test checks it.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 
@@ -241,6 +241,8 @@ What is said adds the rest:
 - **Rare words**, up to 0.5.
 
 **Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
+
+A pack's `segments` tunes every one of these numbers.
 
 **A chorus** is one line. Where several voices say the same thing ("-Hooray!" twice), it is written once as the subtitles are read, so it is no harder to read, and a typo in it is one typo.
 

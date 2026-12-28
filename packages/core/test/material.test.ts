@@ -10,7 +10,10 @@ import {
   rateMaterial,
   rateReading,
   rateSegment,
+  rateTogether,
+  SEGMENTS,
   spokenSeconds,
+  type Segments,
   type Cue,
 } from "../src/index";
 import { generic } from "./fixtures/generic";
@@ -182,5 +185,38 @@ describe("rating a segment", () => {
     const three = rateWith([0, 1, 3], [1, 2, 3], [2, 3, 3]);
     expect(three).toBeGreaterThan(rateWith([0, 1, 3], [9, 10, 3], [15, 16, 3]));
     expect(three).toBeLessThan(rateWith([0, 1, 3], [1, 2, 3]));
+  });
+
+  it("is tuned by the pack's `segments`", async () => {
+    // Fast, all at once, with a name, and with typos side by side: every part counts.
+    const lines = [0, 1].map((i) => ({
+      ...line(`-${words(6, i)}\n-${rare.join(" ")}`, i * 2, i * 2 + 2),
+      names: [{ from: 1, to: 1 + words(2, i).length }],
+      typos: [
+        { start: 9, end: 10, difficulty: 2 },
+        { start: 11, end: 12, difficulty: 2 },
+      ],
+    }));
+    const rateWith = async (segments: Segments) => {
+      const setup = await loadPack(defineGamePack({ ...pack, segments }));
+      return rateReading(setup, lines) + rateTogether(setup, lines[0]!.typos).at(0)!;
+    };
+    const usual = await rateWith({});
+    expect(await rateWith(SEGMENTS)).toBe(usual);
+    const none: Segments[] = [
+      { start: 0 },
+      { mostBeside: 0 },
+      { besideNear: 0 },
+      { mostSpeed: 0 },
+      { mostOverlap: 0 },
+      { mostLength: 0 },
+      { mostRarity: 0 },
+      { length: [50, 60] },
+    ];
+    for (const segments of none)
+      expect(await rateWith(segments), JSON.stringify(segments)).toBeLessThan(usual);
+    // Speed is past its hard end here, so what names count for shows in the length.
+    const long = { length: [0, 9] as const };
+    expect(await rateWith({ ...long, nameShare: 1 })).toBeGreaterThan(await rateWith(long));
   });
 });

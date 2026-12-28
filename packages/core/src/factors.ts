@@ -20,6 +20,10 @@ import { chars, clamp, isHan, isLetter } from "./text";
 /** Factor and setting ids are written like variables: "looksAlike", "maxAmount". */
 const VARIABLE = /^[a-z][A-Za-z0-9]*$/;
 
+/** The names in a factor's `formula`, and the ones it may use beside the factor's own. */
+const NAMES = /[A-Za-z_][A-Za-z0-9_]*/g;
+const FORMULA_WORDS = ["clamp"];
+
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** One reason with its amount, or null when the amount is zero. */
@@ -39,6 +43,15 @@ export function defineFactor(factor: Factor): Factor {
     fail(`needs an "about" sentence that says what it rewards or punishes.`);
   if (typeof factor.read !== "function") fail(`"read" must be a function.`);
   if (typeof factor.rate !== "function") fail(`"rate" must be a function.`);
+  if (factor.reads != null && !VARIABLE.test(factor.reads))
+    fail(`"reads" must be a name written like a variable, such as "distance".`);
+  if (factor.formula != null) {
+    if (typeof factor.formula !== "string" || !factor.reads)
+      fail(`a "formula" must be text, with "reads" beside it: the name of the number it uses.`);
+    const known = [factor.reads!, ...Object.keys(factor.settings ?? {}), ...FORMULA_WORDS];
+    const unknown = factor.formula.match(NAMES)?.find((name) => !known.includes(name));
+    if (unknown) fail(`"formula" uses "${unknown}", but it may only use: ${known.join(", ")}.`);
+  }
   for (const [key, s] of Object.entries(factor.settings ?? {})) {
     if (!VARIABLE.test(key))
       fail(`setting "${key}" needs a name written like a variable, such as "maxAmount".`);
@@ -103,6 +116,8 @@ export function likeness(options: {
     id: options.id,
     about: options.about,
     byWord,
+    reads: "distance",
+    formula: "maxAmount * clamp((neutralDistance - distance) / neutralDistance, -1, 1)",
     settings: {
       maxAmount: setting(
         options.maxAmount ?? 1,
@@ -139,6 +154,8 @@ const stillAWord = defineFactor({
   about:
     "Whether the typo leaves a real word, such as 'bust' for 'but', or no word, such as 'bdt'.",
   byWord: true,
+  reads: "isWord",
+  formula: "isWord ? ifWord : ifNotAWord",
   settings: {
     ifWord: setting(0.5, -2, 3, 0.05, "Added when the typo leaves a real word."),
     ifNotAWord: setting(-0.5, -2, 2, 0.05, "Added when the typo leaves no word."),
@@ -155,6 +172,8 @@ const muchRarer = defineFactor({
   about:
     "Whether a typo that leaves a real word leaves a much rarer one, such as 'wold' for 'world'.",
   byWord: true,
+  reads: "gap",
+  formula: "gap > rarityGap ? amount : 0",
   settings: {
     amount: setting(-0.5, -2, 2, 0.05, "Added when the word left is much rarer than the original."),
     rarityGap: setting(
@@ -178,6 +197,8 @@ const rarerText = defineFactor({
   id: "rarerText",
   about:
     "How much rarer the new text is than the text it replaces, such as 禁 in place of the everyday 噉. Suits languages whose typos swap whole characters or words.",
+  reads: "gap",
+  formula: "amount * clamp((gap - noGap) / (fullGap - noGap), 0, 1)",
   settings: {
     amount: setting(-1, -3, 2, 0.05, "Added when the new text is rarer by fullGap or more."),
     noGap: setting(
@@ -240,6 +261,8 @@ const wordLength = defineFactor({
   id: "wordLength",
   about: "How long the word is, in letters: longer or shorter than usualLength.",
   byWord: true,
+  reads: "length",
+  formula: "clamp(amountPerLetter * (length - usualLength), -maxAmount, maxAmount)",
   settings: {
     amountPerLetter: setting(
       0,
@@ -267,6 +290,8 @@ const wordEdge = defineFactor({
   id: "wordEdge",
   about: "Whether the typo changes the word's first or last letter, which readers notice most.",
   byWord: true,
+  reads: "edges",
+  formula: "(edges & 1 ? atFirstLetter : 0) + (edges & 2 ? atLastLetter : 0)",
   settings: {
     atFirstLetter: setting(-0.5, -2, 2, 0.05, "Added when the typo changes the first letter."),
     atLastLetter: setting(-0.25, -2, 2, 0.05, "Added when the typo changes the last letter."),
@@ -294,6 +319,8 @@ const wordEdge = defineFactor({
 const commonWord = defineFactor({
   id: "commonWord",
   about: "How common the word is in the subtitles being played: readers skim the commonest.",
+  reads: "rank",
+  formula: "maxAmount * clamp(1 - (rank - 1) / topRanks, 0, 1)",
   settings: {
     maxAmount: setting(
       0.5,
@@ -321,6 +348,8 @@ const familiarForm = defineFactor({
   about:
     "How common the form the typo writes is: readers pass over a form they see all the time, and stop at a rare one.",
   byWord: true,
+  reads: "rarity",
+  formula: "maxAmount * clamp(1 - rarity / fadesAt, 0, 1)",
   settings: {
     maxAmount: setting(
       1,
@@ -347,6 +376,8 @@ const everydayWord = defineFactor({
   id: "everydayWord",
   about:
     "How common the right word is: everyone knows an everyday word by sight, so writing it as another is easy to spot with time to look. Text only added or left out has no such word.",
+  reads: "rarity",
+  formula: "amount * clamp((fadesAt - rarity) / (fadesAt - knownTo), 0, 1)",
   settings: {
     amount: setting(-1, -3, 1, 0.05, "Added for a word that is no rarer than knownTo."),
     knownTo: setting(
@@ -373,6 +404,8 @@ const fitsBothSides = defineFactor({
   id: "fitsBothSides",
   about:
     "How well an added word goes with the words on both sides of it. Beside one it fits, the other still gives it away (see `R.collocates`).",
+  reads: "fit",
+  formula: "ifOneSide + (ifBoth - ifOneSide) * clamp(fit / fullFit, 0, 1)",
   settings: {
     ifOneSide: setting(-0.5, -2, 2, 0.05, "Added when the word fits on one side only."),
     ifBoth: setting(1, -2, 3, 0.05, "Added when it fits on both sides, at fullFit or better."),
@@ -396,6 +429,8 @@ const fitsBothSides = defineFactor({
 const acrossLineBreak = defineFactor({
   id: "acrossLineBreak",
   about: "Whether the typo sits at a line break, such as a word repeated across two lines.",
+  reads: "atBreak",
+  formula: "atBreak ? amount : 0",
   settings: {
     amount: setting(1, -2, 3, 0.05, "Added when the typo sits at a line break."),
   },
@@ -425,6 +460,8 @@ const lineStart = defineFactor({
   id: "lineStart",
   about:
     "How near the typo is to the start of its line, in words, or in characters for Chinese. Readers' eyes land there, so a typo is easier to spot.",
+  reads: "before",
+  formula: "before == 0 ? first : before <= nearby ? near : 0",
   settings: {
     first: setting(-1, -3, 1, 0.05, "Added when nothing comes before the typo."),
     near: setting(-0.3, -3, 1, 0.05, "Added when only a few places come before it: up to nearby."),
@@ -444,6 +481,8 @@ const lineEnd = defineFactor({
   id: "lineEnd",
   about:
     "How near the typo is to the end of its line, in words, or in characters for Chinese. Readers' eyes rest there, so a typo is a little easier to spot.",
+  reads: "after",
+  formula: "after == 0 ? last : after <= nearby ? near : 0",
   settings: {
     last: setting(-0.3, -3, 1, 0.05, "Added when nothing comes after the typo."),
     near: setting(-0.15, -3, 1, 0.05, "Added when only a few places come after it: up to nearby."),
@@ -462,6 +501,8 @@ const lineEnd = defineFactor({
 const longLine = defineFactor({
   id: "longLine",
   about: "Whether the line is long, so there is more to read before the typo goes by.",
+  reads: "letters",
+  formula: "letters >= fromLetters ? amount : 0",
   settings: {
     amount: setting(0.5, -2, 2, 0.05, "Added when the line has at least fromLetters letters."),
     fromLetters: setting(45, 10, 120, 1, "The fewest letters and digits a long line has."),
@@ -474,6 +515,8 @@ const longLine = defineFactor({
 const fastLine = defineFactor({
   id: "fastLine",
   about: "How much faster the line goes by than the usual line of its subtitles.",
+  reads: "speed",
+  formula: "maxAmount * clamp((speed - 1) / (fullAtSpeed - 1), 0, 1)",
   settings: {
     maxAmount: setting(
       1,
