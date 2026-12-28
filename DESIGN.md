@@ -95,15 +95,15 @@ Each mode is a core state machine with its own screen.
 
 A few lines play and stop. The player marks **every wrong character** at leisure, may replay the lines, and locks in.
 
-**Segments.** Ten lines make two to four, of two to five lines and several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
+**Segments.** A scene of twelve lines makes about three, of three to five lines and several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
 
 **One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on. Marks are hand-drawn, as browsers cannot select gaps.
 
 **Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
 
-**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that all touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
+**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by how rare its words are, how subtle its typos and, a little, its length, so a Mango can be long. Harder lines get subtler typos, so each game has several fruits.
+**A fruit is a whole segment,** rated by its typos, how rare its words are and how much is said in a second, but not by length. Harder lines get subtler typos, so each game has several fruits.
 
 **Type** has a largest size, and shrinks to give each line a row.
 
@@ -384,15 +384,15 @@ Typo Hero should feel like a game: uncluttered screens, one main action, large t
 
 ## Phones, offline and accessibility
 
-The game must be fully playable on a phone. Browser tests also run on an emulated Android phone, except those tagged `@once`, which need neither its size nor touch.
+The game must be fully playable on a phone. Browser tests also run on an emulated Android phone, except those tagged `@once`.
 
-**Layout.** Screens are designed for a phone in portrait first: the media spans the width, with progress above it and thumb-sized controls below. While editing, the subtitle stays visible above the keyboard.
+**Layout.** Screens are designed for a phone in portrait first: progress, then the media, then thumb-sized controls. While editing, the subtitle stays visible above the keyboard.
 
-**Held sideways,** a game fills the screen exactly. The picture takes the full height, and the controls stand in the margins beside it, under the thumbs. Rush's two lines sit at the picture's foot. Last Word has the picture and lines on one side and the keys on the other; Hunt and Proof have the picture beside the text.
+**Held sideways,** a game fills the screen exactly. The picture takes the full height, and the controls stand beside it, under the thumbs. Rush's two lines sit at the picture's foot. Last Word has the picture and lines on one side and the keys on the other; Hunt and Proof have the picture beside the text, and Proof its buttons under the picture.
 
-**Touch.** In Clips, tapping the subtitle stops play and selects that character. Hints about keys need a keyboard.
+**Touch.** In Clips, tapping the subtitle stops play and selects that character. Hand-written: once Chrome on Android misses the end of a touch, it sends no pointer events, so touch events and clicks stand in.
 
-**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs on a home screen and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts, so no character shows in a stand-in font.
+**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts.
 
 Saving audio is hand-written, because a media element asks for a file in pieces. The app fetches the whole file once; later plays cut pieces from that copy.
 
