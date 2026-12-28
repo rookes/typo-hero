@@ -1,7 +1,7 @@
 <!--
   The app: one screen at a time. It opens on the title screen, then goes through setup, play
-  (in the chosen mode) and results. The dailies start straight from the title screen. The
-  first of either in a language stops at the trial, to find the player's difficulty.
+  (in the chosen mode) and results. The dailies start straight from the title screen.
+  The first game in a language that has a difficulty stops at the trial, to find the player's.
   The gallery (#/gallery) shows every control and effect, for reviews.
 -->
 <script lang="ts">
@@ -12,6 +12,7 @@
     dayOf,
     dayTitle,
     difficultyOf,
+    hasDifficulty,
     enterScene,
     huntReport,
     HuntScreen,
@@ -26,6 +27,8 @@
     prepareDaily,
     prepareParticleDaily,
     prepareTrial,
+    proofReport,
+    ProofScreen,
     ResultsScreen,
     rushReport,
     RushScreen,
@@ -37,7 +40,6 @@
     trackSource,
     TrialScreen,
     withDifficulty,
-    withPace,
     type Choices,
     type Prepared,
     type Report,
@@ -53,6 +55,7 @@
     suggestDifficulty,
     type HuntResult,
     type LastWordResult,
+    type ProofResult,
     type RushResult,
     type SectionScore,
   } from "@typo-hero/core";
@@ -187,11 +190,7 @@
   }
 
   /** Today's climb. Played already today, it is practice. */
-  async function daily() {
-    if (!difficulty) return findDifficulty(() => void daily());
-    const chosen = withPace(difficulty, settings.paces[language]);
-    await open(async () => prepareDaily(await samples(), dayOf("climb", language), chosen));
-  }
+  const daily = () => open(async () => prepareDaily(await samples(), dayOf("climb", language)));
 
   /** Today's final particle daily, which has no difficulty. Played already today, it is practice. */
   const particleDaily = () =>
@@ -244,21 +243,21 @@
   }
 
   /** A game ended: show the results, and keep its media for offline play if it can be. */
-  function finished(result?: RushResult | HuntResult | LastWordResult) {
+  function finished(result?: ProofResult | RushResult | HuntResult | LastWordResult) {
     if (!prepared || prepared.mode === "trial") return;
     const setting = { clip: prepared.clip, difficulty: prepared.choices.difficulty };
     if (prepared.mode === "clips") report = clipsReport(prepared.game, prepared.pack, setting);
-    else if (prepared.mode === "rush") {
-      const run = result as RushResult;
-      report = rushReport(run, prepared.pack, setting, prepared.daily);
+    else if (prepared.mode === "proof") {
+      const played = result as ProofResult;
+      report = proofReport(played, prepared.pack, setting, prepared.daily);
       if (prepared.daily) {
-        const caught = run.typos.filter((t) => t.outcome === "caught").length;
-        saveDay(prepared.daily, {
-          caught,
-          typos: run.planted,
-        });
+        const typos = played.segments.flatMap((s) => s.typos);
+        const caught = typos.filter((t) => t.outcome === "caught").length;
+        saveDay(prepared.daily, { caught, typos: played.planted, points: played.points });
       }
-    } else if (prepared.mode === "hunt")
+    } else if (prepared.mode === "rush")
+      report = rushReport(result as RushResult, prepared.pack, setting);
+    else if (prepared.mode === "hunt")
       report = huntReport(result as HuntResult, prepared.pack, setting);
     else {
       const { daily, chart, history, source } = prepared;
@@ -325,6 +324,8 @@
       <PlayScreen {prepared} ondone={() => finished()} onback={toSetup} onhome={toTitle} />
     {:else if prepared.mode === "trial"}
       <RushScreen {prepared} ondone={trialDone} onback={() => show("trial")} onhome={toTitle} />
+    {:else if prepared.mode === "proof"}
+      <ProofScreen {prepared} ondone={finished} onback={toSetup} onhome={toTitle} />
     {:else if prepared.mode === "rush"}
       <RushScreen {prepared} ondone={finished} onback={toSetup} onhome={toTitle} />
     {:else if prepared.mode === "hunt"}
@@ -346,8 +347,8 @@
   <Title
     bind:language={() => language, (id) => (settings = { ...settings, language: id })}
     onplay={() =>
-      // Last Word has no difficulty, so it needs no trial.
-      difficulty || settings.mode === "last-word"
+      // A mode with no difficulty needs no trial.
+      difficulty || !hasDifficulty(settings.mode)
         ? show("setup")
         : findDifficulty(() => show("setup"))}
     ondaily={(kind) => (kind === "climb" ? daily() : particleDaily())}

@@ -1,9 +1,9 @@
 /**
- * Planting typos for the modes that play one stretch of lines: Rush, the daily climb and
- * the trial (a run of lines in sections) and Hunt (pages of lines). The caller says what each
- * section or page holds (see ./difficulty).
+ * Planting typos for the modes that play one stretch of lines: Rush and the trial (a run of
+ * lines in sections), Hunt (pages of lines), and Proof and the daily climb (segments of a few
+ * lines). The caller says what each section or page holds (see ./difficulty).
  *
- * Unlike a session's clips, a line of a run may hold several typos (see `Stage.extra`).
+ * Unlike a session's clips, a line of a run or a segment may hold several typos.
  */
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Standard } from "./api/standard";
@@ -20,12 +20,13 @@ import {
 } from "./engine";
 import { loadPack } from "./load";
 import { apart } from "./marks";
-import { readingLevel } from "./material";
+import { easySeconds, rateSegment, readingLevel } from "./material";
 import type { Warn } from "./measures";
-import { createRandom, newSeed } from "./random";
+import { createRandom, newSeed, type Rng, weightedPick } from "./random";
 import { createReader, type ReadingLoad } from "./reading";
 import { SCENE, SCENE_LIMITS, sceneRuns, sceneSpans, shareOut } from "./scenes";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
+import { canTellApart, joinLines } from "./spots";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
 import { createVariety, type Variety } from "./variety";
@@ -93,7 +94,49 @@ export const DENSITY = {
 /** The highest chance of a typo in any one line. */
 const MOST_LIKELY = 0.85;
 
+const sum = (list: readonly number[]) => list.reduce((total, x) => total + x, 0);
+
 const letters = (text: string) => chars(text).filter((ch) => isLetter(ch)).length;
+
+/** A few lines played together, for Proof: the player marks all of them at once. */
+export interface PlannedSegment {
+  /** Its lines, in order; at least one. */
+  lines: PlannedLine[];
+  /** How hard it is, from 1 to 5: its length, its words and its typos (see `rateSegment`). */
+  rating: number;
+  /** The seconds it takes to read at the pack's easy speed. */
+  seconds: number;
+}
+
+export interface SegmentOptions {
+  /** The lines in each segment. Default: `segmentSizes`. */
+  sizes?: readonly number[];
+  /** The most scenes to play, as in `RunOptions`. */
+  scenes?: number;
+}
+
+/** What Proof's segments hold, from the first to the last. */
+const SEGMENTS = {
+  /** How many lines each holds, before neighbours trade places. */
+  sizes: [1, 1, 2, 1, 2, 3, 2, 2, 3, 3],
+  /** The rating to aim at in each typo. */
+  rating: [1.5, 4],
+  /** Typos for each one the pack's `density` gives, since there is time to find them. */
+  crowd: [2.4, 3.6],
+  /** The most typos a line holds. */
+  mostInLine: 4,
+  /** The chance that a typo goes right beside another, and how near that is, in characters. */
+  beside: 0.3,
+  near: 2,
+} as const;
+
+/** The lines in each segment of a Proof: short ones first, in an order of their own each time. */
+export function segmentSizes(rng: Rng): number[] {
+  const sizes: number[] = [...SEGMENTS.sizes];
+  for (let i = 1; i + 1 < sizes.length; i++)
+    if (rng() < 0.5) [sizes[i], sizes[i + 1]] = [sizes[i + 1]!, sizes[i]!];
+  return sizes;
+}
 
 export type Planter = Awaited<ReturnType<typeof createPlanter>>;
 
@@ -238,6 +281,52 @@ export async function createPlanter(
     }
   }
 
+  /** Plant one more typo somewhere in a segment. False when nothing more fits. */
+  function addTo(
+    lines: PlannedLine[],
+    track: TrackCues,
+    target: number,
+    variety: Variety,
+  ): boolean {
+    /** How many more typos a line can hold. */
+    const room = ({ original, typos }: PlannedLine) => {
+      const n = letters(original);
+      const most = n < density.fewestLetters ? 0 : Math.max(1, n / density.lettersPerExtraTypo);
+      return Math.max(0, Math.min(SEGMENTS.mostInLine, Math.floor(most)) - typos.length);
+    };
+    let open = lines.filter((line) => room(line) > 0);
+    while (open.length) {
+      const line = weightedPick(open, room, rng)!;
+      const cue = track.cues[line.index]!;
+      const before = variety.on(cue.text);
+      const withEdit = (edit: Edit) =>
+        [...line.typos, edit].sort((a, b) => a.start - b.start || a.end - b.end);
+      const fits = (edit: Edit) =>
+        line.typos.every(
+          (t) => t.start !== edit.start && (edit.end <= t.start || edit.start >= t.end),
+        ) &&
+        !before.repeats(edit) &&
+        canTellApart(
+          ...joinLines(lines.map((l) => (l === line ? { ...l, typos: withEdit(edit) } : l))),
+        );
+      const beside = (edit: Edit) =>
+        line.typos.some(
+          (t) => edit.start - t.end <= SEGMENTS.near && t.start - edit.end <= SEGMENTS.near,
+        );
+      const plantWhere = (allow: (edit: Edit) => boolean) =>
+        plantTypo(cue, contexts.get(track)!, { kinds, target, variety: before, allow, rng });
+      const near = line.typos.length > 0 && rng() < SEGMENTS.beside;
+      const edit = (near && plantWhere((e) => beside(e) && fits(e))) || plantWhere(fits);
+      if (edit) {
+        line.typos = withEdit(edit);
+        variety.add(cue.text, edit);
+        return true;
+      }
+      open = open.filter((l) => l !== line);
+    }
+    return false;
+  }
+
   const pickFrom = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
 
   /** A random track with at least `count` lines, or else the longest. */
@@ -252,12 +341,11 @@ export async function createPlanter(
 
   /**
    * The lines for a run, by their positions in a random track, in as few scenes as asked.
-   * A track cut into scenes too short for that gives each section one of its own. `scene` says
+   * `groups` is how many lines each section or segment holds, which a scene never splits. A track cut into scenes too short for that gives each section one of its own. `scene` says
    * which scene of the run each line is in, from 0.
    */
   function scenesFor(
-    sections: number,
-    lines: number,
+    groups: readonly number[],
     scenes: number,
   ): { track: TrackCues; at: { k: number; scene: number }[] } | null {
     const isDull = (cue: Cue) => letters(cue.text) < density.fewestToTopUp;
@@ -280,8 +368,9 @@ export async function createPlanter(
         }),
       );
     };
-    for (const layout of [shareOut(sections, scenes), shareOut(sections, sections)]) {
-      const lengths = layout.map((n) => n * lines);
+    const total = sum(groups);
+    for (const parts of [scenes, groups.length]) {
+      const lengths = shareOut(groups, parts);
       for (const limits of SCENE_LIMITS) {
         const staged = usable
           .map((track) => {
@@ -295,9 +384,9 @@ export async function createPlanter(
         return { track, at: numbered(track, parts) };
       }
     }
-    const track = trackFor(sections * lines);
+    const track = trackFor(total);
     if (!track) return null;
-    const count = Math.min(sections * lines, track.cues.length);
+    const count = Math.min(total, track.cues.length);
     const from = Math.floor(rng() * (track.cues.length - count + 1));
     return { track, at: numbered(track, [inARow(from, count)]) };
   }
@@ -320,7 +409,10 @@ export async function createPlanter(
       sections: readonly Section[],
       { linesPerSection = 8, scenes = 2, minTypos }: RunOptions = {},
     ): PlannedLine[] {
-      const chosen = scenesFor(sections.length, linesPerSection, scenes);
+      const chosen = scenesFor(
+        sections.map(() => linesPerSection),
+        scenes,
+      );
       if (!chosen) return [];
       const { track, at } = chosen;
       const count = at.length;
@@ -351,6 +443,48 @@ export async function createPlanter(
         }
       });
       return lines;
+    },
+
+    /**
+     * Segments of a few lines in a row, for Proof: one track's lines in story order, each
+     * segment inside one scene and with at least one typo, where its lines allow. There are
+     * more typos than in a run, and subtler ones, toward the end. They may be side by side, so
+     * long as each can be marked by itself (see `canTellApart`).
+     */
+    segments({ sizes = segmentSizes(rng), scenes = 2 }: SegmentOptions = {}): PlannedSegment[] {
+      const chosen = scenesFor(sizes, scenes);
+      if (!chosen) return [];
+      const { track, at } = chosen;
+      const groups: PlannedLine[][] = [];
+      const left = [...sizes];
+      let scene = 0;
+      at.forEach(({ k, scene: own }, i) => {
+        const group = groups.at(-1);
+        const before = group?.at(-1);
+        // Play stops between segments anyway, so a long silence is skipped as a new scene is.
+        const quiet = before && track.cues[k]!.start - before.end > SCENE.gap;
+        const jumps = i > 0 && (own !== at[i - 1]!.scene || quiet);
+        if (jumps) scene++;
+        const line = (section: number) => bare(track, k, { section, scene, pace: "wait" });
+        // Where a story has no scene long enough, a segment may meet a jump, and ends there.
+        if (group && !jumps && group.length < left[0]!) group.push(line(groups.length - 1));
+        else {
+          if (group) left.shift();
+          groups.push([line(groups.length)]);
+        }
+      });
+      const variety = createVariety(setup.words);
+      const between = ([from, to]: readonly [number, number], i: number) =>
+        from + ((to - from) * i) / Math.max(1, groups.length - 1);
+      return groups.map((lines, i) => {
+        const size = sum(lines.map((l) => letters(l.original)));
+        const wanted = (size / lettersPerTypo) * between(SEGMENTS.crowd, i);
+        const count = Math.max(1, Math.floor(wanted + rng()));
+        for (let k = 0; k < count; k++)
+          if (!addTo(lines, track, between(SEGMENTS.rating, i), variety)) break;
+        const texts = lines.map((line) => line.original);
+        return { lines, rating: rateSegment(setup, lines), seconds: easySeconds(setup, texts) };
+      });
     },
 
     /**

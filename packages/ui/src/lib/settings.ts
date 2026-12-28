@@ -11,8 +11,12 @@ export const CLIP_CHOICES = [3, 5, 10] as const;
  * The ways to play from the setup screen, though Last Word needs a standard with a particle
  * chart (see `modesFor`). The daily climb starts from the title screen.
  */
-export const MODES = ["clips", "rush", "hunt", "last-word"] as const;
+export const MODES = ["proof", "rush", "hunt", "clips", "last-word"] as const;
 export type Mode = (typeof MODES)[number];
+
+/** The modes that are the same for every player, with no difficulty to choose. */
+const FOR_ALL: readonly Mode[] = ["proof", "last-word"];
+export const hasDifficulty = (mode: Mode): boolean => !FOR_ALL.includes(mode);
 
 /** The modes to offer, and the one to start on: the player's own, or the default. */
 export function modesFor(hasParticles: boolean, saved: Mode): { offered: Mode[]; mode: Mode } {
@@ -21,7 +25,7 @@ export function modesFor(hasParticles: boolean, saved: Mode): { offered: Mode[];
 }
 
 export interface Settings {
-  version: 4;
+  version: 5;
   mode: Mode;
   clips: number;
   /**
@@ -47,8 +51,8 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  version: 4,
-  mode: "rush",
+  version: 5,
+  mode: "proof",
   clips: 5,
   difficulties: {},
   paces: {},
@@ -107,8 +111,11 @@ export function upgrade(stored: unknown): Settings {
   if (!stored || typeof stored !== "object") return { ...DEFAULTS };
   const old = stored as Partial<Record<keyof Settings, unknown>> & { version?: unknown };
   // Version 1 saved every default as if it were a choice, so its mode, and a standard of
-  // "none", start over under the new defaults (Rush, and each language's own standard).
+  // "none", start over under the defaults of today (Proof, and each language's own standard).
   const first = old.version === 1;
+  // Games started on Rush before version 5, and nothing tells whether a player chose it or never
+  // looked, so it moves to the new default once. Any other mode was a choice.
+  const mode = first || (Number(old.version ?? 0) < 5 && old.mode === "rush") ? null : old.mode;
   const standards: Record<string, string | null> = {};
   if (old.standards && typeof old.standards === "object")
     for (const [language, id] of Object.entries(old.standards))
@@ -123,14 +130,14 @@ export function upgrade(stored: unknown): Settings {
   if (old.difficulties && typeof old.difficulties === "object")
     for (const [language, id] of Object.entries(old.difficulties)) {
       if (typeof id !== "string") continue;
-      const now = old.version === 4 ? { id } : FROM_VERSION_3[id];
+      const now = Number(old.version) >= 4 ? { id } : FROM_VERSION_3[id];
       if (!now || !difficultyOf(now.id)) continue;
       difficulties[language] = now.id;
       if (now.pace !== undefined) paces[language] ??= now.pace;
     }
   return {
-    version: 4,
-    mode: !first && MODES.includes(old.mode as never) ? (old.mode as Mode) : DEFAULTS.mode,
+    version: 5,
+    mode: MODES.includes(mode as never) ? (mode as Mode) : DEFAULTS.mode,
     clips: CLIP_CHOICES.includes(old.clips as never) ? (old.clips as number) : DEFAULTS.clips,
     difficulties,
     paces,

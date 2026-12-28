@@ -140,7 +140,11 @@
               {title}
             </Button>
             {#if result}
-              <p class="today">{DONE[daily]({ caught: result.caught, total: result.typos })}</p>
+              <p class="today">
+                {result.points === undefined
+                  ? DONE[daily]({ caught: result.caught, total: result.typos })
+                  : m.title_daily_points({ points: result.points.toLocaleString() })}
+              </p>
             {/if}
           </div>
         {/each}

@@ -47,7 +47,7 @@ async function openSetup(page: Page) {
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
-  // These tests play Clips; the game starts on Rush.
+  // These tests play Clips; the game starts on Proof.
   await page.getByRole("radio", { name: "Clips", exact: true }).check({ force: true });
 }
 

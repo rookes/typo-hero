@@ -52,7 +52,7 @@ English takes its groups from SCOWL, and the build asks its sound measure whethe
 A few optional fields, and some parts of the rule kit, are there for languages such as Cantonese. The Cantonese pack's language layer (`packages/pack-cantonese/src/language`) uses each of them.
 
 - `segment` splits a line into words, and is given the loaded dictionary. The default is the built-in word splitter for the language code. For text without spaces, `segment: (text, lexicon) => longestMatch(lexicon)(text)` takes the longest dictionary word at each character.
-- `wordBreaks: "segmenter"` makes the words a player taps in Rush and Hunt, and the words a theme moves as one, come from `segment`. The default, `"spaces"`, takes the runs between spaces, which suits languages written with them.
+- `wordBreaks: "segmenter"` makes the words a player taps in Rush and Hunt, and the words a theme moves as one, come from `segment`. The default, `"spaces"`, takes the runs between spaces, which suits languages written with them. It also sets what Proof counts: words with `"spaces"`, so marking all of a misspelled word is right, and single characters with `"segmenter"`.
 - `clauseBreaks` lists the characters that end a clause; Chinese subtitles often use spaces as commas, so add `\s`. `sentenceBreaks` already includes the full-width `。！？`.
 - **Readings.** Give `createLexicon` each character's readings, commonest first, as syllables such as Jyutping `lou6`. The rule kit's `R.sameSound()` then offers common characters with the same sound, and `R.soundAlike()` words whose syllables sound close, with costs your pack sets.
 - **Variants.** List characters that only write the same thing another way in `characterVariants`, the form your dictionary uses first, and written-only and spoken groups (喇 and 啦, 嚟 and 來) as variant spellings. A standard can still prefer one character of a group (see Standards).
@@ -99,7 +99,7 @@ The game pack is one object made with `defineGamePack`. It names its language, l
 
 **Clip ratings.** The app rates how hard each clip is to read, from its reading load and its words. `material` tunes the second part, as ranges from easy to hard: `variety` (default `[0.6, 0.76]`) is the share of different words in every hundred, and `rareWords` (default `[0.05, 0.3]`) the share of words that are rare in your dictionary. A word is rare from `rareFrom` on the rarity measure (default 0.1, which suits rarity by rank; Cantonese, by count, uses 0.64). The defaults suit English and Cantonese; `npm run typos` prints a file's rating, so you can compare shows you know.
 
-**Density.** `density` sets how many typos fit in a line in Rush, Hunt and the daily climb: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
+**Density.** `density` sets how many typos fit in a line in Rush, Hunt and Proof, which plants them more thickly: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
 
 The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 

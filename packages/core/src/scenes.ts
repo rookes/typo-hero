@@ -113,10 +113,23 @@ export function sceneRuns(cues: readonly Cue[], options: SceneOptions): number[]
   });
 }
 
-/** `total` things in at most `parts` groups, as evenly as can be, the larger ones first. */
-export function shareOut(total: number, parts: number): number[] {
-  const groups = Math.max(1, Math.min(total, parts));
-  return Array.from({ length: groups }, (_, i) => Math.ceil((total - i) / groups));
+/**
+ * The lines in each scene, for groups of `sizes` lines in at most `parts` scenes: as even as can
+ * be without splitting a group, the longer scenes first.
+ */
+export function shareOut(sizes: readonly number[], parts: number): number[] {
+  const scenes = Math.max(1, Math.min(sizes.length, parts));
+  const total = sizes.reduce((sum, n) => sum + n, 0);
+  const lengths: number[] = [0];
+  let before = 0;
+  sizes.forEach((size, i) => {
+    const full = before * scenes >= total * lengths.length;
+    // Each scene still to come needs a group of its own.
+    if (i && (full || sizes.length - i <= scenes - lengths.length)) lengths.push(0);
+    lengths[lengths.length - 1]! += size;
+    before += size;
+  });
+  return lengths;
 }
 
 /** The end of a scene: at `at` the media waits for the player, then goes to `to`, in seconds. */

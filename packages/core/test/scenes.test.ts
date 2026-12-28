@@ -87,11 +87,16 @@ describe("the scenes of a story", () => {
 
 describe("sharing sections out between scenes", () => {
   it("is as even as can be, with the longer scenes first", () => {
-    expect(shareOut(5, 2)).toEqual([3, 2]);
-    expect(shareOut(3, 2)).toEqual([2, 1]);
-    expect(shareOut(5, 5)).toEqual([1, 1, 1, 1, 1]);
-    expect(shareOut(2, 5)).toEqual([1, 1]);
-    expect(shareOut(5, 1)).toEqual([5]);
+    const eights = (n: number) => Array<number>(n).fill(8);
+    expect(shareOut(eights(5), 2)).toEqual([24, 16]);
+    expect(shareOut(eights(3), 2)).toEqual([16, 8]);
+    expect(shareOut(eights(4), 3)).toEqual([16, 8, 8]);
+    expect(shareOut(eights(5), 5)).toEqual(eights(5));
+    expect(shareOut(eights(2), 5)).toEqual(eights(2));
+    expect(shareOut(eights(5), 1)).toEqual([40]);
+    // Groups of other sizes are never split.
+    expect(shareOut([1, 1, 2, 1, 2, 3, 2, 2, 3, 3], 2)).toEqual([10, 10]);
+    expect(shareOut([1, 1, 9], 2)).toEqual([2, 9]);
   });
 });
 

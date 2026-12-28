@@ -29,6 +29,7 @@
   import Highlights from "../lib/ui/Highlights.svelte";
   import ParticleResults from "../lib/ui/ParticleResults.svelte";
   import ReportNote from "../lib/ui/ReportNote.svelte";
+  import SegmentText from "../lib/ui/SegmentText.svelte";
   import Sentence from "../lib/ui/Sentence.svelte";
   import Splotch from "../lib/ui/Splotch.svelte";
   import { app } from "../lib/app";
@@ -323,7 +324,14 @@
                   class:open={details || chosen === card.i}
                   onclick={() => open(card.i)}
                 >
-                  {#if details || chosen === card.i}
+                  {#if card.segment}
+                    <SegmentText
+                      segment={card.segment}
+                      open={details || chosen === card.i}
+                      {lang}
+                      names={{ shown: report.words.shown, right: report.words.line }}
+                    />
+                  {:else if details || chosen === card.i}
                     <span class="version">
                       <span class="tag">{report.words.shown}</span>
                       <Sentence line={card.shown} {lang} slip />
@@ -363,7 +371,13 @@
               {#if details || chosen === card.i}
                 <p class="about">
                   <b>{status[card.mark]}</b>
-                  {#if card.level && card.rating !== null}
+                  {#if card.segment}
+                    · {card.segment.earned}
+                    {#if card.level}· <Fruit level={card.level} size={18} />{/if}
+                    {#each card.segment.typos as typo, k (k)}
+                      · {typo.kind}: <code {lang}>{typo.change}</code>
+                    {/each}
+                  {:else if card.level && card.rating !== null}
                     · {card.kind}: <code {lang}>{card.change}</code>
                     · <Fruit level={card.level} size={18} />
                     {m.results_rated({ rating: card.rating.toFixed(1) })}

@@ -3,6 +3,7 @@ dist/
 coverage/
 test-results/
 playwright-report/
+.vitest/
 shots/
 .vite/
 *.tsbuildinfo

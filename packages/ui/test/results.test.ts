@@ -1,8 +1,11 @@
 import {
   applyEdit,
+  charSpot,
   createGame,
   createLastWord,
+  createProof,
   findEndings,
+  gapSpot,
   type Edit,
   type GamePack,
   type ParticleChart,
@@ -15,6 +18,7 @@ import {
   exportLog,
   huntReport,
   lastWordReport,
+  proofReport,
   rushReport,
   type Report,
 } from "../src/lib/results";
@@ -144,10 +148,10 @@ describe("rushReport and huntReport", () => {
   const stat = (report: Report, label: string) =>
     report.stats.find((s) => s.label === label)!.value;
 
-  it("group a run's typos by their own fruit, and name the daily climb", () => {
-    const report = rushReport(run, pack, setting, { daily: "climb", number: 12, practice: false });
+  it("group a run's typos by their own fruit", () => {
+    const report = rushReport(run, pack, setting);
     expect(report.share.split("\n")).toEqual([
-      "Typo Hero · Daily climb #12",
+      "Typo Hero · Rush",
       "Getting your eye in · 2 of 3 caught",
       "●○ Mango",
       "● Cherry",
@@ -162,18 +166,16 @@ describe("rushReport and huntReport", () => {
     expect(stat(report, "Characters a second")).toBe("15");
   });
 
-  it("count a daily climb's every typo, though not those a Rush ended before", () => {
-    const early = { ...run, complete: false, planted: 20 };
-    const daily = rushReport(early, pack, setting, { daily: "climb", number: 12, practice: false });
-    expect(daily.headline).toBe("2/20");
-    expect(daily.note).toBe("1 false alarm · ended early");
-    expect(rushReport(early, pack, setting, null).headline).toBe("2/3");
+  it("do not count the typos a Rush ended before", () => {
+    const early = rushReport({ ...run, complete: false, planted: 20 }, pack, setting);
+    expect(early.headline).toBe("2/3");
+    expect(early.note).toBe("1 false alarm · ended early");
   });
 
   it("say so when nothing was caught, or nothing played", () => {
-    const none = rushReport({ ...run, typos: [t("missed", 2)] }, pack, setting, null);
+    const none = rushReport({ ...run, typos: [t("missed", 2)] }, pack, setting);
     expect(none).toMatchObject({ level: null, title: "They all got away" });
-    const empty = rushReport({ ...run, typos: [], wrongTaps: 0 }, pack, setting, null);
+    const empty = rushReport({ ...run, typos: [], wrongTaps: 0 }, pack, setting);
     expect(empty.title).toBe("No typos played.");
     expect(stat(empty, "Accuracy")).toBe("–");
     expect(empty.highlights).toEqual([]);
@@ -193,6 +195,108 @@ describe("rushReport and huntReport", () => {
     );
     expect(report.share).toContain("●◐ Mango");
     expect(report.rows[0]!.cards[1]!.typed).toBe("I wnt home.");
+  });
+});
+
+describe("proofReport", () => {
+  /** Three segments: all right, right in part with a slip, and all missed. */
+  function played(segments = 3) {
+    const plan = (rating: number, scene: number, ...lines: [string, ...Edit[]][]) => ({
+      rating,
+      seconds: 4,
+      lines: lines.map(([original, ...typos], i) => ({
+        track: "t",
+        index: scene * 10 + i,
+        start: scene * 100 + i * 2,
+        end: scene * 100 + i * 2 + 2,
+        original,
+        section: scene,
+        scene,
+        hot: false,
+        pause: Infinity,
+        typos,
+      })),
+    });
+    const proof = createProof([
+      plan(3, 0, ["I went home.", typo(3, 4, "a")]),
+      plan(4.4, 1, ["Good night,", typo(6, 7, "")], ["then stay here.", typo(5, 6, "")]),
+      plan(2, 2, ["The end.", typo(4, 5, "a")]),
+    ]);
+    const marks = [[charSpot(3)], [gapSpot(6), charSpot(0)], []];
+    for (const spots of marks.slice(0, segments)) {
+      proof.mark(spots, true);
+      proof.lock(3);
+      proof.next();
+    }
+    return proof.finish();
+  }
+  const day = { daily: "climb", number: 12, practice: false } as const;
+
+  it("makes each segment one fruit: whole, in part, or missed", () => {
+    const result = played();
+    const report = proofReport(result, pack, setting, day);
+    expect(report.share.split("\n")).toEqual([
+      "Typo Hero · Daily climb #12",
+      `${report.title} · ${result.points} points`,
+      "●◐○",
+      "2 of 4 caught",
+      "1 mistake",
+    ]);
+    expect(report.headline).toBe(String(result.points));
+    expect(report.stats.map((s) => [s.label, s.value])).toEqual([
+      ["Caught", "2/4"],
+      ["Perfect", "1/3"],
+      ["Time", "9 s"],
+    ]);
+    // The color of the hardest fruit that was whole.
+    expect(report.level).toBe(3);
+    expect(report.kinds).toHaveLength(1);
+  });
+
+  it("counts a segment whole, but not perfect, when its only stray marks are forgiven", () => {
+    const line = { track: "t", index: 0, start: 0, end: 2, section: 0, scene: 0, hot: false };
+    const typos = [typo(2, 3, "大")];
+    const lines = [{ ...line, original: "我去太平山飲茶", pause: Infinity, typos }];
+    const proof = createProof([{ rating: 3, seconds: 2, lines }], { unit: "character" });
+    proof.mark([charSpot(2), charSpot(3)], true);
+    proof.lock(1000);
+    const report = proofReport(proof.finish(), pack, setting, null);
+    expect(report.headline).toBe("100");
+    expect(report.rows[0]!.cards[0]!.mark).toBe("caught");
+    expect(report.stats[1]).toMatchObject({ label: "Perfect", value: "0/1" });
+    expect(report.note).toBe("0 mistakes");
+  });
+
+  it("holds a segment's start and its typos, and the whole text to open", () => {
+    const [, card] = proofReport(played(), pack, setting, day).rows[0]!.cards;
+    expect(card!.segment!.text).toBe("Good night, then stay here.");
+    expect(card!.segment!.typos.map((t) => [t.change, t.mark])).toEqual([
+      ["−i", "caught"],
+      ["−s", "missed"],
+    ]);
+    expect(card!.segment!.shown).toEqual([
+      { text: "G", mark: "wrong" },
+      { text: "ood n", mark: null },
+      { text: "", mark: "caught" },
+      { text: "ght,\nthen", mark: null },
+      { text: " ", mark: "missed" },
+      { text: "tay here.", mark: null },
+    ]);
+    expect(card!.segment!.right.filter((p) => p.mark).map((p) => p.text)).toEqual(["i", "s"]);
+  });
+
+  it("counts a daily climb's every typo, though not those a game ended before", () => {
+    const early = played(1);
+    expect(proofReport(early, pack, setting, day).stats[0]!.value).toBe("1/4");
+    expect(proofReport(early, pack, setting, day).note).toBe("0 mistakes · ended early");
+    const own = proofReport(early, pack, setting, null);
+    expect(own.kicker).toBe("Proof");
+    expect(own.stats[0]!.value).toBe("1/1");
+  });
+
+  it("has nothing to show when nothing was locked in", () => {
+    const none = proofReport(played(0), pack, setting, null);
+    expect(none).toMatchObject({ headline: "0", level: null, rows: [] });
   });
 });
 

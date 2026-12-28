@@ -1,0 +1,325 @@
+/**
+ * Proof, and the daily climb: the rules of play, with no screen attached. See DESIGN.md, Proof.
+ *
+ * A few lines play and stop. The player marks every wrong character, and every gap where text is
+ * missing, for as long as they like, then locks the answer in and goes on. Nobody can fail. The
+ * app calls `mark` and `clear` as the player marks, `lock` with the seconds they took, and `next`.
+ */
+import { createGameEvents, type GameEvents } from "./api/events";
+import type { Level } from "./api/session";
+import { levelOf } from "./difficulty";
+import type { Range } from "./edits";
+import type { PlannedLine, PlannedSegment } from "./plan";
+import { breakTimes, PADDING } from "./reading";
+import type { RunTypo } from "./rush";
+import { SCENE } from "./scenes";
+import {
+  gradeMarks,
+  joinLines,
+  type MarkedTypo,
+  type MarkGrade,
+  type MarkUnit,
+  markTypos,
+  markRuns,
+  type Spot,
+  type SpotFinder,
+  spotsOf,
+} from "./spots";
+import { chars, clamp } from "./text";
+
+/**
+ * What a segment earns. Its `total` is shared equally between its typos, or its wrong characters
+ * where those are counted (see `MarkUnit`), so it is the same however many there are. `found`,
+ * `missed` and `mistake` are parts of one such share.
+ */
+export const PROOF_SCORE = {
+  /** For a segment with every typo marked whole, in points. */
+  total: 100,
+  /** Earned for a typo marked in part. */
+  found: 0.5,
+  /** Taken off for a typo that was missed. */
+  missed: 0.5,
+  /** Taken off for a mistake: at least this, and enough that marking everything earns nothing. */
+  mistake: 0.35,
+  /** Every typo marked whole and nothing else: this many times as much. */
+  perfect: 1.5,
+  /** The most that a quick answer adds, as a share of the rest. */
+  speed: 0.2,
+  /** The seconds for each typo, on top of reading the lines once more, that still count as quick. */
+  perTypo: 3,
+  /** From this many times as long, speed adds nothing. */
+  slow: 4,
+} as const;
+
+/**
+ * How far apart to show how each mark went, in milliseconds, for `count` of them: the typos in
+ * order, then the wrong marks. The screen and the theme both go by it, so they keep together.
+ */
+export const revealStep = (count: number): number => Math.min(120, 900 / Math.max(1, count));
+
+/** What a segment earns for its marks, and for the seconds they took against a quick time. */
+export function proofPoints(grade: MarkGrade, seconds: number, quick: number): number {
+  const { total, found, missed, mistake, perfect, speed, slow } = PROOF_SCORE;
+  // Lines that are right as they stand are worth as much to a player who leaves them alone.
+  const shares = grade.total || 1;
+  const caught = grade.total ? grade.caught : 1;
+  const cost = Math.max(mistake, shares / Math.max(1, grade.clean));
+  const kept = Math.max(
+    0,
+    caught + found * grade.found - missed * grade.missed - cost * grade.mistakes,
+  );
+  const pace = clamp((slow - seconds / Math.max(1, quick)) / (slow - 1), 0, 1);
+  return Math.round(((total * kept) / shares) * (grade.perfect ? perfect : 1) * (1 + speed * pace));
+}
+
+/** A line of a segment while it is played. */
+export interface ProofLine extends PlannedLine {
+  /** Its place in the segment, from 0, which events and screens call it by. */
+  number: number;
+  /** The text it shows, typos and all, and where that starts in the segment's text. */
+  shown: string;
+  from: number;
+}
+
+/** Some lines played together and marked as one text, with a line break between them. */
+export interface ProofSegment {
+  number: number;
+  lines: ProofLine[];
+  /** Its fruit. */
+  level: Level;
+  rating: number;
+  original: string;
+  /** The text shown, and the typos in it. Marks and ranges count its characters. */
+  text: string;
+  typos: MarkedTypo[];
+  spots: SpotFinder;
+  /** A quick time to mark it in, in seconds. */
+  quick: number;
+  /** What to play of the media, in seconds. */
+  play: { from: number; to: number };
+  /** It starts a new scene, so getting there is a jump. */
+  jump: boolean;
+}
+
+/** How one segment went. */
+export interface ProofScore extends Pick<ProofSegment, "level" | "rating" | "original" | "text"> {
+  /** When it is said. */
+  start: number;
+  end: number;
+  /**
+   * Its typos in order. `range` is where each is in `text`, by the answer the player came closest
+   * to, and `planted` is where it was put, which differs only for a typo with several answers.
+   */
+  typos: (RunTypo & { range: Range; planted: Range })[];
+  /** Stretches of `text` marked by mistake. */
+  wrong: Range[];
+  /** How many mistakes those are: words, or characters where those are counted. */
+  mistakes: number;
+  /** Every typo caught, with no mistakes. */
+  whole: boolean;
+  /** It is whole, and no mark was astray, not even one near enough to be forgiven. */
+  perfect: boolean;
+  points: number;
+  /** The seconds the player took, from the end of the lines to locking in. */
+  seconds: number;
+}
+
+/** How a game of Proof went. */
+export interface ProofResult {
+  /** Every segment was answered: the player did not end early. */
+  complete: boolean;
+  /** The segments answered, and how many the game holds. */
+  segments: ProofScore[];
+  planned: number;
+  /** The typos in the whole game, answered or not. */
+  planted: number;
+  points: number;
+  /** Seconds of speech, and characters, in the segments answered. */
+  seconds: number;
+  characters: number;
+}
+
+export type Proof = ReturnType<typeof createProof>;
+
+/** Start a game on planned segments (see `Planter.segments`). */
+export function createProof(
+  planned: readonly PlannedSegment[],
+  options: {
+    events?: GameEvents;
+    /** What marks are counted in: see `markUnitOf`. Default: words. */
+    unit?: MarkUnit;
+  } = {},
+) {
+  const events = options.events ?? createGameEvents();
+  const { unit = "word" } = options;
+  const segments = prepareSegments(planned);
+  const scores: ProofScore[] = [];
+  let current = 0;
+  let marks = new Set<Spot>();
+  let grade: MarkGrade | null = null;
+  let over = false;
+
+  const segment = (): ProofSegment | null => segments[current] ?? null;
+  const points = () => scores.reduce((sum, s) => sum + s.points, 0);
+
+  /** A range of a segment's text, as a line and a range of that line's own characters. */
+  function inLine({ lines }: ProofSegment, { from, to }: Range): { line: number; range: Range } {
+    const line = lines.findLast((l) => l.from <= from) ?? lines[0]!;
+    const length = chars(line.shown).length;
+    const start = Math.min(length, from - line.from);
+    return { line: line.number, range: { from: start, to: clamp(to - line.from, start, length) } };
+  }
+
+  return {
+    events,
+    segments,
+    /** The segment being played, or null after the last. */
+    get segment() {
+      return segment();
+    },
+    /** The spots marked in it. */
+    get marks(): ReadonlySet<Spot> {
+      return marks;
+    },
+    /** How they were judged, once locked in. */
+    get grade() {
+      return grade;
+    },
+    /** The segments answered so far, and their points together. */
+    get scores(): readonly ProofScore[] {
+      return scores;
+    },
+    get points() {
+      return points();
+    },
+
+    /** Mark these spots, or take their marks away. False when that changes nothing. */
+    mark(spots: readonly Spot[], on: boolean): boolean {
+      const now = segment();
+      if (!now || grade || over) return false;
+      const changed = new Set(spots.map((spot) => now.spots.at(spot)));
+      for (const spot of changed) if (marks.has(spot) === on) changed.delete(spot);
+      if (!changed.size) return false;
+      const next = new Set(marks);
+      for (const spot of changed)
+        if (on) next.add(spot);
+        else next.delete(spot);
+      marks = next;
+      events.emit("mark", { on, marks: marks.size });
+      return true;
+    },
+
+    /** Lock in the marks, `seconds` after the lines ended. Null when there is nothing to lock. */
+    lock(seconds: number): ProofScore | null {
+      const now = segment();
+      if (!now || grade || over) return null;
+      const judged = gradeMarks(now.spots, now.typos, marks, unit);
+      grade = judged;
+      const wrong = markRuns(now.spots, judged.wrong);
+      // What each typo's marks cover, from the first to the last.
+      const shownAt = judged.typos.map(({ spots }) => ({
+        from: now.spots.range(spots[0]!).from,
+        to: now.spots.range(spots.at(-1)!).to,
+      }));
+      let k = 0;
+      const score: ProofScore = {
+        level: now.level,
+        rating: now.rating,
+        original: now.original,
+        text: now.text,
+        start: now.lines[0]!.start,
+        end: now.lines.at(-1)!.end,
+        typos: now.lines.flatMap(({ original, start, end, typos }) =>
+          typos.map((edit) => {
+            const at = k++;
+            const { outcome } = judged.typos[at]!;
+            return {
+              original,
+              start,
+              end,
+              edit,
+              outcome,
+              range: shownAt[at]!,
+              planted: now.typos[at]!.range,
+            };
+          }),
+        ),
+        wrong,
+        mistakes: judged.mistakes,
+        whole: !judged.mistakes && judged.typos.every((t) => t.outcome === "caught"),
+        perfect: judged.perfect,
+        points: proofPoints(judged, seconds, now.quick),
+        seconds,
+      };
+      scores.push(score);
+      events.emit("answer", {
+        level: now.level,
+        typos: judged.typos.map(({ outcome }, i) => ({ ...inLine(now, shownAt[i]!), outcome })),
+        wrong: wrong.map((range) => inLine(now, range)),
+        perfect: judged.perfect,
+        points: score.points,
+      });
+      return score;
+    },
+
+    /** Go on to the next segment once the last is locked in. Null after the last. */
+    next(): ProofSegment | null {
+      if (!grade || over) return segment();
+      current++;
+      marks = new Set();
+      grade = null;
+      return segment();
+    },
+
+    finish(): ProofResult {
+      if (!over) {
+        over = true;
+        events.emit("run-end", {});
+      }
+      const played = segments.slice(0, scores.length).flatMap((s) => s.lines);
+      return {
+        complete: scores.length === segments.length,
+        segments: [...scores],
+        planned: segments.length,
+        planted: segments.reduce((sum, s) => sum + s.typos.length, 0),
+        points: points(),
+        seconds: played.reduce((sum, l) => sum + Math.max(0, l.end - l.start), 0),
+        characters: played.reduce((sum, l) => sum + chars(l.original).length, 0),
+      };
+    },
+  };
+}
+
+function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
+  const all = planned.flatMap((s) => s.lines);
+  const rests = breakTimes(all, PADDING);
+  let last = -1;
+  return planned.map(({ lines, rating, seconds }, number) => {
+    const first = lines[0]!;
+    const before = all[last];
+    last += lines.length;
+    const jump = !!before && before.scene !== first.scene;
+    const lead = jump || !before ? SCENE.lead : PADDING;
+    const [original, edits] = joinLines(lines);
+    const { text, typos } = markTypos(original, edits);
+    let from = 0;
+    return {
+      number,
+      lines: lines.map((line, i) => {
+        const shown = markTypos(line.original, line.typos).text;
+        const placed = { ...line, number: i, shown, from };
+        from += chars(shown).length + 1;
+        return placed;
+      }),
+      level: levelOf(rating),
+      rating,
+      original,
+      text,
+      typos,
+      spots: spotsOf(text),
+      quick: seconds + PROOF_SCORE.perTypo * typos.length,
+      play: { from: Math.max(0, first.start - lead), to: rests[last]!.at },
+      jump,
+    };
+  });
+}

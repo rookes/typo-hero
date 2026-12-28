@@ -293,7 +293,7 @@ export interface GamePack {
   material?: Material;
   /**
    * How many typos fit in a line, for the modes that play a stretch of lines (Rush, Hunt,
-   * the daily climb). Counts are letters and digits, so set them for your script: a line of
+   * Proof). Counts are letters and digits, so set them for your script: a line of
    * Chinese holds far fewer characters than a line of English. Each field has a default.
    */
   density?: Density;

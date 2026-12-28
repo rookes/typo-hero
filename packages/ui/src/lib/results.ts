@@ -14,19 +14,32 @@ import {
   type MaterialRating,
   type ParticleChart,
   type ParticleHistory,
+  type ProofResult,
+  type ProofScore,
   type RushResult,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
-import { cardOf, type Mark, type MarkedLine, type ResultCard, type TypoCard } from "./cards";
+import {
+  cardOf,
+  changeText,
+  type Mark,
+  type MarkedLine,
+  piecesOf,
+  type ResultCard,
+  type TypoCard,
+} from "./cards";
 import { dayTitle, type Day } from "./daily";
 import { clipName, difficultyName } from "./difficulty";
 import { highlightsOf, kindsOf, verdictOf, type Highlight, type KindScore } from "./highlights";
 import { LEVELS, levelName } from "./levels";
 import { isNamed } from "./particles";
 import { markOf } from "./play/last-word";
+import { segmentMark } from "./play/proof";
 import { lastTone } from "./tones";
 
-/** A row of splotches: one clip (Clips), or one fruit (the other modes). */
+/**
+ * A row of splotches: one clip (Clips), one fruit, or in Proof every segment, which needs no label.
+ */
 export interface ReportRow {
   label: string;
   /** The fruit all its typos share, if they do. */
@@ -136,7 +149,7 @@ const shareText = (share: number | null) => (share === null ? "–" : percentOf(
 
 /** The share text: a heading, the rows of marks, then the mistakes. */
 function shareOf(head: string[], rows: ReportRow[], foot: string[]): string {
-  const lines = rows.map((r) => `${r.cards.map(symbol).join("") || "—"} ${r.label}`);
+  const lines = rows.map((r) => `${r.cards.map(symbol).join("") || "—"} ${r.label}`.trimEnd());
   return [`${m.app_name()} · ${head[0]}`, ...head.slice(1), ...lines, ...foot].join("\n");
 }
 
@@ -247,23 +260,121 @@ export function clipsReport(game: Game, pack: GamePack, setting: Setting): Repor
 
 type NamedDay = Pick<Day, "daily" | "number" | "practice">;
 
-/** The results of a Rush or a daily climb. */
-export function rushReport(
-  result: RushResult,
+/** Wrong marks in words, such as "2 wrong marks". */
+export const wrongText = (count: number) => plural(count, m.proof_wrong_one, m.proof_wrong_n);
+
+/** A segment of a Proof as a card: one fruit, whole or in part, with all of its typos. */
+function segmentCard(pack: GamePack, score: ProofScore): ResultCard {
+  const typos = score.typos.map((typo) => ({
+    change: changeText(typo.original, typo.edit),
+    mark: typo.outcome,
+    kind: pack.kinds.find((k) => k.id === typo.edit.kind)?.label ?? typo.edit.kind,
+  }));
+  // Where each typo's right text is, in the segment as it should read.
+  let shift = 0;
+  const right = score.typos.map(({ edit, outcome, planted }) => {
+    const from = planted.from + shift;
+    shift += edit.end - edit.start - (planted.to - planted.from);
+    return { from, to: from + edit.end - edit.start, mark: outcome };
+  });
+  const whole = { before: score.original.replaceAll("\n", " / "), typo: "", after: "", gap: false };
+  const points = numberOf(score.points);
+  return {
+    level: score.level,
+    mark: segmentMark(score),
+    line: whole,
+    shown: whole,
+    change: typos.map((t) => t.change).join(", ") || m.proof_nothing_wrong(),
+    kind: "",
+    rating: score.rating,
+    at: { start: score.start, end: score.end },
+    segment: {
+      text: score.original.replaceAll("\n", " "),
+      typos,
+      shown: piecesOf(score.text, [
+        ...score.typos.map(({ range, outcome }) => ({ ...range, mark: outcome })),
+        ...score.wrong.map((range) => ({ ...range, mark: "wrong" as const })),
+      ]),
+      right: piecesOf(score.original, right),
+      earned: m.proof_took({ points, time: clock(score.seconds) }),
+    },
+  };
+}
+
+/** The results of a Proof or a daily climb. Each segment is one fruit. */
+export function proofReport(
+  result: ProofResult,
   pack: GamePack,
-  setting: Setting,
+  setting: Pick<Setting, "clip">,
   daily: NamedDay | null,
 ): Report {
+  const { segments } = result;
+  const cards = segments.map((score) => segmentCard(pack, score));
+  const typos = segments.flatMap((s) =>
+    s.typos.map((t) => cardOf(pack, { ...t, mark: t.outcome })),
+  );
+  const caught = caughtOf(typos);
+  // Everyone's daily climb holds the same typos, so all of them count, reached or not.
+  const total = daily ? result.planted : typos.length;
+  const wrong = segments.reduce((sum, s) => sum + s.mistakes, 0);
+  const title = verdictOf(accuracyOf({ typos: total, caught, wrongTaps: wrong }));
+  const kicker = daily ? dayTitle(daily) : m.mode_proof();
+  const clip = clipName(setting.clip);
+  const note = [wrongText(wrong), ...(result.complete ? [] : [m.results_ended_early()])].join(
+    " · ",
+  );
+  const points = numberOf(result.points);
+  const whole = cards.filter((c) => c.mark === "caught");
+  const any = whole.length ? whole : cards.filter((c) => c.mark === "found");
+  const rows = cards.length ? [{ label: "", level: null, cards }] : [];
+  return {
+    level: any.length ? (Math.max(...any.map((c) => c.level!)) as Level) : null,
+    highlights: [],
+    kinds: kindsOf(typos),
+    setting: clip,
+    kicker,
+    headline: points,
+    headlineLabel: m.proof_headline(),
+    title,
+    stats: [
+      { label: m.results_caught(), value: `${caught}/${total}`, tone: "good" },
+      {
+        label: m.proof_perfect(),
+        value: `${segments.filter((s) => s.perfect).length}/${result.planned}`,
+        tone: "good",
+      },
+      { label: m.results_time(), value: clock(segments.reduce((sum, s) => sum + s.seconds, 0)) },
+    ],
+    rows,
+    note,
+    share: shareOf([kicker, `${title} · ${m.proof_points({ points })}`], rows, [
+      m.share_caught({ caught, total }),
+      note,
+    ]),
+    words: {
+      ...typoWords(),
+      heading: m.proof_heading(),
+      marks: {
+        caught: m.proof_mark_whole(),
+        found: m.proof_mark_part(),
+        missed: m.proof_mark_missed(),
+      },
+    },
+    details: [],
+  };
+}
+
+/** The results of a Rush. */
+export function rushReport(result: RushResult, pack: GamePack, setting: Setting): Report {
   const cards = result.typos.map((t) =>
     cardOf(pack, { ...t, mark: t.outcome === "caught" ? "caught" : "missed" }),
   );
   const rows = byFruit(cards);
   const caught = caughtOf(cards);
-  // Everyone's daily climb holds the same typos, so all of them count, reached or not.
-  const total = daily ? result.planted : cards.length;
+  const total = cards.length;
   const accuracy = accuracyOf({ typos: total, caught, wrongTaps: result.wrongTaps });
   const title = verdictOf(accuracy);
-  const kicker = daily ? dayTitle(daily) : m.mode_rush();
+  const kicker = m.mode_rush();
   const falseAlarms = plural(result.wrongTaps, m.results_false_alarm_one, m.results_false_alarms_n);
   const note = [falseAlarms, ...(result.complete ? [] : [m.results_ended_early()])].join(" · ");
   const speed = result.seconds > 0 ? result.characters / result.seconds : 0;

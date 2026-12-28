@@ -16,8 +16,10 @@
 import {
   chars,
   hitZone,
+  revealStep,
   type GameEventMap,
   type GameEvents,
+  type Level,
   type PlayLine,
   type Range,
 } from "@typo-hero/core";
@@ -537,6 +539,89 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
     sounds.play(sound);
   }
 
+  // ---- Proof: a segment's marks, once they are locked in ----------------------------------
+
+  /** The box of a range of a line's text. An empty one is the place between two characters. */
+  function boxOf(line: HTMLElement, { from, to }: Range): DOMRect {
+    if (to > from) return around(line, spans(line, { from, to }));
+    const [before] = spans(line, { from: from - 1, to: from });
+    const [after] = spans(line, { from, to: from + 1 });
+    const box = (after ?? before ?? line).getBoundingClientRect();
+    const x = after ? box.left : box.right;
+    return new DOMRect(x - 2, box.top, 4, box.height);
+  }
+
+  /** Drops fly out from a right mark. The screen draws the juice itself, which stays. */
+  function spray(line: HTMLElement, target: DOMRect, count: number, level: Level) {
+    const { layer, local } = layerOver(line, 40, false, 620);
+    layer.dataset.effect = "spray";
+    const [cx, cy] = local(target.left + target.width / 2, target.top + target.height / 2);
+    for (let i = 0; i < count; i++) {
+      const a = ((i + random(0.2, 0.8)) / count) * 2 * Math.PI;
+      const x = cx + Math.cos(a) * (target.width / 2 + 5);
+      const y = cy + Math.sin(a) * target.height * 0.42;
+      const far = random(12, 26);
+      const drop = svg(
+        "circle",
+        { cx: x.toFixed(1), cy: y.toFixed(1), r: random(1.8, 4.2).toFixed(1) },
+        { fill: juice(level) },
+      );
+      layer.append(drop);
+      if (!still())
+        play(
+          drop,
+          [
+            { transform: "none" },
+            {
+              transform: `translate(${(Math.cos(a) * far).toFixed(1)}px, ${(Math.sin(a) * far + 4).toFixed(1)}px)`,
+            },
+          ],
+          { duration: 300, easing: "cubic-bezier(0.1, 0.8, 0.3, 1)", fill: "both" },
+        );
+    }
+  }
+
+  /** A perfect segment: a wave runs through its words, and light and juice go up with it. */
+  function perfect(lines: HTMLElement[], level: Level) {
+    sounds.play("perfect");
+    flare();
+    const words = lines.flatMap((line) => [...line.querySelectorAll<HTMLElement>("[data-word]")]);
+    for (const line of lines) glints(line);
+    for (const line of lines) {
+      const { layer, width, height } = layerOver(line, 0, true, LINGER);
+      layer.dataset.effect = "wave";
+      const wash = svg("rect", { width, height, rx: 14 }, { fill: juice(level) });
+      wash.style.opacity = "0.55";
+      wash.style.transformOrigin = "left";
+      layer.append(wash);
+      if (!still())
+        play(wash, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 320 });
+    }
+    if (still()) return;
+    const gap = Math.min(28, 220 / Math.max(1, words.length));
+    words.forEach((word, i) =>
+      play(
+        word,
+        [
+          { transform: "none" },
+          { transform: "translateY(-0.28em)", offset: 0.4 },
+          { transform: "none" },
+        ],
+        { delay: i * gap, duration: 180 },
+      ),
+    );
+  }
+
+  /** What is still to be shown of an answer, for stopping it when the player goes on. */
+  const waiting = new Set<ReturnType<typeof setTimeout>>();
+  function later(act: () => void, ms: number) {
+    const timer = setTimeout(() => {
+      waiting.delete(timer);
+      act();
+    }, ms);
+    waiting.add(timer);
+  }
+
   // ---- Events ----------------------------------------------------------------------------
 
   const handlers: Handlers = {
@@ -724,6 +809,43 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
       dip(slot);
     },
 
+    // ---- Proof: a few lines, marked together ----
+
+    mark({ on }) {
+      sounds.play(on ? "mark" : "unmark");
+    },
+
+    answer({ level, typos, wrong: marks, perfect: whole }) {
+      const step = revealStep(typos.length + marks.length);
+      let caughtSoFar = 0;
+      typos.forEach(({ line: n, range, outcome }, i) =>
+        later(() => {
+          const line = lineNumber(n);
+          if (!line) return;
+          if (outcome === "missed") return sounds.play("miss");
+          sounds.play("catch", caughtSoFar++);
+          spray(line, boxOf(line, range), outcome === "caught" ? 9 : 4, level);
+          hop(wordsOf(line, spans(line, range)), false);
+        }, i * step),
+      );
+      marks.forEach(({ line: n, range }, i) =>
+        later(
+          () => {
+            // One buzz is enough for them all.
+            if (!i) sounds.play("wrong");
+            const line = lineNumber(n);
+            if (line) shake(wordsOf(line, spans(line, range)));
+          },
+          (typos.length + i) * step,
+        ),
+      );
+      if (whole)
+        later(
+          () => perfect([...host.querySelectorAll<HTMLElement>('[data-part="subtitle"]')], level),
+          typos.length * step + 140,
+        );
+    },
+
     "page-clear"() {
       sounds.play("clear");
       if (!still())
@@ -771,6 +893,7 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
 
   return () => {
     for (const [name, handler] of entries) events.off(name, handler);
+    for (const timer of waiting) clearTimeout(timer);
     for (const animation of running) animation.cancel();
     for (const layer of layers) layer.remove();
     embers?.destroy();

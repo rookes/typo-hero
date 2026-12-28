@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, expectNoSidewaysScroll, playUntil } from "./helpers";
+import { endGame, expectAccessible, expectNoSidewaysScroll, playUntil } from "./helpers";
 
 /**
  * Cantonese: the language choice on the title screen, and the Doraemon samples, which play
@@ -50,8 +50,8 @@ test("the title screen offers each language, and the choice is kept", async ({ p
 
   // Setup offers the chosen language's samples, and reads own files in it.
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  // The game starts on Rush, and Cantonese on its own house style.
-  await expect(page.getByRole("radio", { name: "Rush", exact: true })).toBeChecked();
+  // The game starts on Proof, and Cantonese on its own house style.
+  await expect(page.getByRole("radio", { name: "Proof", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "CantoCaptions" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /慢慢嚟、快快脆/ })).toBeAttached();
   await expect(page.getByRole("radio", { name: /The Open Window/ })).toHaveCount(0);
@@ -108,10 +108,9 @@ test("Hunt plays a Cantonese sample, and shows its video", async ({ page }) => {
 });
 
 test(
-  "the daily climb plays two scenes, and asks before the second",
+  "the daily climb plays segments of two scenes, and goes dark between them",
   { tag: "@once" },
   async ({ page }) => {
-    // It plays most of a climb, which takes a while when other tests share the computer.
     test.setTimeout(90_000);
     // A fixed day, so the climb is always the same one: a story with a break between its scenes.
     await page.clock.install({ time: new Date("2026-12-28T12:00:00") });
@@ -134,33 +133,24 @@ test(
       Object.assign(window, { jumps });
     });
     await tap.click();
-    // After a pause it steps back a moment, so the next line is whole. That is no jump.
-    const jumpsSoFar = async () => {
-      const all = await page.evaluate(
-        () => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps,
-      );
-      return all.filter(({ by }) => by > 0 || by < -0.5);
-    };
-    const next = page.getByRole("button", { name: "Next scene" });
-    await playUntil(page, next);
-    // The first three stages played straight through, and the last lines are still up.
-    expect(await jumpsSoFar()).toEqual([]);
-    await expect(page.locator(".tier")).toHaveText(/Lychee/);
-    await expect(page.locator("[data-line]")).toHaveCount(2);
-    // It waits, however long that takes.
-    await page.clock.runFor(30_000);
-    await expect(next).toBeVisible();
+    const lock = page.getByRole("button", { name: "Lock in" });
+    for (let segment = 0; segment < 10; segment++) {
+      await playUntil(page, page.locator(".lock:enabled"));
+      await lock.click();
+      await page.clock.runFor(1000);
+      if (segment < 9) await page.getByRole("button", { name: "Next", exact: true }).click();
+    }
+    const jumps = await page.evaluate(
+      () => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps,
+    );
+    const dark = jumps.filter((jump) => jump.dark);
+    expect(dark).toHaveLength(1);
+    expect(dark[0]!.by).toBeGreaterThan(0);
+    // Within a scene it only skips the pauses between lines, and never far.
+    for (const { by } of jumps.filter((jump) => !jump.dark)) expect(Math.abs(by)).toBeLessThan(6);
+    await page.getByRole("button", { name: "See results" }).click();
+    await expect(page.locator(".card")).toHaveCount(10);
     await expectNoSidewaysScroll(page);
-    await expectAccessible(page);
-    await page.keyboard.press("Enter");
-    await expect(next).toHaveCount(0);
-    await playUntil(page, page.locator(".tier").filter({ hasText: "Plum" }));
-    const jumps = await jumpsSoFar();
-    expect(jumps).toHaveLength(1);
-    expect(jumps[0]!.by).toBeGreaterThan(0);
-    expect(jumps[0]!.dark).toBe(true);
-    // The next scene shows once it plays.
-    await expect(page.locator(".host.skipping")).toHaveCount(0);
   },
 );
 
@@ -169,16 +159,16 @@ test("each language keeps its own daily climb", { tag: "@once" }, async ({ page 
   const daily = page.getByRole("button", { name: /^Daily climb #\d+$/ });
   await daily.click();
   const tap = page.getByRole("button", { name: "Tap to start" });
-  const line = page.locator('[data-part="subtitle"][data-line]').first();
-  await expect(tap.or(line)).toBeVisible({ timeout: 20_000 });
+  // A line's place is there before it is said, so wait for one that shows.
+  const line = page.locator('[data-part="subtitle"][data-line]:not([aria-hidden])').first();
+  await expect(tap.or(line).first()).toBeVisible({ timeout: 20_000 });
   if (await tap.isVisible()) await tap.click();
   await expect(line).toContainText(/\p{Script=Han}/u, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Pause" }).click();
-  await page.getByRole("button", { name: "End the run" }).click();
+  await endGame(page, "game");
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
 
   await page.getByRole("button", { name: "Home" }).first().click();
-  await expect(page.getByText(/^Today: \d+ of \d+ caught\.$/)).toBeVisible();
+  await expect(page.getByText(/^Today: 0 points\.$/)).toBeVisible();
   // English has its own climb, not played yet today.
   await page.getByRole("radio", { name: "English" }).check({ force: true });
   await expect(page.getByText(/^Today:/)).toHaveCount(0);

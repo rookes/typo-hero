@@ -11,6 +11,7 @@ import {
   type GamePack,
   type Level,
   type PlayLine,
+  type Range,
 } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 
@@ -96,6 +97,48 @@ export interface ResultCard {
   at: LineTimes;
   /** What the player typed, when it was not the fix. */
   typed?: string | null;
+  /** In Proof, a card is a whole segment, with all of its typos. */
+  segment?: SegmentCard;
+}
+
+/** A piece of a segment's text, and how it was marked, if it was or should have been. */
+export interface Piece {
+  text: string;
+  mark: Mark | "wrong" | null;
+}
+
+/** A segment of a Proof: its typos, and its text in pieces, as it was shown and as it should read. */
+export interface SegmentCard {
+  /** How it starts, for a closed card. */
+  text: string;
+  typos: { change: string; mark: Mark; kind: string }[];
+  shown: Piece[];
+  right: Piece[];
+  /** What it earned and the time it took, in words. */
+  earned: string;
+}
+
+/** Split a text at some ranges. Pieces of no text stay, since they mark a gap. */
+export function piecesOf(
+  text: string,
+  marks: readonly (Range & { mark: Exclude<Piece["mark"], null> })[],
+): Piece[] {
+  const c = chars(text);
+  const pieces: Piece[] = [];
+  let at = 0;
+  const plain = (to: number) => {
+    if (to > at) pieces.push({ text: c.slice(at, to).join(""), mark: null });
+    at = Math.max(at, to);
+  };
+  for (const { from, to, mark } of [...marks].sort((a, b) => a.from - b.from || a.to - b.to)) {
+    // Two marks never cover the same text. If they meet, the first keeps it.
+    if (from < at) continue;
+    plain(from);
+    pieces.push({ text: c.slice(from, to).join(""), mark });
+    at = to;
+  }
+  plain(c.length);
+  return pieces;
 }
 
 /** One typo on the results screen. */

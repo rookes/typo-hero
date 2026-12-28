@@ -1,16 +1,11 @@
 /**
- * The dailies: games that are the same for everyone on a day. The daily climb is a Rush, whose
- * pace alone follows the player's difficulty, and the final particle daily is a round of Last
- * Word. Each day has a number and a seed worked out from its date, so no server is needed. The
+ * The dailies: games that are the same for everyone on a day, whatever their difficulty. The
+ * daily climb is a Proof, and the final particle daily is a round of Last Word. Each day has a number and a seed worked out from its date, so no server is needed. The
  * first play of a day counts, and its result is kept on the device; later plays that day are
  * practice. Each language has its own, from its own samples, and keeps its own results.
  */
-import { climb } from "@typo-hero/core";
 import { m } from "../paraglide/messages.js";
 import { deviceStore, type Store } from "./settings";
-
-/** The climb's own stages, from plain typos to hard ones, whatever the player's difficulty. */
-export const DAILY_STAGES = climb(1.25, 3.75, 0.4);
 
 /**
  * Each daily: the date of its number 1, the word that sets its seeds apart from the other's,
@@ -54,6 +49,8 @@ export interface DayResult {
   caught: number;
   /** Every typo or ending there was, reached or not. */
   typos: number;
+  /** The score, where the daily has one. */
+  points?: number;
 }
 
 /** Days of results to keep. */

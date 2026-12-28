@@ -5,10 +5,10 @@
  */
 import { createRandom } from "@typo-hero/core";
 
-type Point = [number, number];
+export type Point = [number, number];
 
 /** A closed path through the points, smoothed into curves (Catmull-Rom as Bézier). */
-function smooth(points: Point[]): string {
+export function smooth(points: readonly Point[]): string {
   const n = points.length;
   const at = (i: number) => points[(i + n) % n]!;
   const f = (p: Point) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;

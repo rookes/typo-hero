@@ -140,18 +140,20 @@ describe("getting a game ready", () => {
     seed: 77,
     practice: false,
   } as const;
-  const [easy, , hard] = DIFFICULTIES;
 
-  it("plants the same daily climb at every difficulty, paced for each", async () => {
-    const lines = async (difficulty: (typeof DIFFICULTIES)[number]) => {
-      const game = await prepareDaily([source], day, difficulty);
-      return game.mode === "rush" ? game.rush.lines : [];
+  it("gives everyone the same daily climb: ten segments, each with something to find", async () => {
+    const climb = async (seed: number) => {
+      const game = await prepareDaily([source], { ...day, seed });
+      if (game.mode !== "proof") throw new Error("not a Proof");
+      return game;
     };
-    const [slow, fast] = [await lines(easy), await lines(hard)];
-    expect(slow).toHaveLength(40);
-    expect(fast.map((l) => l.typos)).toEqual(slow.map((l) => l.typos));
-    expect(slow.every((l) => l.pause === Infinity)).toBe(true);
-    expect(fast.every((l) => l.pause === 0)).toBe(true);
+    const [first, again, other] = [await climb(77), await climb(77), await climb(78)];
+    const plan = ({ proof }: typeof first) => proof.segments.map((s) => [s.text, s.level]);
+    expect(first.daily).toMatchObject({ number: 2 });
+    expect(first.proof.segments).toHaveLength(10);
+    expect(first.proof.segments.every((s) => s.typos.length > 0)).toBe(true);
+    expect(plan(again)).toEqual(plan(first));
+    expect(plan(other)).not.toEqual(plan(first));
   });
 
   it("gives everyone the same final particle daily, whatever they have named", async () => {
@@ -220,16 +222,18 @@ describe("getting a game ready", () => {
     const shows = (lines: readonly { start: number }[]) =>
       new Set(lines.map((l) => namedAt(reel, l.start).title)).size;
 
+    const [easy, , hard] = DIFFICULTIES;
     const choices = { difficulty: hard, clips: 5, standard: null, seed: 3 };
-    const runs = [
-      await prepare(reel, { ...choices, mode: "rush" }),
-      await prepareDaily([reel], day, hard),
-      await prepareTrial(reel),
-    ];
+    const runs = [await prepare(reel, { ...choices, mode: "rush" }), await prepareTrial(reel)];
     for (const game of runs) {
       if (game.mode !== "rush" && game.mode !== "trial") throw new Error("not a run");
       for (let i = 0; i < game.rush.sections; i++)
         expect(shows(game.rush.lines.filter((l) => l.section === i))).toBe(1);
+    }
+    const own = await prepare(reel, { ...choices, difficulty: easy, mode: "proof" });
+    for (const game of [await prepareDaily([reel], day), own]) {
+      if (game.mode !== "proof") throw new Error("not a Proof");
+      for (const segment of game.proof.segments) expect(shows(segment.lines)).toBe(1);
     }
     const clips = await prepare(reel, { ...choices, mode: "clips" });
     if (clips.mode !== "clips") throw new Error("not Clips");
@@ -255,7 +259,13 @@ describe("getting a game ready", () => {
 
   it("rates the clip the same before and during a game", async () => {
     const before = await rateSource(source);
-    const choices = { mode: "rush", difficulty: easy, clips: 5, standard: null, seed: 1 } as const;
+    const choices = {
+      mode: "rush",
+      difficulty: DIFFICULTIES[0],
+      clips: 5,
+      standard: null,
+      seed: 1,
+    } as const;
     expect((await prepare(source, choices)).clip).toEqual(before);
     expect(before.rating).toBeGreaterThanOrEqual(1);
     expect(before.rating).toBeLessThanOrEqual(5);

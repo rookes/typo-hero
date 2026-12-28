@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { endGame, expectAccessible, expectFitsSideways, playUntil } from "./helpers";
 
 /**
- * Rush, Hunt and the daily climb. Rush and Hunt play the story file with no media, so the
+ * Rush and Hunt. They play the story file with no media, so the
  * timer player runs them and every line is known: a line that differs from the file has a
  * typo, and the first difference is where it is.
  */
@@ -131,6 +131,7 @@ test("Rush climbs through the fruits, a stage at a time", { tag: "@once" }, asyn
   await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await startOwn(page, "Rush");
   const tier = page.locator(".tier");
@@ -147,6 +148,7 @@ test("on Easy, Rush waits after every line, with a prompt to go on", async ({ pa
   await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "Easy", exact: true }).check({ force: true });
   await expect(page.getByRole("slider", { name: "Reading speed" })).toHaveCount(0);
   await startOwn(page, "Rush");
@@ -229,6 +231,7 @@ test("a stage's news stays clear of the lines, the frenzy's included", async ({ 
   await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await startOwn(page, "Rush");
   for (const news of ["Persimmon", "Lychee", "Cherry frenzy!", "Plum"]) {
@@ -424,28 +427,4 @@ test("every game leads home, and waits while the menu is open", async ({ page })
   await home.click();
   await menu.getByRole("button", { name: "Home" }).click();
   await expect(play).toBeVisible();
-});
-
-test("the daily climb starts from the title, and a second play is practice", async ({ page }) => {
-  await page.goto("./");
-  const daily = page.getByRole("button", { name: /^Daily climb #\d+$/ });
-  await daily.click();
-  const tap = page.getByRole("button", { name: "Tap to start" });
-  await expect(tap.or(lines(page).first())).toBeVisible({ timeout: 20_000 });
-  if (await tap.isVisible()) await tap.click();
-  await expect(lines(page).first()).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Pause" }).click();
-  await page.getByRole("button", { name: "End the run" }).click();
-  await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();
-  await expect(page.locator("img.share-image")).toHaveAttribute(
-    "alt",
-    /^Typo Hero · Daily climb #\d+\n/,
-  );
-
-  await page.getByRole("button", { name: "Home" }).first().click();
-  await expect(page.getByText(/^Today: \d+ of \d+ caught\.$/)).toBeVisible();
-  await daily.click();
-  await expect(page.getByText(/Daily climb #\d+ · practice/).first()).toBeAttached({
-    timeout: 20_000,
-  });
 });

@@ -27,6 +27,7 @@
     difficultyOf,
     DifficultySettings,
     Field,
+    hasDifficulty,
     isNamed,
     LAST_WORD_SCENE,
     librariesFor,
@@ -134,6 +135,8 @@
   const modes = $derived(modesFor(!!chart, settings.mode));
   const mode = $derived(modes.mode);
   const byEar = $derived(mode === "last-word");
+  /** The mode is the same for everyone, so there is no difficulty to choose. */
+  const forAll = $derived(!hasDifficulty(mode));
 
   /** How many particles of each sample the player has not named yet, by its key. */
   let unnamed = $state<Record<string, number>>({});
@@ -204,12 +207,14 @@
     (settings = { ...settings, [key]: value });
 
   const MODE_NAMES: Record<Mode, () => string> = {
+    proof: m.mode_proof,
     clips: m.mode_clips,
     rush: m.mode_rush,
     hunt: m.mode_hunt,
     "last-word": m.mode_last_word,
   };
   const MODE_NOTES: Record<Mode, () => string> = {
+    proof: m.mode_proof_note,
     clips: m.mode_clips_note,
     rush: m.mode_rush_note,
     hunt: m.mode_hunt_note,
@@ -234,8 +239,8 @@
       if (!item) return;
       source = trackSource(item.library, item.track);
     }
-    // Last Word has no difficulty; the easiest only fills its place.
-    const setting = playing ?? (byEar ? DIFFICULTIES[0] : null);
+    // Some modes have no difficulty; the easiest only fills its place.
+    const setting = playing ?? (forAll ? DIFFICULTIES[0] : null);
     if (!setting) return;
     const number = Number.parseInt(seed, 10);
     busy = true;
@@ -343,7 +348,7 @@
       {/if}
     </fieldset>
 
-    {#if !byEar && ownPack}
+    {#if !forAll && ownPack}
       <!-- Hunt goes by its own clock, not by how fast lines are read. -->
       <DifficultySettings bind:settings pack={ownPack} {ontrial} paced={mode !== "hunt"} />
     {/if}
@@ -375,7 +380,7 @@
         size="xl"
         icon={Play}
         data-press="start"
-        disabled={busy || !chosen || !(difficulty || byEar)}
+        disabled={busy || !chosen || !(difficulty || forAll)}
         data-part={byEar ? "gate" : undefined}
         data-to={byEar ? LAST_WORD_SCENE : undefined}
         data-going={(byEar && busy) || undefined}

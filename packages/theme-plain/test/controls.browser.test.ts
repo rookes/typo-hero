@@ -35,6 +35,21 @@ describe("how the controls sound", () => {
   });
 });
 
+describe("how Proof sounds", () => {
+  it("marks and unmarks with a touch as soft as a key, then rewards a perfect segment", async () => {
+    const mark = await measure("mark", 0.08);
+    const unmark = await measure("unmark", 0.08);
+    const perfect = await measure("perfect", 0.99);
+    for (const { loudest, left } of [mark, unmark]) {
+      expect(loudest).toBeGreaterThan(0.008);
+      expect(loudest).toBeLessThan(0.05);
+      expect(left).toBeLessThan(0.002);
+    }
+    expect(perfect.loudest).toBeGreaterThan(mark.loudest * 2);
+    expect(perfect.loudest).toBeLessThan(0.4);
+  });
+});
+
 describe("which control sounds", () => {
   const sounds = soundsFor(document);
   let played: string[] = [];
