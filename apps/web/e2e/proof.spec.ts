@@ -390,6 +390,14 @@ test("a word can be looked up, which gives up a bonus once it shows", async ({
   await expect(word.locator("li").first()).toHaveText(/[a-z]{2}/);
   await expect(word).toContainText("words.hk");
   await expect(lost).toHaveCount(1);
+  // A tap on it again closes it, but a click does not, since the mouse is still on it.
+  if (isMobile) {
+    await page.touchscreen.tap(...(await at(0)));
+    await expect(word).toHaveCount(0);
+  }
+  await page.mouse.move(0, 0);
+  await page.mouse.click(...(await at(0)));
+  await expect(word).toBeVisible();
   // The text takes no marks meanwhile, and the card stays on the screen.
   await expect(marks(page)).toHaveCount(0);
   const box = (await word.boundingBox())!;

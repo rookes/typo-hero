@@ -351,8 +351,8 @@
     const line = lineAt(event.clientY);
     const view = line && lineViews[line.number];
     const i = view && view.spotNear(event) !== null ? view.charNear(event) : null;
-    // On a screen with no pointer to move, a press beside the text closes the word.
-    if (line && i != null) lookUp(line, i, pressed && !mouse);
+    // A tap on the word that shows closes it, as one beside the text does. A mouse just leaves it.
+    if (line && i != null) lookUp(line, i, pressed && event.pointerType !== "mouse");
     else found = null;
   }
   /** What to do, or what went wrong, over the button. */
