@@ -2,6 +2,7 @@
 import type { Bench, ListedFactor, Rating, Tuning } from "./bench";
 import { variable } from "./bench";
 import { changesOf } from "./saved";
+import { DEFAULTS, differing, type Field, FIELDS, type Values } from "./values";
 
 const number = (n: number) => String(Math.round(n * 1000) / 1000);
 
@@ -38,9 +39,42 @@ function definition({ factor, measure }: ListedFactor): string {
   ].join("\n");
 }
 
-/** The lists of parts that differ from the pack, or "" when none does. */
+const literal = (value: number | number[]) =>
+  typeof value === "number" ? number(value) : `[${value.map(number).join(", ")}]`;
+
+const TYPES: Record<Field, string> = {
+  reading: "Reading",
+  density: "Density",
+  segments: "Segments",
+};
+
+/** A field of the pack, written whole: every setting that is not the default. */
+function fieldCode({ pack }: Bench, field: Field, values: Values): string {
+  const { unit, weights } = pack.reading ?? {};
+  const lines = [
+    ...(field === "reading" && unit ? [`  unit: ${JSON.stringify(unit)},`] : []),
+    ...(field === "reading" && weights ? [`  weights: ${JSON.stringify(weights)},`] : []),
+    ...Object.entries(differing(values, DEFAULTS[field]) ?? {}).map(
+      ([key, value]) => `  ${key}: ${literal(value)},`,
+    ),
+  ];
+  return `// The pack's \`${field}\`.\nconst ${field}: ${TYPES[field]} = {\n${lines.join("\n")}\n};`;
+}
+
+function mixCode(mix: Record<string, number>[]): string {
+  const levels = mix.map((level) => {
+    const shares = Object.entries(level)
+      .filter(([, share]) => share)
+      .map(([id, share]) => `${JSON.stringify(id)}: ${number(share)}`);
+    return `  { ${shares.join(", ")} },`;
+  });
+  return `// The pack's \`levelMix\`, easiest level first.\nconst levelMix: GamePack["levelMix"] = [\n${levels.join("\n")}\n];`;
+}
+
+/** Everything that differs from the pack, or "" when nothing does. */
 export function codeOf(bench: Bench, tuning: Tuning): string {
-  const { kinds = {}, rules = {}, adjust } = changesOf(bench, tuning);
+  const changes = changesOf(bench, tuning);
+  const { kinds = {}, rules = {}, adjust, mix } = changes;
   const used = new Set<string>();
   const constant = (name: string, note: string, rating: Rating) => {
     for (const id of Object.keys(rating.factors)) used.add(id);
@@ -58,5 +92,10 @@ export function codeOf(bench: Bench, tuning: Tuning): string {
     ...(adjust ? [constant("adjust", "The pack's `adjust`, for every typo.", adjust)] : []),
   ];
   const made = [...used].map((id) => bench.factors.get(id)!).filter((f) => f.measure);
-  return [...made.map(definition), ...lists].join("\n\n");
+  const fields = FIELDS.filter((field) => changes[field]).map((field) =>
+    fieldCode(bench, field, tuning[field]!),
+  );
+  return [...made.map(definition), ...lists, ...(mix ? [mixCode(mix)] : []), ...fields].join(
+    "\n\n",
+  );
 }

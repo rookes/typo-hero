@@ -3,12 +3,17 @@
 import {
   applyEdit,
   candidates,
+  chars,
+  createPlanter,
   createRandom,
   defineGamePack,
+  DIFFICULTIES,
   factors,
+  levelOf,
   likeness,
   prepareTrack,
   R,
+  sectionsOf,
   type TrackContext,
 } from "@typo-hero/core";
 import english from "@typo-hero/pack-english";
@@ -16,9 +21,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createBench, type Bench, type Tuning } from "./bench";
 import { codeOf } from "./code";
 import { cantoneseStory, englishStory } from "./fixture";
+import { planGames } from "./games";
+import { barOf, readStory, spreadOf } from "./pool";
 import { explain, rerate } from "./rate";
 import { look, rowsOf } from "./sandbox";
 import { changesOf, withChanges } from "./saved";
+import { finds, groupsOf, pickSpots, tableOf } from "./spot";
 import { count, cuesOf, readLines } from "./statistics";
 import type { Story } from "./story";
 
@@ -51,6 +59,13 @@ function changed({ own, pack, factors: listed }: Bench): Tuning {
   };
   tuning.adjust.start += 0.1;
   tuning.adjust.factors.lineStart!.first = -0.5;
+  tuning.mix ??= Array.from({ length: 5 }, () =>
+    Object.fromEntries(pack.kinds.map((k) => [k.id, 10])),
+  );
+  tuning.mix[4]![pack.kinds[0]!.id] = 50;
+  tuning.reading!.easy = 2;
+  tuning.density.lettersPerTypo = 40;
+  tuning.segments.crowd = [1, 2];
   return tuning;
 }
 
@@ -71,6 +86,8 @@ describe.each(LANGUAGES)("%s ratings", (language) => {
       expect(lab.length).toBeGreaterThan(200);
       const brief = (e: (typeof lab)[number]) => [e.rule, e.start, e.replacement, e.difficulty];
       expect(lab.map(brief)).toEqual(engine.map(brief));
+      const explained = lab.map((e) => explain(story.bench, tuning, e).difficulty);
+      expect(explained).toEqual(lab.map((e) => e.difficulty));
     }
   });
 
@@ -92,14 +109,15 @@ describe.each(LANGUAGES)("%s ratings", (language) => {
 
     // Run the code as a pack would, and read the ratings back out of it.
     const names = [...bench.factors.values()].filter((f) => f.origin === "pack");
-    const code = codeOf(bench, tuning).replaceAll(": DifficultyPart[]", "");
-    const lists = [...code.matchAll(/const (\w+) = \[/g)].map((m) => m[1]!);
+    const code = codeOf(bench, tuning).replaceAll(/^const (\w+): .+? = ([[{])$/gm, "const $1 = $2");
+    const constants = [...code.matchAll(/^const (\w+) = [[{]/gm)].map((m) => m[1]!);
+    const lists = constants.filter((name) => /Difficulty$|^adjust$/.test(name));
     const run = new Function(
       "factors",
       "R",
       "likeness",
       ...names.map((f) => f.factor.id),
-      `${code}\nreturn { ${lists.join(", ")} };`,
+      `${code}\nreturn { ${constants.join(", ")} };`,
     );
     const parts = run(factors, R, likeness, ...names.map((f) => f.factor));
     const kind = bench.pack.kinds[0]!;
@@ -111,7 +129,15 @@ describe.each(LANGUAGES)("%s ratings", (language) => {
       ...tuning.kinds[kind.id]!,
       start: expect.closeTo(tuning.kinds[kind.id]!.start, 5),
     });
+    // The rest are whole fields of the pack.
     expect(lists).toHaveLength(4);
+    expect(parts.levelMix[4][kind.id]).toBe(50);
+    const { reading, density, segments, levelMix } = parts;
+    const fields = createBench({ ...bench.pack, reading, density, segments, levelMix }, []).own;
+    for (const field of ["reading", "density", "segments", "mix"] as const)
+      expect(fields[field], field).toEqual(tuning[field]);
+    expect(reading.unit).toBe(bench.pack.reading!.unit);
+    expect(reading.weights).toEqual(bench.pack.reading!.weights);
   });
 });
 
@@ -125,13 +151,17 @@ describe("saved settings", () => {
         capitals: "broken",
       },
       rules: { gone: null },
+      mix: [1, 2],
+      density: { lettersPerTypo: "many", fewestLetters: 3 },
+      segments: { crowd: 2 },
     });
     expect(tuning.kinds.spelling).toEqual({
       start: 2,
       factors: { wordEdge: R.use(factors.wordEdge).settings },
     });
     expect(tuning.kinds.capitals).toEqual(bench.own.kinds.capitals);
-    expect(problems).toHaveLength(4);
+    expect(tuning.density).toEqual({ ...bench.own.density, fewestLetters: 3 });
+    expect(problems).toHaveLength(7);
     expect(withChanges(bench, null)).toEqual({ tuning: bench.own, problems: [] });
     expect(withChanges(bench, [1]).tuning).toEqual(bench.own);
   });
@@ -160,6 +190,97 @@ describe("a pack with functions in its ratings", () => {
     const capital = line!.edits.find((e) => e.kind === "capitals")!;
     const { own: worked } = explain(own, own.own, capital);
     expect(worked.factors.map((f) => f.amount)).toEqual([0, 0.25]);
+  });
+});
+
+describe.each(LANGUAGES)("%s settings for a whole game", (language) => {
+  /** Games planned by the core itself, to compare the lab's with. */
+  const planned = async (story: Story, tuning: Tuning | null) => {
+    const pack = tuning ? story.bench.tuned(tuning) : story.bench.pack;
+    const track = { id: "x", cues: story.cues, names: story.source.names ?? [] };
+    const planter = await createPlanter([track], pack, { seed: 7, standard: story.standard });
+    const run = planter.run(sectionsOf(DIFFICULTIES[1].stages, DIFFICULTIES[1].pace));
+    return JSON.stringify([planter.segments(), run]);
+  };
+
+  it("change nothing until they are changed", { timeout: 60_000 }, async () => {
+    const story = stories[language]!;
+    expect(await planned(story, story.bench.own)).toBe(await planned(story, null));
+  });
+
+  it("change the games", { timeout: 60_000 }, async () => {
+    const story = stories[language]!;
+    const crowded = structuredClone(story.bench.own);
+    crowded.segments.crowd = [6, 7];
+    const typos = async (tuning: Tuning) => {
+      const games = await planGames(story, tuning, { games: 3, seed: 1, rush: null });
+      return games.flatMap((g) => g.parts).reduce((sum, p) => sum + p.typos, 0);
+    };
+    expect(await typos(crowded)).toBeGreaterThan((await typos(story.bench.own)) * 1.2);
+    const [game] = await planGames(story, story.bench.own, {
+      games: 1,
+      seed: 1,
+      rush: DIFFICULTIES[1],
+    });
+    expect(game!.parts).toHaveLength(5);
+
+    const oneKind = structuredClone(story.bench.own);
+    const kind = story.bench.pack.kinds[0]!.id;
+    oneKind.mix = Array.from({ length: 5 }, () => ({ [kind]: 100 }));
+    const lines = readLines(story, someLines(story));
+    const { kinds } = count(story.bench, oneKind, lines, { at: "even", as: "rush" });
+    expect(kinds.find((k) => k.id === kind)!.all.chance).toBeCloseTo(1, 6);
+  });
+});
+
+describe("a whole story", () => {
+  it("is read a little at a time, and can be stopped", { timeout: 60_000 }, async () => {
+    const story = { ...stories.english!, cues: stories.english!.cues.slice(0, 23) };
+    const heard: number[] = [];
+    const lines = await readStory(story, (done) => (heard.push(done), true));
+    expect(lines).toHaveLength(23);
+    expect(heard.at(-1)).toBe(1);
+    expect(await readStory(story, () => false)).toBeNull();
+
+    const { typos } = count(story.bench, story.bench.own, lines!, { at: "even", as: "rush" });
+    const bars = spreadOf(typos);
+    expect(bars[0]).toMatchObject({ from: 1, to: 1 });
+    expect(bars.at(-1)).toMatchObject({ from: 4.9, to: 5 });
+    // No bar holds typos of two levels.
+    for (const { from, to } of bars) expect(levelOf(from)).toBe(levelOf(to));
+    expect(bars.reduce((sum, b) => sum + b.possible, 0)).toBe(typos.length);
+    for (const { edit } of typos.slice(0, 500)) {
+      const { from, to } = bars[barOf(edit.difficulty)]!;
+      expect(edit.difficulty).toBeGreaterThanOrEqual(from);
+      expect(edit.difficulty).toBeLessThanOrEqual(to);
+    }
+  });
+});
+
+describe.each(LANGUAGES)("the %s spot test", (language) => {
+  it("takes typos of every level, each in its own line", { timeout: 60_000 }, () => {
+    const story = stories[language]!;
+    const lines = readLines(story, story.cues.slice(0, 80));
+    const found = count(story.bench, story.bench.own, lines, { at: "even", as: "rush" });
+    const spots = pickSpots(lines, found, createRandom(3));
+    expect(new Set(spots.map((s) => s.original)).size).toBe(spots.length);
+    for (const level of [1, 2, 3])
+      expect(spots.filter((s) => levelOf(s.edit.difficulty) === level)).toHaveLength(4);
+    for (const spot of spots) {
+      const at = Math.min(spot.edit.start, chars(spot.shown).length - 1);
+      expect(finds(spot, at, story.setup.words), spot.shown).toBe(true);
+    }
+    const answers = spots.map((spot, i) => ({
+      spot,
+      seconds: i % 5 ? i : null,
+      wrong: 0,
+      opinion: null,
+    }));
+    const groups = groupsOf(answers, (a) => a.spot.edit.kind);
+    expect(groups.reduce((sum, g) => sum + g.tries, 0)).toBe(spots.length);
+    const table = tableOf(answers).split("\n");
+    expect(table).toHaveLength(spots.length + 1);
+    expect(table.every((row) => row.split("\t").length === 8)).toBe(true);
   });
 });
 

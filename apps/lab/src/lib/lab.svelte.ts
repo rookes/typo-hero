@@ -19,7 +19,9 @@ import {
 } from "@typo-hero/ui";
 import type { Tuning } from "./bench";
 import { keep, type Kept, loadKept } from "./kept";
+import { readStory } from "./pool";
 import { changesOf, withChanges } from "./saved";
+import type { ReadLine } from "./statistics";
 import { openStory, toTyped, type Story } from "./story";
 
 /** How many of a story's lines the Lines view starts with. */
@@ -42,6 +44,12 @@ class Lab {
   settings = $derived(this.tuning && ($state.snapshot(this.tuning) as Tuning));
   /** Why the story could not be opened, or what was wrong with saved settings. */
   problem = $state("");
+
+  /** Every typo of the whole story, once `readAll` has found them. */
+  all = $state.raw<readonly ReadLine[] | null>(null);
+  /** How much of the story has been read, from 0 to 1. */
+  read = $state(0);
+  #reading: Story | null = null;
 
   right = $state("");
   typo = $state("");
@@ -118,6 +126,20 @@ class Lab {
       if (source === this.source)
         this.problem = error instanceof Error ? error.message : String(error);
     }
+  }
+
+  /** Find every typo of the open story, once. The views of the whole story call it. */
+  async readAll() {
+    const { story } = this;
+    if (!story || this.#reading === story) return;
+    this.#reading = story;
+    this.all = null;
+    const lines = await readStory(story, (done) => {
+      if (this.#reading !== story) return false;
+      this.read = done;
+      return true;
+    });
+    if (lines) this.all = lines;
   }
 
   /** Take settings written as changes from the pack. Returns what did not fit it. */

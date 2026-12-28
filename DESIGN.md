@@ -227,19 +227,22 @@ A pack may add its own with `defineFactor`. A factor's `formula` writes it out f
 
 ## Lab
 
-The lab (`apps/lab`) is a workbench for people building a language or game pack, published in the game's folder at `/lab/`. It is not for players: the game never links to it, it needs a connection, and it shows formulas and names as the code has them.
+The lab (`apps/lab`) is a workbench for people building a language or game pack, published in the game's folder at `/lab/`. It is not for players: the game never links to it, and it shows formulas and names as the code has them.
 
 It uses the game's own plug-ins and the real engine, so it cannot fall behind. Its story is a sample or the person's own file.
 
-- **Typo** takes a line, and the same line with a typo. Every kind rates it, with each step shown: the number a factor read, its formula and settings, and what it added. It names the rules that make the typo, and gives every measure's distance, used or not.
+- **Typo** takes a line, and the same line with a typo. Every kind rates it, with each step shown. It names the rules that make the typo, and gives every measure's distance, used or not.
 - **Lines** counts every typo some lines can get, by kind and level, with the chance that a planted one lands there (`pickChances`). It leaves out variety, which depends on the rest of a run. Every bar is one color, since some fruit colors are too close to tell apart.
-- **Settings** change every rating: starts, factors and their settings, for a kind, a rule or every typo. A factor can be made from any measure. Changes are kept on the device, apart from the game's settings, and copied out as JSON or as code for the pack.
+- **Story** shows how ratings spread over a whole file, against the pack's own, and plans sample games.
+- **Play** runs the game's own screens on the settings, and saves nothing.
+- **Spot test** times a person on typos of every level, to set beside the ratings.
+- **Settings** change every rating (a factor can be made from any measure), the kind mix, density, Proof's segments and reading. They are kept on the device, apart from the game's, and copied out as JSON or as code for the pack.
 
 **How it works.** What a factor reads does not depend on settings. So the lab reads each typo once with every factor, then adds the parts up again as settings change. Tests check that this matches the engine exactly.
 
 Its text is in its components, since it will not be translated.
 
-**Later:** the spread of ratings over a story, playing on changed settings, a timed spot test, settings for the kind mix, reading, density and Proof, and picking CantoCaptions subtitles.
+**Later:** picking CantoCaptions subtitles.
 
 ## Segment ratings
 

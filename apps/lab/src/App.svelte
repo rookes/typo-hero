@@ -1,21 +1,42 @@
 <!-- The lab: what is open along the top, a view on the left, and the settings on the right. -->
 <script lang="ts">
+  import type { Prepared } from "@typo-hero/ui";
   import { openLab } from "./lib/lab.svelte";
   import Settings from "./settings/Settings.svelte";
+  import Game from "./views/Game.svelte";
   import Lines from "./views/Lines.svelte";
+  import Play from "./views/Play.svelte";
+  import Spot from "./views/Spot.svelte";
+  import Story from "./views/Story.svelte";
   import Typo from "./views/Typo.svelte";
 
   const lab = openLab();
-  const VIEWS = { typo: "Typo", lines: "Lines", settings: "Settings" } as const;
-  let view = $state<keyof typeof VIEWS>("typo");
+  const VIEWS = {
+    typo: "Typo",
+    lines: "Lines",
+    story: "Story",
+    play: "Play",
+    spot: "Spot test",
+    settings: "Settings",
+  } as const;
+  type View = keyof typeof VIEWS;
+  let view = $state<View>("typo");
   // Beside the settings, there is always one of the other views.
-  let beside = $state<"typo" | "lines">("typo");
+  let beside = $state<Exclude<View, "settings">>("typo");
+  /** The game being played, which takes the whole page. */
+  let game = $state.raw<Prepared | null>(null);
 
   $effect(() => lab.keep());
 
-  function show(id: keyof typeof VIEWS) {
+  function show(id: View) {
     view = id;
     if (id !== "settings") beside = id;
+  }
+  function openTypo(right: string, typo: string) {
+    lab.right = right;
+    lab.typo = typo;
+    show("typo");
+    scrollTo(0, 0);
   }
 
   const FILE = "file";
@@ -31,7 +52,12 @@
   }
 </script>
 
-<div class="lab" lang="en">
+{#if game}<Game
+    bind:prepared={() => game!, (next) => (game = next)}
+    onclose={() => (game = null)}
+  />{/if}
+<!-- The lab waits behind a game, so nothing open in it is lost. -->
+<div class="lab" lang="en" hidden={!!game}>
   <header>
     <div class="title">
       <h1>Typo Hero lab</h1>
@@ -85,7 +111,7 @@
         <button
           class={["btn", id === "settings" && "narrow"]}
           aria-current={view === id ? "page" : undefined}
-          onclick={() => show(id as keyof typeof VIEWS)}
+          onclick={() => show(id as View)}
         >
           {name}
         </button>
@@ -100,17 +126,14 @@
       <div class="stack view">
         {#if beside === "typo"}
           <Typo {lab} story={lab.story} tuning={lab.settings} />
+        {:else if beside === "lines"}
+          <Lines {lab} story={lab.story} tuning={lab.settings} onopen={openTypo} />
+        {:else if beside === "story"}
+          <Story {lab} story={lab.story} tuning={lab.settings} onopen={openTypo} />
+        {:else if beside === "play"}
+          <Play story={lab.story} tuning={lab.settings} onplay={(ready) => (game = ready)} />
         {:else}
-          <Lines
-            {lab}
-            story={lab.story}
-            tuning={lab.settings}
-            onopen={(right, typo) => {
-              lab.right = right;
-              lab.typo = typo;
-              show("typo");
-            }}
-          />
+          <Spot {lab} story={lab.story} tuning={lab.settings} onopen={openTypo} />
         {/if}
       </div>
       <section class="stack settings" aria-label="Settings">
@@ -129,6 +152,9 @@
     max-width: 1500px;
     margin: 0 auto;
     padding: 1rem;
+  }
+  .lab[hidden] {
+    display: none;
   }
   header {
     display: grid;

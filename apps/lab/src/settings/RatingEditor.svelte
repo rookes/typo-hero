@@ -120,25 +120,8 @@
 </details>
 
 <style>
-  .card {
-    padding: 0.5rem 0.75rem;
-  }
-  summary {
-    font-weight: 700;
-  }
-  summary code {
-    font-weight: 400;
-  }
   .start {
     float: right;
-  }
-  .changed {
-    margin-left: 0.35rem;
-    padding: 0 0.45rem;
-    border-radius: 999px;
-    background: var(--th-accent);
-    color: var(--th-on-accent);
-    font-size: 0.75rem;
   }
   details > .stack {
     margin-top: 0.75rem;

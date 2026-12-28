@@ -69,6 +69,8 @@ export interface Source {
   scenes?: readonly TrackScene[];
   /** The names in its subtitles, if it lists them (see the core's `Track`). */
   names?: readonly string[];
+  /** The pack to play it with. Left out, the app's own for its language. */
+  pack?: GamePack;
 }
 
 /** A title, and a second line if there is one. */
@@ -274,7 +276,7 @@ export type Prepared =
 
 /** A source's pack, standard and subtitle lines, or a problem in plain words. */
 async function open(source: Source, standardId: string | null) {
-  const pack = packFor(source.language);
+  const pack = source.pack ?? packFor(source.language);
   if (!pack) throw new Error(m.error_no_pack({ language: source.language }));
   const standard = standardsFor(pack).find((s) => s.id === standardId) ?? null;
   let cues;

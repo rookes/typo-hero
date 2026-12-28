@@ -1,10 +1,12 @@
 <!-- Every setting the lab can change, and ways to take the changes out: as text and as code. -->
 <script lang="ts">
-  import type { Tuning } from "../lib/bench";
+  import { problemOf, type Tuning } from "../lib/bench";
   import { codeOf } from "../lib/code";
   import type { Lab } from "../lib/lab.svelte";
   import { changesOf } from "../lib/saved";
   import type { Story } from "../lib/story";
+  import Mix from "./Mix.svelte";
+  import Numbers from "./Numbers.svelte";
   import RatingEditor from "./RatingEditor.svelte";
 
   let { lab, story, tuning = $bindable() }: { lab: Lab; story: Story; tuning: Tuning } = $props();
@@ -13,6 +15,8 @@
   const plainTuning = $derived($state.snapshot(tuning) as Tuning);
   const code = $derived(codeOf(bench, plainTuning));
   const text = $derived(JSON.stringify(changesOf(bench, plainTuning), null, 2));
+  /** Why the app would refuse the pack like this. */
+  const refused = $derived(problemOf(bench, plainTuning));
   /** Rules rated by their kind, which can be given a rating of their own. */
   const byKind = $derived(bench.pack.rules.filter((rule) => !tuning.rules[rule.id]));
 
@@ -60,6 +64,8 @@
   within 1 to 5.
 </p>
 
+{#if refused}<p class="refused small" role="alert">{refused}</p>{/if}
+
 <h3>Every typo</h3>
 <RatingEditor
   {bench}
@@ -103,6 +109,34 @@
   </select>
 </label>
 
+<h3>What gets planted</h3>
+<Mix {bench} bind:mix={tuning.mix} />
+<Numbers
+  {bench}
+  field="density"
+  name="Typo density"
+  about="How much text there is for each typo. Proof goes by it, and so do Rush, Hunt and Clips."
+  bind:values={tuning.density}
+/>
+<Numbers
+  {bench}
+  field="segments"
+  name="Proof's segments"
+  about="How a Proof is cut up, how many typos each segment gets, and how it is rated."
+  bind:values={tuning.segments}
+/>
+{#if tuning.reading}
+  <Numbers
+    {bench}
+    field="reading"
+    name="Reading"
+    about="What reading adds to a typo's rating in Rush, Hunt and Clips, and when they pause. See it under In play, in Typo."
+    bind:values={tuning.reading}
+  />
+{:else}
+  <p class="muted small">This pack has no <code>reading</code>, so reading adds nothing.</p>
+{/if}
+
 <h3>Take it with you</h3>
 <details class="card">
   <summary>Code for the pack</summary>
@@ -136,8 +170,10 @@
   .rule {
     gap: 0.25rem;
   }
-  .card {
+  .refused {
     padding: 0.5rem 0.75rem;
+    border-left: 4px solid var(--th-bad);
+    background: var(--th-surface);
   }
   pre {
     max-height: 24rem;

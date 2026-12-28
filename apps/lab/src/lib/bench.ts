@@ -3,16 +3,19 @@
  * a way to turn changed ratings back into an ordinary pack for the real engine.
  */
 import {
+  defineGamePack,
   factors as coreFactors,
   type DifficultyAmount,
   type DifficultyPart,
   type Factor,
   type FactorUse,
   type GamePack,
+  type KindMix,
   likeness,
   type Measure,
   R,
 } from "@typo-hero/core";
+import { type Values, valuesOf } from "./values";
 
 /** A list of difficulty parts as data: where it starts, and each factor's settings by id. */
 export interface Rating {
@@ -28,7 +31,16 @@ export interface Tuning {
   rules: Record<string, Rating>;
   /** Added to every typo. */
   adjust: Rating;
+  /** How likely each kind is at each level, easiest first, or null when the pack has no mix. */
+  mix: Record<string, number>[] | null;
+  /** The pack's `reading`, or null when it has none. Its unit and weights stay the pack's. */
+  reading: Values | null;
+  density: Values;
+  segments: Values;
 }
+
+/** The parts of a tuning that rate a typo, whatever else it changes. */
+export type Ratings = Pick<Tuning, "kinds" | "rules" | "adjust">;
 
 /** Where a factor comes from: the last is a function in the pack, which has no settings. */
 export type Origin = "core" | "pack" | "measure" | "function";
@@ -143,6 +155,14 @@ export function createBench(pack: GamePack, measures: readonly Measure[]) {
         .map(({ id, difficulty }) => [id, read(listOf(difficulty), groupOf("rule", id))]),
     ),
     adjust: read(pack.adjust ?? [], ADJUST),
+    // Every kind has a share, so one at 0 can be raised.
+    mix:
+      pack.levelMix?.map((level) =>
+        Object.fromEntries(pack.kinds.map(({ id }) => [id, level[id] ?? 0])),
+      ) ?? null,
+    reading: valuesOf(pack, "reading"),
+    density: valuesOf(pack, "density")!,
+    segments: valuesOf(pack, "segments")!,
   };
   for (const entry of measures.flatMap(measureFactors))
     if (!listed.has(entry.factor.id)) list(entry);
@@ -152,9 +172,13 @@ export function createBench(pack: GamePack, measures: readonly Measure[]) {
     ...Object.entries(factors).map(([id, settings]) => R.use(listed.get(id)!.factor, settings)),
   ];
 
-  /** The pack with these ratings. It shares the pack's language, so nothing loads again. */
-  const tuned = ({ kinds, rules, adjust }: Tuning): GamePack => ({
+  /** The pack with these settings. It shares the pack's language, so nothing loads again. */
+  const tuned = ({ kinds, rules, adjust, mix, ...fields }: Tuning): GamePack => ({
     ...pack,
+    ...(mix && { levelMix: mix as unknown as [KindMix, KindMix, KindMix, KindMix, KindMix] }),
+    ...(fields.reading && { reading: { ...pack.reading!, ...fields.reading } }),
+    density: fields.density,
+    segments: fields.segments,
     kinds: pack.kinds.map((kind) => ({ ...kind, difficulty: parts(kinds[kind.id]!) })),
     rules: pack.rules.map(({ difficulty: _, ...rule }) => ({
       ...rule,
@@ -193,4 +217,14 @@ export function createBench(pack: GamePack, measures: readonly Measure[]) {
       adjust: [],
     } satisfies GamePack,
   };
+}
+
+/** Why the core would refuse a pack with these settings, or "" when it would not. */
+export function problemOf(bench: Bench, tuning: Tuning): string {
+  try {
+    defineGamePack(bench.tuned(tuning));
+    return "";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
