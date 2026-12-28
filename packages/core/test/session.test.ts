@@ -7,6 +7,7 @@ import {
   type Difficulty,
   type Session,
   pick,
+  pickChances,
   pickClip,
   summarize,
   weightedPick,
@@ -68,6 +69,37 @@ describe("picking typos", () => {
     expect(counts.b! / counts.a!).toBeLessThan(3.6);
     // A mix that names none of the kinds on offer plants nothing.
     expect(pick(cands, { mix: { z: 100 }, rng })).toBeNull();
+  });
+});
+
+describe("the chance of each typo", () => {
+  const edit = (kind: string, difficulty: number, weight = 1) =>
+    ({ kind, difficulty, weight }) as Edit;
+  const cands = [edit("a", 1), edit("a", 2.5, 0.3), edit("b", 2), edit("b", 4, 2), edit("c", 3)];
+
+  it.each([
+    ["with no aim", {}],
+    ["near a target", { target: 2 }],
+    ["by a mix", { target: 3, mix: { a: 20, b: 80 } }],
+    ["by a mix, close to a target", { target: 3, mix: { a: 20, b: 60, c: 20 }, aim: 0.4 }],
+    ["of some kinds only", { kinds: ["a", "c"] }],
+  ])("matches what is picked, %s", (_name, options) => {
+    const chances = pickChances(cands, options);
+    expect([...chances.values()].reduce((sum, x) => sum + x, 0)).toBeCloseTo(1);
+    const rng = createRandom(11);
+    const draws = 20_000;
+    const drawn = new Map<Edit, number>();
+    for (let i = 0; i < draws; i++) {
+      const found = pick(cands, { ...options, rng })!;
+      drawn.set(found, (drawn.get(found) ?? 0) + 1);
+    }
+    for (const c of cands)
+      expect(Math.abs((drawn.get(c) ?? 0) / draws - chances.get(c)!)).toBeLessThan(0.015);
+  });
+
+  it("is 0 for all when nothing can be picked", () => {
+    expect([...pickChances(cands, { mix: { z: 100 } }).values()]).toEqual([0, 0, 0, 0, 0]);
+    expect(pickChances([]).size).toBe(0);
   });
 });
 

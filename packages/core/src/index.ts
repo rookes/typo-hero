@@ -87,6 +87,7 @@ export {
   mixFor,
   fitScript,
   pick,
+  pickChances,
   plantTypo,
   prepareTrack,
   rateChange,
@@ -153,7 +154,7 @@ export {
   type SceneOptions,
   type Span,
 } from "./scenes";
-export { cutScene, type Cut, type SizedLine } from "./segments";
+export { cutScene, SEGMENTS, segmentsOf, type Cut, type SizedLine } from "./segments";
 export {
   CLIMB_SCENES,
   createPlanter,

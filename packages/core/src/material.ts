@@ -10,6 +10,7 @@ import type { DifficultyAmount } from "./api/game-pack";
 import { fitScript } from "./engine";
 import type { PackSetup } from "./load";
 import { createReader } from "./reading";
+import { segmentsOf } from "./segments";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
 
@@ -119,18 +120,6 @@ function varietyOf(words: readonly string[]): number | null {
   return sum / (words.length - WINDOW + 1);
 }
 
-/**
- * What makes a segment hard, each as [easy, hard], and the most each part adds. Its typos are
- * most of it, since nothing hurries the player: fast speech and rare words add only a little. How
- * long it is does not count: an easy segment can have as many lines as a hard one.
- */
-const SEGMENT = {
-  /** The mean rating of its typos. */
-  typos: [1.3, 3.3],
-  /** What it starts from. It is below 1 since nearly every segment has something hard in it. */
-  start: 0.7,
-  most: { density: 0.5, rarity: 0.5, typos: 3.5 },
-} as const;
 /** Letters read in a second at the easy speed and the hard, for a pack that gives neither. */
 const LETTERS_A_SECOND = { easy: 10, hard: 20 };
 
@@ -143,20 +132,23 @@ export interface SaidLine {
 
 /**
  * Rate lines played together, from 1 to 5 in tenths, by how subtle their typos are, and a little by
- * how fast they are said and how rare their words are. Players see it as the segment's fruit.
+ * how fast they are said and how rare their words are. Nothing hurries the player, so fast
+ * speech adds little; and how long it is does not count, so an easy segment can have as many
+ * lines as a hard one. Players see it as the segment's fruit. `GamePack.segments` tunes it.
  */
 export function rateSegment(
   setup: PackSetup,
   lines: readonly (SaidLine & { typos: readonly { difficulty: number }[] })[],
 ): number {
+  const { typos: range, mostTypos } = segmentsOf(setup.pack);
   const typos = lines.flatMap((line) => line.typos.map((t) => t.difficulty));
-  const total = rateReading(setup, lines) + SEGMENT.most.typos * share(mean(typos), SEGMENT.typos);
+  const total = rateReading(setup, lines) + mostTypos * share(mean(typos), range);
   return tenths(clamp(total, 1, 5));
 }
 
 /** The part of a segment's rating that its lines give it, before any typos. */
 export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): number {
-  const { start, most } = SEGMENT;
+  const { start, mostDensity, mostRarity } = segmentsOf(setup.pack);
   const { easy, hard } = setup.pack.reading ?? LETTERS_A_SECOND;
   const density = share(densityOf(setup, lines), [easy, hard]);
   const rarity = rarityOf(
@@ -166,7 +158,7 @@ export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): numbe
   const range = { ...MATERIAL, ...setup.pack.material }.rarity;
   // Where nobody knows which words are rare, how fast they come stands in for them.
   const words = rarity === null ? density : share(rarity, range);
-  return start + most.density * density + most.rarity * words;
+  return start + mostDensity * density + mostRarity * words;
 }
 
 /** How much is said in a second, from the first line's start to the last one's end. */
@@ -180,9 +172,10 @@ function densityOf(setup: PackSetup, lines: readonly SaidLine[]): number {
 }
 
 /** The mean rating its typos need, for lines with this much from their reading to reach `rating`. */
-export function typosToReach(rating: number, reading: number): number {
-  const [easy, hard] = SEGMENT.typos;
-  return easy + clamp((rating - reading) / SEGMENT.most.typos, 0, 1) * (hard - easy);
+export function typosToReach(setup: PackSetup, rating: number, reading: number): number {
+  const { typos, mostTypos } = segmentsOf(setup.pack);
+  const [easy, hard] = typos;
+  return easy + clamp((rating - reading) / mostTypos, 0, 1) * (hard - easy);
 }
 
 /** The seconds it takes to read some lines at the pack's easy speed. */

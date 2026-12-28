@@ -8,6 +8,7 @@ import {
   charSpot,
   type Cue,
   cutScene,
+  defineGamePack,
   type Edit,
   gapSpot,
   type GameEventMap,
@@ -15,6 +16,8 @@ import {
   type MarkUnit,
   type PlannedSegment,
   PROOF_SCORE,
+  SEGMENTS,
+  type Segments,
 } from "../src/index";
 import { generic } from "./fixtures/generic";
 
@@ -289,6 +292,34 @@ describe("planning segments", () => {
       }
     }
     expect(beside).toBeGreaterThan(5);
+  });
+
+  it("fills them as the pack's `segments` say", async () => {
+    const withSegments = async (segments: Segments) => {
+      const pack = defineGamePack({ ...generic, segments });
+      return (await createPlanter([{ id: "t", cues }], pack, { seed: 3 })).segments();
+    };
+    const typosIn = (all: PlannedSegment[]) =>
+      all.flatMap((s) => s.lines.map((l) => l.typos.length));
+    const sum = (list: number[]) => list.reduce((total, n) => total + n, 0);
+    // Writing the defaults out changes nothing.
+    expect(await withSegments(SEGMENTS)).toEqual(await planned(3));
+    expect(Math.max(...typosIn(await withSegments({ mostInLine: 1 })))).toBe(1);
+    expect(sum(typosIn(await withSegments({ crowd: [6, 6] })))).toBeGreaterThan(
+      sum(typosIn(await withSegments({ crowd: [1, 1] }))),
+    );
+    const flat = await withSegments({ start: 4, mostTypos: 0.1, mostDensity: 0, mostRarity: 0 });
+    for (const { rating } of flat) expect(rating).toBeCloseTo(4, 0);
+  });
+
+  it.each([
+    [{ sizes: [] }, /"segments.sizes" must be a list/],
+    [{ ratings: [5, 1] }, /"segments.ratings" must be two numbers, easy first/],
+    [{ typos: [2, 2] }, /"segments.typos" must end above/],
+    [{ beside: -1 }, /"segments.beside" must be a number/],
+    [{ aim: 0 }, /"segments.aim" must be a number above 0/],
+  ] as [Segments, RegExp][])("rejects segments that cannot work: %j", (segments, problem) => {
+    expect(() => defineGamePack({ ...generic, segments })).toThrow(problem);
   });
 
   it("spreads a game from easy segments to hard ones", async () => {

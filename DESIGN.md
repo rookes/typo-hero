@@ -97,13 +97,13 @@ A few lines play and stop. The player marks **every wrong character** at leisure
 
 **Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
 
-**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on. Marks are hand-drawn, as browsers cannot select gaps.
+**One gesture marks everything.** A tap marks a character, or the gap between two, or clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on. Marks are hand-drawn, as browsers cannot select gaps.
 
 **Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
 
 **Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
+**A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum. A pack's `segments` tunes it.
 
 **Type** has a largest size, and shrinks to give each line a row.
 
@@ -221,7 +221,7 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
 - **acrossLineBreak**, **longLine**, **fastLine**: what is its line like?
 
-A pack may add its own with `defineFactor`.
+A pack may add its own with `defineFactor`. A factor's `formula` writes it out for tools to show; a test checks it.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 

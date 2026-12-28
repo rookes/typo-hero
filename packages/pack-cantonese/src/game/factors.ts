@@ -16,6 +16,8 @@ export const particleForm = defineFactor({
   id: "particleForm",
   about:
     "Whether one final particle is written as another, such as 嗱 for 喇: a standard lists them all, so they are easy to check.",
+  reads: "bothParticles",
+  formula: "bothParticles ? amount : 0",
   settings: {
     amount: {
       value: -1.3,

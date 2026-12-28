@@ -102,6 +102,8 @@ The game pack is one object made with `defineGamePack`. It names its language, l
 
 **Density.** `density` sets how many typos fit in a line in Rush, Hunt and Proof, which plants them more thickly: `lettersPerTypo` (default 100), `lettersPerExtraTypo` (12), `fewestLetters` (6) and `fewestToTopUp` (10), all counted in letters and digits.
 
+**Proof's segments.** `segments` says how Proof and the daily climb fill a few lines played together, and what makes them a Mango or a Plum. The defaults suit English and Chinese, so most packs leave it out. `crowd` (default `[2.4, 3.6]`) is how many typos a segment gets for each one `density` gives, from the easiest to the hardest. `fewest` (2) and `mostInLine` (4) limit them, `aim` (0.4) is how closely each keeps to its rating, and `beside` (0.3) is the chance that one goes right beside another. A segment's rating is `start` (0.7), plus up to `mostTypos` (3.5) as its typos' mean rating goes over the range `typos` (`[1.3, 3.3]`), plus up to `mostDensity` and `mostRarity` (0.5 each) for fast speech and rare words. Each field is described in `packages/core/src/api/game-pack.ts`.
+
 The pack's main entry exports the game pack as its default and its standards as `standards`. The preview tool finds every `packages/pack-*` this way.
 
 ```ts
@@ -196,6 +198,8 @@ export const soundsTheSame = defineFactor({
   about:
     "Whether the typo sounds exactly like the word, by the dictionary's pronunciations, such as 'there' for 'their'.",
   byWord: true,
+  reads: "same",
+  formula: "same ? amount : 0",
   settings: {
     amount: {
       value: 0.5,
@@ -211,11 +215,11 @@ export const soundsTheSame = defineFactor({
 });
 ```
 
-Write ids and setting names like variables, and give each a one-sentence `about`: tools show them as they are. List your own factors in the pack's `factors`, so tools can offer them; one with a core factor's id takes its place. English replaces `soundsAlike` with one that reads its sound key, which knows made-up words.
+Write ids and setting names like variables, and give each a one-sentence `about`: tools show them as they are. `reads` names the number the factor reads, and `formula` writes out what `rate` does with it. Both are optional and only for showing; `tools/formulas.test.ts` checks that each formula agrees with its `rate`. List your own factors in the pack's `factors`, so tools can offer them; one with a core factor's id takes its place. English replaces `soundsAlike` with one that reads its sound key, which knows made-up words.
 
 A part can also be a plain number or a function of the edit, for a one-off rule. A rule may carry its own `difficulty`, which replaces its kind's. `adjust` on the game pack adds parts to every typo: both packs use `lineStart` and `lineEnd`.
 
-`rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes. Every rated typo also carries `factorValues`, what each factor read, so a tool can re-rate it with other settings at once; the play lab does this.
+`rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes, and `pickChances(candidates, options)` gives the chance that each typo of a line is the one planted. Every rated typo also carries `factorValues`, what each factor read, so a tool can re-rate it with other settings at once; the play lab does this.
 
 Difficulty belongs to the game pack alone. The language and standards never rate typos; they supply the facts and measures that factors read.
 
