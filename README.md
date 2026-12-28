@@ -4,7 +4,7 @@ Typo Hero is a game that trains you to read and correct subtitles quickly. It pl
 
 **Play it at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/).** It installs on your phone or computer and plays offline.
 
-The game works with any language. Everything specific to one language, such as which mistakes are realistic, lives in a language pack that anyone can write.
+The game works with any language. Everything specific to one language, such as which mistakes are realistic, lives in a language pack that anyone can write. The [lab](https://rookes.github.io/typo-hero/lab/) shows how a pack rates its typos, and lets you try other settings.
 
 ## Status
 
@@ -32,7 +32,8 @@ Other commands:
 | `npm run check` | Type checks, lint, formatting and module-boundary rules |
 | `npm test`      | Unit tests (some run in Chromium)                       |
 | `npm run e2e`   | Browser tests on desktop and an emulated Android phone  |
-| `npm run build` | Build the app into `apps/web/dist`                      |
+| `npm run build` | Build the app and the lab into `apps/web/dist`          |
+| `npm run lab`   | Run the lab locally, for tuning a language pack         |
 
 ## Project layout
 
@@ -42,6 +43,7 @@ Other commands:
 | `packages/ui`   | The screens any app needs, and the app text                                                |
 | Other packages  | Plug-ins: language packs, content libraries, players and themes                            |
 | `apps/web`      | The web app                                                                                |
+| `apps/lab`      | The lab, for people building language packs                                                |
 | `docs/`         | Guides for people extending the app, starting with [architecture.md](docs/architecture.md) |
 
 ## Licence

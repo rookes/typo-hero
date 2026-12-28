@@ -13,7 +13,8 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @typo-hero/web",
-    "build": "npm run build -w @typo-hero/web",
+    "lab": "npm run dev -w @typo-hero/lab",
+    "build": "npm run build -w @typo-hero/web && npm run build -w @typo-hero/lab",
     "preview": "npm run preview -w @typo-hero/web",
     "check": "npm run typecheck && npm run lint && npm run boundaries",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tools",

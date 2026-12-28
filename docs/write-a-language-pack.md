@@ -219,7 +219,7 @@ Write ids and setting names like variables, and give each a one-sentence `about`
 
 A part can also be a plain number or a function of the edit, for a one-off rule. A rule may carry its own `difficulty`, which replaces its kind's. `adjust` on the game pack adds parts to every typo: both packs use `lineStart` and `lineEnd`.
 
-`rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes, and `pickChances(candidates, options)` gives the chance that each typo of a line is the one planted. Every rated typo also carries `factorValues`, what each factor read, so a tool can re-rate it with other settings at once; the play lab does this.
+`rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes, and `pickChances(candidates, options)` gives the chance that each typo of a line is the one planted. Every rated typo also carries `factorValues`, what each factor read, so a tool can re-rate it with other settings at once; the lab does this.
 
 Difficulty belongs to the game pack alone. The language and standards never rate typos; they supply the facts and measures that factors read.
 
@@ -227,7 +227,7 @@ Ratings matter: the engine picks typos near the rating a game's stage aims at, a
 
 ## Test and tune
 
-Three checks keep a pack honest.
+Four checks keep a pack honest.
 
 1. **The pack's tests** run every rule against its `examples` and `never` lines with `checkRule`. Copy `packages/pack-english/test/pack.test.ts` to start.
 2. **The preview tool** shows the typos a pack plants in a real subtitle file. `--rule` shows every suggestion one rule makes, `--explain` shows how each rating adds up, and `--standard` plays by a standard:
@@ -236,4 +236,5 @@ Three checks keep a pack honest.
    npm run typos -- my-subtitles.srt --pack english --difficulty hard --explain
    ```
 
-3. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each difficulty. With two or more packs, the title screen offers each language that has a sample library, and a player's own subtitle files are read in the one chosen.
+3. **The lab** (`npm run lab`, or [on the web](https://rookes.github.io/typo-hero/lab/) for the packs that are in the app) is a page for tuning ratings. Type a line and a typo to see how every kind rates it, step by step, or type some lines to see every typo they can get and how likely each is. Change any setting, try any measure, and copy the result as code. It takes its packs from `apps/web/src/plugins.ts`.
+4. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each difficulty. With two or more packs, the title screen offers each language that has a sample library, and a player's own subtitle files are read in the one chosen.

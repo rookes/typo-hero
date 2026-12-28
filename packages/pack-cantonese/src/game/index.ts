@@ -4,7 +4,7 @@
  * and standard written Chinese, in Traditional or Simplified characters.
  *
  * The ratings were first set by previewing typos on the CantoCaptions Doraemon subtitles
- * (`npm run typos`), and are tuned further in the play lab.
+ * (`npm run typos`), and are tuned further in the lab (apps/lab).
  */
 import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";

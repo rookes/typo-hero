@@ -15,8 +15,9 @@ Typo Hero is a set of small packages in one repository. Each kind of plug-in has
 | `packages/theme-*`   | Themes: how the game looks and sounds.                                                                   |
 | `packages/ui`        | The screens any app needs: playing each mode, the trial and the results, with the app text.              |
 | `apps/web`           | The web app: the title, setup and settings screens, and offline support.                                 |
+| `apps/lab`           | The lab: a page for people building packs, which explains, counts and tunes typo ratings.                |
 
-**Who may use what.** The core uses no plug-in. A plug-in uses only the core. The shared screens use only the core too. Only the app puts plug-ins together, in `apps/web/src/plugins.ts`. `npm run boundaries` checks these rules on every pull request, so they cannot wear down over time.
+**Who may use what.** The core uses no plug-in. A plug-in uses only the core. The shared screens use only the core too. Only the app puts plug-ins together, in `apps/web/src/plugins.ts`; the lab uses the same list. `npm run boundaries` checks these rules on every pull request, so they cannot wear down over time.
 
 ## From subtitles to results
 

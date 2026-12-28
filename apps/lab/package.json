@@ -1,0 +1,29 @@
+{
+  "name": "@typo-hero/lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A workbench for people building a language or game pack: explain, count and tune typo ratings.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@typo-hero/core": "*",
+    "@typo-hero/ui": "*",
+    "@typo-hero/web": "*"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "^3.5.1",
+    "@inlang/plugin-message-format": "^4.6.4",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "@typo-hero/pack-cantonese": "*",
+    "@typo-hero/pack-english": "*",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "vite": "^8.4.4"
+  }
+}

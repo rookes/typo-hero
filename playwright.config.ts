@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 4173;
+/** Set E2E_PORT to run beside another copy of the tests, whose server would be used otherwise. */
+const port = Number(process.env.E2E_PORT ?? 4173);
 /** GitHub Pages serves the app from a folder named after the repository, so the tests do too. */
 const folder = "/typo-hero/";
 /**
@@ -36,7 +37,8 @@ const alone = ["update.spec.ts", "speed.spec.ts"];
  * desktop only. A few run on their own, after the rest.
  */
 export default defineConfig({
-  testDir: "apps/web/e2e",
+  testDir: "apps",
+  testMatch: "*/e2e/**/*.spec.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

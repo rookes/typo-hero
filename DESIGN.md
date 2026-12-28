@@ -2,9 +2,7 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Six modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Next is the play lab in this repository. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
-
-**The play lab** is a private prototype page, with the real typo engine bundled in, for trying modes and tuning ratings before they reach the app. Its ratings tool is meant to become part of the app for modders (see Typo ratings).
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Six modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 ## Overview
 
@@ -221,11 +219,25 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
 - **acrossLineBreak**, **longLine**, **fastLine**: what is its line like?
 
-A pack may add its own with `defineFactor`. A factor's `formula` writes it out for tools to show; a test checks it.
+A pack may add its own with `defineFactor`. A factor's `formula` writes it out for the lab to show; a test checks it.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 
-**Later:** the ratings tool joins the app.
+## Lab
+
+The lab (`apps/lab`) is a workbench for people building a language or game pack, published in the game's folder at `/lab/`. It is not for players: the game never links to it, it needs a connection, and it shows formulas and names as the code has them.
+
+It uses the game's own plug-ins and the real engine, so it cannot fall behind. Its story is a sample or the person's own file.
+
+- **Typo** takes a line, and the same line with a typo. Every kind rates it, with each step shown: the number a factor read, its formula and settings, and what it added. It names the rules that make the typo, and gives every measure's distance, used or not.
+- **Lines** counts every typo some lines can get, by kind and level, with the chance that a planted one lands there (`pickChances`). It leaves out variety, which depends on the rest of a run. Every bar is one color, since some fruit colors are too close to tell apart.
+- **Settings** change every rating: starts, factors and their settings, for a kind, a rule or every typo. A factor can be made from any measure. Changes are kept on the device, apart from the game's settings, and copied out as JSON or as code for the pack.
+
+**How it works.** What a factor reads does not depend on settings. So the lab reads each typo once with every factor, then adds the parts up again as settings change. Tests check that this matches the engine exactly.
+
+Its text is in its components, since it will not be translated.
+
+**Later:** the spread of ratings over a story, playing on changed settings, a timed spot test, settings for the kind mix, reading, density and Proof, and picking CantoCaptions subtitles.
 
 ## Language packs
 
