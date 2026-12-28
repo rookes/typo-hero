@@ -43,21 +43,17 @@ describe("the Cantonese pack", () => {
     for (const rule of cantonese.rules) expect(checkRule(rule, ctx), rule.id).toEqual([]);
   });
 
-  it("never writes a character of a name as another, but may drop or double one", () => {
+  it("changes nothing in a name", () => {
     const text = "大雄你返咗嚟嗱？";
     const all = (names: string[]) =>
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, [], names), createRandom(1));
     const inName = (names: string[]) => all(names).filter((e) => e.start < 2 && e.end > 0);
-    // Without the list, 大同 is planted too, though anyone can hear it.
-    const before = inName([]);
-    expect(before.some((e) => e.kind === "same-sound")).toBe(true);
-    expect(before.map((e) => e.replacement)).toContain("同");
-    // What is left only adds or drops, and the rest of the line is as it was.
-    const left = inName(["大雄"]);
-    const replaces = (e: { start: number; end: number; replacement: string }) =>
-      e.end > e.start && e.replacement !== "";
-    expect(left).toEqual(before.filter((e) => !replaces(e)));
-    const outside = (names: string[]) => all(names).filter((e) => e.start >= 2);
+    expect(inName([]).map((e) => e.replacement)).toContain("同");
+    expect(inName(["大雄"])).toEqual([]);
+    // Nor is its last character said twice after it. The rest of the line is as it was.
+    const outside = (names: string[]) =>
+      all(names).filter((e) => e.start >= 2 && !(e.start === 2 && e.replacement.endsWith("雄")));
+    expect(all(["大雄"]).map((e) => applyEdit(text, e))).not.toContain("大雄雄你返咗嚟嗱？");
     expect(outside(["大雄"])).toEqual(outside([]));
   });
 

@@ -30,6 +30,8 @@
   const JUDGED: readonly Look[] = ["caught", "found", "near", "wrong"];
   export interface LineMark extends Range {
     look: Look;
+    /** It is on a name, where marks count for nothing, so it is drawn as an empty outline. */
+    free?: boolean;
     /** Where it comes in the reveal, in milliseconds. */
     delay?: number;
   }
@@ -43,6 +45,8 @@
     lang: string;
     words: WordFinder;
     marks: LineMark[];
+    /** Where its names are. Nothing in them is ever wrong, which a faint line under them says. */
+    names: readonly Range[];
     /** What changes, once it is judged: null until then. */
     swaps: Swap[] | null;
     /** The line has been said, or is being said now. */
@@ -51,7 +55,7 @@
     /** Show where the gaps are, for a moment. */
     hint: boolean;
   }
-  let { text, number, lang, words, marks, swaps, shown, speaking, hint }: Props = $props();
+  let { text, number, lang, words, marks, names, swaps, shown, speaking, hint }: Props = $props();
 
   let line: HTMLElement;
   let boxes = $state.raw<CharBox[]>([]);
@@ -171,13 +175,26 @@
     return (pieces.length ? pieces : gapPlaces(boxes, { from, to }).map(gapBox)).map(scribble);
   };
 
+  /** A thin line under a name, on each row it is on, as Chinese books have it. */
+  const underlines = $derived(
+    boxes.length
+      ? names.flatMap((name) =>
+          piecesOf(boxes, name).map(({ left, right, bottom }) => ({ left, right, y: bottom })),
+        )
+      : [],
+  );
+
   /** A key for a mark that lasts as long as it starts in one place, so it grows instead of jumping. */
   const keyOf = (mark: LineMark) =>
-    `${mark.look}-${mark.from}-${mark.to === mark.from ? "gap" : mark.to - mark.from > 1}`;
+    `${mark.look}-${mark.free ? "free-" : ""}${mark.from}-${mark.to === mark.from ? "gap" : mark.to - mark.from > 1}`;
 
   const gapsAt = $derived(
     hint && boxes.length
-      ? letters.flatMap((_, i) => (i && boxes[i - 1]!.space ? [] : gapPlaces(boxes, gapAt(i))))
+      ? letters.flatMap((_, i) =>
+          (i && boxes[i - 1]!.space) || names.some(({ from, to }) => from < i && i < to)
+            ? []
+            : gapPlaces(boxes, gapAt(i)),
+        )
       : [],
   );
   function gapAt(i: number): Range {
@@ -218,6 +235,9 @@
     {#if swaps}<CorrectedText {text} {swaps} {words} />{:else}<LineText {text} {words} />{/if}
   </span>
   <svg class="marks" aria-hidden="true">
+    {#each underlines as { left, right, y }, i (i)}
+      <line class="name" x1={left} x2={right} y1={y} y2={y} />
+    {/each}
     {#each gapsAt as place, i (i)}
       <circle
         class="pip"
@@ -236,7 +256,11 @@
           {/each}
         </g>
       {/if}
-      <g class={["shape", mark.look]} data-mark={mark.look} style:--at="{mark.delay ?? 0}ms">
+      <g
+        class={["shape", mark.look, mark.free && "free"]}
+        data-mark={mark.free ? `${mark.look}-free` : mark.look}
+        style:--at="{mark.delay ?? 0}ms"
+      >
         {#each drawn(mark) as d, i (i)}
           <path {d} />
         {/each}
@@ -350,6 +374,20 @@
   }
   .ghost {
     fill: color-mix(in oklab, var(--level) 34%, transparent);
+  }
+  .name {
+    stroke: rgb(255 255 255 / 0.42);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  /* A mark on a name is hollow and has no color, since it is not checked. */
+  .free {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.6);
+  }
+  .ghost.free {
+    stroke: rgb(255 255 255 / 0.3);
+    stroke-width: 1.5;
   }
   .cursor {
     fill: color-mix(in oklab, var(--level) 22%, transparent);

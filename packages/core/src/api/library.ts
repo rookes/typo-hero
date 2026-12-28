@@ -52,9 +52,9 @@ export interface Track {
    */
   scenes?: readonly TrackScene[];
   /**
-   * The names of people and places in the subtitles, written as they are there. A character of a
-   * name written as another, or a word as one that sounds much the same, is never planted as a
-   * typo, as no one could tell which is right. Leave it out when they are not known.
+   * The names of people and places in the subtitles, written as they are there. Nothing in
+   * a name is ever changed, as no one could tell which spelling is right, and Proof shows that
+   * marks on one count for nothing. Leave it out when they are not known.
    */
   names?: readonly string[];
   /**

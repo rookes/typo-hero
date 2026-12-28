@@ -176,6 +176,7 @@ export {
   markRuns,
   markUnitOf,
   markTypos,
+  spotsInside,
   spotsOf,
   type Answer,
   type MarkedTypo,
