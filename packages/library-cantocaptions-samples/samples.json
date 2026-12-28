@@ -1,7 +1,8 @@
 {
-  "about": "The Doraemon videos in this library: each video's subtitle file in the CantoCaptions repository, its YouTube upload on the CantoCaptions channel, that video's length in seconds, how far its times are from the subtitles' (offset, in seconds, when not 0), and the title card that starts each story. scripts/build.ts reads this file to cut the subtitles into one file a story; src/index.ts reads it for titles and videos.",
+  "about": "The Doraemon videos in this library: each video's subtitle file in the CantoCaptions repository, its YouTube upload on the CantoCaptions channel, that video's length in seconds, how far its times are from the subtitles' (offset, in seconds, when not 0), and the title card that starts each story. The names are those of its characters, which are never written as others that sound the same. scripts/build.ts reads this file to cut the subtitles into one file a story; src/index.ts reads it for titles and videos.",
   "folder": "Subtitles/Series/Dubbed/Doraemon -- 多啦A夢",
   "show": "多啦A夢",
+  "names": ["多啦A夢", "大雄", "野比", "靜香", "胖虎", "剛田", "小夫", "骨川", "出木杉", "阿美"],
   "endingSong": "sha la la la la",
   "videos": [
     {

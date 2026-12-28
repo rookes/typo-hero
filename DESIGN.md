@@ -43,7 +43,7 @@ The tools are TypeScript, Svelte 5 for the screens, Vite to build, Vitest for un
 The interfaces live in `packages/core/src/api/`, and each is documented where it is defined. A guide in `docs/` walks through each one.
 
 - **Language pack**, in three layers: a **Language** (dictionary, parser and measures), any number of **Standards** (house styles), and a **GamePack** (kinds of typo, rules and ratings). See Language packs.
-- **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media, its subtitle text and, if it was cut from several shows, its scenes.
+- **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media, its subtitle text and, if it has them, its scenes and the names in it.
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
 - **Theme:** a style sheet that sets every design token, and a function that listens to game events. The screens mark the parts a theme may decorate (`data-part`).
 
@@ -150,11 +150,13 @@ The typo engine decides what mistakes to plant. Every typo is one **edit** to th
 For each line, the engine:
 
 1. **Reads** the line with the pack's parser.
-2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. When two rules make the same change, the earlier rule wins. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar.
+2. **Gathers** every edit the pack's rules suggest, trimmed to the characters that actually change. Subtitles record speech, so any change to what was said is a typo, even one that leaves correct grammar.
 3. **Rates** each edit by adding up its difficulty parts (see Typo ratings).
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating. An edit the standard counts as the same line is set aside, and the pick is made again.
 
-**Variety.** A run remembers its last 40 typos. The same change is not planted twice while there is anything else to plant, a word already changed is seldom changed again, and a kind that has had more than its share waits while one that has had less goes first.
+**Names** have no one right spelling, so a track may list its own. Writing one as something that sounds much the same (托 as 託) is no typo; a slip that can be heard still is.
+
+**Variety.** A run remembers its last 40 typos. It repeats a change only when nothing else is left, seldom changes a word twice, and favors kinds that have had less than their share.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap. Text added as a copy of the text beside it ("我我", "the the") counts on either copy. In Rush, a word dropped at a line's edge also counts on the nearest word of the line beside it.
 

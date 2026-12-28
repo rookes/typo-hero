@@ -11,6 +11,7 @@ import {
   createRandom,
   defineGamePack,
   defineLanguage,
+  defineMeasure,
   defineStandard,
   fitScript,
   loadLanguage,
@@ -99,6 +100,38 @@ const shownFor = (text: string, s = setup()) =>
   candidates(cue(text), prepareTrack(s, [cue(text)]), createRandom(1)).map((e) =>
     applyEdit(text, e),
   );
+
+describe("names a track lists", () => {
+  const sound = defineMeasure<string[]>({
+    id: "readings",
+    role: "sound",
+    about: "Whether two texts are read the same.",
+    encode: (text) => (text ? chars(text).flatMap((ch) => lexicon.readingsOf(ch)) : null),
+    compare: (a, b) => (a.join() === b.join() ? 0 : 1),
+  });
+  const heard = setupPack(pack, lexicon, { scripts: [simplified], measures: [sound] });
+  const shownWith = (names: string[], text: string, s = heard) =>
+    candidates(cue(text), prepareTrack(s, [cue(text)], names), createRandom(1)).map((e) =>
+      applyEdit(text, e),
+    );
+
+  it("are never written as others that sound the same", () => {
+    expect(shownWith([], "阿發嚟")).toContain("阿法嚟");
+    expect(shownWith(["阿發"], "阿發嚟")).toEqual([]);
+    // The same character outside the name is still fair.
+    expect(shownWith(["阿發"], "阿發發財")).toContain("阿發法財");
+    expect(shownWith(["阿發"], "阿發發財")).not.toContain("阿法發財");
+  });
+
+  it("are found in a line written in another script", () => {
+    expect(shownWith([], "这个头发")).toContain("这个头法");
+    for (const name of ["头发", "頭髮"]) expect(shownWith([name], "这个头发")).toEqual([]);
+  });
+
+  it("change nothing in a language that cannot tell how they sound", () => {
+    expect(shownWith(["阿發"], "阿發嚟", setup())).toContain("阿法嚟");
+  });
+});
 
 describe("words in a language written without spaces", () => {
   it("come from the segmenter, given the dictionary", () => {

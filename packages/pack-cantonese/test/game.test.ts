@@ -35,6 +35,22 @@ describe("the Cantonese pack", () => {
     for (const rule of cantonese.rules) expect(checkRule(rule, ctx), rule.id).toEqual([]);
   });
 
+  it("writes a name another way only where it can be heard", () => {
+    const text = "大雄你返咗嚟嗱？";
+    const all = (names: string[]) =>
+      candidates({ text, start: 0, end: 3 }, prepareTrack(styled, [], names), createRandom(1));
+    const inName = (names: string[]) => all(names).filter((e) => e.start < 2 && e.end > 0);
+    const far = (e: { start: number; end: number; replacement: string }) =>
+      styled.measures.distance("sound", [...text].slice(e.start, e.end).join(""), e.replacement);
+    expect(inName([]).some((e) => e.kind === "same-sound")).toBe(true);
+    // What is left can be heard, such as 大同, and the rest of the line is as it was.
+    const left = inName(["大雄"]);
+    expect(left.map((e) => e.replacement)).toContain("同");
+    for (const e of left) expect(far(e), e.note).toBeGreaterThan(0.25);
+    const outside = (names: string[]) => all(names).filter((e) => e.start >= 2);
+    expect(outside(["大雄"])).toEqual(outside([]));
+  });
+
   it("is found by the app and tools as a pack", () => {
     expect(cantonese.language.id).toBe("cantonese");
     expect(standards.map((s) => s.id)).toEqual(["cantocaptions"]);

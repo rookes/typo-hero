@@ -153,7 +153,7 @@ export async function createPlanter(
   const usable = tracks
     .filter((t) => t.cues.length > 0)
     .map((t) => ({ ...t, cues: fitScript(setup, t.cues) }));
-  const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues)]));
+  const contexts = new Map(usable.map((t) => [t, prepareTrack(setup, t.cues, t.names)]));
   const density = { ...DENSITY, ...pack.density };
   const { kinds = null } = options;
   const lettersPerTypo = options.lettersPerTypo ?? density.lettersPerTypo;

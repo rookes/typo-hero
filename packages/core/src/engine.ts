@@ -15,6 +15,7 @@ import type { Script } from "./api/language";
 import { levelOf } from "./difficulty";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
+import { readNames, respellsName } from "./names";
 import { buildCorpus, readLine } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
 import { originalWord, shownWord } from "./rulekit";
@@ -38,6 +39,8 @@ export interface TrackContext extends Omit<RuleContext, "rng"> {
    * each line in the dictionary's script, and every typo is written back in this one.
    */
   script: Script | null;
+  /** The names in it, as rules read its lines (see `Track.names`). */
+  names: readonly string[];
 }
 
 const allText = (cues: readonly Pick<Cue, "text">[]) => cues.map((c) => c.text).join("\n");
@@ -56,9 +59,13 @@ export function fitScript<C extends Cue>(setup: PackSetup, cues: readonly C[]): 
 
 /**
  * Work shared by every rule, done once per track: its script, corpus and usual reading
- * speed. Pass the lines `fitScript` returns.
+ * speed. Pass the lines `fitScript` returns, and the track's names if it lists them.
  */
-export function prepareTrack(setup: PackSetup, cues: readonly Cue[]): TrackContext {
+export function prepareTrack(
+  setup: PackSetup,
+  cues: readonly Cue[],
+  names: readonly string[] = [],
+): TrackContext {
   const speeds = cues.map(readingSpeed).sort((a, b) => a - b);
   const { pack, language, lexicon, measures, standard, segment } = setup;
   const script = scriptOf(allText(cues), setup.scripts);
@@ -70,6 +77,7 @@ export function prepareTrack(setup: PackSetup, cues: readonly Cue[]): TrackConte
     measures,
     standard,
     script,
+    names: readNames(names, lexicon, setup.scripts),
     corpus: buildCorpus(read, segment),
     medianSpeed: speeds[Math.floor(speeds.length / 2)] || 1,
   };
@@ -193,10 +201,13 @@ export function rateChange(
 
 /**
  * Whether a change makes a typo: the line no longer counts as the same under the standard,
- * and the change does not correct a spelling the standard rejects.
+ * the change does not correct a spelling the standard rejects, and it does not only write a
+ * name another way.
  */
 const isTypo = (edit: Edit, line: LineView, ctx: TrackContext): boolean =>
-  !ctx.standard.same(line.text, applyEdit(line.text, edit)) && !correctsTheLine(edit, line, ctx);
+  !ctx.standard.same(line.text, applyEdit(line.text, edit)) &&
+  !correctsTheLine(edit, line, ctx) &&
+  !respellsName(edit, line, ctx);
 
 /**
  * Write a replacement in the line's own style: a character with variants (such as a straight
