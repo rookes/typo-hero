@@ -8,13 +8,19 @@
  */
 import { API_VERSION, defineLanguage, longestMatch, rarityMeasure } from "@typo-hero/core";
 import { LONGEST_WORD, loadCantoneseLexicon } from "./lexicon";
-import { fetchOpenCC, loadCantoneseScripts } from "./scripts";
+import { fetchOpenCC, loadCantoneseScripts, readForms } from "./scripts";
 import { createSightMeasure, type SightData } from "./sight";
 import { createSoundMeasure } from "./sound";
 
 export { splitSyllable, syllableCost, toneIndex, type Syllable } from "./jyutping";
-export { createCantoneseLexicon, LONGEST_WORD, type LexiconData } from "./lexicon";
-export { chooseForms, simplifiedShare, type ScriptData } from "./scripts";
+export {
+  type CollocationData,
+  createCantoneseLexicon,
+  LONGEST_WORD,
+  type LexiconData,
+  readCollocations,
+} from "./lexicon";
+export { chooseForms, type FormData, readForms, simplifiedShare, type ScriptData } from "./scripts";
 export { createSightMeasure, SIGHT, type SightData } from "./sight";
 export { createSoundMeasure } from "./sound";
 
@@ -36,10 +42,13 @@ export const cantoneseLanguage = defineLanguage({
   },
   loadScripts: loadCantoneseScripts,
   async loadMeasures(lexicon) {
-    const { default: sight } = await import("../../data/sight.json");
+    const [{ default: sight }, { default: forms }] = await Promise.all([
+      import("../../data/sight.json"),
+      import("../../data/forms.json"),
+    ]);
     return [
       createSoundMeasure(lexicon),
-      createSightMeasure(sight as SightData, lexicon),
+      createSightMeasure(sight as SightData, lexicon, readForms(forms)),
       rarityMeasure(lexicon, longestMatch(lexicon, LONGEST_WORD), { by: "count" }),
     ];
   },

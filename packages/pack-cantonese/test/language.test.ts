@@ -102,6 +102,16 @@ describe("words", () => {
     expect(words("我哋而家去食飯")).toEqual(["我哋", "而家", "去", "食飯"]);
   });
 
+  it("know which often stand side by side", () => {
+    const { collocation, collocates } = loaded.lexicon;
+    expect(collocation("淨", "係")).toBeGreaterThan(0.3);
+    expect(collocation("係", "因為")).toBeGreaterThan(0.3);
+    expect(collocation("我", "因為")).toBe(0);
+    expect(collocates("係", "after").map((c) => c.word)).toEqual(
+      expect.arrayContaining(["咪", "唔係"]),
+    );
+  });
+
   it("keep English words whole", () => {
     expect(words("佢好nice")).toEqual(["佢", "好", "nice"]);
   });
@@ -150,6 +160,16 @@ describe("the measures", () => {
     expect(distance("sight", "說", "説")).toBeLessThanOrEqual(0.1);
     // Particles that share a group only by sound do not look alike.
     expect(distance("sight", "啦", "喇")).toBe(1);
+  });
+
+  it("see how alike a character and its Simplified form are, at a glance", () => {
+    expect(distance("sight", "來", "来")).toBeLessThan(0.15);
+    expect(distance("sight", "講", "讲")).toBeGreaterThan(0.2);
+    expect(distance("sight", "講", "讲")).toBeLessThan(0.5);
+    expect(distance("sight", "個", "个")).toBeGreaterThan(0.7);
+    // They are not lookalikes: no search for those offers them.
+    const similar = loaded.measures.similar("來", { sight: 0.5 }).map((w) => w.word);
+    expect(similar).not.toContain("来");
   });
 
   it("find dictionary words one lookalike away", () => {

@@ -21,6 +21,12 @@
  *   common each ending is in the subtitles, for the standard's particle chart.
  *   --only-particles writes just this file.
  *
+ * - data/forms.json: the Simplified form of each everyday character that has one, with how
+ *   unlike the two look: both are drawn, blurred and compared. --only-forms writes just this.
+ * - data/collocations.json: the pairs of words that often stand side by side in the
+ *   subtitles, and how strongly. --only-collocations writes just this. Both are made with the
+ *   dictionary, from data/lexicon.json.
+ *
  * The downloads come from fixed releases, are checked against known checksums, and are
  * kept in .cache/. words.hk and the CantoCaptions subtitles are read from local copies,
  * given with --wordshk, --subtitles, --manifest, --grades, --readme and --rules (defaults: the
@@ -50,7 +56,8 @@ import { unzipSync } from "fflate";
 import { readConventions } from "./conventions";
 import { cantoneseLanguage } from "../src/language/index";
 import { splitSyllable } from "../src/language/jyutping";
-import { LONGEST_WORD } from "../src/language/lexicon";
+import { createCantoneseLexicon, type LexiconData, LONGEST_WORD } from "../src/language/lexicon";
+import { fetchOpenCC } from "../src/language/scripts";
 import { SIGHT } from "../src/language/sight";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +89,9 @@ const { values: args } = parseArgs({
     "skip-sight": { type: "boolean", default: false },
     // Write only data/particles.json, which needs no dictionaries.
     "only-particles": { type: "boolean", default: false },
+    // Write only data/forms.json, or only data/collocations.json, from the dictionary as it is.
+    "only-forms": { type: "boolean", default: false },
+    "only-collocations": { type: "boolean", default: false },
   },
 });
 
@@ -300,19 +310,30 @@ const CURATED = "strict";
  * The lines of the CantoCaptions subtitles, once per episode: `curated` from the episodes
  * graded strict, and `other` from the rest.
  */
-async function corpusLines(): Promise<{ curated: string[]; other: string[] }> {
+async function corpusLines(): Promise<{
+  curated: string[];
+  other: string[];
+  /** The show each curated line is from. */
+  shows: string[];
+}> {
   if (![args.manifest, args.subtitles, args.grades].every((path) => existsSync(path)))
     throw new Error(
       "The CantoCaptions corpus was not found. Give --subtitles, --manifest and --grades (see the top of this file).",
     );
   const { records } = JSON.parse(readFileSync(args.manifest, "utf8")) as {
-    records: { episode_id: string; srt_path: string; sync_variant_key: string }[];
+    records: {
+      episode_id: string;
+      show_slug: string;
+      srt_path: string;
+      sync_variant_key: string;
+    }[];
   };
   const grades = JSON.parse(readFileSync(args.grades, "utf8")) as Record<string, { tier: string }>;
   const isCurated = (r: { episode_id: string }) => grades[r.episode_id]?.tier === CURATED;
   const seen = new Set<string>();
   const curated: string[] = [];
   const other: string[] = [];
+  const shows: string[] = [];
   let episodes = 0;
   // Curated releases first, so an episode that has one is counted from it.
   for (const record of [...records].sort((a, b) => +isCurated(b) - +isCurated(a))) {
@@ -324,13 +345,16 @@ async function corpusLines(): Promise<{ curated: string[]; other: string[] }> {
     if (isCurated(record)) episodes++;
     const lines = isCurated(record) ? curated : other;
     for (const cue of await parseSubtitles(readFileSync(file, "utf8"), "srt"))
-      lines.push(...cue.text.split("\n"));
+      for (const line of cue.text.split("\n")) {
+        lines.push(line);
+        if (lines === curated) shows.push(record.show_slug);
+      }
   }
   if (!curated.length) throw new Error(`No episode in ${args.grades} is graded "${CURATED}".`);
   console.log(
     `Corpus: ${episodes} curated episodes of ${seen.size}, ${curated.length} lines (${other.length} others)`,
   );
-  return { curated, other };
+  return { curated, other, shows };
 }
 
 /** How often each character, and each word of two characters or more, appears in some lines. */
@@ -431,14 +455,18 @@ async function glyphs() {
   ctx.textAlign = "center";
   const drawn = new Map<string, Glyph>();
   const set = (bits: Uint32Array, i: number) => (bits[i >> 5]! |= 1 << (i & 31));
-  function draw(ch: string): Glyph {
-    let glyph = drawn.get(ch);
-    if (glyph) return glyph;
+  /** A character's pixels, four numbers each, black on white. */
+  function pixelsOf(ch: string) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, n, n);
     ctx.fillStyle = "#000";
     ctx.fillText(ch, n / 2, n / 2);
-    const pixels = ctx.getImageData(0, 0, n, n).data;
+    return ctx.getImageData(0, 0, n, n).data;
+  }
+  function draw(ch: string): Glyph {
+    let glyph = drawn.get(ch);
+    if (glyph) return glyph;
+    const pixels = pixelsOf(ch);
     glyph = { ink: new Uint32Array(words), near: new Uint32Array(words), count: 0 };
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
@@ -462,11 +490,41 @@ async function glyphs() {
       covered += popcount(a.ink[w]! & b.near[w]!) + popcount(b.ink[w]! & a.near[w]!);
     return a.count + b.count - covered;
   }
+  // A blur in one direction and then the other is a blur all round.
+  const reach = Math.ceil(SIGHT.blur * 3);
+  const weights = Array.from({ length: 2 * reach + 1 }, (_, i) =>
+    Math.exp(-((i - reach) ** 2) / (2 * SIGHT.blur ** 2)),
+  );
+  const smear = (from: Float64Array, dx: number, dy: number) =>
+    Float64Array.from(from, (_, at) => {
+      const [x, y] = [at % n, Math.floor(at / n)];
+      return weights.reduce((sum, weight, i) => {
+        const xx = x + dx * (i - reach);
+        const yy = y + dy * (i - reach);
+        return xx < 0 || yy < 0 || xx >= n || yy >= n ? sum : sum + weight * from[yy * n + xx]!;
+      }, 0);
+    });
+  /** A character blurred, as how far each pixel is from its average. */
+  function blurred(ch: string) {
+    const pixels = pixelsOf(ch);
+    const ink = Float64Array.from({ length: n * n }, (_, i) => 1 - pixels[i * 4]! / 255);
+    const soft = smear(smear(ink, 1, 0), 0, 1);
+    const average = soft.reduce((sum, v) => sum + v, 0) / soft.length;
+    return soft.map((v) => v - average);
+  }
+  const dot = (a: Float64Array, b: Float64Array) => a.reduce((sum, v, i) => sum + v * b[i]!, 0);
+
   const cost = (pixels: number) =>
     Math.min(1, Math.round((100 * pixels) / SIGHT.fullDifference) / 100);
   return {
     /** How unlike two characters look, from 0 to 1. */
     cost: (a: string, b: string) => cost(unlike(draw(a), draw(b))),
+    /** How unlike two characters look at a glance, from 0 to 1: how little their blurs match. */
+    glance(a: string, b: string) {
+      const [x, y] = [blurred(a), blurred(b)];
+      const match = dot(x, y) / Math.sqrt(dot(x, x) * dot(y, y));
+      return Math.min(1, (1 - match) / SIGHT.fullBlurDifference);
+    },
     /**
      * The characters in `among` that look like each other, up to `SIGHT.keep`, with their cost.
      * Glyphs are compared in order of how much ink they have, since two glyphs whose ink
@@ -604,6 +662,108 @@ function choose(
   return out;
 }
 
+// ---- Simplified forms -----------------------------------------------------------------
+
+/** The characters of GB 2312, the everyday set of Simplified Chinese. */
+function everydaySimplified(): Set<string> {
+  const decode = new TextDecoder("gbk");
+  const out = new Set<string>();
+  for (let row = 0xb0; row <= 0xf7; row++)
+    for (let cell = 0xa1; cell <= 0xfe; cell++) {
+      const ch = decode.decode(new Uint8Array([row, cell]));
+      if (chars(ch).length === 1 && isHan(ch)) out.add(ch);
+    }
+  return out;
+}
+
+/** The dictionary as last built, for data made from it. */
+const builtLexicon = () =>
+  createCantoneseLexicon(
+    JSON.parse(readFileSync(join(dataDir, "lexicon.json"), "utf8")) as LexiconData,
+  );
+
+/**
+ * The Simplified form of each everyday character that has one, by OpenCC, commonest first.
+ * OpenCC also simplifies characters nobody writes that way (嗰 as 𠮶), so only forms in the
+ * everyday set count, and two ways to write one character (床 and 牀) are left to standards.
+ */
+async function writeForms(glyph: Awaited<ReturnType<typeof glyphs>>) {
+  const lexicon = builtLexicon();
+  const [{ ConverterBuilder }, preset] = await fetchOpenCC();
+  const simplify = ConverterBuilder(preset)({ from: "hk", to: "cn" });
+  const everyday = everydaySimplified();
+  const forms = [...lexicon.frequencies()]
+    .filter(([ch, count]) => chars(ch).length === 1 && isHan(ch) && count >= MIN_FORM_COUNT)
+    .sort((a, b) => b[1] - a[1])
+    .map(([ch]) => [ch, simplify(ch)] as const)
+    .filter(([ch, form]) => everyday.has(form) && lexicon.fold(form) !== lexicon.fold(ch));
+  writeData("forms.json", {
+    forms: forms
+      .map(([ch, form]) => ch + form + Math.round(100 * glyph.glance(ch, form)))
+      .join("\n"),
+  });
+}
+
+// ---- Words that go together -----------------------------------------------------------
+
+/**
+ * The pairs of words that stand side by side far more often than chance, in enough shows
+ * that no one story explains them. Strength is how many times more often, in doublings
+ * (pointwise mutual information). A word of two or three characters also counts as a pair of
+ * the words it splits into (唔係 as 唔 and 係), since leaving one out leaves a word.
+ */
+function writeCollocations({ curated, shows }: { curated: string[]; shows: string[] }) {
+  const lexicon = builtLexicon();
+  const segment = longestMatch(lexicon, LONGEST_WORD);
+  const pairs = new Map<string, { first: string; next: string; count: number; in: Set<string> }>();
+  const firsts = new Map<string, number>();
+  const nexts = new Map<string, number>();
+  let total = 0;
+  const count = (first: string, next: string, show: string) => {
+    const key = `${first} ${next}`;
+    let pair = pairs.get(key);
+    if (!pair) pairs.set(key, (pair = { first, next, count: 0, in: new Set() }));
+    pair.count++;
+    pair.in.add(show);
+    firsts.set(first, (firsts.get(first) ?? 0) + 1);
+    nexts.set(next, (nexts.get(next) ?? 0) + 1);
+    total++;
+  };
+  curated.forEach((line, at) => {
+    const show = shows[at]!;
+    let last: { text: string; end: number } | null = null;
+    for (const piece of segment(line)) {
+      const c = chars(piece.text);
+      if (!c.every(isHan)) {
+        last = null;
+        continue;
+      }
+      if (last?.end === piece.start) count(last.text, piece.text, show);
+      if (c.length === 2 || c.length === 3)
+        for (let i = 1; i < c.length; i++) {
+          const [first, next] = [c.slice(0, i).join(""), c.slice(i).join("")];
+          if (lexicon.has(first) && lexicon.has(next)) count(first, next, show);
+        }
+      last = piece;
+    }
+  });
+  const kept = [...pairs.values()]
+    .filter((p) => p.count >= MIN_PAIR_COUNT && p.in.size >= MIN_PAIR_SHOWS)
+    .map((p) => ({
+      ...p,
+      doublings: Math.log2((p.count * total) / (firsts.get(p.first)! * nexts.get(p.next)!)),
+    }))
+    .filter((p) => p.doublings >= 1)
+    .sort((a, b) => b.count - a.count);
+  const byFirst = new Map<string, string[]>();
+  for (const { first, next, doublings } of kept)
+    push(byFirst, first, next + Math.min(9, Math.round(doublings)));
+  console.log(`Collocations: ${kept.length} pairs of ${pairs.size}`);
+  writeData("collocations.json", {
+    pairs: [...byFirst].map(([first, list]) => `${first}\t${list.join(" ")}`).join("\n"),
+  });
+}
+
 // ---- Building -------------------------------------------------------------------------
 
 /** True when a text splits wholly into two or more dictionary words, one of them joining. */
@@ -638,6 +798,8 @@ function writeData(name: string, data: unknown) {
 }
 
 async function main() {
+  if (args["only-forms"]) return writeForms(await glyphs());
+  if (args["only-collocations"]) return writeCollocations(await corpusLines());
   const conventions = readConventions(args.readme, args.rules);
   const corpus = await corpusLines();
   writeData("particles.json", {
@@ -825,19 +987,21 @@ async function main() {
     characterVariants,
   });
 
-  // The CantoCaptions standard. A selected character whose other form is in its
-  // character-variant group is preferred inside every word (説 in 小説); any other choice
-  // is a variant group of whole words the standard adds (而家 and 宜家, 畀 and 俾).
+  await writeForms(glyph);
+  writeCollocations(corpus);
+
+  // The CantoCaptions standard: a variant group of whole words for each choice (而家 and 宜家,
+  // 畀 and 俾), with the selected form preferred. The Hong Kong variants are not preferred, nor
+  // is any other character whose two forms the dictionary takes for one (説 and 說): they
+  // map one to one, so either form is accepted.
   const prefer = new Set<string>();
   const standardVariants: string[][] = [];
   for (const [selected, others] of conventions.choices) {
     const group = groupOf.get(selected);
     const words = [...others].filter((other) => !group || groupOf.get(other) !== group);
-    if (words.length < others.size) prefer.add(selected);
-    if (words.length) {
-      prefer.add(selected);
-      standardVariants.push([selected, ...words]);
-    }
+    if (!words.length) continue;
+    if (!conventions.hongKong.has(selected)) prefer.add(selected);
+    standardVariants.push([selected, ...words]);
   }
   writeData("standards.json", {
     prefer: [...prefer],
@@ -903,6 +1067,13 @@ const LOOSE_PAIRS = ["噉咁"];
 
 /** The fewest times a particle must appear in the corpus to join its row's group. */
 const MIN_PARTICLE_COUNT = 50;
+
+/** The fewest times a character must appear in the corpus to list its Simplified form. */
+const MIN_FORM_COUNT = 20;
+
+/** The fewest times two words must stand side by side, and in how many shows, to go together. */
+const MIN_PAIR_COUNT = 8;
+const MIN_PAIR_SHOWS = 4;
 
 /** The fewest words.hk words a character pair must differ in to count as variants. */
 const MIN_VARIANT_WORDS = 3;

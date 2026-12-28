@@ -29,6 +29,12 @@ export interface LexiconOptions {
    * them as one, and a typo keeps the style the line already uses.
    */
   characterVariants?: readonly string[];
+  /**
+   * Pairs of words that often stand side by side, commonest first: [first, next, strength],
+   * where strength says how much more often than chance they do, from 0 (no more) to 1. Given
+   * as a function, which is only called when a rule first asks.
+   */
+  collocations?: () => Iterable<readonly [first: string, next: string, strength: number]>;
   /** Words with each tag. A string lists single characters; an array lists words. */
   tags?: Readonly<Record<string, string | readonly string[]>>;
   /** How easily two syllables are confused, from 0 (the same) to 1 (nothing alike). */
@@ -62,6 +68,12 @@ export interface SoundMatch {
   distance: number;
 }
 
+/** A word that often stands beside another, with how strongly, from 0 to 1. */
+export interface Collocate {
+  word: string;
+  strength: number;
+}
+
 export interface Lexicon {
   /** True when the dictionary knows this word. */
   has(term: string): boolean;
@@ -88,6 +100,10 @@ export interface Lexicon {
   characterVariantsOf(ch: string): string;
   /** Other characters whose main reading matches this one's. */
   sameSound(ch: string): string[];
+  /** How strongly two words go together, in this order: from 0, not at all, to 1. */
+  collocation(first: string, next: string): number;
+  /** The words that often come right before or right after a word, commonest first. */
+  collocates(word: string, side: "before" | "after"): readonly Collocate[];
   /**
    * Words that sound like a run of syllables, closest first. `options` lists the possible
    * readings of each syllable, e.g. [["lou6"], ["zou6", "zou2"]].
@@ -185,6 +201,26 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
   // built with the dictionary (below), so the first game after loading builds quickly.
   let byMainReading: Map<string, string[]> | null = null;
   let soundGroups: Map<string, SoundGroup> | null = null;
+
+  // Built on first use too: each word's neighbors, by the side they stand on.
+  type Neighbors = Map<string, Map<string, number>>;
+  let neighbors: { before: Neighbors; after: Neighbors } | null = null;
+  const lists = new Map<string, readonly Collocate[]>();
+  function pairs() {
+    if (neighbors) return neighbors;
+    neighbors = { before: new Map(), after: new Map() };
+    const add = (side: Neighbors, word: string, other: string, strength: number) => {
+      const own = side.get(word);
+      if (!own) side.set(word, new Map([[other, strength]]));
+      // Pairs that fold together are one pair, as strong as the stronger.
+      else own.set(other, Math.max(strength, own.get(other) ?? 0));
+    };
+    for (const [first, next, strength] of options.collocations?.() ?? []) {
+      add(neighbors.after, fold(first), fold(next), strength);
+      add(neighbors.before, fold(next), fold(first), strength);
+    }
+    return neighbors;
+  }
 
   // Sound search. Every syllable gets a number, and each word keeps its syllables as numbers.
   // Each query syllable keeps a row of its confusion costs against other syllables, filled in
@@ -331,6 +367,20 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
       }
       const main = charReadings[ch]?.[0];
       return main ? (byMainReading.get(main) ?? []).filter((o) => o !== ch) : [];
+    },
+
+    collocation: (first, next) => pairs().after.get(fold(first))?.get(fold(next)) ?? 0,
+
+    collocates(raw, side) {
+      const word = fold(raw);
+      const key = `${side} ${word}`;
+      let list = lists.get(key);
+      if (!list) {
+        const found = pairs()[side].get(word) ?? [];
+        list = Array.from(found, ([other, strength]) => ({ word: other, strength }));
+        lists.set(key, list);
+      }
+      return list;
     },
 
     soundsLike(query, { maxDistance = 0.25, exclude = null } = {}) {

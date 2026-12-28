@@ -39,6 +39,7 @@ export {
   createLexicon,
   type Lexicon,
   type LexiconOptions,
+  type Collocate,
   type SoundIndex,
   type SoundMatch,
   type VariantGroup,

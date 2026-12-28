@@ -164,6 +164,7 @@ describe("rule kit", () => {
       1, 3,
     ]);
     expect(R.gaps({ at: "clause-end" })(view("走，食"), ctx).map((t) => t.start)).toEqual([1, 3]);
+    expect(R.gaps({ at: "word-edge" })(view("食飯走"), ctx).map((t) => t.start)).toEqual([0, 2, 3]);
     expect(texts(R.text(["哈哈"])(view("哈哈哈"), ctx))).toEqual(["0:哈哈", "1:哈哈"]);
     expect(texts(R.spans({ max: 2, every: { not: "，" } })(view("ab，c"), ctx))).toEqual([
       "0:a",
@@ -227,6 +228,58 @@ describe("rule kit", () => {
     expect(R.matchCase("HELLO", "bye")).toBe("BYE");
     expect(R.matchCase("Hello", "bye")).toBe("Bye");
     expect(R.matchCase("hello", "Bye")).toBe("Bye");
+  });
+
+  describe("collocates", () => {
+    let asked = 0;
+    const own = createLexicon({
+      words: ["我", "係", "為", "因", "因為", "佢", "淨", "喇"].map((w) => [w, []] as const),
+      collocations: () => {
+        asked++;
+        return [
+          ["淨", "係", 0.5],
+          ["因", "為", 0.8],
+          ["係", "因為", 0.4],
+          ["我", "淨", 0.3],
+          ["係", "喇", 0.3],
+          ["佢", "佢", 0.9],
+          ["為", "我", 0.1],
+        ];
+      },
+    });
+    const line = (text: string) =>
+      readLine({ text, start: 0, end: 1 }, { ...zh, segment: longestMatch(own) }, own);
+    const added = (text: string, at: number, options = {}) => {
+      const l = line(text);
+      const gap = R.gaps({ at: "word-edge" })(l, ctx).find((t) => t.start === at)!;
+      return R.collocates(options)(gap, l, ctx).map((s) => [s.replacement, s.features!.bothSides]);
+    };
+
+    it("adds words that go with the one beside them, and says if they fit both sides", () => {
+      expect(added("佢係", 1)).toEqual([["淨", 0]]);
+      expect(added("我係", 1)).toEqual([["淨", 0.3]]);
+      // 因 joins 為 into 因為, which 係 goes with and 我 does not.
+      expect(added("我為佢", 1)).toContainEqual(["因", 0]);
+      expect(added("係為佢", 1)[0]).toEqual(["因", 0.4]);
+    });
+
+    it("leaves out weak pairs, doubled characters and what the rule refuses", () => {
+      expect(added("為佢", 1)).toEqual([]);
+      expect(added("佢", 1)).toEqual([]);
+      expect(added("係佢", 1)).toContainEqual(["喇", 0]);
+      expect(added("係佢", 1, { not: (w: string) => w === "喇" })).toEqual([["因為", 0]]);
+      expect(added("係佢", 1, { limit: 1 })).toHaveLength(1);
+    });
+
+    it("reads the pairs once, and only when asked", () => {
+      expect(asked).toBeLessThanOrEqual(1);
+      expect(own.collocation("淨", "係")).toBe(0.5);
+      expect(own.collocation("係", "淨")).toBe(0);
+      expect(own.collocates("係", "before")).toEqual([{ word: "淨", strength: 0.5 }]);
+      expect(own.collocates("走", "after")).toEqual([]);
+      expect(asked).toBe(1);
+      expect(createLexicon().collocation("淨", "係")).toBe(0);
+    });
   });
 
   it("dropWord and doubleWord keep the spacing tidy", () => {

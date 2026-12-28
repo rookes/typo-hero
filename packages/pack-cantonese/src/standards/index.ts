@@ -2,7 +2,10 @@
  * Cantonese subtitle standards. With no standard, every accepted way to write a word counts:
  * Traditional or Simplified characters, 説 or 說, 啦 or 喇 for the particle laa.
  *
- * CantoCaptions is the house style of the CantoCaptions project's Cantonese subtitles. Its
+ * CantoCaptions is the house style of the CantoCaptions project's Cantonese subtitles. It takes
+ * one thing more lightly than the project does: the Hong Kong variants of characters (揾, 説)
+ * map one to one to their other forms (搵, 說), so find and replace puts them right and nobody
+ * needs to spot them. Either form is accepted, and neither is ever planted as a mistake. Its
  * lists are built from the project's conventions (see scripts/conventions.ts) and load only
  * when the standard is first used.
  */

@@ -15,6 +15,11 @@ export interface Conventions {
   chart: ParticleChart;
   /** Each form the conventions select, with the forms they write it instead of. */
   choices: Map<string, Set<string>>;
+  /**
+   * The selected Hong Kong variants (揾, not 搵). The README says they map one to one, so find
+   * and replace puts them right, and they are no mistake for a reader to catch.
+   */
+  hongKong: Set<string>;
 }
 
 /** The rows of the markdown table under a heading, as trimmed cells, without the header. */
@@ -122,8 +127,12 @@ export function readConventions(readmeFile: string, rulesFile: string): Conventi
     .map(([, ...tones]) => tones.flatMap(hanOf))
     .filter((row) => row.length > 1);
 
+  const hongKong = new Set<string>();
   for (const [selected, others] of table(readme, "Character Variants"))
-    if (selected && others) choose(selected, formsIn(others));
+    if (selected && others) {
+      choose(selected, formsIn(others));
+      hongKong.add(selected);
+    }
 
   // Pronouns: the notes name the forms not used ("variants like 渠 are not used").
   for (const [, selected, notes] of table(readme, "Pronouns｜代名詞"))
@@ -157,5 +166,5 @@ export function readConventions(readmeFile: string, rulesFile: string): Conventi
     for (const other of others) if (choices.has(other)) others.delete(other);
     if (!others.size) choices.delete(selected);
   }
-  return { particles, chart: readChart(readme), choices };
+  return { particles, chart: readChart(readme), choices, hongKong };
 }
