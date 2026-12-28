@@ -256,6 +256,8 @@ export interface PickOptions {
    * picked. Default: the target's mix in plantTypo, and otherwise kinds are chosen by fit.
    */
   mix?: KindMix | null;
+  /** With a mix, also favor kinds that have something near the target. Default: no. */
+  aim?: boolean;
   /** The rating to aim for, before any reading is counted. */
   target?: number | null;
   /** What was planted before this line, to keep a run varied (see `createVariety`). */
@@ -271,7 +273,7 @@ export interface PickOptions {
  */
 export function pick(
   cands: readonly Edit[],
-  { kinds = null, mix = null, target = null, variety = null, allow, rng }: PickOptions,
+  { kinds = null, mix = null, aim = false, target = null, variety = null, allow, rng }: PickOptions,
 ): Edit | null {
   const allowed = cands.filter((c) => (!kinds || kinds.includes(c.kind)) && (!allow || allow(c)));
   const byKind = new Map<string, Edit[]>();
@@ -290,7 +292,8 @@ export function pick(
       ? (g) => {
           const { kind } = g[0]!;
           const share = (mix[kind] ?? 0) * (variety?.kind(kind, mix) ?? 1);
-          return share * Math.max(...g.map((c) => fresh.get(c)!));
+          const best = (c: Edit) => fresh.get(c)! * (aim ? fit(c.difficulty, target) : 1);
+          return share * Math.max(...g.map(best));
         }
       : (g) =>
           Math.max(

@@ -105,7 +105,7 @@ export interface PlannedSegment {
   lines: PlannedLine[];
   /** Short lines just before it, which play on the way there and hold no typo. Often none. */
   passed?: PlannedLine[];
-  /** How hard it is, from 1 to 5: how fast it is said, its words and its typos (see `rateSegment`). */
+  /** How hard it is, from 1 to 5: mostly its typos, then its words and pace (see `rateSegment`). */
   rating: number;
   /** The seconds it takes to read at the pack's easy speed. */
   seconds: number;
@@ -310,7 +310,14 @@ export async function createPlanter(
           (t) => edit.start - t.end <= SEGMENTS.near && t.start - edit.end <= SEGMENTS.near,
         );
       const plantWhere = (allow: (edit: Edit) => boolean) =>
-        plantTypo(cue, contexts.get(track)!, { kinds, target, variety: before, allow, rng });
+        plantTypo(cue, contexts.get(track)!, {
+          kinds,
+          target,
+          aim: true,
+          variety: before,
+          allow,
+          rng,
+        });
       const near = line.typos.length > 0 && rng() < SEGMENTS.beside;
       const edit = (near && plantWhere((e) => beside(e) && fits(e))) || plantWhere(fits);
       if (edit) {

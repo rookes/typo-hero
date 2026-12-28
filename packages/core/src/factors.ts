@@ -332,6 +332,32 @@ const familiarForm = defineFactor({
   rate: (rarity, s) => reason("familiar form", s.maxAmount! * clamp(1 - rarity / s.fadesAt!, 0, 1)),
 });
 
+/** With time to look, a word everyone knows by sight is where a wrong form shows first. */
+const everydayWord = defineFactor({
+  id: "everydayWord",
+  about:
+    "How common the right word is: everyone knows an everyday word by sight, so writing it as another is easy to spot with time to look. Text only added or left out has no such word.",
+  settings: {
+    amount: setting(-1, -3, 1, 0.05, "Added for a word that is no rarer than knownTo."),
+    knownTo: setting(
+      0.2,
+      0,
+      1,
+      0.05,
+      "The rarity, from 0 (commonest) to 1 (unknown), up to which everyone knows a word.",
+    ),
+    fadesAt: setting(0.5, 0.05, 1, 0.05, "The rarity at which it adds nothing."),
+  },
+  read: ({ start, end, replacement }, line, ctx, { was }) =>
+    was?.trim() && replacement.trim() && line.chars.slice(start, end).join("").trim()
+      ? ((ctx.measures.encode("rarity", was.trim()) as number | null) ?? 1)
+      : null,
+  rate: (rarity, s) => {
+    const room = Math.max(0.01, s.fadesAt! - s.knownTo!);
+    return reason("everyday word", s.amount! * clamp((s.fadesAt! - rarity) / room, 0, 1));
+  },
+});
+
 /** A typo that sits at a line break, such as a word repeated at the end of one line and the start of the next. */
 const acrossLineBreak = defineFactor({
   id: "acrossLineBreak",
@@ -448,6 +474,7 @@ export const factors = {
   wordEdge,
   commonWord,
   familiarForm,
+  everydayWord,
   rarerText,
   lineStart,
   lineEnd,
