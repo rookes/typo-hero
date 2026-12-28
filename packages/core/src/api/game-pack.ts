@@ -7,7 +7,7 @@ import type { Change } from "../edits";
 import type { Lexicon } from "../lexicon";
 import type { Rng } from "../random";
 import type { Cue } from "../subtitles";
-import type { Language } from "./language";
+import type { Language, Script } from "./language";
 import type { Measures } from "./measure";
 import type { StandardView } from "./standard";
 
@@ -81,6 +81,8 @@ export interface RuleContext {
   lexicon: Lexicon;
   /** The language's measures, such as ctx.measures.distance("sound", a, b). */
   measures: Measures;
+  /** The other scripts the language may be written in (see `Script`). */
+  scripts: readonly Script[];
   /** The chosen standard, or a default that accepts every written-only variant. */
   standard: StandardView;
   corpus: Corpus;

@@ -23,6 +23,7 @@ import type {
   RuleContext,
   Suggestion,
   Target,
+  Token,
 } from "./api/game-pack";
 import { applyEdit } from "./edits";
 import { rarityGap } from "./factors";
@@ -141,10 +142,11 @@ export function eachChar(
 
 /**
  * Each gap between characters (and at both ends) where something could be added. Options:
- * `after` (the character before the gap), `before` (the one after it), `at: "clause-end"`.
+ * `after` (the character before the gap), `before` (the one after it), and `at`: "clause-end",
+ * or "word-edge" for gaps that are not inside a word.
  */
 export function gaps(
-  options: { after?: CharSpec; before?: CharSpec; at?: "clause-end" } = {},
+  options: { after?: CharSpec; before?: CharSpec; at?: "clause-end" | "word-edge" } = {},
 ): Where {
   const { after, before, at } = options;
   return (line, ctx) => {
@@ -155,6 +157,7 @@ export function gaps(
       if (after != null && !prev(line, i - 1)) continue;
       if (before != null && !next(line, i)) continue;
       if (at === "clause-end" && !line.clauseEndsAt(i)) continue;
+      if (at === "word-edge" && (line.tokenAt(i)?.start ?? i) < i) continue;
       out.push(target(line, i, i));
     }
     return out;
@@ -333,6 +336,93 @@ export function insert(list: List | ((ctx: RuleContext) => List)): ChangeFn {
     }));
   };
 }
+
+/** The word a token holds, or null for none and for punctuation. */
+const wordIn = (token: Token | null) =>
+  token && !token.tags.has("punctuation") ? token.text : null;
+
+/**
+ * Add a word that often stands beside one already there, such as 淨 before 係 (淨係), at a gap
+ * between words. The language's dictionary says which words go together (`collocations`). Each
+ * suggestion is likelier the stronger the pair, and says in its `bothSides` feature how well
+ * the new word also fits on its other side, from 0 to 1: `factors.fitsBothSides` rates that.
+ *
+ * - `minStrength`: the weakest pair to use
+ * - `limit`: how many words to offer for each gap, those that fit on both sides first
+ * - `among`: how many of each neighbor's commonest companions to choose them from
+ * - `not`: words never to add, or a test of one at its place
+ */
+export function collocates({
+  minStrength = 0.2,
+  limit = 5,
+  among = 20,
+  not = () => false,
+}: {
+  minStrength?: number;
+  limit?: number;
+  among?: number;
+  not?: (word: string, t: Target, line: LineView) => boolean;
+} = {}): ChangeFn {
+  return (t, line) => {
+    const lex = line.lexicon;
+    const left = wordIn(line.tokenAt(t.start - 1));
+    const right = wordIn(line.tokenAt(t.start));
+    // An added word may join the word on one side into a new one (因 and 為 make 因為), which
+    // the other side then meets whole.
+    const joined = (a: string | null, b: string | null) =>
+      a != null && b != null && lex.has(a + b) ? a + b : null;
+    const goes = (a: string | null, b: string | null) =>
+      a != null && b != null ? lex.collocation(a, b) : 0;
+    const usable = (word: string, strength: number) => {
+      const c = chars(word);
+      // A character beside its own copy is a doubled one, which is another mistake.
+      const doubles = c[0] === t.before || c[c.length - 1] === t.after;
+      return strength >= minStrength && !doubles && !not(word, t, line);
+    };
+    const companions = (word: string | null, side: "before" | "after") => {
+      const out: string[] = [];
+      for (const c of word == null ? [] : lex.collocates(word, side)) {
+        if (out.length >= among) break;
+        if (usable(c.word, c.strength)) out.push(c.word);
+      }
+      return out;
+    };
+    // The two sides take turns, so each has its commonest companions near the front.
+    const after = companions(left, "after");
+    const before = companions(right, "before");
+    const words = new Set<string>();
+    for (let i = 0; i < Math.max(after.length, before.length); i++)
+      for (const word of [after[i], before[i]]) if (word) words.add(word);
+
+    const both: Suggestion[] = [];
+    const one: Suggestion[] = [];
+    for (const word of words) {
+      if (both.length >= limit) break;
+      const onLeft = Math.max(goes(left, word), goes(left, joined(word, right)));
+      const onRight = Math.max(goes(word, right), goes(joined(left, word), right));
+      const bothSides = Math.min(onLeft, onRight);
+      (bothSides ? both : one).push({
+        replacement: word,
+        note: `${word} added`,
+        weight: Math.max(onLeft, onRight),
+        features: { bothSides },
+      });
+    }
+    return [...both, ...one].slice(0, limit);
+  };
+}
+
+/**
+ * Write the target as another of the language's scripts writes it, such as 来 for 來. The
+ * scripts say which characters have a form there (see `Script.forms`).
+ */
+export const otherScript = (): ChangeFn => (t, _line, ctx) =>
+  ctx.scripts.flatMap((script) => {
+    const form = script.forms?.get(t.text);
+    return form && form !== t.text
+      ? [{ replacement: form, note: `${t.text} written as ${form}`, asWritten: true }]
+      : [];
+  });
 
 /** Remove the target. */
 export const drop = (): ChangeFn => (t) => [{ replacement: "", note: `${t.text} dropped` }];

@@ -67,7 +67,7 @@ export function prepareTrack(
   names: readonly string[] = [],
 ): TrackContext {
   const speeds = cues.map(readingSpeed).sort((a, b) => a - b);
-  const { pack, language, lexicon, measures, standard, segment } = setup;
+  const { pack, language, lexicon, measures, scripts, standard, segment } = setup;
   const script = scriptOf(allText(cues), setup.scripts);
   const read = script ? cues.map((c) => ({ text: script.toLexicon(c.text) })) : cues;
   return {
@@ -75,6 +75,7 @@ export function prepareTrack(
     language,
     lexicon,
     measures,
+    scripts,
     standard,
     script,
     names: readNames(names, lexicon, setup.scripts),
@@ -116,6 +117,7 @@ function suggestions(
   const line = readLine(script ? { ...cue, text } : cue, ctx.language, ctx.lexicon);
   // The line written back in its own script, for comparing each typo against.
   const base = script ? script.fromLexicon(text) : cue.text;
+  const shownChars = script ? chars(cue.text) : line.chars;
   const runCtx: RuleContext = { ...ctx, rng };
   const seen = new Set<string>();
   const edits: Edit[] = [];
@@ -124,11 +126,11 @@ function suggestions(
     for (const { asWritten, ...suggested } of runRule(rule, line, runCtx)) {
       const replacement = asWritten ? suggested.replacement : restyle(suggested.replacement, line);
       const raw = { ...suggested, replacement };
-      if (!isValid(text, raw)) continue;
-      const edit = tighten(text, raw);
+      if (!isValid(line.chars, raw)) continue;
+      const edit = tighten(line.chars, raw);
       const shown = script ? inScript(cue.text, base, text, edit, script) : edit;
       if (!shown) continue; // the typo is not there in the line's own script
-      const key = applyEdit(cue.text, shown);
+      const key = applyEdit(shownChars, shown);
       if (seen.has(key)) continue; // two routes to the same shown line
       seen.add(key);
       // Difficulty is the game pack's alone: its kind's or rule's parts, plus its `adjust`.
@@ -313,12 +315,18 @@ export function pick(
  * Plant one typo in a line, or return null if no rule applies. With `reading`, how hard its
  * line is to read counts toward the typo's rating (see `withReading`). A picked change that turns out
  * not to be a typo is set aside and the pick made again, which gives each real typo the same
- * chance as picking among real typos only.
+ * chance as picking among real typos only. `confirm` may turn a picked change down too: put
+ * tests that take long there, since `allow` is asked about every change.
  */
 export function plantTypo(
   cue: Cue,
   ctx: TrackContext,
-  { reading = null, allow, ...options }: PickOptions & { reading?: ReadingLoad | null },
+  {
+    reading = null,
+    allow,
+    confirm = () => true,
+    ...options
+  }: PickOptions & { reading?: ReadingLoad | null; confirm?: (edit: Edit) => boolean },
 ): Edit | null {
   const { line, edits, read } = suggestions(cue, ctx, options.rng, {});
   // Each level of rating has its own mix of kinds.
@@ -332,7 +340,8 @@ export function plantTypo(
   for (;;) {
     const edit = pick(left, { ...options, mix });
     if (!edit) return null;
-    if (isTypo(read.get(edit)!, line, ctx)) return withReading(edit, reading, ctx.pack.reading);
+    if (isTypo(read.get(edit)!, line, ctx) && confirm(edit))
+      return withReading(edit, reading, ctx.pack.reading);
     left = left.filter((e) => e !== edit);
   }
 }

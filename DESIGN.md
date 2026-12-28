@@ -166,20 +166,20 @@ The **hit zone** is what counts as a correct tap: the new text, or for dropped t
 
 A rule describes one mistake in plain terms, so anyone can add one. Each rule is a small object:
 
-- **where:** the places it applies, such as "each short word".
+- **where:** the places it applies.
 - **when:** optional extra conditions, such as "never split a dictionary word".
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
 - **weight:** how often it is chosen.
 - **difficulty** (optional): a rating of its own, replacing its kind's (see Typo ratings).
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
-A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies and variant spellings. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
+A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings and words that go together. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
-**Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps, and that hop, come from its segmenter. Commas are tied to words by hand, as browsers let a row start with one after a boxed word.
+**Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps come from its segmenter. Commas are tied to words by hand.
 
 **Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one. A typo keeps its line's style, unless its rule plants the other form (`asWritten`), as house-style typos do.
 
-**Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped. The glue is hand-written, about 40 lines.
+**Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped. A script may list characters' forms, for rules that plant one from the wrong script.
 
 The syllable sound search is hand-written: no library takes pack-defined costs.
 
@@ -231,7 +231,7 @@ A pack may add its own with `defineFactor`.
 
 A language pack teaches the engine which mistakes are realistic in one language, in three layers:
 
-1. **Language:** the facts. The dictionary (words, frequencies, tags and variant spellings), the parser, and any measures.
+1. **Language:** the facts: the dictionary, the parser and any measures.
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
 3. **Game pack:** the choices: kinds of typo, rules, ratings and the mix of kinds at each rating.
 
@@ -244,33 +244,35 @@ Dependencies run one way: game pack, standards, language, core.
 - **Dropped:** a short word left out. **Added:** a short word typed twice.
 - **Capitals:** a word's capital dropped (i, monday).
 
-Its dictionary has about 127,000 words from SCOWL, whose size levels stand in for frequency; sounds come from CMU's. It ships American and British standards.
+Its 127,000 words are from SCOWL, whose size levels stand in for frequency; sounds are CMU's. It has American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, Traditional or Simplified, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified lines. Frequencies are counted in the best-kept CantoCaptions subtitles. Its kinds: same-sound characters (係 as 系, 畀 as 比), mishearings, lookalikes, dropped and added words, English slips, and two of its own:
+**Cantonese pack.** It reads written Cantonese and standard Chinese, in either script, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified. Frequencies are counted in CantoCaptions subtitles. Its kinds: same-sound characters (係 as 系), mishearings, lookalikes, dropped words, English slips, and:
 
-- **Written Chinese:** the formal word in place of the one spoken (一齊 as 一起, 冇 as 無, an opening 噉 as 那), the commonest slip in subtitles people make. The pairs are a list written for the pack.
-- **Standardization:** a form the standard rejects (噉 as 咁). Without a standard there are none.
+- **Added words:** mostly one that goes with a neighbor (淨 before 係), harder to spot where it fits both sides (因 in 係因為佢).
+- **Simplified characters:** 来 for 來, the harder the more alike they look.
+- **Written Chinese:** the formal word for the one spoken (一齊 as 一起), from a list written for the pack.
+- **Standardization:** a form the standard rejects (噉 as 咁).
 
-Every level holds every kind, in nearly equal shares. A swap to a far rarer character (噉 to 禁) is never planted, nor is a sentence's last particle dropped. The CantoCaptions standard prefers Hong Kong forms (説), 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇).
+Every level holds every kind. A swap to a far rarer character (噉 to 禁) is never planted, nor is a sentence's last particle dropped. The CantoCaptions standard prefers 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇). Characters that map one to one (揾, 搵) may be either, since find and replace fixes those.
 
 ## Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns a text into its own form (phonemes, a sound code), worked out once, then compares two forms.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns each text into its own form, such as phonemes, then compares the two.
 
 Every measure is optional; the core always supplies two:
 
-- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written: `fastest-levenshtein` ignores swaps and miscounts rarer Chinese characters; `damerau-levenshtein` gives up past four differences.
+- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written: `fastest-levenshtein` ignores swaps and miscounts rarer characters; `damerau-levenshtein` gives up past four differences.
 - **Rarity:** from 0 (the commonest word) to 1 (unknown). A longer text averages its words. By default it goes by rank, which suits English's rough size levels. Cantonese has real counts, so it goes by `count`, on a log scale, which tells everyday characters apart.
 
 A language may replace either or add its own. `editDistance` takes optional costs.
 
 English adds a **sight** measure (lookalike letters, doubles and swaps cost less) and a **sound key** (Double Metaphone plus a vowel count), which reads made-up words.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼; 啊 holds 阿), from cjk-decomp's table of how characters are built, with parts counted by strokes. Close pairs sharing none (貴 and 責) come from drawing common characters in Chiron Hei HK and comparing their ink. Both are hand-written, since no library does either.
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼; 啊 holds 阿), from cjk-decomp's table of how characters are built, with parts counted by strokes. Close pairs sharing none (貴 and 責) come from drawing characters in Chiron Hei HK and comparing their ink; Simplified forms are drawn too, and blurred first, as a glance sees them. All are hand-written, since no library does them.
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in, with a warning.
 
-**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within the distance given for each measure. A measure may offer `near` to list candidates quickly. The core builds two such indexes: equal forms, and forms one change away.
+**Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within the distance given for each measure. A measure may offer `near` to list candidates quickly. The core builds two: equal forms, and forms one change away.
 
 ## Standards
 

@@ -92,11 +92,17 @@ export function likeness(options: {
   different: string;
   maxAmount?: number;
   neutralDistance?: number;
+  /**
+   * What to compare: the whole word the typo is in (the default), or only the text it changes,
+   * where one wrong character shows as much in a long word as in a short one.
+   */
+  of?: "word" | "change";
 }): Factor {
+  const byWord = options.of !== "change";
   return defineFactor({
     id: options.id,
     about: options.about,
-    byWord: true,
+    byWord,
     settings: {
       maxAmount: setting(
         options.maxAmount ?? 1,
@@ -113,8 +119,12 @@ export function likeness(options: {
         `The ${options.measure} distance (0 the same, 1 nothing alike) that adds nothing either way.`,
       ),
     },
-    read: (_edit, _line, ctx, { was, now }) =>
-      was == null || now == null || !now ? null : ctx.measures.distance(options.measure, was, now),
+    read: (edit, line, ctx, word) => {
+      const { was, now } = byWord
+        ? word
+        : { was: line.chars.slice(edit.start, edit.end).join(""), now: edit.replacement };
+      return !was || !now ? null : ctx.measures.distance(options.measure, was, now);
+    },
     rate: (distance, s) => {
       const near = clamp((s.neutralDistance! - distance) / s.neutralDistance!, -1, 1);
       const amount = s.maxAmount! * near;
@@ -358,6 +368,30 @@ const everydayWord = defineFactor({
   },
 });
 
+/** A word added between two that both go with it reads as if it belonged there. */
+const fitsBothSides = defineFactor({
+  id: "fitsBothSides",
+  about:
+    "How well an added word goes with the words on both sides of it. Beside one it fits, the other still gives it away (see `R.collocates`).",
+  settings: {
+    ifOneSide: setting(-0.5, -2, 2, 0.05, "Added when the word fits on one side only."),
+    ifBoth: setting(1, -2, 3, 0.05, "Added when it fits on both sides, at fullFit or better."),
+    fullFit: setting(
+      0.4,
+      0.05,
+      1,
+      0.05,
+      "How strong its weaker side must be, from 0 to 1, to add all of ifBoth.",
+    ),
+  },
+  read: (edit) => edit.features.bothSides ?? null,
+  rate: (fit, s) =>
+    reason(
+      fit ? "fits on both sides" : "fits on one side",
+      s.ifOneSide! + (s.ifBoth! - s.ifOneSide!) * clamp(fit / s.fullFit!, 0, 1),
+    ),
+});
+
 /** A typo that sits at a line break, such as a word repeated at the end of one line and the start of the next. */
 const acrossLineBreak = defineFactor({
   id: "acrossLineBreak",
@@ -479,6 +513,7 @@ export const factors = {
   lineStart,
   lineEnd,
   acrossLineBreak,
+  fitsBothSides,
   longLine,
   fastLine,
 };

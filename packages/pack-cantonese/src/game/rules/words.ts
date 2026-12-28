@@ -3,7 +3,7 @@
  * hardest typos to see. Words are the dictionary's: a character inside a longer word, such
  * as 先 in 先生, is never dropped on its own, and nothing is added inside a word.
  */
-import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
+import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { ADVERBS, ASPECT, AWKWARD_VERBS, COUNTERS, DOUBLED, DROPPABLE, PARTICLES } from "../data";
 
 export const droppedWord: Rule = defineRule({
@@ -35,6 +35,28 @@ export const droppedMeasure: Rule = defineRule({
 const verbs = R.tokens({ tag: "verb" });
 const markable = (t: { text: string; after?: string }) =>
   !AWKWARD_VERBS.includes(t.text) && !ASPECT.includes(t.after ?? "") && !!t.after;
+
+/** A final particle, or a word that ends in one (𠺢啦). 嘅 also joins words, so it is no other. */
+const endsClause = (word: string) => PARTICLES.includes(chars(word).at(-1)!) && word !== "嘅";
+
+export const addedCollocate: Rule = defineRule({
+  id: "added-collocate",
+  kind: "added",
+  about:
+    "Adds a short word that often goes with the one beside it, such as 淨 before 係, or 咪 after it.",
+  where: R.gaps({ at: "word-edge" }),
+  change: R.collocates({
+    // Particles are left alone where a clause ends, as when words are dropped.
+    not: (word, t, line) =>
+      chars(word).length > 2 || endsClause(word) || (word === "嘅" && line.clauseEndsAt(t.end)),
+  }),
+  examples: {
+    佢係學生: ["佢唔係學生", "佢係咪學生"],
+    我為佢做: ["我因為佢做"],
+    係為佢做: ["係因為佢做"],
+  },
+  never: { 我哋去: ["我唔哋去"], 係我: ["係我嘅", "係我啦"] },
+});
 
 export const addedAspect: Rule = defineRule({
   id: "added-aspect",
@@ -75,7 +97,15 @@ export const doubledWord: Rule = defineRule({
   never: ["我哋"],
 });
 
-export const wordRules = [droppedWord, droppedMeasure, addedAspect, addedAdverb, doubledWord];
+export const wordRules = [
+  droppedWord,
+  droppedMeasure,
+  // First, since it knows how well a marker or adverb fits where it is added.
+  addedCollocate,
+  addedAspect,
+  addedAdverb,
+  doubledWord,
+];
 
 /**
  * How hard a dropped word is to spot: among the hardest, since there is nothing wrong to see. Only
@@ -86,8 +116,13 @@ export const droppedDifficulty: DifficultyPart[] = [
   R.use(factors.commonWord, { maxAmount: 0.5, topRanks: 20 }),
 ];
 
-/** How hard an added word is to spot: harder across a line break. */
+/**
+ * How hard an added word is to spot: harder across a line break, and where it goes with the
+ * words on both sides. 因 is easy to miss in 係因為佢, since 係因為 is a pair readers know, and
+ * less so in 我因為佢.
+ */
 export const addedDifficulty: DifficultyPart[] = [
   2.8,
+  R.use(factors.fitsBothSides, { ifOneSide: -0.5, ifBoth: 0.7 }),
   R.use(factors.acrossLineBreak, { amount: 1 }),
 ];

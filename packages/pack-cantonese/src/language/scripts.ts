@@ -10,6 +10,10 @@
  * chooses: the form that makes the longest, then commonest, word around it, or else the
  * commonest character. A track's script is told by its characters that are written only
  * one way. Both tables (data/scripts.json) come from Unihan.
+ *
+ * A second file (data/forms.json) lists the Simplified form of each everyday character, for
+ * typos that leave one in a Traditional line. The sight measure reads how alike the two look
+ * from it.
  */
 import { chars, type Lexicon, type Script } from "@typo-hero/core";
 import { LONGEST_WORD } from "./lexicon";
@@ -23,6 +27,19 @@ export interface ScriptData {
   /** One Simplified character a line, followed by the Traditional forms it can stand for. */
   choices: string;
 }
+
+/** The Simplified forms, as scripts/build-data.ts writes them. */
+export interface FormData {
+  /** One character a line: the character, its form, and how unlike they look in hundredths. */
+  forms: string;
+}
+
+/** Each character in the file with its form and how unlike they look, from 0 to 1. */
+export const readForms = (data: FormData): [ch: string, form: string, unlike: number][] =>
+  data.forms.split("\n").map((line) => {
+    const [ch, form] = chars(line) as [string, string];
+    return [ch, form, Number(line.slice(ch.length + form.length)) / 100];
+  });
 
 /** The share of a text's telling characters that are Simplified, or 0 when it has none. */
 export function simplifiedShare(data: Pick<ScriptData, "hant" | "hans">): (text: string) => number {
@@ -112,10 +129,9 @@ export const fetchOpenCC = () =>
   (opencc ??= Promise.all([import("opencc-js/core"), import("opencc-js/preset")]));
 
 export async function loadCantoneseScripts(lexicon: Lexicon): Promise<Script[]> {
-  const [{ default: data }, [{ ConverterBuilder }, preset]] = await Promise.all([
-    import("../../data/scripts.json"),
-    fetchOpenCC(),
-  ]);
+  const [{ default: data }, { default: forms }, [{ ConverterBuilder }, preset]] = await Promise.all(
+    [import("../../data/scripts.json"), import("../../data/forms.json"), fetchOpenCC()],
+  );
   const convert = ConverterBuilder(preset);
   return [
     {
@@ -124,6 +140,7 @@ export async function loadCantoneseScripts(lexicon: Lexicon): Promise<Script[]> 
       share: simplifiedShare(data),
       toLexicon: chooseForms(convert({ from: "cn", to: "hk" }), data.choices, lexicon),
       fromLexicon: convert({ from: "hk", to: "cn" }),
+      forms: new Map(readForms(forms).map(([ch, form]) => [ch, form])),
     },
   ];
 }

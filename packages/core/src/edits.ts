@@ -19,9 +19,16 @@ export interface Range {
   to: number;
 }
 
+/**
+ * A line as text, or already split into its characters, which saves splitting it again for
+ * each of the many changes tried on one line.
+ */
+type Line = string | readonly string[];
+const split = (line: Line): readonly string[] => (typeof line === "string" ? chars(line) : line);
+
 /** Apply a change to a line. */
-export function applyEdit(text: string, edit: Change): string {
-  const c = chars(text);
+export function applyEdit(line: Line, edit: Change): string {
+  const c = split(line);
   return c.slice(0, edit.start).join("") + edit.replacement + c.slice(edit.end).join("");
 }
 
@@ -74,21 +81,22 @@ export function changeOf(text: string, edit: Change): ChangeParts {
 }
 
 /** Basic checks every planted edit must pass: in range, and it changes something. */
-export function isValid(text: string, edit: Change): boolean {
-  const n = chars(text).length;
+export function isValid(line: Line, edit: Change): boolean {
+  const c = split(line);
+  const n = c.length;
   if (!Number.isInteger(edit.start) || !Number.isInteger(edit.end)) return false;
   if (edit.start < 0 || edit.end < edit.start || edit.end > n) return false;
   if (typeof edit.replacement !== "string") return false;
-  const after = applyEdit(text, edit);
-  return after !== text && after.trim() !== "";
+  if (c.slice(edit.start, edit.end).join("") === edit.replacement) return false;
+  return applyEdit(c, edit).trim() !== "";
 }
 
 /**
  * Shrink an edit to the characters that actually change, so "they're → there're" becomes
  * "y → r" and the hit zone covers only what the player should tap.
  */
-export function tighten<E extends Change>(text: string, edit: E): E {
-  const c = chars(text);
+export function tighten<E extends Change>(line: Line, edit: E): E {
+  const c = split(line);
   const was = c.slice(edit.start, edit.end);
   const now = chars(edit.replacement);
   let head = 0;

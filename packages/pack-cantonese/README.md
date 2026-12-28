@@ -9,10 +9,11 @@ It has three layers.
 - **A dictionary** of about 96,000 words, with Jyutping readings, parts of speech and variant forms, from words.hk and rime-cantonese. How common each word is comes from the CantoCaptions subtitles.
 - **Words** found by taking the longest dictionary word at each place, since Chinese has no spaces.
 - **A sound measure** over Jyutping, where easily confused syllables (n and l, tones 3 and 6) cost less.
-- **A sight measure** where lookalike characters (己 and 已, 未 and 末) cost less.
+- **A sight measure** where lookalike characters (己 and 已, 未 and 末) cost less, and so do a character and its Simplified form (來 and 来).
+- **Words that go together** (淨 and 係, 因 and 為), counted in the CantoCaptions subtitles.
 - **Simplified writing**, converted with OpenCC, with the dictionary choosing Cantonese forms (系 → 係).
 
-**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters in their Hong Kong forms (説, 裏), its chosen spellings (而家, not 宜家; 畀, not 俾) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. Lines in Simplified play converted to Traditional.
+**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters, its chosen spellings (而家, not 宜家; 畀, not 俾) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. The project also chooses Hong Kong forms of characters (揾, 説). Those map one to one to their other forms (搵, 說), so find and replace fixes them: either is accepted, and neither is planted. Lines in Simplified play converted to Traditional.
 
 **Game pack** (the main entry), the typos:
 
@@ -20,7 +21,8 @@ It has three layers.
 - **Misheard words:** a word written as one that sounds close (一路 as 一道).
 - **Lookalike characters:** 已 for 己.
 - **Dropped words:** a particle, 咗, 都, 嘅 or a measure word left out.
-- **Added words:** a marker or adverb added (去咗, 我都去), or a word typed twice.
+- **Simplified characters:** 来 for 來, one at a time in a Traditional line. The more alike the two look, the harder.
+- **Added words:** a short word that often goes with the one beside it (淨 or 唔 before 係, 咪 after it), or a word typed twice. It is harder to spot where it fits on both sides: 因 in 係因為佢, more than in 我因為佢.
 - **Written Chinese:** the standard Chinese word for a spoken one (一齊 as 一起, 有啲 as 有點, 三個鐘 as 三小時). The pairs are in `src/game/written.ts`.
 - **Standardization:** forms the chosen standard does not use (噉 as 咁). With no standard, it plants nothing.
 - **English slips** in English words.

@@ -10,6 +10,7 @@ import {
   defineGamePack,
   editDistance,
   factors,
+  likeness,
   prepareTrack,
   R,
   rateChange,
@@ -227,6 +228,40 @@ describe("difficulty factors", () => {
     // There is no wrong form to see where text is missing, or was put in.
     expect(rate("cat", "")).toBe(3);
     expect(rate("cat", "x", 1, 1)).toBe(3);
+  });
+
+  it("rates an added word harder when it goes with the words on both sides", () => {
+    const { fitsBothSides } = factors;
+    const amount = (fit: number) => {
+      const { settings } = R.use(fitsBothSides, { ifOneSide: -0.5, ifBoth: 1, fullFit: 0.4 });
+      return (fitsBothSides.rate(fit, settings) as { amount: number } | null)?.amount ?? 0;
+    };
+    expect([0, 0.2, 0.4, 0.9].map(amount)).toEqual([-0.5, 0.25, 1, 1]);
+    // It says nothing of a typo no rule gave a fit.
+    const pack = packWith([drop], [3, R.use(fitsBothSides)]);
+    const ctx = prepareTrack(setupPack(pack), []);
+    const change = { start: 1, end: 1, replacement: "x", kind: "omit" };
+    expect(rateChange(cue("cat"), change, ctx).difficulty).toBe(3);
+  });
+
+  it("can compare only what a typo changes, however long its word", () => {
+    const alike = (of: "word" | "change") =>
+      likeness({
+        id: "alike",
+        measure: "spelling",
+        of,
+        about: "How alike it is.",
+        alike: "alike",
+        different: "different",
+        neutralDistance: 0.5,
+      });
+    const rate = (word: string, of: "word" | "change") => {
+      const ctx = prepareTrack(setupPack(packWith([drop], [3, R.use(alike(of))])), []);
+      const change = { start: 0, end: 1, replacement: "x", kind: "omit" };
+      return rateChange(cue(word), change, ctx).difficulty;
+    };
+    expect(rate("cataloging", "word")).toBeGreaterThan(rate("cat", "word"));
+    expect(rate("cataloging", "change")).toBe(rate("cat", "change"));
   });
 
   it("rates a typo easier at the start of a line, and a little easier at the end", () => {

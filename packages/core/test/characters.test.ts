@@ -12,6 +12,7 @@ import {
   defineGamePack,
   defineLanguage,
   defineMeasure,
+  defineRule,
   defineStandard,
   fitScript,
   loadLanguage,
@@ -287,5 +288,34 @@ describe("line sizes set by the game pack", () => {
     expect(() => reading({ Han: 1, other: 0.5 })).not.toThrow();
     expect(() => reading({ Chinese: 1 })).toThrow(/not a Unicode script/);
     expect(() => reading({ Latin: -1 })).toThrow(/reading.weights.Latin/);
+  });
+});
+
+describe("a character from the other script", () => {
+  const rule = defineRule({
+    id: "other-script",
+    kind: "swap",
+    about: "Writes a character as the other script writes it.",
+    where: R.eachChar({ is: { han: true } }),
+    change: R.otherScript(),
+  });
+  const shown = (text: string, forms?: Script["forms"]) => {
+    const scripts = [{ ...simplified, ...(forms && { forms }) }];
+    const setup = setupPack({ ...pack, rules: [rule] }, lexicon, { scripts });
+    const cues = [{ text, start: 0, end: 3 }];
+    return candidates(cues[0]!, prepareTrack(setup, cues), createRandom(1)).map((e) =>
+      applyEdit(text, e),
+    );
+  };
+  const forms = new Map([["頭", "头"]]);
+
+  it("is offered where the script lists a form", () => {
+    expect(shown("這個頭髮長", forms)).toEqual(["這個头髮長"]);
+    expect(shown("這個髮長", forms)).toEqual([]);
+    expect(shown("這個頭髮長")).toEqual([]);
+  });
+
+  it("is no typo in a line written in that script", () => {
+    expect(shown("这个头发长", forms)).toEqual([]);
   });
 });

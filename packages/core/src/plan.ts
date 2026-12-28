@@ -308,8 +308,9 @@ export async function createPlanter(
       const fits = (edit: Edit) =>
         line.typos.every(
           (t) => t.start !== edit.start && (edit.end <= t.start || edit.start >= t.end),
-        ) &&
-        !before.repeats(edit) &&
+        ) && !before.repeats(edit);
+      // Asked only of the typo picked, since it reads the whole segment.
+      const confirm = (edit: Edit) =>
         canTellApart(
           ...joinLines(lines.map((l) => (l === line ? { ...l, typos: withEdit(edit) } : l))),
         );
@@ -324,6 +325,7 @@ export async function createPlanter(
           aim: SEGMENTS.aim,
           variety: before,
           allow,
+          confirm,
           rng,
         });
       const near = line.typos.length > 0 && rng() < SEGMENTS.beside;

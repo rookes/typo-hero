@@ -2,8 +2,8 @@
  * The Cantonese dictionary. Rules use it to ask "is this a word?", "how common is it?",
  * "how is it read?" and "is this another accepted form?". The data (data/lexicon.json,
  * built by scripts/build-data.ts) comes from words.hk and rime-cantonese, with how common
- * each word is counted from the CantoCaptions subtitles. It loads only when a session is
- * first built.
+ * each word is counted from the CantoCaptions subtitles. Which words often stand side by side
+ * (data/collocations.json) is counted there too. It loads only when a session is first built.
  */
 import { chars, createLexicon, type Lexicon, type VariantGroup } from "@typo-hero/core";
 import { syllableCost, toneIndex } from "./jyutping";
@@ -25,11 +25,33 @@ export interface LexiconData {
   characterVariants: string[];
 }
 
+/** The words that often stand side by side, as scripts/build-data.ts writes them. */
+export interface CollocationData {
+  /**
+   * One word a line, then each word that often follows it with how strongly, in tenths:
+   * "係<tab>因為4 咪5". Commonest first in both.
+   */
+  pairs: string;
+}
+
+/** The pairs in the file, as the lexicon takes them. */
+export function* readCollocations({
+  pairs,
+}: CollocationData): Iterable<readonly [string, string, number]> {
+  for (const line of pairs.split("\n")) {
+    const [first, list = ""] = line.split("\t") as [string, string?];
+    for (const item of list.split(" ")) yield [first, item.slice(0, -1), +item.slice(-1) / 10];
+  }
+}
+
 /**
  * Build the dictionary from its data. A word given without readings is read with its
  * characters' first readings, which is how the data file leaves out most of them.
  */
-export function createCantoneseLexicon(data: LexiconData): Lexicon {
+export function createCantoneseLexicon(
+  data: LexiconData,
+  collocations: CollocationData | null = null,
+): Lexicon {
   const readings: Record<string, string[]> = {};
   const freq = new Map<string, number>();
   const words: [string, string[]][] = [];
@@ -63,12 +85,17 @@ export function createCantoneseLexicon(data: LexiconData): Lexicon {
     tags: Object.fromEntries(
       Object.entries(data.tags).map(([tag, list]) => [tag, list.split("\n")]),
     ),
+    // Read when a rule first asks, so the first game after loading builds quickly.
+    ...(collocations && { collocations: () => readCollocations(collocations) }),
     soundCost: syllableCost,
     soundIndex: toneIndex,
   });
 }
 
 export async function loadCantoneseLexicon(): Promise<Lexicon> {
-  const { default: data } = await import("../../data/lexicon.json");
-  return createCantoneseLexicon(data as LexiconData);
+  const [{ default: data }, { default: collocations }] = await Promise.all([
+    import("../../data/lexicon.json"),
+    import("../../data/collocations.json"),
+  ]);
+  return createCantoneseLexicon(data as LexiconData, collocations);
 }

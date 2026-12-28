@@ -37,6 +37,12 @@ export interface Script {
   toLexicon(text: string): string;
   /** A text written the dictionary's way, written this script's way. */
   fromLexicon(text: string): string;
+  /**
+   * Single characters of the dictionary's script, each with the form of it that people write
+   * in this one, such as 來 with 来. A rule can then plant a character from the wrong script
+   * (see `R.otherScript`). Default: none.
+   */
+  forms?: ReadonlyMap<string, string>;
 }
 
 /** A language. Create one with `defineLanguage`. */
