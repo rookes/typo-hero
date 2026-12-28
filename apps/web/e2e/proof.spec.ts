@@ -146,6 +146,17 @@ test("a press that never ends does not keep the next one from marking", async ({
   await press(page, line, 1);
   await expect(marks(page)).toHaveCount(0);
 
+  // A click with no press before it is one that only the click told of.
+  await page.clock.runFor(1000);
+  await line.locator('[data-i="1"]').evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const at = { clientX: x + width * 0.45, clientY: y + height / 2 };
+    element.dispatchEvent(new MouseEvent("click", { ...at, detail: 1, bubbles: true }));
+  });
+  await expect(marks(page)).toHaveCount(1);
+  await press(page, line, 1);
+  await expect(marks(page)).toHaveCount(0);
+
   // Turned in the middle of a press, the text is let go, and can be marked where it is now.
   const box = (await line.locator('[data-i="1"]').boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.45, box.y + box.height / 2);
@@ -257,8 +268,13 @@ test("Proof fits a phone held sideways", { tag: "@once" }, async ({ page }) => {
   await startProof(page);
   await playUntil(page, heard(page));
   await expectFitsSideways(page, page.locator(".media"), page.locator("main button"));
-  // The lines are beside the picture, and all of them show.
+  // The lines are beside the picture, and all of them show. The buttons are under it, so the
+  // lines have more than half of the width.
   const media = (await page.locator(".media").boundingBox())!;
+  const lock = (await page.locator(".lock").boundingBox())!;
+  expect(lock.y).toBeGreaterThanOrEqual(media.y + media.height);
+  expect(lock.x + lock.width).toBeLessThanOrEqual(media.x + media.width);
+  expect((await page.locator(".sheet").boundingBox())!.width).toBeGreaterThan(370);
   for (const line of await lines(page).all()) {
     const box = (await line.boundingBox())!;
     expect(box.x).toBeGreaterThan(media.x + media.width);
@@ -280,6 +296,65 @@ test("a finger on the text sees what it marks, above it", async ({ page, isMobil
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(loupe).toHaveCount(0);
   await expect(marks(page)).toHaveCount(1);
+});
+
+test("text can be marked when the browser has stopped telling of touches", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "for touch screens");
+  await startProof(page);
+  await playUntil(page, heard(page));
+  await settle(page);
+  const browser = page.context();
+  // The browser takes a touch for a scroll, and never hears that the finger was lifted, as when
+  // the app is left just then. From then on it sends no pointer events for any touch.
+  await page.addStyleTag({ content: ".proof { touch-action: auto !important; }" });
+  await page.evaluate(() => {
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    for (const type of ["pointerdown", "pointercancel"])
+      addEventListener(type, () => seen.push(type), { capture: true });
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  const lost = await browser.newCDPSession(page);
+  const picture = (await page.locator(".media").boundingBox())!;
+  const x = picture.x + 40;
+  for (let k = 0; k < 8; k++) {
+    const touchPoints = [{ x, y: picture.y + picture.height - 10 - k * 10, id: 9 }];
+    await lost.send("Input.dispatchTouchEvent", {
+      type: k ? "touchMove" : "touchStart",
+      touchPoints,
+    });
+  }
+  await expect.poll(seen).toEqual(["pointerdown", "pointercancel"]);
+
+  const line = lines(page).first();
+  const at = async (i: number) => {
+    const box = (await line.locator(`[data-i="${i}"]`).boundingBox())!;
+    return { x: box.x + box.width * 0.45, y: box.y + box.height / 2 };
+  };
+  const tap = async (i: number) => {
+    const session = await browser.newCDPSession(page);
+    const point = { ...(await at(i)), id: 1 };
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await tap(1);
+  await expect(marks(page)).toHaveCount(1);
+  await tap(1);
+  await expect(marks(page)).toHaveCount(0);
+
+  // So does a drag.
+  const drag = await browser.newCDPSession(page);
+  for (const i of [0, 1, 2, 3])
+    await drag.send("Input.dispatchTouchEvent", {
+      type: i ? "touchMove" : "touchStart",
+      touchPoints: [{ ...(await at(i)), id: 1 }],
+    });
+  await drag.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(marks(page)).toHaveCount(1);
+  await expect(page.locator(".loupe")).toHaveCount(0);
+  expect(await seen()).toEqual(["pointerdown", "pointercancel"]);
 });
 
 test("the daily climb starts from the title, and a second play is practice", async ({ page }) => {

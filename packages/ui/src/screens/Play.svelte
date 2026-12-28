@@ -26,6 +26,7 @@
   import NextLine from "../lib/ui/NextLine.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
+  import { presses, type Press } from "../lib/ui/presses";
 
   let {
     prepared,
@@ -133,7 +134,7 @@
   });
 
   /** A tap on the subtitle while it plays stops on the tapped letter. */
-  function tapLine(event: PointerEvent) {
+  function tapLine(event: Press) {
     if (!play || view.mode !== "playing") return;
     event.preventDefault();
     const letter = (event.target as HTMLElement).closest<HTMLElement>("[data-i]");
@@ -221,7 +222,7 @@
         class="subtitle"
         lang={prepared.pack.language.code}
         bind:this={lineElement}
-        onpointerdown={tapLine}
+        {@attach presses({ down: tapLine })}
         class:editing={view.editing}
       ></p>
 

@@ -113,7 +113,7 @@ test(
   async ({ page }) => {
     test.setTimeout(90_000);
     // A fixed day, so the climb is always the same one: a story with a break between its scenes.
-    await page.clock.install({ time: new Date("2026-12-29T12:00:00") });
+    await page.clock.install({ time: new Date("2026-12-28T12:00:00") });
     await chooseCantonese(page);
     await page.getByRole("button", { name: /^Daily climb #\d+$/ }).click();
     const tap = page.getByRole("button", { name: "Tap to start" });

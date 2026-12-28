@@ -105,22 +105,22 @@ export interface PlannedSegment {
   lines: PlannedLine[];
   /** Short lines just before it, which play on the way there and hold no typo. Often none. */
   passed?: PlannedLine[];
-  /** How hard it is, from 1 to 5: its words, its typos and its length (see `rateSegment`). */
+  /** How hard it is, from 1 to 5: how fast it is said, its words and its typos (see `rateSegment`). */
   rating: number;
   /** The seconds it takes to read at the pack's easy speed. */
   seconds: number;
 }
 
 export interface SegmentOptions {
-  /** The lines in each scene. Default: two scenes of ten. */
+  /** The lines in each scene. Default: two scenes of twelve. */
   scenes?: readonly number[];
 }
 
 /** What Proof's segments hold. */
 const SEGMENTS = {
-  scenes: [10, 10],
-  /** The sizes in a scene, in an order of their own each time: about three lines (see `cutScene`). */
-  sizes: [0.9, 1.15, 1.4],
+  scenes: [12, 12],
+  /** The sizes in a scene, in an order of their own each time: about four lines (see `cutScene`). */
+  sizes: [1.2, 1.5, 1.8],
   /** The ratings a game is spread over, so that it holds every fruit it can. */
   ratings: [1, 5],
   /** Typos for each one the pack's `density` gives, from the easiest segment to the hardest. */
@@ -484,7 +484,7 @@ export async function createPlanter(
         const lines = group.lines.map(line);
         const texts = lines.map(({ original }) => original);
         const passed = group.passed.map(line);
-        return { lines, passed, texts, reading: rateReading(setup, texts) };
+        return { lines, passed, texts, reading: rateReading(setup, lines) };
       });
       const byReading = [...segments].sort((a, b) => a.reading - b.reading);
       return segments.map((segment) => {

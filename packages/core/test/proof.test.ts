@@ -349,7 +349,9 @@ describe("planning segments", () => {
     for (let seed = 1; seed <= 10; seed++) {
       for (const segment of await planned(seed, withShort(3))) {
         for (const line of segment.passed!) {
-          expect(line).toMatchObject({ original: "Oh, right.", typos: [] });
+          expect(line.typos).toEqual([]);
+          // A longer one only where a scene starts or ends beside it, so it is by itself too.
+          if (line.original !== "Oh, right.") expect([4, 6]).toContain(line.index % 10);
           expect(line.start).toBeLessThan(segment.lines[0]!.start);
           passed++;
         }

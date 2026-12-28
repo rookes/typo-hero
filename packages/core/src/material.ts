@@ -120,48 +120,62 @@ function varietyOf(words: readonly string[]): number | null {
 }
 
 /**
- * What makes a segment hard, each as [easy, hard], and the most each part adds. Its words and its
- * typos count for most, so an easy segment can be as long as a hard one.
+ * What makes a segment hard, each as [easy, hard], and the most each part adds. How long it is
+ * does not count: an easy segment can have as many lines as a hard one.
  */
 const SEGMENT = {
-  /** The seconds it takes to read at the pack's easy speed. */
-  seconds: [6, 14],
   /** The mean rating of its typos. */
   typos: [1.8, 3.1],
   /** What it starts from. It is below 1 since nearly every segment has something hard in it. */
   start: 0.3,
-  most: { seconds: 0.75, rarity: 2, typos: 3.25 },
+  most: { density: 1.25, rarity: 1.75, typos: 3.25 },
 } as const;
-/** Letters read in a second, for a pack that gives no reading speed. */
-const LETTERS_A_SECOND = 10;
+/** Letters read in a second at the easy speed and the hard, for a pack that gives neither. */
+const LETTERS_A_SECOND = { easy: 10, hard: 20 };
+
+/** A line of a segment, with when it is said. */
+export interface SaidLine {
+  original: string;
+  start: number;
+  end: number;
+}
 
 /**
- * Rate lines played together, from 1 to 5 in tenths, by how rare its words are, how subtle its
- * typos are and, a little, how much there is to read. Players see it as the segment's fruit.
+ * Rate lines played together, from 1 to 5 in tenths, by how much is said in how little time, how
+ * rare its words are and how subtle its typos. Players see it as the segment's fruit.
  */
 export function rateSegment(
   setup: PackSetup,
-  lines: readonly { original: string; typos: readonly { difficulty: number }[] }[],
+  lines: readonly (SaidLine & { typos: readonly { difficulty: number }[] })[],
 ): number {
   const typos = lines.flatMap((line) => line.typos.map((t) => t.difficulty));
-  const total =
-    rateReading(
-      setup,
-      lines.map((line) => line.original),
-    ) +
-    SEGMENT.most.typos * share(mean(typos), SEGMENT.typos);
+  const total = rateReading(setup, lines) + SEGMENT.most.typos * share(mean(typos), SEGMENT.typos);
   return tenths(clamp(total, 1, 5));
 }
 
 /** The part of a segment's rating that its lines give it, before any typos. */
-export function rateReading(setup: PackSetup, texts: readonly string[]): number {
+export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): number {
   const { start, most } = SEGMENT;
+  const { easy, hard } = setup.pack.reading ?? LETTERS_A_SECOND;
+  const density = share(densityOf(setup, lines), [easy, hard]);
+  const rarity = rarityOf(
+    setup,
+    lines.map((line) => line.original),
+  );
   const range = { ...MATERIAL, ...setup.pack.material }.rarity;
-  const length = share(easySeconds(setup, texts), SEGMENT.seconds);
-  const rarity = rarityOf(setup, texts);
-  // Where nobody knows which words are rare, how much there is to read stands in for them.
-  const words = rarity === null ? length : share(rarity, range);
-  return start + most.seconds * length + most.rarity * words;
+  // Where nobody knows which words are rare, how fast they come stands in for them.
+  const words = rarity === null ? density : share(rarity, range);
+  return start + most.density * density + most.rarity * words;
+}
+
+/** How much is said in a second, from the first line's start to the last one's end. */
+function densityOf(setup: PackSetup, lines: readonly SaidLine[]): number {
+  const seconds = (lines.at(-1)?.end ?? 0) - (lines[0]?.start ?? 0);
+  const count = countOf(
+    setup,
+    lines.map((line) => line.original),
+  );
+  return seconds > 0 ? count / seconds : 0;
 }
 
 /** The mean rating its typos need, for lines with this much from their reading to reach `rating`. */
@@ -171,11 +185,12 @@ export function typosToReach(rating: number, reading: number): number {
 }
 
 /** The seconds it takes to read some lines at the pack's easy speed. */
-export function easySeconds(setup: PackSetup, texts: readonly string[]): number {
-  const { reading } = setup.pack;
-  const count = createReader(reading, setup.words).count(texts.join("\n"));
-  return count / (reading?.easy ?? LETTERS_A_SECOND);
-}
+export const easySeconds = (setup: PackSetup, texts: readonly string[]): number =>
+  countOf(setup, texts) / (setup.pack.reading?.easy ?? LETTERS_A_SECOND.easy);
+
+/** What a reader takes in from some lines, in the pack's units (see `Reading.unit`). */
+const countOf = (setup: PackSetup, texts: readonly string[]): number =>
+  createReader(setup.pack.reading, setup.words).count(texts.join("\n"));
 
 /**
  * How rare the words of some lines are, from 0 to 1, where 1 is a word that counts as rare. In

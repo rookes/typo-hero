@@ -23,6 +23,7 @@
   import GameMenu from "../lib/ui/GameMenu.svelte";
   import CatchPlate from "../lib/ui/CatchPlate.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import { presses, type Press } from "../lib/ui/presses";
   import LineText from "../lib/ui/LineText.svelte";
   import NextLine from "../lib/ui/NextLine.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
@@ -167,7 +168,7 @@
   });
 
   /** A tap on a line: the character under the pointer, or the nearest space for a gap. */
-  function tapLine(event: PointerEvent, number: number) {
+  function tapLine(event: Press, number: number) {
     if (!play) return;
     const letter = (event.target as HTMLElement).closest<HTMLElement>("[data-i]");
     if (!letter) return;
@@ -256,7 +257,7 @@
                   data-part="subtitle"
                   data-line={slot.number}
                   {lang}
-                  onpointerdown={(e) => tapLine(e, slot.number)}
+                  {@attach presses({ down: (e) => tapLine(e, slot.number) })}
                 >
                   <LineText text={slot.text} marks={slot.marks} words={prepared.words} />
                 </p>

@@ -40,6 +40,7 @@
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import ProofLine, { type LineMark } from "../lib/ui/ProofLine.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
+  import { presses, type Press } from "../lib/ui/presses";
   import Splotch from "../lib/ui/Splotch.svelte";
 
   interface Props {
@@ -97,8 +98,10 @@
    * but a smaller one is better when it gives every line a row of its own, or at least leaves no
    * row with just a character or two.
    */
-  const SIZES = [2.375, 2.125, 1.9375, 1.75, 1.5625, 1.4375, 1.3125, 1.1875, 1.0625];
+  const SIZES = [2.375, 2.125, 1.9375, 1.75, 1.5625, 1.4375, 1.3125, 1.1875, 1.0625, 0.9375];
   let size = $state(1.75);
+  /** Even the smallest does not fit, so the lines scroll. */
+  let crowded = $state(false);
   /** Short lines grow no larger than this, and a little more on a wide screen. */
   const LARGEST = 1.75;
   const WIDE = 640;
@@ -120,10 +123,14 @@
       if (lineBox.offsetHeight > sheet.clientHeight) continue;
       fitting ??= next;
       const lines = lineViews.flatMap((line) => line?.rows() ?? []);
-      if (lines.every((rows) => rows === "whole")) return;
+      if (lines.every((rows) => rows === "whole")) {
+        crowded = false;
+        return;
+      }
       if (!lines.includes("stray")) even ??= next;
     }
     size = even ?? fitting ?? size;
+    crowded = fitting === null;
   }
   $effect(() => {
     void segment;
@@ -166,7 +173,6 @@
   });
 
   interface Drag {
-    id: number;
     /** Where it began: a spot, and whether it marks or clears. */
     spot: Spot;
     on: boolean;
@@ -194,23 +200,20 @@
     }
     return best?.line ?? null;
   }
-  function spotNear(event: PointerEvent): Spot | null {
+  function spotNear(event: Press): Spot | null {
     const line = lineAt(event.clientY);
     const spot = line && lineViews[line.number]?.spotNear(event);
     return line && spot != null ? segment!.spots.at(spot + 2 * line.from) : null;
   }
-  function charNear(event: PointerEvent): number | null {
+  function charNear(event: Press): number | null {
     const line = lineAt(event.clientY);
     const at = line && lineViews[line.number]?.charNear(event);
     return line && at != null ? at + line.from : null;
   }
 
-  function press(event: PointerEvent) {
-    // A second finger waits for the first. But the first pointer of its kind means that whatever
-    // held the text before is gone, even if the browser never said so.
-    if (drag && !event.isPrimary) return;
+  function press(event: Press) {
     letGo();
-    if (!open || !play || event.button !== 0) return;
+    if (!open || !play) return;
     for (const line of lineViews) line?.measure();
     const spot = spotNear(event);
     if (spot === null) return;
@@ -218,16 +221,10 @@
     cursor = ghost = null;
     const before = view!.marks;
     const on = !before.has(spot);
-    const { clientX: x, clientY: y, pointerId: id } = event;
-    drag = { id, spot, on, at: spot, x, y, before, touched: new Set([spot]), painting: false };
+    const { clientX: x, clientY: y } = event;
+    drag = { spot, on, at: spot, x, y, before, touched: new Set([spot]), painting: false };
     play.mark([spot], on);
     if (event.pointerType !== "mouse") loupe = { x, y };
-    try {
-      sheet.setPointerCapture(id);
-    } catch {
-      // The pointer is gone already: that was a tap.
-      letGo();
-    }
   }
   /** Nothing holds the text any more. What was marked stays. */
   function letGo() {
@@ -235,12 +232,8 @@
     loupe = null;
   }
 
-  function move(event: PointerEvent) {
-    if (!drag) {
-      ghost = open && event.pointerType === "mouse" ? spotNear(event) : null;
-      return;
-    }
-    if (drag.id !== event.pointerId || !play) return;
+  function move(event: Press) {
+    if (!drag || !play) return;
     const { clientX: x, clientY: y } = event;
     const far = Math.hypot(x - drag.x, y - drag.y);
     const wobble = event.pointerType === "mouse" ? WOBBLE.mouse : WOBBLE.touch;
@@ -282,21 +275,27 @@
     drag.touched = wanted;
   }
 
-  function release(event: PointerEvent) {
-    if (drag?.id !== event.pointerId) return;
+  function release(canceled: boolean) {
     // The browser took the touch for something of its own, so nothing was meant by it.
-    if (event.type === "pointercancel" && play) {
+    if (canceled && drag && play) {
+      const { touched, before } = drag;
       play.mark(
-        [...drag.touched].filter((s) => drag!.before.has(s)),
+        [...touched].filter((spot) => before.has(spot)),
         true,
       );
       play.mark(
-        [...drag.touched].filter((s) => !drag!.before.has(s)),
+        [...touched].filter((spot) => !before.has(spot)),
         false,
       );
     }
     letGo();
   }
+  const marking = presses({
+    down: press,
+    move,
+    up: release,
+    hover: (event) => (ghost = open ? spotNear(event) : null),
+  });
 
   // ---- Keys -------------------------------------------------------------------------------
 
@@ -446,9 +445,7 @@
   );
 </script>
 
-<!-- A phone that is turned, or an app that is left, may never say that the finger was lifted. -->
-<svelte:window {onkeydown} onblur={letGo} onresize={letGo} />
-<svelte:document onvisibilitychange={letGo} />
+<svelte:window {onkeydown} />
 
 <main class="proof" data-part="screen">
   <h1 class="sr-only">{label}</h1>
@@ -477,7 +474,7 @@
   </header>
 
   <div class="stage" data-part="stage" bind:this={stage}>
-    <div class="media" class:video data-part="media">
+    <div class="media" class:video class:hosted={source.media.kind === "hosted"} data-part="media">
       <div class="host" class:skipping={view?.skipping} bind:this={mediaHost}></div>
       {#if !video}
         <div class="card" aria-hidden="true">
@@ -504,16 +501,13 @@
     <div
       class="sheet"
       class:open
+      class:crowded
       role="group"
       aria-label={m.proof_text()}
       tabindex="0"
       style:font-size="{size}rem"
       bind:this={sheet}
-      onpointerdown={press}
-      onpointermove={move}
-      onpointerup={release}
-      onpointercancel={release}
-      onlostpointercapture={release}
+      {@attach marking}
       onpointerleave={() => (ghost = null)}
     >
       {#if view?.aside}
@@ -600,6 +594,7 @@
     height: var(--screen-height);
     padding: 0.5rem clamp(0.5rem, 3vw, 2rem) max(0.6rem, env(safe-area-inset-bottom));
     overflow: hidden;
+    touch-action: pinch-zoom;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -780,6 +775,9 @@
     cursor: pointer;
     touch-action: none;
   }
+  .sheet.crowded {
+    touch-action: pan-y;
+  }
   .lines {
     display: grid;
     gap: 0.3em;
@@ -917,14 +915,16 @@
   }
 
   /*
-   * On a phone held sideways the picture is on the left and the lines beside it, with the button
-   * under them.
+   * On a phone held sideways the lines have the height beside the picture to themselves, and the
+   * buttons are under the picture. The stage reaches behind them, on the same grid.
    */
   @media (orientation: landscape) and (max-height: 30rem) {
     .proof {
-      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+      --foot: calc(64px + var(--th-depth));
+      --sides: minmax(200px, 38%) minmax(0, 1fr);
+      grid-template: auto minmax(0, 1fr) var(--foot) / var(--sides);
       gap: 0.4rem 0.6rem;
-      padding: 0.4rem 0.4rem max(0.75rem, env(safe-area-inset-bottom));
+      padding: 0.4rem 0.4rem max(0.6rem, env(safe-area-inset-bottom));
     }
     .proof > :not(:global(.sr-only)) {
       max-width: none;
@@ -933,33 +933,37 @@
       grid-column: 1 / -1;
     }
     .stage {
-      grid-template: minmax(0, 1fr) / minmax(200px, 38vw) minmax(0, 1fr);
+      grid-area: 2 / 1 / 4 / -1;
+      grid-template: minmax(0, 1fr) var(--foot) / var(--sides);
+      gap: inherit;
     }
     .media,
     .media.video {
       width: 100%;
       height: auto;
-      min-height: 200px;
+      min-height: 0;
       max-height: 100%;
       align-self: center;
       aspect-ratio: 16 / 9;
+    }
+    .media.hosted {
+      min-height: 200px;
+    }
+    .sheet {
+      grid-area: 1 / 2 / 3 / 3;
     }
     .lines {
       align-self: safe center;
     }
     .controls {
-      grid-template: 1fr auto / auto;
-      justify-items: center;
-      gap: 0.5rem;
-      width: auto;
+      z-index: 1;
+      grid-area: 3 / 1;
+      grid-template: auto / auto auto;
+      justify-content: center;
       min-height: 0;
     }
-    .again {
-      align-self: end;
-      justify-self: center;
-    }
     .controls > :global(.lock) {
-      width: 5.5rem;
+      height: 64px;
     }
     .controls .keys {
       display: none;

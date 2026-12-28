@@ -23,11 +23,11 @@ const CUT = {
   mostLines: 5,
   /** A silence inside a segment that costs 1, in seconds. */
   silence: 1.5,
-  /** What it costs that a segment has just one line. */
-  alone: 4,
+  /** What it costs that a segment has just one line, or just two. */
+  few: [6, 3],
   /** What it costs to pass a line over, and for each of its size. */
   passed: 0.5,
-  passedSize: 6,
+  passedSize: 12,
 } as const;
 
 /** Some of a scene's lines, by their positions in it. */
@@ -66,7 +66,7 @@ export function cutScene(lines: readonly SizedLine[], sizes: readonly number[] =
       size += line.size;
       if (from < end - 1)
         silences += (Math.max(0, lines[from + 1]!.start - line.end) / CUT.silence) ** 2;
-      const own = silences + (end - from === 1 ? CUT.alone : 0);
+      const own = silences + (CUT.few[end - from - 1] ?? 0);
       best[from]!.forEach((step, count) => {
         const wanted = sizes[count % sizes.length]!;
         if (step) offer(count + 1, step.cost + own + ((size - wanted) / CUT.spread) ** 2, from);
