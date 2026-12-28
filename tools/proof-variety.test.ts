@@ -2,6 +2,7 @@
 // each game has to hold several, and every kind has to come up often enough.
 import { readFileSync } from "node:fs";
 import {
+  CLIMB_SCENES,
   createPlanter,
   type Level,
   levelOf,
@@ -24,6 +25,8 @@ it("gives each game of Proof a variety of fruit", { timeout: 60_000 }, async () 
   /** The lines of each easy segment, and of each hard one. */
   const easy: number[] = [];
   const hard: number[] = [];
+  /** Each segment's rating, and the mean rating of its typos. */
+  const typing: { rating: number; typos: number }[] = [];
   let kinds = 0;
   for (let seed = 1; seed <= games; seed++) {
     const segments = (await createPlanter(tracks, english, { seed })).segments();
@@ -32,6 +35,8 @@ it("gives each game of Proof a variety of fruit", { timeout: 60_000 }, async () 
     kinds += fruit.size;
     for (const level of fruit) held.set(level, (held.get(level) ?? 0) + 1);
     for (const { lines, rating } of segments) {
+      const typos = lines.flatMap((l) => l.typos.map((t) => t.difficulty));
+      typing.push({ rating, typos: typos.reduce((sum, d) => sum + d, 0) / typos.length });
       expect(lines.length).toBeGreaterThan(2);
       expect(lines.length).toBeLessThanOrEqual(5);
       const level = levelOf(rating);
@@ -45,9 +50,36 @@ it("gives each game of Proof a variety of fruit", { timeout: 60_000 }, async () 
   const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
   expect(mean(easy)).toBeGreaterThanOrEqual(4);
   expect(mean(hard) - mean(easy)).toBeLessThan(1);
+  // So a hard fruit has much subtler typos, not just harder lines.
+  const typosOf = (from: number, to: number) =>
+    mean(typing.filter((s) => s.rating >= from && s.rating <= to).map((s) => s.typos));
+  expect(typosOf(3.5, 5)).toBeGreaterThan(typosOf(1, 2.4) + 1);
 });
 
-it("rates a segment by its words, its typos and its pace, but not by its length", async () => {
+it(
+  "makes a daily climb longer, with a hard fruit in many of them",
+  { timeout: 60_000 },
+  async () => {
+    const tracks = [{ id: "open-window", cues: await parseSubtitles(srt, "srt") }];
+    const games = 10;
+    let plums = 0;
+    for (let seed = 1; seed <= games; seed++) {
+      const planter = await createPlanter(tracks, english, { seed });
+      const climb = planter.segments({ scenes: CLIMB_SCENES });
+      const lines = climb.flatMap(({ passed = [], lines }) => [...passed, ...lines]);
+      expect(lines).toHaveLength(40);
+      expect(climb.length).toBeGreaterThanOrEqual(7);
+      // So many still have to fit across the top of a phone.
+      expect(climb.length).toBeLessThanOrEqual(12);
+      const fruit = new Set(climb.map((s) => levelOf(s.rating)));
+      expect(fruit.size, `seed ${seed}`).toBeGreaterThanOrEqual(4);
+      if (fruit.has(5)) plums++;
+    }
+    expect(plums).toBeGreaterThanOrEqual(games * 0.4);
+  },
+);
+
+it("rates a segment by its typos, a little by its words and pace, and not by its length", async () => {
   const setup = await loadPack(english);
   const paced = (seconds: number, typo: number, ...lines: string[]) =>
     rateSegment(
@@ -62,8 +94,12 @@ it("rates a segment by its words, its typos and its pace, but not by its length"
   const rare = ["The melancholy sexton exhumed", "a verdigris reliquary."];
   const long = rate(1.5, ...plain, "Then they all came back again.", "It was a very good day.");
   expect(levelOf(long)).toBe(1);
-  expect(rate(1.5, ...rare)).toBeGreaterThan(long + 1);
+  // Rare words and fast speech make it harder, but never by a whole fruit: with easy typos it is
+  // an easy segment.
+  for (const other of [rate(1.5, ...rare), paced(1.5, 1.5, ...plain)]) {
+    expect(other).toBeGreaterThan(long);
+    expect(other).toBeLessThan(long + 1);
+  }
   expect(rate(3, ...plain)).toBeGreaterThan(long + 1);
   expect(rate(3, ...plain, ...plain)).toBe(rate(3, ...plain));
-  expect(paced(1.5, 3, ...plain)).toBeGreaterThan(rate(3, ...plain) + 0.5);
 });

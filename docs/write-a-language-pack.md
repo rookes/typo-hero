@@ -183,6 +183,7 @@ The core's `factors` work in any language:
 - **lineStart** and **lineEnd:** how near the typo is to either end of its line, in words, or in characters for Chinese. Eyes rest there, so these make a typo easier: by default a lot at the start and a little at the end. `nearby` says how many more places count as near.
 - **commonWord:** how often the word appears in the subtitles being played.
 - **familiarForm:** how common the form the typo writes is. A form readers see all the time passes as right, so it is harder to catch.
+- **everydayWord:** how common the right word is. Everyone knows an everyday word by sight, so writing it as another is easy to spot. Text only added or left out does not count.
 - **acrossLineBreak**, **longLine** and **fastLine:** where the typo sits and how fast its line goes by.
 
 **Write your own factor** with `defineFactor`. It **reads** one number from the typo, then **rates** that number with its settings. Reading must not depend on the settings, so tools can re-rate typos quickly; set `byWord` when reading depends only on the word before and after, so each result is kept. English adds this one, from `src/game/factors.ts`:

@@ -5,6 +5,7 @@
 import {
   buildLastWord,
   buildSession,
+  CLIMB_SCENES,
   createGame,
   createHunt,
   createLastWord,
@@ -449,7 +450,7 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
     mine.map(async (s) => trackOf(s, (await open(s, standard?.id ?? null)).cues)),
   );
   const planter = await createPlanter(tracks, pack, { seed: day.seed, standard });
-  const segments = planter.segments();
+  const segments = planter.segments({ scenes: CLIMB_SCENES });
   const lines = segments.flatMap((segment) => segment.lines);
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());

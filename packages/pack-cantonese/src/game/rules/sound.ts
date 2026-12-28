@@ -5,6 +5,7 @@
  */
 import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { MIXUPS, PARTICLES } from "../data";
+import { EVERYDAY, RARER } from "../factors";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -66,9 +67,6 @@ export const misheard: Rule = defineRule({
 
 export const soundRules = [mixup, sameSound, misheard];
 
-/** Everyday text swapped for something rarer stands out, the more so the rarer it is. */
-const RARER = { amount: -1.5, noGap: 0.1, fullGap: 0.4 };
-
 /**
  * How hard a same-sound slip is to spot: harder when it still makes a word or looks alike (系
  * for 係), easier when it is rarer than the right one.
@@ -78,6 +76,7 @@ export const sameSoundDifficulty: DifficultyPart[] = [
   R.use(factors.stillAWord, { ifWord: 0.8, ifNotAWord: -0.7 }),
   R.use(factors.looksAlike, { maxAmount: 0.8, neutralDistance: 0.6 }),
   R.use(factors.rarerText, RARER),
+  R.use(factors.everydayWord, EVERYDAY),
 ];
 
 /** How hard a mishearing is to spot: the closer the sound, the harder. */
@@ -85,4 +84,5 @@ export const misheardDifficulty: DifficultyPart[] = [
   2.6,
   R.use(factors.soundsAlike, { maxAmount: 1.5, neutralDistance: 0.12 }),
   R.use(factors.rarerText, RARER),
+  R.use(factors.everydayWord, EVERYDAY),
 ];

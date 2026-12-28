@@ -304,10 +304,10 @@ describe("planning segments", () => {
     });
     for (let seed = 1; seed <= 6; seed++) {
       const segments = await planned(seed, mixed);
-      // This pack has no typo past the second fruit, which holds the hardest here to 3.4.
+      // This pack has no typo past the second fruit, which holds the hardest here to the third.
       const ratings = segments.map((s) => s.rating);
-      expect(Math.min(...ratings)).toBeLessThan(2.5);
-      expect(Math.max(...ratings)).toBeGreaterThan(3);
+      expect(Math.min(...ratings)).toBeLessThan(2);
+      expect(Math.max(...ratings)).toBeGreaterThan(2.5);
       expect(Math.max(...segments.map((s) => s.lines.length))).toBeLessThanOrEqual(5);
     }
   });

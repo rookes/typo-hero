@@ -4,6 +4,7 @@
  */
 import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { COUNTERS } from "../data";
+import { EVERYDAY } from "../factors";
 import { HOURS, INSIDE, MANNER, OPENERS, WRITTEN } from "../written";
 
 const spoken = (pairs: readonly [string, string][]) => [...new Set(pairs.map(([from]) => from))];
@@ -83,4 +84,5 @@ export const writtenDifficulty: DifficultyPart[] = [
   2.5,
   R.use(factors.looksAlike, { maxAmount: 1, neutralDistance: 0.8 }),
   R.use(factors.familiarForm, { maxAmount: 0.6, fadesAt: 0.8 }),
+  R.use(factors.everydayWord, EVERYDAY),
 ];

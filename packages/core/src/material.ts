@@ -120,15 +120,16 @@ function varietyOf(words: readonly string[]): number | null {
 }
 
 /**
- * What makes a segment hard, each as [easy, hard], and the most each part adds. How long it is
- * does not count: an easy segment can have as many lines as a hard one.
+ * What makes a segment hard, each as [easy, hard], and the most each part adds. Its typos are
+ * most of it, since nothing hurries the player: fast speech and rare words add only a little. How
+ * long it is does not count: an easy segment can have as many lines as a hard one.
  */
 const SEGMENT = {
   /** The mean rating of its typos. */
-  typos: [1.8, 3.1],
+  typos: [1.3, 3.3],
   /** What it starts from. It is below 1 since nearly every segment has something hard in it. */
-  start: 0.3,
-  most: { density: 1.25, rarity: 1.75, typos: 3.25 },
+  start: 0.7,
+  most: { density: 0.5, rarity: 0.5, typos: 3.5 },
 } as const;
 /** Letters read in a second at the easy speed and the hard, for a pack that gives neither. */
 const LETTERS_A_SECOND = { easy: 10, hard: 20 };
@@ -141,8 +142,8 @@ export interface SaidLine {
 }
 
 /**
- * Rate lines played together, from 1 to 5 in tenths, by how much is said in how little time, how
- * rare its words are and how subtle its typos. Players see it as the segment's fruit.
+ * Rate lines played together, from 1 to 5 in tenths, by how subtle their typos are, and a little by
+ * how fast they are said and how rare their words are. Players see it as the segment's fruit.
  */
 export function rateSegment(
   setup: PackSetup,

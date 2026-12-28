@@ -206,6 +206,29 @@ describe("difficulty factors", () => {
     expect(amount(rate("q"))).toBe(0);
   });
 
+  it("rates a typo easier in a word everyone knows, but not text added or left out", () => {
+    const pack = packWith(
+      [drop],
+      [3, R.use(factors.everydayWord, { amount: -1, knownTo: 0.2, fadesAt: 0.7 })],
+    );
+    const lexicon = createLexicon({
+      words: ["cat", "cut", "cog", "dog"].map((w) => [w, [w]] as const),
+      freq: { cat: 1000, cut: 500, dog: 200, cog: 10 },
+    });
+    const ctx = prepareTrack(setupPack(pack, lexicon), []);
+    const rate = (word: string, replacement: string, start = 1, end = 2) =>
+      rateChange(cue(word), { start, end, replacement, kind: "omit" }, ctx).difficulty;
+    expect(rate("cat", "x")).toBe(2);
+    // The commoner the word, the easier; a rare or unknown one changes nothing.
+    expect(rate("cut", "x")).toBeGreaterThanOrEqual(rate("cat", "x"));
+    expect(rate("dog", "x")).toBeGreaterThan(rate("cut", "x"));
+    expect(rate("dog", "x")).toBeLessThan(3);
+    expect(rate("xyz", "q")).toBe(3);
+    // There is no wrong form to see where text is missing, or was put in.
+    expect(rate("cat", "")).toBe(3);
+    expect(rate("cat", "x", 1, 1)).toBe(3);
+  });
+
   it("rates a typo easier at the start of a line, and a little easier at the end", () => {
     const pack = packWith(
       [drop],

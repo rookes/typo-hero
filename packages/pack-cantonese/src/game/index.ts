@@ -8,6 +8,7 @@
  */
 import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";
+import { particleForm } from "./factors";
 import { englishDifficulty, englishRules } from "./rules/english";
 import { lookalikeDifficulty, sightRules } from "./rules/sight";
 import { misheardDifficulty, sameSoundDifficulty, soundRules } from "./rules/sound";
@@ -88,6 +89,8 @@ export const cantonese = defineGamePack({
       english: 2,
     },
   ],
+  // The pack's own factors, offered by tools beside the core's.
+  factors: [particleForm],
   // When two rules make the same change, the earlier one wins.
   rules: [
     ...styleRules,

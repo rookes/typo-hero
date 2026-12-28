@@ -77,9 +77,12 @@ export const doubledWord: Rule = defineRule({
 
 export const wordRules = [droppedWord, droppedMeasure, addedAspect, addedAdverb, doubledWord];
 
-/** How hard a dropped word is to spot: readers' eyes fill the gap, most of all for common ones. */
+/**
+ * How hard a dropped word is to spot: among the hardest, since there is nothing wrong to see. Only
+ * the sound tells, and readers' eyes fill the gap, most of all for common words.
+ */
 export const droppedDifficulty: DifficultyPart[] = [
-  3.2,
+  3.7,
   R.use(factors.commonWord, { maxAmount: 0.5, topRanks: 20 }),
 ];
 

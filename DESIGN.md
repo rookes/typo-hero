@@ -81,7 +81,7 @@ Each mode is a core state machine with its own screen.
 - **Proof:** mark everything that is wrong, with no hurry (see Proof).
 - **Rush:** five stages of a story play in order, and nobody can fail. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, Mango to Plum.
 - **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes earn time; wrong edits cost it.
-- **Daily climb:** a Proof on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
+- **Daily climb:** a longer Proof (scenes of 24 lines and 16) on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
 - **Last Word:** name the particles that end a line, by ear.
 
@@ -93,9 +93,9 @@ Each mode is a core state machine with its own screen.
 
 ## Proof
 
-A few lines play and stop. The player marks **every wrong character** at leisure, may replay the lines, and locks in.
+A few lines play and stop. The player marks **every wrong character** at leisure, may replay it, and locks in.
 
-**Segments.** A scene of twelve lines makes about three, of three to five lines and several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
+**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence. The line being said is lit.
 
 **One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on. Marks are hand-drawn, as browsers cannot select gaps.
 
@@ -103,7 +103,7 @@ A few lines play and stop. The player marks **every wrong character** at leisure
 
 **Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by its typos, how rare its words are and how much is said in a second, but not by length. Harder lines get subtler typos, so each game has several fruits.
+**A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
 
 **Type** has a largest size, and shrinks to give each line a row.
 
@@ -211,18 +211,19 @@ No game plays faster than speech. The typos are nearly the same at each. A diffi
 
 Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own) and the pack's `adjust` list, then its reading. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. A Rush's stages and Proof's segments are fruits too; the player's difficulty never is.
 
-A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot. A factor **reads** a number from the typo (a distance, a length), then **rates** it with its **settings**. The core's factors work in any language:
+A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot. It **reads** a number from the typo (a distance, a length), then **rates** it by its **settings**. The core's work in any language:
 
 - **stillAWord**, **muchRarer**: is the result a word, and a much rarer one?
-- **looksAlike**, **soundsAlike**: how close it is by sight or sound.
-- **wordLength**, **wordEdge**: the word's length; does the typo touch its first or last letter?
+- **looksAlike**, **soundsAlike**: how close is it?
+- **wordLength**, **wordEdge**: how long is the word; is its first or last letter wrong?
 - **commonWord**, **familiarForm**, **rarerText**: how common the word and the form written are; is the new text rarer than the old?
+- **everydayWord**: is the right word one that everyone knows by sight?
 - **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
-- **acrossLineBreak**, **longLine**, **fastLine**: where it sits; how long and fast its line is.
+- **acrossLineBreak**, **longLine**, **fastLine**: what is its line like?
 
 A pack may add its own with `defineFactor`.
 
-**Reading** makes up most of a rating. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Hunt, which has a clock instead, uses the typo's own rating. A pack's `reading` tunes all of this.
+**Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 
 **Later:** the ratings tool joins the app.
 

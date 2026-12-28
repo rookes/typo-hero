@@ -5,8 +5,10 @@ import {
   candidates,
   checkRule,
   createRandom,
+  levelOf,
   loadPack,
   prepareTrack,
+  rateSegment,
   type Standard,
 } from "@typo-hero/core";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -28,6 +30,12 @@ const shown = (text: string, rule?: string, standard: Standard | null = null) =>
     applyEdit(text, e),
   );
 };
+
+/** How hard it is to spot `now` in place of `was`, under the standard. */
+const rate = (text: string, was: string, now: string) =>
+  candidates({ text, start: 0, end: 30 }, prepareTrack(styled, []), createRandom(1)).find(
+    (e) => applyEdit(text, e) === text.replace(was, now),
+  )!.difficulty;
 
 describe("the Cantonese pack", () => {
   it("every rule does what its examples say", () => {
@@ -84,14 +92,81 @@ describe("the Cantonese pack", () => {
   });
 
   it("rates a typo by where it is in the line: easiest at the start", () => {
-    const ctx = prepareTrack(setup, []);
-    const rated = (text: string) =>
-      candidates({ text, start: 0, end: 30 }, ctx, createRandom(1), {
-        rules: cantonese.rules.filter((r) => r.id === "mixup"),
-      }).find((e) => e.replacement.includes("系"))!.difficulty;
-    const [first, second, middle] = ["係佢話我知", "佢係話我知", "我哋都知係佢話嘅"].map(rated);
+    const rated = (text: string) => rate(text, "説", "說");
+    const [first, second, middle] = ["説佢好靚", "佢説好靚嘅", "我哋都知佢説嘅嘢"].map(rated);
     expect(middle! - first!).toBeCloseTo(1);
     expect(middle! - second!).toBeCloseTo(0.3);
+  });
+});
+
+describe("how hard a typo is, with time to look", () => {
+  it("is little in the words a beginner knows first", () => {
+    expect(rate("佢搵到我枝墨水筆喇", "到我", "到哦")).toBeLessThan(1.5);
+    expect(rate("仲有佢哋吖", "佢", "距")).toBeLessThan(1.5);
+    expect(rate("呢隻貓好懶惰㗎", "㗎", "架")).toBeLessThan(1.5);
+    expect(rate("你睇下，我條蘿蔔出芽喇", "睇下", "看看")).toBeLessThan(1.5);
+    // The same slip in a word fewer readers know is harder.
+    expect(rate("成個廚房瀰漫住香味", "瀰", "彌")).toBeGreaterThan(3);
+  });
+
+  it("is most for a word left out, since there is nothing wrong to see", () => {
+    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThanOrEqual(3.5);
+    expect(rate("我哋買咗三隻杯返嚟", "隻", "")).toBeGreaterThanOrEqual(3.5);
+    // Harder than one added, or written as another.
+    const added = rate("我哋聽日一齊去學校", "去學校", "去咗學校");
+    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThan(added);
+  });
+
+  it("is little for one particle as another, which any reader can check in the standard", () => {
+    expect(rate("佢搵到我枝墨水筆喇", "喇", "嗱")).toBeLessThan(2.5);
+    expect(rate("今日個天好靚啊", "啊", "呀")).toBeLessThan(2.5);
+  });
+
+  it("is little for a form nobody uses, and most for one that looks the same", () => {
+    expect(rate("我覺得佢哋係噉", "佢", "渠")).toBeLessThan(2.5);
+    expect(rate("我哋都知佢説嘅嘢", "説", "說")).toBeGreaterThan(3.5);
+  });
+});
+
+describe("Proof's fruit", () => {
+  /** The fruit of some lines with these typos, said at a brisk pace. */
+  const fruit = (lines: [text: string, ...typos: [was: string, now: string][]][]) =>
+    levelOf(
+      rateSegment(
+        styled,
+        lines.map(([original, ...typos], i) => ({
+          ...{ original, start: i * 1.4, end: (i + 1) * 1.4 },
+          typos: typos.map(([was, now]) => ({ difficulty: rate(original, was, now) })),
+        })),
+      ),
+    );
+
+  it("is an easy one when every typo is in an everyday word, though other words are rare", () => {
+    expect(
+      fruit([
+        ["隻烏龜冬眠緊啊"],
+        ["你睇下，我條蘿蔔出芽喇", ["睇下", "看看"]],
+        ["佢搵到我枝墨水筆喇", ["到我", "到哦"], ["喇", "嗱"]],
+      ]),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      fruit([
+        ["真係好多毛啊"],
+        ["呢隻貓好懶惰㗎", ["㗎", "架"]],
+        ["又有啲貪吃"],
+        ["仲有佢哋吖", ["佢", "距"]],
+        ["好肥㗎，真㗎", ["真㗎", "真噶"]],
+      ]),
+    ).toBe(1);
+  });
+
+  it("is hard when the typos are subtle, though the lines are plain", () => {
+    expect(
+      fruit([
+        ["我哋都知佢説嘅嘢", ["説", "說"]],
+        ["我覺得應該係噉樣做先啱", ["噉", "咁"]],
+      ]),
+    ).toBeGreaterThanOrEqual(4);
   });
 });
 

@@ -105,7 +105,7 @@ export interface PlannedSegment {
   lines: PlannedLine[];
   /** Short lines just before it, which play on the way there and hold no typo. Often none. */
   passed?: PlannedLine[];
-  /** How hard it is, from 1 to 5: how fast it is said, its words and its typos (see `rateSegment`). */
+  /** How hard it is, from 1 to 5: mostly its typos, then its words and pace (see `rateSegment`). */
   rating: number;
   /** The seconds it takes to read at the pack's easy speed. */
   seconds: number;
@@ -116,6 +116,12 @@ export interface SegmentOptions {
   scenes?: readonly number[];
 }
 
+/**
+ * The lines in each scene of a daily climb: a long one, then a short one. It is longer than a
+ * usual game, since there is only one a day.
+ */
+export const CLIMB_SCENES: readonly number[] = [24, 16];
+
 /** What Proof's segments hold. */
 const SEGMENTS = {
   scenes: [12, 12],
@@ -123,6 +129,8 @@ const SEGMENTS = {
   sizes: [1.2, 1.5, 1.8],
   /** The ratings a game is spread over, so that it holds every fruit it can. */
   ratings: [1, 5],
+  /** How closely each typo keeps to the rating it should have (see `PickOptions.aim`). */
+  aim: 0.4,
   /** Typos for each one the pack's `density` gives, from the easiest segment to the hardest. */
   crowd: [2.4, 3.6],
   /** The fewest typos, where its lines have room. */
@@ -310,7 +318,14 @@ export async function createPlanter(
           (t) => edit.start - t.end <= SEGMENTS.near && t.start - edit.end <= SEGMENTS.near,
         );
       const plantWhere = (allow: (edit: Edit) => boolean) =>
-        plantTypo(cue, contexts.get(track)!, { kinds, target, variety: before, allow, rng });
+        plantTypo(cue, contexts.get(track)!, {
+          kinds,
+          target,
+          aim: SEGMENTS.aim,
+          variety: before,
+          allow,
+          rng,
+        });
       const near = line.typos.length > 0 && rng() < SEGMENTS.beside;
       const edit = (near && plantWhere((e) => beside(e) && fits(e))) || plantWhere(fits);
       if (edit) {
