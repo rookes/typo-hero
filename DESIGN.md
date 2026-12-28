@@ -43,6 +43,7 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 - **Language pack**, in three layers: a **Language** (dictionary, parser and measures), any number of **Standards** (house styles), and a **GamePack** (kinds of typo, rules and ratings). See Language packs.
 - **ContentLibrary:** a name, a language, credits, and a list of tracks. A track has a title, its media, its subtitle text and, if it has them, its scenes and the names in it.
 - **Player:** loads one kind of media, then plays, pauses, seeks and reports the time. The app hands a player's own files over as object URLs, so the core needs no browser types.
+- **Settings a tool can show:** `packSettings` describes every plain number in a pack (`reading`, `density`, `segments`, `material`), with its default and range. A number added to one of these without a description fails the type check.
 - **Theme:** a style sheet that sets every design token, and a function that listens to game events. The screens mark the parts a theme may decorate (`data-part`).
 
 **Events.** The game announces what happens on a typed event bus (mitt): session start, clip start, stop, resume, catch, fix, wrong spot, false alarm, too late, nothing chosen, idle stop, miss, clip end and session end. Rush and Hunt, which show several lines, announce hits, wrong taps and missed lines by line number, and Rush each new stage. Proof announces each mark, and the answer once it is judged. Each line on screen is marked `data-line`. The theme and the screens each listen independently, so neither calls the other. Each typo event carries its kind, difficulty and rule, so results can be logged for tuning.
@@ -227,18 +228,18 @@ A pack may add its own with `defineFactor`. A factor's `formula` writes it out f
 
 ## Lab
 
-The lab (`apps/lab`) is a workbench for people building a language or game pack, published in the game's folder at `/lab/`. It is not for players: the game never links to it, and it shows formulas and names as the code has them.
+The lab (`apps/lab`) is a workbench for people building a language or game pack, published at `/lab/`. It is not for players: the game never links to it, and it shows formulas and names as in code.
 
-It uses the game's own plug-ins and the real engine, so it cannot fall behind. Its story is a sample or the person's own file.
+It uses the game's own plug-ins and the real engine, and names nothing in any pack. Kinds, rules, factors and measures come from the pack, and the other settings from the core's `packSettings`, so changing a pack needs no change here. Its tests take exact numbers from a small made-up pack, and check real packs only for what holds under any tuning.
 
-- **Typo** takes a line, and the same line with a typo. Every kind rates it, with each step shown. It names the rules that make the typo, and gives every measure's distance, used or not.
-- **Lines** counts every typo some lines can get, by kind and level, with the chance that a planted one lands there (`pickChances`). It leaves out variety, which depends on the rest of a run. Every bar is one color, since some fruit colors are too close to tell apart.
-- **Story** shows how ratings spread over a whole file, against the pack's own, and plans sample games.
-- **Play** runs the game's own screens on the settings, and saves nothing.
+- **Typo** takes a line, and the same line with a typo. Every kind rates it, step by step. It names the rules that make it, and every measure's distance.
+- **Lines** counts every typo some lines can get, by kind and level, with the chance that one lands there (`pickChances`), variety aside. Bars are one color, since some fruit colors are too alike.
+- **Story** shows a file's own rating, how its typos' ratings spread against the pack's own, and sample games.
+- **Play** runs the game's own screens on the settings.
 - **Spot test** times a person on typos of every level, to set beside the ratings.
-- **Settings** change every rating (a factor can be made from any measure), the kind mix, density, Proof's segments and reading. They are kept on the device, apart from the game's, and copied out as JSON or as code for the pack.
+- **Settings** change every rating (a factor can be made from any measure), the kind mix and the pack's other numbers. They are kept on the device, apart from the game's, and copied out as JSON or code.
 
-**How it works.** What a factor reads does not depend on settings. So the lab reads each typo once with every factor, then adds the parts up again as settings change. Tests check that this matches the engine exactly.
+**How it works.** What a factor reads does not depend on settings, so the lab reads each typo once, then adds its parts up again as settings change. Tests check that this matches the engine exactly.
 
 Its text is in its components, since it will not be translated.
 

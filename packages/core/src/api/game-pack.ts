@@ -317,6 +317,32 @@ export interface GamePack {
   segments?: Segments;
 }
 
+/**
+ * A number a pack may set, or a few of them, described so that tools can show and change it.
+ * The core lists them all in `packSettings`.
+ */
+export interface PackSetting {
+  /** What it does, in a sentence or two. */
+  about: string;
+  /** The default, or null for one that the pack must give. */
+  value: number | readonly number[] | null;
+  /** The range and step that tools offer. */
+  min: number;
+  max: number;
+  step: number;
+  /** What each number is, for a setting with several, such as ["easy", "hard"]. */
+  names?: readonly string[];
+}
+
+/** The settings of one field of a pack, such as `density`. */
+export interface PackSettings {
+  /** What people call it. */
+  name: string;
+  about: string;
+  /** Each setting, by its name in code. */
+  settings: Readonly<Record<string, PackSetting>>;
+}
+
 /** How many typos fit in lines of a given size. See `GamePack.density`. */
 export interface Density {
   /** About one typo per this many letters, so a long line is likelier to get one. Default 100. */

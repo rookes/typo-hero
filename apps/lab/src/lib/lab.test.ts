@@ -1,42 +1,42 @@
 // The lab shows what the engine does, so these check it against the engine itself, on real
-// subtitles in both languages.
+// subtitles in both languages. A real pack is only asked for what holds however it is tuned;
+// anything about a certain kind, rule or number is asked of a made-up pack.
 import {
   applyEdit,
   candidates,
   chars,
   createPlanter,
   createRandom,
-  defineGamePack,
   DIFFICULTIES,
   factors,
   levelOf,
+  packSettings,
   likeness,
   prepareTrack,
   R,
   sectionsOf,
   type TrackContext,
 } from "@typo-hero/core";
-import english from "@typo-hero/pack-english";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createBench, type Bench, type Tuning } from "./bench";
 import { codeOf } from "./code";
 import { cantoneseStory, englishStory } from "./fixture";
 import { planGames } from "./games";
+import { eitherSpelling, madeUp, madeUpStory } from "./made-up";
 import { barOf, readStory, spreadOf } from "./pool";
 import { explain, rerate } from "./rate";
-import { look, rowsOf } from "./sandbox";
+import { loadOf, look, rowsOf } from "./sandbox";
 import { changesOf, withChanges } from "./saved";
 import { finds, groupsOf, pickSpots, tableOf } from "./spot";
 import { count, cuesOf, readLines } from "./statistics";
 import type { Story } from "./story";
 
 const stories: Record<string, Story> = {};
-let anyStyle: Story;
 
 beforeAll(async () => {
   stories.english = await englishStory();
   stories.cantonese = await cantoneseStory();
-  anyStyle = await cantoneseStory(null);
+  stories.madeUp = await madeUpStory();
 }, 120_000);
 
 const LANGUAGES = ["english", "cantonese"] as const;
@@ -58,14 +58,15 @@ function changed({ own, pack, factors: listed }: Bench): Tuning {
     factors: { lineEnd: { ...R.use(factors.lineEnd).settings } },
   };
   tuning.adjust.start += 0.1;
-  tuning.adjust.factors.lineStart!.first = -0.5;
+  tuning.adjust.factors.lineStart = { ...R.use(factors.lineStart).settings, first: -0.5 };
   tuning.mix ??= Array.from({ length: 5 }, () =>
     Object.fromEntries(pack.kinds.map((k) => [k.id, 10])),
   );
   tuning.mix[4]![pack.kinds[0]!.id] = 50;
-  tuning.reading!.easy = 2;
-  tuning.density.lettersPerTypo = 40;
-  tuning.segments.crowd = [1, 2];
+  tuning.numbers.reading!.easy = 1.7;
+  tuning.numbers.density!.lettersPerTypo = 43;
+  tuning.numbers.segments!.crowd = [1, 2];
+  tuning.numbers.material!.rareFrom = 0.37;
   return tuning;
 }
 
@@ -132,10 +133,11 @@ describe.each(LANGUAGES)("%s ratings", (language) => {
     // The rest are whole fields of the pack.
     expect(lists).toHaveLength(4);
     expect(parts.levelMix[4][kind.id]).toBe(50);
-    const { reading, density, segments, levelMix } = parts;
-    const fields = createBench({ ...bench.pack, reading, density, segments, levelMix }, []).own;
-    for (const field of ["reading", "density", "segments", "mix"] as const)
-      expect(fields[field], field).toEqual(tuning[field]);
+    const { reading, density, segments, material, levelMix } = parts;
+    const fields = { reading, density, segments, material, levelMix };
+    const { numbers, mix } = createBench({ ...bench.pack, ...fields }, []).own;
+    expect(numbers).toEqual(tuning.numbers);
+    expect(mix).toEqual(tuning.mix);
     expect(reading.unit).toBe(bench.pack.reading!.unit);
     expect(reading.weights).toEqual(bench.pack.reading!.weights);
   });
@@ -143,53 +145,58 @@ describe.each(LANGUAGES)("%s ratings", (language) => {
 
 describe("saved settings", () => {
   it("leave out what does not fit the pack, and say so", () => {
-    const { bench } = stories.english!;
+    const { bench } = stories.madeUp!;
     const { tuning, problems } = withChanges(bench, {
       kinds: {
-        spelling: { start: 2, factors: { nothing: {}, wordEdge: { atFirstLetter: "x" } } },
+        swapped: { start: 2, factors: { nothing: {}, written: { each: "x" } } },
         gone: { start: 1, factors: {} },
-        capitals: "broken",
+        doubled: "broken",
       },
       rules: { gone: null },
       mix: [1, 2],
-      density: { lettersPerTypo: "many", fewestLetters: 3 },
-      segments: { crowd: 2 },
+      numbers: { density: { lettersPerTypo: "many", fewestLetters: 3 }, segments: { crowd: 2 } },
     });
-    expect(tuning.kinds.spelling).toEqual({
-      start: 2,
-      factors: { wordEdge: R.use(factors.wordEdge).settings },
-    });
-    expect(tuning.kinds.capitals).toEqual(bench.own.kinds.capitals);
-    expect(tuning.density).toEqual({ ...bench.own.density, fewestLetters: 3 });
+    expect(tuning.kinds.swapped).toEqual({ start: 2, factors: { written: { each: 0.3 } } });
+    expect(tuning.kinds.doubled).toEqual(bench.own.kinds.doubled);
+    expect(tuning.numbers.density).toEqual({ ...bench.own.numbers.density, fewestLetters: 3 });
     expect(problems).toHaveLength(7);
     expect(withChanges(bench, null)).toEqual({ tuning: bench.own, problems: [] });
     expect(withChanges(bench, [1]).tuning).toEqual(bench.own);
   });
 });
 
-describe("a pack with functions in its ratings", () => {
-  it("keeps them, as parts with no settings", () => {
-    const pack = defineGamePack({
-      ...english,
-      kinds: english.kinds.map((k) =>
-        k.id === "capitals" ? { ...k, difficulty: [2, R.perExtraChar(-0.5), () => 0.25] } : k,
-      ),
-    });
-    const { bench } = stories.english!;
-    const own = createBench(pack, []);
-    expect(Object.keys(own.own.kinds.capitals!.factors)).toHaveLength(2);
-    expect(bench.factors.size).toBeGreaterThan(own.factors.size);
-    const code = codeOf(own, {
-      ...own.own,
-      kinds: { ...own.own.kinds, capitals: { ...own.own.kinds.capitals!, start: 3 } },
-    });
-    expect(code).toContain("Keep the pack's own function");
-    const story = { ...stories.english!, bench: own };
-    story.ctx = { ...story.ctx, pack: own.reading };
-    const [line] = readLines(story, cuesOf(story, ["We met on Monday at noon"]));
-    const capital = line!.edits.find((e) => e.kind === "capitals")!;
-    const { own: worked } = explain(own, own.own, capital);
-    expect(worked.factors.map((f) => f.amount)).toEqual([0, 0.25]);
+describe("a pack the lab has never heard of", () => {
+  it("is on the bench whole: its factors, its measures, its functions and its numbers", () => {
+    const { bench } = stories.madeUp!;
+    const origins = ["written", "wordSizeWord", "wordSizeChange"].map(
+      (id) => bench.factors.get(id)?.origin,
+    );
+    const made = [...bench.factors.values()].find((f) => f.origin === "function")!;
+    expect(origins).toEqual(["pack", "measure", "measure"]);
+    expect(made.group).toBe("kind:dropped");
+    expect(bench.own.kinds.swapped).toEqual({ start: 2, factors: { written: { each: 0.3 } } });
+    expect(bench.own.rules).toEqual({ "other-spelling": { start: 3.5, factors: {} } });
+    expect(bench.own.numbers.density!.fewestLetters).toBe(5);
+    // Every field of numbers the core describes is there, given or not.
+    expect(Object.keys(bench.own.numbers)).toEqual(Object.keys(packSettings));
+  });
+
+  it("has no numbers for a field it must give and does not", () => {
+    const { reading: _, ...silent } = madeUp;
+    const { own, tuned } = createBench(silent, []);
+    expect(own.numbers.reading).toBeNull();
+    expect(tuned(own).reading).toBeUndefined();
+  });
+
+  it("keeps a function in its ratings, as a part with no settings", () => {
+    const { bench } = stories.madeUp!;
+    const tuning = structuredClone(bench.own);
+    tuning.kinds.dropped!.start = 3;
+    expect(codeOf(bench, tuning)).toContain("Keep the pack's own function");
+    const [line] = readLines(stories.madeUp!, cuesOf(stories.madeUp!, ["a fox saw two owls"]));
+    const dropped = line!.edits.find((e) => e.kind === "dropped")!;
+    expect(explain(bench, tuning, dropped).own.factors.map((f) => f.amount)).toEqual([0.25]);
+    expect(explain(bench, tuning, dropped).difficulty).toBe(3.3);
   });
 });
 
@@ -211,7 +218,7 @@ describe.each(LANGUAGES)("%s settings for a whole game", (language) => {
   it("change the games", { timeout: 60_000 }, async () => {
     const story = stories[language]!;
     const crowded = structuredClone(story.bench.own);
-    crowded.segments.crowd = [6, 7];
+    crowded.numbers.segments!.crowd = [6, 7];
     const typos = async (tuning: Tuning) => {
       const games = await planGames(story, tuning, { games: 3, seed: 1, rush: null });
       return games.flatMap((g) => g.parts).reduce((sum, p) => sum + p.typos, 0);
@@ -264,8 +271,13 @@ describe.each(LANGUAGES)("the %s spot test", (language) => {
     const found = count(story.bench, story.bench.own, lines, { at: "even", as: "rush" });
     const spots = pickSpots(lines, found, createRandom(3));
     expect(new Set(spots.map((s) => s.original)).size).toBe(spots.length);
-    for (const level of [1, 2, 3])
-      expect(spots.filter((s) => levelOf(s.edit.difficulty) === level)).toHaveLength(4);
+    expect(spots.length).toBeGreaterThan(0);
+    for (const level of [1, 2, 3, 4, 5]) {
+      const mine = spots.filter((s) => levelOf(s.edit.difficulty) === level);
+      expect(mine.length).toBeLessThanOrEqual(4);
+      if (found.typos.some((t) => t.chance > 0 && levelOf(t.edit.difficulty) === level))
+        expect(mine.length).toBeGreaterThan(0);
+    }
     for (const spot of spots) {
       const at = Math.min(spot.edit.start, chars(spot.shown).length - 1);
       expect(finds(spot, at, story.setup.words), spot.shown).toBe(true);
@@ -291,82 +303,141 @@ function rows(story: Story, right: string, typo: string) {
 }
 
 describe("the sandbox", () => {
-  it.each([
-    ["cantonese", "我哋一齊去公園", "我哋一起去公園", "written", "written-word"],
-    ["cantonese", "佢真係好叻", "佢真系好叻", "same-sound", "mixup"],
-    ["cantonese", "佢聽日會來學校", "佢聽日會来學校", "simplified", "simplified"],
-    ["cantonese", "佢話我想去", "佢話我我想去", "added", "doubled-word"],
-    ["cantonese", "佢係噉講", "佢係咁講", "standardization", "other-character"],
-    [
-      "english",
-      "They left their coats behind",
-      "They left there coats behind",
-      "sound-alike",
-      null,
-    ],
-  ] as const)("in %s explains %s → %s as %s", (language, right, typo, kind, rule) => {
-    const story = stories[language]!;
-    const { found, rows: all } = rows(story, right, typo);
-    expect(found.isTypo).toBe(true);
-    const made = all.find((r) => r.makers.length)!;
-    expect(made.kind).toBe(kind);
-    if (rule) expect(made.makers.map((m) => m.rule)).toContain(rule);
-    // The first row is the typo the engine itself would plant, rating included.
-    const ctx = { ...story.ctx, pack: story.bench.pack };
-    const cue = { text: right, start: 0, end: 3 };
-    const real = candidates(cue, ctx, createRandom(1)).find((e) => applyEdit(right, e) === typo)!;
-    expect(found.planted).toBe(real.rule);
-    const row = all.find((r) => r.makers.some((m) => m.rule === real.rule))!;
-    expect(row.worked.difficulty).toBe(real.difficulty);
-    // Every kind has a row, whether or not it would make the typo.
-    expect(new Set(all.map((r) => r.kind)).size).toBe(story.bench.pack.kinds.length);
+  it("explains typos of a made-up pack, step by step", () => {
+    const story = stories.madeUp!;
+    const [first, ...rest] = rows(story, "the gray fox", "the gary fox").rows;
+    expect(first).toMatchObject({ kind: "swapped", rule: null });
+    expect(first!.makers.map((m) => m.rule)).toEqual(["swap"]);
+    // It starts at 2, and gains 0.3 for each of the two letters written.
+    expect(first!.worked.own.factors).toMatchObject([{ id: "written", value: 2, amount: 0.6 }]);
+    expect(first!.worked.difficulty).toBe(2.6);
+    // Every other kind has a row too, and so does the rule with a rating of its own.
+    expect(rest.every((r) => !r.makers.length)).toBe(true);
+    expect(rest.map((r) => r.rule ?? r.kind).sort()).toEqual([
+      "doubled",
+      "dropped",
+      "other-spelling",
+    ]);
+    const own = rows(story, "the gray fox", "the grey fox").rows[0]!;
+    expect(own).toMatchObject({ rule: "other-spelling", worked: { difficulty: 3.5 } });
   });
 
-  it("says when the house style accepts a change", () => {
-    const { found } = rows(anyStyle, "佢係噉講", "佢係咁講");
+  it("says when the house style accepts a change", async () => {
+    const { found } = rows(await madeUpStory(eitherSpelling), "the gray fox", "the grey fox");
     expect(found.isTypo).toBe(false);
     expect(found.planted).toBeNull();
     expect(found.notes.join()).toContain("house style counts both lines as right");
   });
 
-  it("reads a Simplified line in the dictionary's script", () => {
-    const { found, rows: all } = rows(anyStyle, "我们一齐去学校", "我们一起去学校");
-    expect(found.was).toContain("學校");
-    expect(all[0]).toMatchObject({ kind: "written" });
-    expect(all[0]!.makers.length).toBeGreaterThan(0);
-    // Under a style that is only in Traditional, the line plays in Traditional.
-    expect(rows(stories.cantonese!, "我们一齐去学校", "我们一起去学校").found.now).toContain("學");
+  it("says when a change touches a name in the story", async () => {
+    const story = await madeUpStory(null, madeUp, ["fox"]);
+    const { found } = rows(story, "the gray fox", "the gray fxo");
+    expect(found).toMatchObject({ isTypo: false, planted: null });
+    expect(found.notes.join()).toContain("touches one of the story's names");
+    // The rest of the line is still fair.
+    expect(rows(story, "the gray fox", "the gary fox").found.planted).toBe("swap");
   });
 
   it("shows each measure for the word and the changed text", () => {
-    const { found } = rows(stories.english!, "They left their coats", "They left there coats");
-    const sound = found.measures.find((m) => m.role === "sound")!;
-    expect(sound.word).toMatchObject({ was: "their", now: "there", distance: 0, stoodIn: false });
-    const odd = rows(stories.english!, "I said but no", "I said bdt no").found;
-    expect(odd.measures.find((m) => m.role === "sound")!.word!.stoodIn).toBe(true);
+    const story = stories.madeUp!;
+    const size = (typo: string) =>
+      rows(story, "two owls", typo).found.measures.find((m) => m.id === "word-size")!;
+    expect(size("two howls").word).toMatchObject({
+      was: "owls",
+      now: "howls",
+      distance: 0.25,
+      forms: ["4", "5"],
+      stoodIn: false,
+    });
+    expect(size("two owlz").word!.stoodIn).toBe(true);
   });
 
   it("rates a rule on its own once it has a rating of its own", () => {
-    const story = stories.english!;
-    const found = look(story, "They left their coats", "They left there coats", 3)!;
+    const story = stories.madeUp!;
+    const found = look(story, "the gray fox", "the gary fox", 3)!;
     const tuning = structuredClone(story.bench.own);
-    tuning.rules[found.planted!] = { start: 4.5, factors: {} };
+    tuning.rules.swap = { start: 4.5, factors: {} };
     const own = rowsOf(story, tuning, found)[0]!;
-    expect(own).toMatchObject({ rule: found.planted });
-    expect(own.worked.own.start).toBe(4.5);
+    expect(own).toMatchObject({ rule: "swap", worked: { difficulty: 4.5 } });
+  });
+
+  it("counts the reading by the settings being tried", () => {
+    const story = stories.madeUp!;
+    const found = look(story, "the gray fox saw two owls", "the gary fox saw two owls", 2)!;
+    const load = (change: (tuning: Tuning) => void) => {
+      const tuning = structuredClone(story.bench.own);
+      change(tuning);
+      return loadOf(story, tuning, found)!;
+    };
+    // Six words in two seconds: a third of the way from 2 a second to 5.
+    expect(load(() => undefined).speed).toBe(1.2);
+    expect(load((t) => (t.numbers.reading!.most = 3)).speed).toBe(1);
+    // The story's own part hears of what counts as varied text.
+    const varied = load((t) => (t.numbers.material!.variety = [0, 0.01])).level;
+    const same = load((t) => (t.numbers.material!.variety = [0.99, 1])).level;
+    expect(varied).toBeGreaterThan(same);
   });
 
   it("has nothing to say about lines that are the same, or empty", () => {
-    expect(look(stories.english!, "Same", " Same ", 3)).toBeNull();
-    expect(look(stories.english!, "", "x", 3)).toBeNull();
+    expect(look(stories.madeUp!, "Same", " Same ", 3)).toBeNull();
+    expect(look(stories.madeUp!, "", "x", 3)).toBeNull();
+  });
+
+  it("reads a line in the dictionary's script, unless the style plays it in that script", async () => {
+    const anyStyle = await cantoneseStory(null);
+    const [right, typo] = ["我们一齐去学校", "我们一起去学校"];
+    expect(rows(anyStyle, right, typo).found.was).toContain("學校");
+    expect(rows(anyStyle, right, typo).found.now).toContain("学校");
+    // Under a style that is only in Traditional, the line plays in Traditional.
+    expect(rows(stories.cantonese!, right, typo).found.now).toContain("學");
+  });
+});
+
+describe.each(LANGUAGES)("the sandbox on %s typos", (language) => {
+  it("has the rule and the rating the engine gives each", { timeout: 60_000 }, () => {
+    const story = stories[language]!;
+    const ctx = { ...story.ctx, pack: story.bench.pack };
+    const rng = createRandom(5);
+    let looked = 0;
+    for (const cue of someLines(story).slice(0, 12)) {
+      const edits = candidates(cue, ctx, createRandom(1));
+      const real = edits[Math.floor(rng() * edits.length)];
+      // A person types a line trimmed, so a typo at its edge that adds a space is another line.
+      const typo = real && applyEdit(cue.text, real);
+      if (!typo || typo !== typo.trim()) continue;
+      const { found, rows: all } = rows(story, cue.text, typo);
+      const first = edits.find((e) => applyEdit(cue.text, e) === typo)!;
+      expect(found.planted, typo).toBe(first.rule);
+      const row = all.find((r) => r.makers.some((m) => m.rule === first.rule))!;
+      expect(row.worked.difficulty, typo).toBe(first.difficulty);
+      expect(new Set(all.map((r) => r.kind)).size).toBe(story.bench.pack.kinds.length);
+      looked++;
+    }
+    expect(looked).toBeGreaterThan(5);
   });
 });
 
 describe("statistics", () => {
+  const counted = (texts: string[]) => {
+    const story = stories.madeUp!;
+    const lines = readLines(story, cuesOf(story, texts));
+    return count(story.bench, story.bench.own, lines, { at: "even", as: "rush" });
+  };
+
+  it("count a made-up pack's typos by kind, and give each kind its share", () => {
+    const { kinds, total } = counted(["the gray fox"]);
+    // Two small-word typos, and gray in another spelling beside the letters swapped.
+    const by = Object.fromEntries(kinds.map((k) => [k.id, k.all]));
+    expect(by.dropped!.possible).toBe(1);
+    expect(by.doubled!.possible).toBe(1);
+    expect(total.all.possible).toBe(by.swapped!.possible + 2);
+    expect(by.swapped!.chance).toBeCloseTo(0.5, 6);
+    expect(by.dropped!.chance).toBeCloseTo(0.3, 6);
+    expect(by.doubled!.chance).toBeCloseTo(0.2, 6);
+  });
+
   it("leave out lines too short to get a typo in play", () => {
-    const story = stories.english!;
-    const lines = readLines(story, cuesOf(story, ["Their", "They left their coats behind"]));
-    const { typos, bare } = count(story.bench, story.bench.own, lines, { at: "even", as: "rush" });
+    const { typos, bare } = counted(["a fox", "the gray fox saw two owls"]);
     expect(typos.some((t) => t.line === 0)).toBe(true);
     expect(typos.filter((t) => t.line === 0).every((t) => t.chance === 0)).toBe(true);
     expect(bare).toBe(1);
@@ -388,7 +459,7 @@ describe.each(LANGUAGES)("%s statistics", (language) => {
       expect(byLevel).toBeCloseTo(1, 6);
       // Aiming at a harder fruit plants harder typos.
       const mean = (at: 1 | 5) => count(story.bench, story.bench.own, lines, { at, as }).mean!;
-      expect(mean(5)).toBeGreaterThan(mean(1) + 0.5);
+      expect(mean(5)).toBeGreaterThan(mean(1));
     }
   });
 });

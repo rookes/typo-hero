@@ -15,7 +15,7 @@ import {
   type Measure,
   R,
 } from "@typo-hero/core";
-import { type Values, valuesOf } from "./values";
+import { fieldOf, FIELDS, type Values, valuesOf } from "./values";
 
 /** A list of difficulty parts as data: where it starts, and each factor's settings by id. */
 export interface Rating {
@@ -33,10 +33,11 @@ export interface Tuning {
   adjust: Rating;
   /** How likely each kind is at each level, easiest first, or null when the pack has no mix. */
   mix: Record<string, number>[] | null;
-  /** The pack's `reading`, or null when it has none. Its unit and weights stay the pack's. */
-  reading: Values | null;
-  density: Values;
-  segments: Values;
+  /**
+   * The pack's plain numbers, by its field names, such as `density`. Null for a field the pack
+   * does without. Anything else in a field, such as a unit, stays the pack's.
+   */
+  numbers: Record<string, Values | null>;
 }
 
 /** The parts of a tuning that rate a typo, whatever else it changes. */
@@ -160,9 +161,7 @@ export function createBench(pack: GamePack, measures: readonly Measure[]) {
       pack.levelMix?.map((level) =>
         Object.fromEntries(pack.kinds.map(({ id }) => [id, level[id] ?? 0])),
       ) ?? null,
-    reading: valuesOf(pack, "reading"),
-    density: valuesOf(pack, "density")!,
-    segments: valuesOf(pack, "segments")!,
+    numbers: Object.fromEntries(Object.keys(FIELDS).map((field) => [field, valuesOf(pack, field)])),
   };
   for (const entry of measures.flatMap(measureFactors))
     if (!listed.has(entry.factor.id)) list(entry);
@@ -173,12 +172,14 @@ export function createBench(pack: GamePack, measures: readonly Measure[]) {
   ];
 
   /** The pack with these settings. It shares the pack's language, so nothing loads again. */
-  const tuned = ({ kinds, rules, adjust, mix, ...fields }: Tuning): GamePack => ({
+  const tuned = ({ kinds, rules, adjust, mix, numbers }: Tuning): GamePack => ({
     ...pack,
     ...(mix && { levelMix: mix as unknown as [KindMix, KindMix, KindMix, KindMix, KindMix] }),
-    ...(fields.reading && { reading: { ...pack.reading!, ...fields.reading } }),
-    density: fields.density,
-    segments: fields.segments,
+    ...Object.fromEntries(
+      Object.entries(numbers).flatMap(([field, values]) =>
+        values ? [[field, { ...fieldOf(pack, field), ...values }]] : [],
+      ),
+    ),
     kinds: pack.kinds.map((kind) => ({ ...kind, difficulty: parts(kinds[kind.id]!) })),
     rules: pack.rules.map(({ difficulty: _, ...rule }) => ({
       ...rule,

@@ -46,7 +46,7 @@ const pairOf = ({ start, end, replacement }: Change, cue: Cue) =>
  * twice. Those a game would plant most are the likeliest. A level with none is left out.
  */
 export function pickSpots(lines: readonly ReadLine[], { typos }: Statistics, rng: Rng): Spot[] {
-  const usedLines = new Set<number>();
+  const usedLines = new Set<string>();
   const usedPairs = new Set<string>();
   const spots: Spot[] = [];
   // From the hardest down, since the hardest are the fewest and should get their lines first.
@@ -54,12 +54,14 @@ export function pickSpots(lines: readonly ReadLine[], { typos }: Statistics, rng
     let open = typos.filter((t) => t.chance > 0 && levelOf(t.edit.difficulty) === level);
     for (let i = 0; i < PER_LEVEL; i++) {
       open = open.filter(
-        (t) => !usedLines.has(t.line) && !usedPairs.has(pairOf(t.edit, lines[t.line]!.cue)),
+        (t) =>
+          !usedLines.has(lines[t.line]!.cue.text) &&
+          !usedPairs.has(pairOf(t.edit, lines[t.line]!.cue)),
       );
       const found = weightedPick(open, (t) => t.chance, rng);
       if (!found) break;
       const { cue } = lines[found.line]!;
-      usedLines.add(found.line);
+      usedLines.add(cue.text);
       usedPairs.add(pairOf(found.edit, cue));
       spots.push({
         original: cue.text,

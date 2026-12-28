@@ -3,7 +3,7 @@
  * so settings left alone follow the pack when it changes.
  */
 import type { Bench, Rating, Tuning } from "./bench";
-import { differing, FIELDS, fits, sameValue, type Values } from "./values";
+import { differing, fits, sameValue, type Values } from "./values";
 
 /** What differs from the pack. A rule set to null goes back to its kind's rating. */
 export interface Changes {
@@ -12,9 +12,8 @@ export interface Changes {
   adjust?: Rating;
   /** Whole, since a level's shares only mean something together. */
   mix?: Record<string, number>[];
-  reading?: Values;
-  density?: Values;
-  segments?: Values;
+  /** By the pack's field: only the numbers that differ. */
+  numbers?: Record<string, Values>;
 }
 
 const inOrder = (record: Record<string, unknown>) =>
@@ -34,18 +33,17 @@ export function changesOf(bench: Bench, tuning: Tuning): Changes {
   const rules = [...ids]
     .filter((id) => !sameRating(tuning.rules[id], own.rules[id]))
     .map((id) => [id, tuning.rules[id] ?? null] as const);
+  const numbers = Object.entries(tuning.numbers).flatMap(([field, values]) => {
+    const from = own.numbers[field];
+    const changed = values && from && differing(values, from);
+    return changed ? [[field, changed] as const] : [];
+  });
   return {
     ...(kinds.length && { kinds: Object.fromEntries(kinds) }),
     ...(rules.length && { rules: Object.fromEntries(rules) }),
     ...(!sameRating(tuning.adjust, own.adjust) && { adjust: tuning.adjust }),
     ...(tuning.mix && !sameValue(tuning.mix, own.mix) && { mix: tuning.mix }),
-    ...Object.fromEntries(
-      FIELDS.flatMap((field) => {
-        const [values, from] = [tuning[field], own[field]];
-        const changed = values && from && differing(values, from);
-        return changed ? [[field, changed]] : [];
-      }),
-    ),
+    ...(numbers.length && { numbers: Object.fromEntries(numbers) }),
   };
 }
 
@@ -115,9 +113,9 @@ export function withChanges(
       );
     else problems.push(`"mix" needs a list of five levels.`);
   }
-  for (const field of FIELDS)
-    for (const [key, value] of each(changes[field])) {
-      const values = tuning[field];
+  for (const [field, data] of each(changes.numbers))
+    for (const [key, value] of each(data)) {
+      const values = tuning.numbers[field];
       if (values && fits(value, values[key])) values[key] = value;
       else problems.push(`"${field}.${key}" does not fit this pack.`);
     }

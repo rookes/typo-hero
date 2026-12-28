@@ -5,6 +5,7 @@
   import type { Lab } from "../lib/lab.svelte";
   import { changesOf } from "../lib/saved";
   import type { Story } from "../lib/story";
+  import { FIELDS } from "../lib/values";
   import Mix from "./Mix.svelte";
   import Numbers from "./Numbers.svelte";
   import RatingEditor from "./RatingEditor.svelte";
@@ -109,33 +110,15 @@
   </select>
 </label>
 
-<h3>What gets planted</h3>
+<h3>The rest of the pack</h3>
 <Mix {bench} bind:mix={tuning.mix} />
-<Numbers
-  {bench}
-  field="density"
-  name="Typo density"
-  about="How much text there is for each typo. Proof goes by it, and so do Rush, Hunt and Clips."
-  bind:values={tuning.density}
-/>
-<Numbers
-  {bench}
-  field="segments"
-  name="Proof's segments"
-  about="How a Proof is cut up, how many typos each segment gets, and how it is rated."
-  bind:values={tuning.segments}
-/>
-{#if tuning.reading}
-  <Numbers
-    {bench}
-    field="reading"
-    name="Reading"
-    about="What reading adds to a typo's rating in Rush, Hunt and Clips, and when they pause. See it under In play, in Typo."
-    bind:values={tuning.reading}
-  />
-{:else}
-  <p class="muted small">This pack has no <code>reading</code>, so reading adds nothing.</p>
-{/if}
+{#each Object.keys(FIELDS) as field (field)}
+  {#if tuning.numbers[field]}
+    <Numbers {field} own={bench.own.numbers[field]!} bind:values={tuning.numbers[field]!} />
+  {:else}
+    <p class="muted small">This pack has no <code>{field}</code>, so there is nothing to change.</p>
+  {/if}
+{/each}
 
 <h3>Take it with you</h3>
 <details class="card">

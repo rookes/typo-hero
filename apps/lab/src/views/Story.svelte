@@ -1,10 +1,10 @@
 <!-- The whole story: how its typos' ratings spread, and what games of it would hold. -->
 <script lang="ts">
-  import { createRandom, levelOf, weightedPick } from "@typo-hero/core";
+  import { createRandom, levelOf, rateMaterial, weightedPick } from "@typo-hero/core";
   import { levelName } from "@typo-hero/ui";
   import type { Tuning } from "../lib/bench";
   import type { Lab } from "../lib/lab.svelte";
-  import { plain } from "../lib/numbers";
+  import { plain, signed } from "../lib/numbers";
   import { barOf, spreadOf } from "../lib/pool";
   import { changesOf } from "../lib/saved";
   import { type Aim, type Chance, count, type ReadLine } from "../lib/statistics";
@@ -48,6 +48,11 @@
 
   const changed = $derived(Object.keys(changesOf(story.bench, settled)).length > 0);
 
+  /** How hard the story is to read, with no typo in it. */
+  const clip = $derived(
+    rateMaterial({ ...story.setup, pack: story.bench.tuned(settled) }, story.cues),
+  );
+
   const SAMPLES = 12;
   /** Some of the typos chosen, the likeliest most often, easiest first. */
   function samplesOf(typos: readonly Chance[], lines: readonly ReadLine[]) {
@@ -72,7 +77,15 @@
     id ? (lab.pack.kinds.find((k) => k.id === id)?.label ?? id) : "every kind";
 </script>
 
-<h2>How the story's ratings spread</h2>
+<h2>The story itself</h2>
+<p>
+  As a clip, with no typos, it is rated <strong>{clip.rating.toFixed(1)}</strong>:
+  {clip.parts
+    .map(({ why, amount }, i) => `${i ? signed(amount) : plain(amount)} ${why}`)
+    .join(", ")}.
+</p>
+
+<h2>How its typos' ratings spread</h2>
 <WholeStory {lab}>
   {#snippet children(lines)}
     {@const found = count(story.bench, settled, lines, aim)}
