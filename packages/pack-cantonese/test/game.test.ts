@@ -92,8 +92,8 @@ describe("the Cantonese pack", () => {
   });
 
   it("rates a typo by where it is in the line: easiest at the start", () => {
-    const rated = (text: string) => rate(text, "説", "說");
-    const [first, second, middle] = ["説佢好靚", "佢説好靚嘅", "我哋都知佢説嘅嘢"].map(rated);
+    const rated = (text: string) => rate(text, "結", "结");
+    const [first, second, middle] = ["結他好靚", "佢結他好靚", "我哋都知佢結他好靚"].map(rated);
     expect(middle! - first!).toBeCloseTo(1);
     expect(middle! - second!).toBeCloseTo(0.3);
   });
@@ -124,7 +124,62 @@ describe("how hard a typo is, with time to look", () => {
 
   it("is little for a form nobody uses, and most for one that looks the same", () => {
     expect(rate("我覺得佢哋係噉", "佢", "渠")).toBeLessThan(2.5);
-    expect(rate("我哋都知佢説嘅嘢", "説", "說")).toBeGreaterThan(3.5);
+    expect(rate("我哋都要佢話畀你聽", "畀", "俾")).toBeGreaterThan(3.3);
+  });
+});
+
+describe("Simplified characters", () => {
+  it("are planted one at a time, in the forms people write", () => {
+    expect(shown("佢會來學校", "simplified")).toEqual(["佢会來學校", "佢會来學校", "佢會來学校"]);
+    // 嗰 has a Simplified form that nobody uses, and 啲 has none.
+    expect(shown("嗰啲", "simplified")).toEqual([]);
+    // 系 for 係 is a mix-up people make by sound.
+    const kinds = candidates(
+      { text: "佢係我", start: 0, end: 3 },
+      prepareTrack(styled, []),
+      createRandom(1),
+    ).filter((e) => e.replacement === "系");
+    expect(kinds.map((e) => e.kind)).toEqual(["same-sound"]);
+  });
+
+  it("count under the standard, which takes only Traditional writing", () => {
+    expect(shown("佢會來學校", "simplified", cantoCaptions)).toHaveLength(3);
+    expect(shown("佢会来学校", "simplified")).toEqual([]);
+  });
+
+  it("are harder the more alike the two forms look, and easier at the start of a line", () => {
+    const text = "我哋等佢來講個故事";
+    const [subtle, plain, obvious] = [
+      rate(text, "來", "来"),
+      rate(text, "講", "讲"),
+      rate(text, "個", "个"),
+    ];
+    expect(subtle).toBeGreaterThanOrEqual(3.5);
+    expect(subtle - plain).toBeGreaterThan(0.5);
+    expect(plain - obvious).toBeGreaterThan(0.5);
+    expect(rate("來緊㗎喇，你等等", "來", "来")).toBeLessThan(subtle - 0.5);
+  });
+});
+
+describe("added words that go with their neighbors", () => {
+  const added = (text: string) => shown(text, "added-collocate");
+
+  it("are the ones people say there", () => {
+    expect(added("佢係學生")).toEqual(expect.arrayContaining(["佢唔係學生", "佢係咪學生"]));
+    expect(added("聽日係假期")).toContain("聽日唔係假期");
+    // Never inside a word, as a double, or as a particle where a clause ends.
+    for (const text of ["我哋去學校", "佢係學生", "知道點解"])
+      for (const line of added(text)) {
+        expect(line, line).not.toMatch(/(.)\1/u);
+        expect(line, line).not.toMatch(/[啦㗎𠺢𠸏吖啊呀嘅]$/u);
+      }
+  });
+
+  it("are harder to spot where they fit on both sides", () => {
+    // 係因為 is a pair readers know, and 我因為 is not.
+    expect(rate("其實係為佢做", "係為", "係因為")).toBeGreaterThan(
+      rate("其實我為佢做", "我為", "我因為") + 0.7,
+    );
   });
 });
 
@@ -163,7 +218,7 @@ describe("Proof's fruit", () => {
   it("is hard when the typos are subtle, though the lines are plain", () => {
     expect(
       fruit([
-        ["我哋都知佢説嘅嘢", ["説", "說"]],
+        ["我哋一齊等佢來先至食飯", ["來", "来"]],
         ["我覺得應該係噉樣做先啱", ["噉", "咁"]],
       ]),
     ).toBeGreaterThanOrEqual(4);
@@ -233,11 +288,19 @@ describe("the levels' mix of kinds", () => {
 describe("the CantoCaptions standard", () => {
   const view = () => styled.standard;
 
-  it("prefers the Hong Kong forms of characters, inside any word", () => {
-    expect(view().rejects("小說")).toBe(true);
-    expect(view().rejects("小説")).toBe(false);
-    expect(view().same("佢講小說", "佢講小説")).toBe(false);
-    expect(setup.standard.same("佢講小說", "佢講小説")).toBe(true);
+  it("takes either form of a character that maps one to one, and never plants one", () => {
+    const pairs = ["搵揾", "說説", "裡裏", "床牀", "艷豔", "巿市", "溫温"].map((p) => [...p]);
+    for (const [a, b] of pairs as [string, string][]) {
+      expect(view().rejects(a), a).toBe(false);
+      expect(view().same(`我哋${a}`, `我哋${b}`), a).toBe(true);
+      for (const [was, now] of [
+        [a, b],
+        [b, a],
+      ])
+        expect(shown(`我哋${was}住呢個`, undefined, cantoCaptions)).not.toContain(
+          `我哋${now}住呢個`,
+        );
+    }
   });
 
   it("chooses among the forms of words it lists", () => {
@@ -260,7 +323,7 @@ describe("the CantoCaptions standard", () => {
 
   it("is what the standardization kind plants", () => {
     expect(shown("我哋而家去", "other-word", cantoCaptions)).toContain("我哋宜家去");
-    expect(shown("佢講小説", "other-character", cantoCaptions)).toContain("佢講小說");
+    expect(shown("佢畀我", "other-character", cantoCaptions)).toContain("佢俾我");
     expect(shown("好啦", "other-character", cantoCaptions)).toContain("好喇");
     // With no standard, every form is right.
     expect(shown("我哋而家去", "other-word")).toEqual([]);

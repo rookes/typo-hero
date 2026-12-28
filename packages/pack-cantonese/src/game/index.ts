@@ -10,8 +10,9 @@ import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";
 import { particleForm } from "./factors";
 import { englishDifficulty, englishRules } from "./rules/english";
+import { formLooksAlike, scriptRules, simplifiedDifficulty } from "./rules/script";
 import { lookalikeDifficulty, sightRules } from "./rules/sight";
-import { misheardDifficulty, sameSoundDifficulty, soundRules } from "./rules/sound";
+import { misheardDifficulty, mixup, sameSoundDifficulty, soundRules } from "./rules/sound";
 import { styleDifficulty, styleRules } from "./rules/style";
 import { addedDifficulty, droppedDifficulty, wordRules } from "./rules/words";
 import { writtenDifficulty, writtenRules } from "./rules/written";
@@ -26,6 +27,7 @@ export const cantonese = defineGamePack({
     { id: "same-sound", label: "Same-sound characters", difficulty: sameSoundDifficulty },
     { id: "misheard", label: "Misheard words", difficulty: misheardDifficulty },
     { id: "lookalike", label: "Lookalike characters", difficulty: lookalikeDifficulty },
+    { id: "simplified", label: "Simplified characters", difficulty: simplifiedDifficulty },
     { id: "dropped", label: "Dropped words", difficulty: droppedDifficulty },
     { id: "added", label: "Added words", difficulty: addedDifficulty },
     { id: "written", label: "Written Chinese", difficulty: writtenDifficulty },
@@ -39,62 +41,70 @@ export const cantonese = defineGamePack({
   // reading: only the balance shifts, from slips that stand out a little to ones that hide.
   levelMix: [
     {
-      "same-sound": 20,
+      "same-sound": 18,
       misheard: 12,
       lookalike: 14,
+      simplified: 5,
       dropped: 7,
       added: 10,
-      written: 24,
+      written: 21,
       standardization: 11,
       english: 2,
     },
     {
-      "same-sound": 19,
+      "same-sound": 17,
       misheard: 12,
       lookalike: 15,
+      simplified: 5,
       dropped: 8,
-      added: 9,
-      written: 22,
+      added: 10,
+      written: 18,
       standardization: 13,
-      english: 2,
-    },
-    {
-      "same-sound": 18,
-      misheard: 12,
-      lookalike: 16,
-      dropped: 9,
-      added: 8,
-      written: 20,
-      standardization: 15,
       english: 2,
     },
     {
       "same-sound": 16,
       misheard: 12,
-      lookalike: 17,
-      dropped: 11,
-      added: 7,
-      written: 18,
-      standardization: 17,
+      lookalike: 16,
+      simplified: 5,
+      dropped: 9,
+      added: 10,
+      written: 15,
+      standardization: 15,
       english: 2,
     },
     {
       "same-sound": 14,
       misheard: 12,
-      lookalike: 18,
+      lookalike: 17,
+      simplified: 5,
+      dropped: 11,
+      added: 10,
+      written: 12,
+      standardization: 17,
+      english: 2,
+    },
+    {
+      "same-sound": 12,
+      misheard: 11,
+      lookalike: 17,
+      simplified: 5,
       dropped: 13,
-      added: 6,
-      written: 16,
+      added: 9,
+      written: 12,
       standardization: 19,
       english: 2,
     },
   ],
   // The pack's own factors, offered by tools beside the core's.
-  factors: [particleForm],
-  // When two rules make the same change, the earlier one wins.
+  factors: [particleForm, formLooksAlike],
+  // When two rules make the same change, the earlier one wins: 系 for 係 is a mix-up people make
+  // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [
     ...styleRules,
     ...writtenRules,
+    mixup,
+    ...scriptRules,
     ...soundRules,
     ...sightRules,
     ...wordRules,

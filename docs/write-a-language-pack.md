@@ -55,11 +55,12 @@ A few optional fields, and some parts of the rule kit, are there for languages s
 - `wordBreaks: "segmenter"` makes the words a player taps in Rush and Hunt, and the words a theme moves as one, come from `segment`. The default, `"spaces"`, takes the runs between spaces, which suits languages written with them. It also sets what Proof counts: words with `"spaces"`, so marking all of a misspelled word is right, and single characters with `"segmenter"`.
 - `clauseBreaks` lists the characters that end a clause; Chinese subtitles often use spaces as commas, so add `\s`. `sentenceBreaks` already includes the full-width `。！？`.
 - **Readings.** Give `createLexicon` each character's readings, commonest first, as syllables such as Jyutping `lou6`. The rule kit's `R.sameSound()` then offers common characters with the same sound, and `R.soundAlike()` words whose syllables sound close, with costs your pack sets.
+- **Words that go together.** Give `createLexicon` a `collocations` function that returns pairs of words that often stand side by side, commonest first, each with a strength from 0 to 1. `R.collocates()`, at `R.gaps({ at: "word-edge" })`, then adds a word that goes with a neighbor (淨 before 係), and `factors.fitsBothSides` rates it harder when it goes with both. The function is called only when a rule first asks, so a long list costs nothing at the start.
 - **Variants.** List characters that only write the same thing another way in `characterVariants`, the form your dictionary uses first, and written-only and spoken groups (喇 and 啦, 嚟 and 來) as variant spellings. A standard can still prefer one character of a group (see Standards).
 
 Positions always count characters, never UTF-16 units, so rare characters such as 𠻹 are safe everywhere.
 
-**Scripts.** A language may be written in more than one script, such as Traditional and Simplified Chinese. Name your dictionary's script with `script` (such as `"hant"`), and return the others from `loadScripts`, which is given the loaded dictionary. Each `Script` says how surely a text is written in it (`share`) and converts a text to the dictionary's script and back. A track takes the script most of its text is in. Rules then see every line in the dictionary's script, so they need nothing of their own for it; each typo is written back in the line's script, and a typo that disappears there, such as 髮 for 發 (both are 发 in Simplified), is never planted. With no standard, a fix typed in either script counts.
+**Scripts.** A language may be written in more than one script, such as Traditional and Simplified Chinese. Name your dictionary's script with `script` (such as `"hant"`), and return the others from `loadScripts`, which is given the loaded dictionary. Each `Script` says how surely a text is written in it (`share`) and converts a text to the dictionary's script and back. A track takes the script most of its text is in. Rules then see every line in the dictionary's script, so they need nothing of their own for it; each typo is written back in the line's script, and a typo that disappears there, such as 髮 for 發 (both are 发 in Simplified), is never planted. To plant characters from the wrong script on purpose, list the forms people really write in the script's `forms` (來 with 来) and use `R.otherScript()`. With no standard, a fix typed in either script counts.
 
 ### Measures
 
@@ -177,13 +178,14 @@ export const spellingDifficulty: DifficultyPart[] = [
 The core's `factors` work in any language:
 
 - **stillAWord** and **muchRarer:** does the typo leave a word, and a much rarer one?
-- **looksAlike** and **soundsAlike:** how close the typo stays under the sight or sound measure.
+- **looksAlike** and **soundsAlike:** how close the typo's word stays under the sight or sound measure. `likeness` makes more of these; with `of: "change"` it compares only the text that changed.
 - **wordLength** and **wordEdge:** how long the word is, and whether the typo changes its first or last letter.
 - **rarerText:** how much rarer the new text is than the text it replaces. It suits languages whose typos swap whole characters.
 - **lineStart** and **lineEnd:** how near the typo is to either end of its line, in words, or in characters for Chinese. Eyes rest there, so these make a typo easier: by default a lot at the start and a little at the end. `nearby` says how many more places count as near.
 - **commonWord:** how often the word appears in the subtitles being played.
 - **familiarForm:** how common the form the typo writes is. A form readers see all the time passes as right, so it is harder to catch.
 - **everydayWord:** how common the right word is. Everyone knows an everyday word by sight, so writing it as another is easy to spot. Text only added or left out does not count.
+- **fitsBothSides:** how well a word that `R.collocates()` added goes with the words on both sides of it.
 - **acrossLineBreak**, **longLine** and **fastLine:** where the typo sits and how fast its line goes by.
 
 **Write your own factor** with `defineFactor`. It **reads** one number from the typo, then **rates** that number with its settings. Reading must not depend on the settings, so tools can re-rate typos quickly; set `byWord` when reading depends only on the word before and after, so each result is kept. English adds this one, from `src/game/factors.ts`:

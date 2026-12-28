@@ -6,8 +6,9 @@
  *
  * The lookalikes (data/sight.json) are characters that share a large part (喎 and 禍 share 咼),
  * read from a table of how characters are built, plus the few close pairs with no part in
- * common (貴 and 責), found by drawing characters in a font and comparing the ink. See
- * scripts/build-data.ts and DESIGN.md, Measures.
+ * common (貴 and 責), found by drawing characters in a font and comparing the ink. A character
+ * and its Simplified form (來 and 来) cost what data/forms.json says. See scripts/build-data.ts
+ * and DESIGN.md, Measures.
  */
 import { chars, defineMeasure, editDistance, type Lexicon, type Measure } from "@typo-hero/core";
 
@@ -36,6 +37,13 @@ export const SIGHT = {
   mostLookalikes: 8,
   /** And among rare characters that an input method still offers. */
   mostRare: 2,
+  /**
+   * For a character and its Simplified form, how much each is blurred before the two are
+   * compared, in pixels, as an eye passing over a line sees shapes and not strokes.
+   */
+  blur: 3,
+  /** How unlike the blurred shapes must be, from 0 to 1, to look nothing alike. */
+  fullBlurDifference: 0.625,
   /** A character typed twice, or one of a pair left out. */
   doubled: 0.5,
   /** Two neighbouring characters swapped. */
@@ -57,7 +65,11 @@ export interface SightData {
 const doubled = (list: readonly string[], i: number) =>
   list[i - 1] === list[i] || list[i + 1] === list[i];
 
-export function createSightMeasure(data: SightData, lexicon: Lexicon): Measure<string[]> {
+export function createSightMeasure(
+  data: SightData,
+  lexicon: Lexicon,
+  forms: readonly (readonly [ch: string, form: string, unlike: number])[] = [],
+): Measure<string[]> {
   const alike = new Map<string, Map<string, number>>();
   for (const line of data.lookalikes.split("\n")) {
     const [ch, list] = line.split("\t") as [string, string];
@@ -68,8 +80,12 @@ export function createSightMeasure(data: SightData, lexicon: Lexicon): Measure<s
     }
     alike.set(ch, costs);
   }
+  // Kept apart from the lookalikes: a Simplified form is never offered as one of them.
+  const formCosts = new Map<string, number>();
+  for (const [ch, form, unlike] of forms)
+    for (const pair of [ch + form, form + ch]) formCosts.set(pair, unlike);
   const change = (from: string, to: string) => {
-    const listed = alike.get(from)?.get(to);
+    const listed = alike.get(from)?.get(to) ?? formCosts.get(from + to);
     if (listed !== undefined) return listed;
     return from.toLowerCase() === to.toLowerCase() ? SIGHT.case : 1;
   };

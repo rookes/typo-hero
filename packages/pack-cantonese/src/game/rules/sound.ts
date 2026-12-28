@@ -65,7 +65,8 @@ export const misheard: Rule = defineRule({
   never: { 我知道喇: ["我知道家"], 係噉樣: ["係禁樣"] },
 });
 
-export const soundRules = [mixup, sameSound, misheard];
+/** Every sound rule but `mixup`, whose list comes before the other kinds (see ../index.ts). */
+export const soundRules = [sameSound, misheard];
 
 /**
  * How hard a same-sound slip is to spot: harder when it still makes a word or looks alike (系

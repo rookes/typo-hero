@@ -1,6 +1,6 @@
 /**
  * Standardization: a word written in a form the chosen standard does not use, such as 宜家 for
- * 而家, 說 for 説, or 啦 for the particle 喇 under a standard that gives each tone its own
+ * 而家, 咁 for 噉, or 啦 for the particle 喇 under a standard that gives each tone its own
  * character. The standard lists a word's other forms; the engine keeps only those that are
  * mistakes under it. With no standard, every form counts, so this kind plants nothing.
  */
@@ -14,7 +14,7 @@ const commonness = (form: string, freq: (ch: string) => number) =>
 export const otherCharacter: Rule = defineRule({
   id: "other-character",
   kind: "standardization",
-  about: "Writes a character in a form the standard does not use, such as 說 for 説.",
+  about: "Writes a character in a form the standard does not use, such as 咁 for 噉.",
   where: R.eachChar({ is: { han: true } }),
   change: (t, line, ctx) =>
     ctx.standard
@@ -54,7 +54,7 @@ export const styleRules = [otherWord, otherCharacter];
 
 /**
  * How hard a standardization slip is to spot. These slips are right in everyday writing and wrong
- * only by the house style, so they are hard to begin with: a lookalike form (說 for 説) is the
+ * only by the house style, so they are hard to begin with: a lookalike form (証 for 證) is the
  * hardest, and so is one readers see all the time (咁 for 噉). One they seldom see (渠 for 佢)
  * stands out, and so does one particle for another.
  */
