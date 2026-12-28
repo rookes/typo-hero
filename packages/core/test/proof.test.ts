@@ -172,10 +172,15 @@ describe("a game of Proof", () => {
   });
 
   /** The points for one line of text, marked at leisure (or in some seconds). */
-  function points(text: Text, marks: number[], unit: MarkUnit = "character", seconds = 1000) {
+  function points(
+    text: Text,
+    marks: number[],
+    unit: MarkUnit = "character",
+    { seconds = 1000, first = false } = {},
+  ) {
     const proof = createProof(plan({ lines: [text] }), { unit });
     proof.mark(marks, true);
-    return proof.lock(seconds)!.points;
+    return proof.lock(seconds, first)!.points;
   }
   /** A line of Chinese with its first characters wrong, two apart, and marks on characters. */
   const chinese = (length: number, typos: number): Text => [
@@ -228,18 +233,22 @@ describe("a game of Proof", () => {
     expect(proof.lock(1000)).toMatchObject({ whole: true, perfect: false, mistakes: 0, wrong: [] });
   });
 
-  it("adds a fifth for speed, so the most is 180", () => {
+  it("adds a fifth for speed and a ninth for hearing it once, so the most is an even 200", () => {
     // One typo and four seconds' reading: seven seconds is quick, and twenty-eight is not.
     const one = chinese(16, 1);
-    expect(points(one, at(0), "character", 7)).toBe(180);
-    expect(points(one, at(0), "character", 17.5)).toBe(165);
-    expect(points(one, at(0), "character", 28)).toBe(150);
-    expect(points(one, at(0, 1), "character", 7)).toBe(120);
+    expect(points(one, at(0), "character", { seconds: 7 })).toBe(180);
+    expect(points(one, at(0), "character", { seconds: 17.5 })).toBe(165);
+    expect(points(one, at(0), "character", { seconds: 28 })).toBe(150);
+    expect(points(one, at(0, 1), "character", { seconds: 7 })).toBe(120);
+    expect(points(one, at(0), "character", { seconds: 7, first: true })).toBe(200);
+    // Hearing it once counts whatever the marks are.
+    expect(points(one, at(0, 1), "character", { first: true })).toBe(111);
+    expect(points(chinese(16, 3), at(0, 2), "character", { first: true })).toBe(56);
   });
 
   it("rewards leaving a segment with no typos alone", () => {
     const { proof } = begin(plan({ lines: [["all right"]] }));
-    expect(proof.lock(1000)).toMatchObject({ perfect: true, points: 150 });
+    expect(proof.lock(1000, false)).toMatchObject({ perfect: true, points: 150 });
   });
 });
 
@@ -280,6 +289,27 @@ describe("planning segments", () => {
       }
     }
     expect(beside).toBeGreaterThan(5);
+  });
+
+  it("spreads a game from easy segments to hard ones", async () => {
+    // Lines from a couple of short words to a long sentence.
+    const rare = "extraordinary bewildering circumstances notwithstanding melancholy".split(" ");
+    const mixed = cues.map((c, i) => {
+      const from = Math.floor(i / 5) % 3 ? words : rare;
+      const size = 3 + ((i * 7) % 6);
+      return {
+        ...c,
+        text: Array.from({ length: size }, (_, k) => from[(i + k) % from.length]).join(" "),
+      };
+    });
+    for (let seed = 1; seed <= 6; seed++) {
+      const segments = await planned(seed, mixed);
+      // This pack has no typo past the second fruit, which holds the hardest here to 3.4.
+      const ratings = segments.map((s) => s.rating);
+      expect(Math.min(...ratings)).toBeLessThan(2.5);
+      expect(Math.max(...ratings)).toBeGreaterThan(3);
+      expect(Math.max(...segments.map((s) => s.lines.length))).toBeLessThanOrEqual(5);
+    }
   });
 
   it("plays on through the story, and never splits a segment between scenes", async () => {
@@ -356,6 +386,14 @@ describe("cutting a scene into segments", () => {
       [2, 3],
     ]);
     expect(cut([0.2, 0], [0.2, 0], [0.2, 0], [0.2, 0], [0.2, 0])).toEqual([[0, 4]]);
+  });
+
+  it("gives each segment the size asked of it, in turn", () => {
+    const lines = scene(...Array.from({ length: 8 }, (): [number, number] => [0.25, 0]));
+    const sizes = cutScene(lines, [0.5, 1.25]).map((c) => c.to - c.from + 1);
+    expect(sizes.reduce((a, b) => a + b, 0)).toBe(8);
+    expect(sizes[0]).toBeLessThan(sizes[1]!);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(5);
   });
 
   it("passes over a short line only when it is by itself", () => {

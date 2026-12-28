@@ -154,7 +154,6 @@
     background: var(--th-raised);
     color: var(--th-text);
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
     transition:
       transform var(--th-motion) var(--th-ease),
       background-color var(--th-motion) ease-out;

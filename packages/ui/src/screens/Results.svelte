@@ -14,17 +14,19 @@
   import Home from "@lucide/svelte/icons/house";
   import ImageIcon from "@lucide/svelte/icons/image";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Share from "@lucide/svelte/icons/share-2";
   import { onDestroy, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
-  import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
+  import { showsPicture, type Prepared } from "../lib/prepare";
   import type { ResultCard } from "../lib/cards";
   import { createStretcher, type Stretcher } from "../lib/play/stretch";
   import { reportLine, type Reported } from "../lib/report-line";
   import { exportLog, type Report } from "../lib/results";
   import { drawShare, pngOf, sendResults, sharesAway, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
+  import FixChip from "../lib/ui/FixChip.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
   import Highlights from "../lib/ui/Highlights.svelte";
   import ParticleResults from "../lib/ui/ParticleResults.svelte";
@@ -48,7 +50,6 @@
   let busy = $state(false);
   let lit = $state<number | null>(null);
   let chosen = $state<number | null>(null);
-  let details = $state(false);
   let copied = $state<string | null>(null);
   /** The share image, once drawn, and whether the button shares it or copies it. */
   let image = $state<{ url: string; blob: Blob; away: boolean } | null>(null);
@@ -72,8 +73,7 @@
   let reported = $state.raw<(Reported & { i: number }) | null>(null);
 
   async function flag(card: ResultCard & { i: number }) {
-    const { before, typo, after } = card.line;
-    const line = { text: before + typo + after, at: card.at };
+    const line = { text: card.pieces.map((p) => p.text).join(""), at: card.at };
     reported = { i: card.i, ...(await reportLine(prepared.source, line)) };
   }
 
@@ -144,7 +144,7 @@
     below = box.scrollTop + box.clientHeight < box.scrollHeight - 2;
   }
   $effect(() => {
-    void details;
+    void chosen;
     void tick().then(edges);
   });
 
@@ -201,6 +201,25 @@
   }
 </script>
 
+{#snippet about(card: ResultCard)}
+  <span class="about">
+    {#if card.level && card.rating !== null}
+      <span title={m.results_rated({ rating: card.rating.toFixed(1) })}>
+        <Fruit level={card.level} size={18} />
+      </span>
+      {card.kind}
+    {/if}
+    {#if card.sounds}<FixChip fix={card.sounds} mark={card.mark} />{/if}
+    {#if card.typed}
+      <span class="typed" title={m.results_typed({ text: card.typed })}>
+        <Pencil size={15} aria-hidden="true" />
+        <span class="sr-only">{m.results_typed({ text: card.typed })}</span>
+        <span aria-hidden="true" {lang}>{card.typed}</span>
+      </span>
+    {/if}
+  </span>
+{/snippet}
+
 <main class="results" class:neon={report.particles} data-part="screen">
   <h1 class="sr-only">{m.results_title()}</h1>
   <!-- In the same place as in a game, since the button at the end is a long way down. -->
@@ -216,10 +235,10 @@
       <span class="share-label">{report.headlineLabel}</span>
     </div>
     <p class="played">{report.title}</p>
-    <p class="setting">{report.setting}</p>
+    {#if report.setting}<p class="setting">{report.setting}</p>{/if}
   </section>
 
-  <dl class="stats">
+  <dl class="stats" class:four={report.stats.length === 4}>
     {#each report.stats as stat (stat.label)}
       <div class={["stat", stat.tone]}>
         <dt>{stat.label}</dt>
@@ -287,7 +306,7 @@
           </span>
         {/each}
       </div>
-      {#if !report.particles}<p class="note">{report.note}</p>{/if}
+      {#if report.note && !report.particles}<p class="note">{report.note}</p>{/if}
 
       <div class="box" class:above class:below>
         <ol class="cards" bind:this={box} onscroll={edges}>
@@ -306,7 +325,7 @@
                 <button
                   type="button"
                   class="toggle"
-                  aria-expanded={details || chosen === card.i}
+                  aria-expanded={chosen === card.i}
                   aria-label={`${status[card.mark]}: ${card.change}`}
                   onfocus={() => (lit = card.i)}
                   onblur={() => (lit = null)}
@@ -319,29 +338,17 @@
                 <!-- A click opens the card; keys do it on the button. Once open, the text is
                      the player's to select, so only the button closes it. -->
                 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                <span
-                  class="versions"
-                  class:open={details || chosen === card.i}
-                  onclick={() => open(card.i)}
-                >
+                <span class="versions" class:open={chosen === card.i} onclick={() => open(card.i)}>
                   {#if card.segment}
                     <SegmentText
                       segment={card.segment}
-                      open={details || chosen === card.i}
+                      pieces={card.pieces}
+                      open={chosen === card.i}
                       {lang}
-                      names={{ shown: report.words.shown, right: report.words.line }}
                     />
-                  {:else if details || chosen === card.i}
-                    <span class="version">
-                      <span class="tag">{report.words.shown}</span>
-                      <Sentence line={card.shown} {lang} slip />
-                    </span>
-                    <span class="version">
-                      <span class="tag">{report.words.line}</span>
-                      <Sentence line={card.line} {lang} />
-                    </span>
                   {:else}
-                    <Sentence line={card.line} {lang} />
+                    <Sentence pieces={card.pieces} {lang} />
+                    {#if chosen === card.i}{@render about(card)}{/if}
                   {/if}
                 </span>
                 {#if report.particles}
@@ -368,37 +375,10 @@
               <div class="reported">
                 <ReportNote reported={reported?.i === card.i ? reported : null} />
               </div>
-              {#if details || chosen === card.i}
-                <p class="about">
-                  <b>{status[card.mark]}</b>
-                  {#if card.segment}
-                    · {card.segment.earned}
-                    {#if card.level}· <Fruit level={card.level} size={18} />{/if}
-                    {#each card.segment.typos as typo, k (k)}
-                      · {typo.kind}: <code {lang}>{typo.change}</code>
-                    {/each}
-                  {:else if card.level && card.rating !== null}
-                    · {card.kind}: <code {lang}>{card.change}</code>
-                    · <Fruit level={card.level} size={18} />
-                    {m.results_rated({ rating: card.rating.toFixed(1) })}
-                  {:else}
-                    · <code {lang}>{card.change}</code>
-                  {/if}
-                  {#if card.typed}
-                    · {m.results_typed({ text: card.typed })}
-                  {/if}
-                  {#if prepared.source.scenes}
-                    · <span {lang}>{namedAt(prepared.source, card.at.start).title}</span>
-                  {/if}
-                </p>
-              {/if}
             </li>
           {/each}
         </ol>
       </div>
-      <Button variant="quiet" onclick={() => (details = !details)}>
-        {details ? m.results_hide_details() : m.results_show_details()}
-      </Button>
     {:else}
       <p class="note">{m.results_none_played()}</p>
     {/if}
@@ -550,13 +530,19 @@
 
   .stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
     gap: 0.75rem;
     margin-top: 2rem;
     margin-bottom: 0;
   }
+  /* Four go two by two where there is no room for a row of them. */
+  @media (max-width: 30rem) {
+    .stats.four {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
   .stat {
-    padding: 0.8rem 1rem;
+    padding: 0.7rem 0.8rem;
     border: var(--th-border) solid var(--th-line);
     border-radius: var(--th-radius);
     background: var(--th-raised);
@@ -573,7 +559,7 @@
   }
   .stat dd {
     margin: 0;
-    font: 800 2rem/1.1 var(--th-font-heading);
+    font: 800 clamp(1.5rem, 7vw, 2rem) / 1.1 var(--th-font-heading);
   }
   .stat.good dd {
     color: color-mix(in oklab, var(--level) 45%, var(--th-text));
@@ -773,32 +759,20 @@
     cursor: text;
     user-select: text;
   }
-  /* A card opened up: the line as it was shown above the line as it should read. */
-  .version {
-    display: flex;
-    align-items: baseline;
-    gap: 0.6rem;
-  }
-  .tag {
-    flex: none;
-    width: 5.5rem;
-    color: var(--th-muted);
-    font: 700 0.75rem var(--th-font-heading);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
   .about {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.25rem 0.4rem;
     margin: 0;
-    padding: 0 0.8rem 0.6rem 2.6rem;
     color: var(--th-muted);
     font-size: 0.9375rem;
   }
-  .about b {
-    color: var(--th-text);
+
+  .typed {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   /* The image at its own size, or narrower on small screens; the frame keeps its place. */
@@ -862,16 +836,6 @@
   }
   .seed {
     color: var(--th-muted);
-  }
-
-  @media (max-width: 35rem) {
-    .version {
-      flex-direction: column;
-      gap: 0;
-    }
-    .tag {
-      width: auto;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {

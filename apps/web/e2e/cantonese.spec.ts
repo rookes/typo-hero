@@ -55,13 +55,13 @@ test("the title screen offers each language, and the choice is kept", async ({ p
   await expect(page.getByRole("radio", { name: "CantoCaptions" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /慢慢嚟、快快脆/ })).toBeAttached();
   await expect(page.getByRole("radio", { name: /The Open Window/ })).toHaveCount(0);
-  await expect(page.getByText(/need a connection/)).toBeVisible();
+  await expect(page.getByText("Needs a connection")).toBeVisible();
   // A long list shows its first few, and the rest on request.
   await expect(page.getByRole("radio", { name: /蛇頭怪人/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Show all 23" }).click();
   await expect(page.getByRole("radio", { name: /蛇頭怪人/ })).toBeAttached();
   await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
-  await expect(page.getByText(/^Read as Cantonese\./)).toBeVisible();
+  await expect(page.getByText("Read as Cantonese")).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Back" }).click();

@@ -219,7 +219,6 @@
   /* The fruits arrive one after another, then hop when the pointer finds them. */
   .fruit {
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
     animation: drop 520ms var(--th-ease) backwards;
     animation-delay: calc(1.4s + var(--i) * 90ms);
     transition: transform var(--th-motion) var(--th-ease);

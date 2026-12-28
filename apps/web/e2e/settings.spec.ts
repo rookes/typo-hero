@@ -34,13 +34,13 @@ test(
   async ({ page }) => {
     await page.goto("./");
     await button(page, "Settings").click();
-    await button(page, "Take the trial").click();
+    await button(page, "Find my difficulty").click();
     await expect(heading(page, "Find your difficulty")).toBeVisible();
     await expect(button(page, "Start the trial")).toBeVisible();
     await button(page, "Back").click();
     await expect(heading(page, "Settings")).toBeVisible();
 
-    await button(page, "Take the trial").click();
+    await button(page, "Find my difficulty").click();
     await page.getByRole("button", { name: /^Hard/ }).click();
     await expect(heading(page, "Settings")).toBeVisible();
     await expect(radio(page, "Hard")).toBeChecked();
@@ -63,7 +63,7 @@ test(
     await button(page, "Settings").click();
     await expect(heading(page, "New game")).toHaveCount(0);
     await expect(radio(page, "Normal")).toBeChecked();
-    await expect(button(page, "Take the trial")).toBeVisible();
+    await expect(button(page, "Find my difficulty")).toBeVisible();
     await radio(page, "Hard").check({ force: true });
     await button(page, "Back").click();
 
@@ -107,7 +107,7 @@ test(
     await button(page, "Settings").click();
     await radio(page, "Cantonese").check({ force: true });
     await button(page, "Back").click();
-    await expect(page.getByText("These play from YouTube")).toBeVisible();
+    await expect(page.getByText("Needs a connection")).toBeVisible();
   },
 );
 

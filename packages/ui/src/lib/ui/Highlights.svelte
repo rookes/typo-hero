@@ -31,6 +31,7 @@
           type="button"
           class={["moment", moment.id]}
           style:--juice={`var(--th-level-${moment.card.level})`}
+          style:--sq={`var(--th-level-${moment.card.level})`}
           style:--i={i}
           onclick={() => onchoose(moment)}
         >
@@ -43,7 +44,7 @@
               {levelName(moment.card.level)}
             {/if}
           </span>
-          <Sentence line={moment.card.shown} {lang} slip />
+          <Sentence pieces={moment.card.pieces} {lang} />
         </button>
       {/each}
     </div>

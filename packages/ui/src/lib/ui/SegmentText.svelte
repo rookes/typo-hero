@@ -1,68 +1,62 @@
 <!--
-  A segment of a Proof on the results screen. Closed, it is how the segment starts and a list of
-  its typos, each cut short where there is no room. Open, it is the whole text twice: as it was
-  shown, with every mark, and as it should read. Marks look as they did in the game: juice where
-  the player was right, a dry outline where they missed something, and slate where nothing was wrong.
+  A segment of a Proof on the results screen. Closed, it is how the segment starts and its typos.
+  Open, it is the whole text put right, with every mark on it, and what it earned.
 -->
 <script lang="ts">
+  import Ear from "@lucide/svelte/icons/ear";
+  import Star from "@lucide/svelte/icons/star";
+  import Timer from "@lucide/svelte/icons/timer";
+  import { m } from "../../paraglide/messages.js";
   import type { Piece, SegmentCard } from "../cards";
+  import FixChip from "./FixChip.svelte";
+  import Sentence from "./Sentence.svelte";
 
   interface Props {
     segment: SegmentCard;
+    pieces: Piece[];
     open: boolean;
     lang: string;
-    /** What to call the two versions of the text. */
-    names: { shown: string; right: string };
   }
-  let { segment, open, lang, names }: Props = $props();
+  let { segment, pieces, open, lang }: Props = $props();
 
   /** The typos a closed card lists; the rest are counted. */
-  const FEW = 3;
+  const FEW = 4;
   const few = $derived(
     segment.typos.length > FEW + 1 ? segment.typos.slice(0, FEW) : segment.typos,
   );
 </script>
 
-{#snippet text(pieces: Piece[])}
-  <span class="text" {lang}>
-    {#each pieces as { text, mark }, i (i)}{#if mark}<mark class={[mark, !text.trim() && "gap"]}>
-          {text}
-        </mark>{:else}{text}{/if}{/each}
-  </span>
-{/snippet}
-
 {#if open}
-  <span class="version"><span class="tag">{names.shown}</span>{@render text(segment.shown)}</span>
-  <span class="version"><span class="tag">{names.right}</span>{@render text(segment.right)}</span>
+  <Sentence {pieces} {lang} />
+  <span class="earned">
+    <b title={m.proof_points({ points: segment.points })}>{segment.points}</b>
+    {#if segment.perfect}
+      <span class="sign" role="img" aria-label={m.proof_perfect()} title={m.proof_perfect()}>
+        <Star size={18} aria-hidden="true" />
+      </span>
+    {/if}
+    {#if segment.first}
+      <span class="sign" role="img" aria-label={m.proof_first()} title={m.proof_first()}>
+        <Ear size={18} aria-hidden="true" />
+      </span>
+    {/if}
+    <span class="time"><Timer size={16} aria-hidden="true" /> {segment.time}</span>
+  </span>
 {:else}
   <span class="start" {lang}>{segment.text}</span>
-  <span class="typos">
-    {#each few as { change, mark }, i (i)}<code class={mark} {lang}>{change}</code>{/each}
-    {#if few.length < segment.typos.length}
-      <span class="more">+{segment.typos.length - few.length}</span>
-    {/if}
-  </span>
+  {#if few.length}
+    <span class="typos">
+      {#each few as typo, i (i)}
+        <FixChip fix={typo} mark={typo.mark} title={typo.kind} {lang} />
+      {/each}
+      {#if few.length < segment.typos.length}
+        <span class="more">+{segment.typos.length - few.length}</span>
+      {/if}
+    </span>
+  {/if}
 {/if}
 
 <style>
-  .version {
-    display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
-    align-items: baseline;
-    gap: 0.6rem;
-  }
-  .tag {
-    color: var(--th-muted);
-    font: 700 0.75rem var(--th-font-heading);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .text {
-    font-family: var(--th-font-subtitle);
-    font-size: 1.125rem;
-    line-height: 1.7;
-    white-space: pre-line;
-  }
   .start {
     overflow: hidden;
     font-family: var(--th-font-subtitle);
@@ -71,73 +65,37 @@
   }
   .typos {
     display: flex;
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
     min-width: 0;
-    overflow: hidden;
-  }
-  code {
-    flex: 0 1 auto;
-    min-width: 2.5rem;
-    overflow: hidden;
-    padding: 0.05rem 0.5rem;
-    border: 1.5px solid var(--sq);
-    border-radius: 999px;
-    font: 0.875rem var(--th-font-subtitle);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .more {
-    flex: none;
     color: var(--th-muted);
     font-size: 0.875rem;
   }
-
-  mark {
-    padding: 0.08em 0.12em;
-    border-radius: 0.35em;
-    background: none;
-    color: inherit;
+  .earned {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-variant-numeric: tabular-nums;
   }
-  .caught {
-    background: color-mix(in oklab, var(--sq) 45%, var(--th-surface));
+  .earned b {
+    font: 800 1.25rem/1 var(--th-font-heading);
   }
-  .found {
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--sq) 45%, var(--th-surface)) 50%,
-      transparent 50%
-    );
-    box-shadow: inset 0 0 0 1.5px var(--sq);
+  .sign {
+    display: grid;
+    color: color-mix(in oklab, var(--sq) 58%, var(--th-text));
   }
-  .missed {
-    border-style: dashed;
-    border-color: var(--th-line);
+  .sign :global(.lucide-star) {
+    fill: var(--sq);
   }
-  mark.missed {
-    outline: 1.5px dashed var(--th-line);
-    outline-offset: -1px;
-  }
-  .wrong {
-    color: var(--th-bad);
-    text-decoration: line-through 2px;
-  }
-  /* A gap has no text to color, so it is a thin bar. */
-  .gap {
-    display: inline-block;
-    width: 0.32em;
-    height: 1.15em;
-    padding: 0;
-    vertical-align: -0.2em;
-  }
-  .gap.wrong {
-    background: var(--th-bad);
-    opacity: 0.6;
-  }
-
-  @media (max-width: 35rem) {
-    .version {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-    }
+  .time {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-start: 0.25rem;
+    color: var(--th-muted);
+    font-size: 0.9375rem;
   }
 </style>

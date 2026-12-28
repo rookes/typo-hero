@@ -24,7 +24,7 @@ async function toTrial(page: Page) {
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
   await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await expect(page.getByRole("button", { name: "Start" })).toBeDisabled();
-  await page.getByRole("button", { name: "Take the trial" }).click();
+  await page.getByRole("button", { name: "Find my difficulty" }).click();
 }
 
 test("a first visit offers the trial, or a choice that later visits remember", async ({ page }) => {
@@ -41,7 +41,7 @@ test("a first visit offers the trial, or a choice that later visits remember", a
   await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Hard", exact: true })).toBeChecked();
   // The trial is still there for the asking.
-  await page.getByRole("button", { name: "Take the trial" }).click();
+  await page.getByRole("button", { name: "Find my difficulty" }).click();
   await expect(heading(page)).toBeVisible();
 });
 
@@ -89,6 +89,15 @@ test("Normal's reading speed can be set by hand, until a difficulty is chosen", 
   await page.getByRole("button", { name: /^Normal/ }).click();
   const speed = page.getByRole("slider", { name: "Reading speed" });
   await expect(speed).toHaveAttribute("aria-valuetext", "2.5 words a second");
+  // What it does is a press away, and takes no room until then.
+  const note = page.getByRole("tooltip", { includeHidden: true });
+  await expect(note).toBeHidden();
+  await page.getByRole("button", { name: "About Reading speed" }).click();
+  await expect(note).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await page.mouse.move(0, 0);
+  await expect(note).toBeHidden();
   await speed.press("ArrowLeft");
   await expect(speed).toHaveAttribute("aria-valuetext", "2 words a second");
   await expect(page.getByRole("radio", { name: "Normal", exact: true })).toBeChecked();

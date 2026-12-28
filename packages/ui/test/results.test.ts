@@ -56,7 +56,10 @@ const line = (
 /** What was played: a clip rated 3.2, on Hard. */
 const setting = { clip: { rating: 3.2 }, difficulty: { id: "hard" } };
 
-const pack = { kinds: [{ id: "spelling", label: "Spelling" }] } as unknown as GamePack;
+const pack = {
+  language: { wordBreaks: "spaces" },
+  kinds: [{ id: "spelling", label: "Spelling" }],
+} as unknown as GamePack;
 
 /** Two clips: a caught typo in the first, a missed one in the second, and a third never reached. */
 function played() {
@@ -111,9 +114,12 @@ describe("clipsReport", () => {
       ["Clip 2", ["missed"]],
     ]);
     expect(report.rows[0]!.cards[0]).toMatchObject({ kind: "Spelling", change: "e → a" });
-    // A card holds the line both ways: as it should read, and as it was shown.
-    expect(report.rows[0]!.cards[0]!.shown).toMatchObject({ before: "I w", typo: "a" });
-    expect(report.rows[0]!.cards[0]!.line).toMatchObject({ before: "I w", typo: "e" });
+    // A card holds the line as it should read, and what was there instead.
+    expect(report.rows[0]!.cards[0]!.pieces).toEqual([
+      { text: "I w", mark: null },
+      { text: "e", was: "a", mark: "caught" },
+      { text: "nt home.", mark: null },
+    ]);
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Clips",
       "Getting your eye in · 1 of 2 caught",
@@ -234,7 +240,7 @@ describe("proofReport", () => {
 
   it("makes each segment one fruit: whole, in part, or missed", () => {
     const result = played();
-    const report = proofReport(result, pack, setting, day);
+    const report = proofReport(result, pack, day);
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Daily climb #12",
       `${report.title} · ${result.points} points`,
@@ -260,42 +266,55 @@ describe("proofReport", () => {
     const proof = createProof([{ rating: 3, seconds: 2, lines }], { unit: "character" });
     proof.mark([charSpot(2), charSpot(3)], true);
     proof.lock(1000);
-    const report = proofReport(proof.finish(), pack, setting, null);
-    expect(report.headline).toBe("100");
+    const report = proofReport(proof.finish(), pack, null);
+    expect(report.headline).toBe("111");
     expect(report.rows[0]!.cards[0]!.mark).toBe("caught");
     expect(report.stats[1]).toMatchObject({ label: "Perfect", value: "0/1" });
-    expect(report.note).toBe("0 mistakes");
+    // With no mistakes there is nothing to say.
+    expect(report.note).toBe("");
   });
 
   it("holds a segment's start and its typos, and the whole text to open", () => {
-    const [, card] = proofReport(played(), pack, setting, day).rows[0]!.cards;
+    const [, card] = proofReport(played(), pack, day).rows[0]!.cards;
     expect(card!.segment!.text).toBe("Good night, then stay here.");
-    expect(card!.segment!.typos.map((t) => [t.change, t.mark])).toEqual([
-      ["−i", "caught"],
-      ["−s", "missed"],
+    // By the word, since a letter alone says little.
+    expect(card!.segment!.typos.map((t) => [t.was, t.now, t.mark])).toEqual([
+      ["nght,", "night,", "caught"],
+      ["tay", "stay", "missed"],
     ]);
-    expect(card!.segment!.shown).toEqual([
+    expect(card!.pieces).toEqual([
       { text: "G", mark: "wrong" },
       { text: "ood n", mark: null },
-      { text: "", mark: "caught" },
-      { text: "ght,\nthen", mark: null },
-      { text: " ", mark: "missed" },
+      { text: "i", mark: "caught" },
+      { text: "ght,\nthen ", mark: null },
+      { text: "s", mark: "missed" },
       { text: "tay here.", mark: null },
     ]);
-    expect(card!.segment!.right.filter((p) => p.mark).map((p) => p.text)).toEqual(["i", "s"]);
+  });
+
+  it("says which segments were perfect, and which were heard just once", () => {
+    const { segments, ...rest } = played();
+    const [one, ...others] = segments;
+    const again = { ...rest, segments: [{ ...one!, first: false }, ...others] };
+    const cards = proofReport(again, pack, null).rows[0]!.cards;
+    expect(cards.map(({ segment }) => [segment!.perfect, segment!.first])).toEqual([
+      [true, false],
+      [false, true],
+      [false, true],
+    ]);
   });
 
   it("counts a daily climb's every typo, though not those a game ended before", () => {
     const early = played(1);
-    expect(proofReport(early, pack, setting, day).stats[0]!.value).toBe("1/4");
-    expect(proofReport(early, pack, setting, day).note).toBe("0 mistakes · ended early");
-    const own = proofReport(early, pack, setting, null);
+    expect(proofReport(early, pack, day).stats[0]!.value).toBe("1/4");
+    expect(proofReport(early, pack, day).note).toBe("ended early");
+    const own = proofReport(early, pack, null);
     expect(own.kicker).toBe("Proof");
     expect(own.stats[0]!.value).toBe("1/1");
   });
 
   it("has nothing to show when nothing was locked in", () => {
-    const none = proofReport(played(0), pack, setting, null);
+    const none = proofReport(played(0), pack, null);
     expect(none).toMatchObject({ headline: "0", level: null, rows: [] });
   });
 });
@@ -356,8 +375,15 @@ describe("lastWordReport", () => {
     expect(cards.map((c) => c.level)).toEqual([null, null, null]);
     expect(cards.map((c) => c.change)).toEqual(["啦 laa1", "啦 laa1 → 喇 laa3", "啊 aa3"]);
     // Each ending is picked out in its own place, as said and as heard.
-    expect(cards[1]!.line).toMatchObject({ before: "好啦，我明", typo: "喇", after: "" });
-    expect(cards[1]!.shown).toMatchObject({ before: "好啦，我明", typo: "啦" });
+    expect(cards[1]!.pieces).toEqual([
+      { text: "好啦，我明", mark: null },
+      { text: "喇", was: "啦", mark: "found" },
+    ]);
+    expect(cards.map((c) => c.sounds)).toEqual([
+      { was: "", now: "laa1" },
+      { was: "laa1", now: "laa3" },
+      { was: "", now: "aa3" },
+    ]);
     expect(cards[2]!.at).toEqual({ start: 6, end: 8 });
     expect(report.particles!.fresh).toEqual(["啊"]);
     expect(report.particles!.heardAs).toEqual([{ said: "喇", heard: "啦", count: 1 }]);

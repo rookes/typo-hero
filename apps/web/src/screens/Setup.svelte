@@ -288,7 +288,7 @@
     <fieldset class="what">
       <legend>{m.setup_what()}</legend>
       {#if allOnline}
-        <p class="online"><Wifi size={16} aria-hidden="true" /> {m.setup_all_need_connection()}</p>
+        <p class="online"><Wifi size={16} aria-hidden="true" /> {m.setup_needs_connection()}</p>
       {/if}
       <div class="cards">
         {#each shown as { key, track } (key)}
@@ -454,7 +454,6 @@
     background: var(--th-raised);
     box-shadow: 0 var(--th-depth) 0 var(--th-line);
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
     transition:
       transform var(--th-motion) var(--th-ease),
       box-shadow var(--th-motion) var(--th-ease),

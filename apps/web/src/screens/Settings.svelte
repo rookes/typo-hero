@@ -48,11 +48,10 @@
           }
           options={languages.map((p) => ({ value: p.language.id, label: p.language.name }))}
         />
-        <p>{m.settings_language_note()}</p>
       </div>
     {/if}
     {#if pack}
-      <DifficultySettings bind:settings {pack} {ontrial} explain />
+      <DifficultySettings bind:settings {pack} {ontrial} />
       <StylePicker bind:settings {pack} />
     {/if}
     <Segmented
@@ -96,10 +95,6 @@
   .groups {
     display: grid;
     gap: 2rem;
-  }
-  p {
-    margin: 0.5rem 0 0;
-    color: var(--th-muted);
   }
   footer {
     margin-top: 2.5rem;

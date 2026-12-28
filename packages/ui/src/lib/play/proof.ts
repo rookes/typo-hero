@@ -45,6 +45,8 @@ export interface ProofState {
   playing: boolean;
   /** It has played to its end once, so its marks can be locked in. */
   heard: boolean;
+  /** It was played again before its marks were locked in, which gives up a bonus. */
+  replayed: boolean;
   /** On the way to the next scene: the picture is dark until it plays. */
   skipping: boolean;
   /** The player opened the menu, and nothing plays. */
@@ -93,6 +95,7 @@ export function createProofPlay(options: ProofPlayOptions) {
   let playing = false;
   let waiting = false;
   let heard = false;
+  let replayed = false;
   let skipping = false;
   let held = false;
   /** The menu cut off what was playing. */
@@ -156,6 +159,7 @@ export function createProofPlay(options: ProofPlayOptions) {
     aside,
     playing,
     heard,
+    replayed,
     skipping,
     held,
     marks: proof.marks,
@@ -172,6 +176,7 @@ export function createProofPlay(options: ProofPlayOptions) {
     if (!segment || over || closed || loading || held) return;
     turn++;
     const mine = turn;
+    if (heard && !proof.grade) replayed = true;
     starting = true;
     needsTap = false;
     changed();
@@ -198,7 +203,7 @@ export function createProofPlay(options: ProofPlayOptions) {
     speaking = null;
     passing = segment.passed.length > 0;
     aside = null;
-    heard = false;
+    heard = replayed = false;
     moved = "";
     clock = { spent: 0, since: null };
     if (segment.jump) {
@@ -262,7 +267,7 @@ export function createProofPlay(options: ProofPlayOptions) {
       run(false);
       lockedAt = performance.now();
       stretcher.stop();
-      proof.lock(clock.spent);
+      proof.lock(clock.spent, !replayed);
       changed();
     },
 
