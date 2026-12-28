@@ -99,7 +99,7 @@ A few lines play and stop. The player marks **every wrong character** at leisure
 
 **One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on.
 
-**Names,** faintly underlined, are not checked: a mark on one is hollow and counts for nothing.
+**Names,** lightly tinted, are not checked: a mark on one is hollow and counts for nothing.
 
 **Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
 

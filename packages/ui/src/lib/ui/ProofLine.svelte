@@ -16,7 +16,7 @@
     type Box,
     type CharBox,
   } from "../play/marking";
-  import { blob, gapBox, juice, scribble, stroke, wedge } from "../play/shapes";
+  import { blob, gapBox, juice, plate, scribble, stroke, wedge } from "../play/shapes";
   import type { Swap } from "../play/swaps";
   import CorrectedText from "./CorrectedText.svelte";
   import LineText from "./LineText.svelte";
@@ -45,7 +45,7 @@
     lang: string;
     words: WordFinder;
     marks: LineMark[];
-    /** Where its names are. Nothing in them is ever wrong, which a faint line under them says. */
+    /** Where its names are. Nothing in them is ever wrong, which a light tint behind them says. */
     names: readonly Range[];
     /** What changes, once it is judged: null until then. */
     swaps: Swap[] | null;
@@ -152,7 +152,7 @@
     charAt(boxes, ...inside(event));
 
   /** A mark's shapes: a gap may show in two places, and a stretch on several rows. */
-  function drawn({ from, to, look }: LineMark): string[] {
+  function drawn({ from, to, look, free }: LineMark): string[] {
     const isEmpty = !letters.slice(from, to).some((ch) => !isSpace(ch));
     const seed = from * 31 + number;
     if (isEmpty) {
@@ -166,6 +166,7 @@
       return gapPlaces(boxes, { from, to }).map((p) => wedge(p));
     }
     return piecesOf(boxes, { from, to }).map((box, i) => {
+      if (free) return plate(box);
       if (look === "caught") return juice(box, seed + i);
       return to - from === 1 ? blob(box, seed) : stroke(box);
     });
@@ -175,14 +176,8 @@
     return (pieces.length ? pieces : gapPlaces(boxes, { from, to }).map(gapBox)).map(scribble);
   };
 
-  /** A thin line under a name, on each row it is on, as Chinese books have it. */
-  const underlines = $derived(
-    boxes.length
-      ? names.flatMap((name) =>
-          piecesOf(boxes, name).map(({ left, right, bottom }) => ({ left, right, y: bottom })),
-        )
-      : [],
-  );
+  /** Where to tint the names, on each row one is on. */
+  const tints = $derived(boxes.length ? names.flatMap((name) => piecesOf(boxes, name)) : []);
 
   /** A key for a mark that lasts as long as it starts in one place, so it grows instead of jumping. */
   const keyOf = (mark: LineMark) =>
@@ -235,8 +230,8 @@
     {#if swaps}<CorrectedText {text} {swaps} {words} />{:else}<LineText {text} {words} />{/if}
   </span>
   <svg class="marks" aria-hidden="true">
-    {#each underlines as { left, right, y }, i (i)}
-      <line class="name" x1={left} x2={right} y1={y} y2={y} />
+    {#each tints as box, i (i)}
+      <path class="name" d={plate(box)} />
     {/each}
     {#each gapsAt as place, i (i)}
       <circle
@@ -376,9 +371,7 @@
     fill: color-mix(in oklab, var(--level) 34%, transparent);
   }
   .name {
-    stroke: rgb(255 255 255 / 0.42);
-    stroke-width: 1.5;
-    stroke-linecap: round;
+    fill: color-mix(in oklab, var(--level) 21%, transparent);
   }
   /* A mark on a name is hollow and has no color, since it is not checked. */
   .free {

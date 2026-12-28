@@ -211,9 +211,7 @@ test.describe("names", () => {
   // The offline worker would fetch the stories by itself, past the lines made up here.
   test.use({ serviceWorkers: "block" });
 
-  test("a name has a line under it, and a mark on it is hollow and costs nothing", async ({
-    page,
-  }) => {
+  test("a name is tinted, and a mark on it is hollow and costs nothing", async ({ page }) => {
     await page.clock.install();
     // A story that says the samples' names in every line.
     const said = ["大雄你今日去咗邊度玩呀", "我同靜香去咗公園睇花呀", "唔好話畀胖虎知我哋去過呀"];
@@ -234,7 +232,7 @@ test.describe("names", () => {
     await settle(page);
 
     const lines = page.locator('[data-part="subtitle"][data-line]');
-    const names = lines.locator("line.name");
+    const names = lines.locator("path.name");
     await expect(names).toHaveCount(await lines.count());
     // Find a name in a line, whole as the file has it, and press its characters.
     const line = lines.filter({ hasText: "大雄" }).first();
@@ -243,11 +241,11 @@ test.describe("names", () => {
       const box = (await line.locator(`[data-i="${i}"]`).boundingBox())!;
       return [box.x + box.width * 0.45, box.y + box.height / 2] as const;
     };
-    const under = (await line.locator("line.name").boundingBox())!;
+    const tint = (await line.locator("path.name").boundingBox())!;
     const [first, last] = [await middle(at), await middle(at + 1)];
-    expect(under.x).toBeLessThan(first[0]);
-    expect(under.x + under.width).toBeGreaterThan(last[0]);
-    expect(under.y).toBeGreaterThan(first[1]);
+    expect(tint.x).toBeLessThan(first[0]);
+    expect(tint.x + tint.width).toBeGreaterThan(last[0]);
+    expect(tint.y).toBeLessThan(first[1]);
 
     await page.mouse.move(...first);
     await page.mouse.down();
