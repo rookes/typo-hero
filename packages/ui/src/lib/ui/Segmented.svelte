@@ -61,7 +61,6 @@
     border-radius: 999px;
     font: 700 1rem var(--th-font-heading);
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
     transition:
       transform var(--th-motion) var(--th-ease),
       background-color var(--th-motion) ease-out;

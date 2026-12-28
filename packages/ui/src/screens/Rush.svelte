@@ -500,7 +500,6 @@
     white-space: pre-wrap;
     cursor: pointer;
     user-select: none;
-    -webkit-tap-highlight-color: transparent;
     transition: box-shadow 220ms;
     animation: enter 140ms ease-out;
   }

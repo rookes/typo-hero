@@ -131,7 +131,17 @@ describe("playing Proof", () => {
     void play.hear();
     await wait(6);
     expect(heard).toHaveLength(3);
-    expect(play.state.score).not.toBeNull();
+    // Hearing it again before locking in gives up a bonus, and after does not.
+    expect(play.state.score).toMatchObject({ first: false });
+    expect(play.state.replayed).toBe(true);
+    await wait(1);
+    play.goOn();
+    await wait(10);
+    expect(play.state).toMatchObject({ heard: true, replayed: false });
+    play.goOn();
+    void play.hear();
+    await wait(6);
+    expect(play.state).toMatchObject({ replayed: false, score: { first: true } });
     play.destroy();
   });
 

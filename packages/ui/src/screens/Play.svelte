@@ -365,7 +365,6 @@
     border: 0;
     background: transparent;
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
 
   /* The line sits low on the picture, above the tap layer, and is tapped to stop. */

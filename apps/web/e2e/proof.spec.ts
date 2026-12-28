@@ -111,6 +111,20 @@ test("a tap marks a character or a gap, a drag marks a stretch, and either clear
   await page.mouse.up();
   await expect(marks(page)).toHaveCount(0);
 
+  // That goes for the marks on gaps in between, too.
+  for (const i of [0, 2]) await press(page, line, i);
+  await press(page, line, 2, "gap");
+  await expect(marks(page)).toHaveCount(3);
+  await page.mouse.move(...(await at(0)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(3)), { steps: 6 });
+  await page.mouse.up();
+  await expect(marks(page)).toHaveCount(0);
+
+  // A press lights up only what it marks: the browser neither flashes the rest nor selects it.
+  const sheet = page.locator(".sheet");
+  await expect(sheet).toHaveCSS("-webkit-tap-highlight-color", "rgba(0, 0, 0, 0)");
+  await expect(sheet).toHaveCSS("user-select", "none");
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 });
@@ -151,7 +165,10 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
     if (segment === 0) {
       // Played again, it is the same lines, and the marks stay.
       await press(page, lines(page).first(), 0);
+      // The ear on the button is a bonus for hearing them once, which this gives up.
+      await expect(page.locator(".bonus.ready:not(.lost)")).toHaveCount(1);
       await page.getByRole("button", { name: "Play it again" }).click();
+      await expect(page.locator(".bonus.lost")).toHaveCount(1);
       await page.clock.runFor(12_000);
       await expect(marks(page)).toHaveCount(1);
       await press(page, lines(page).first(), 0);
@@ -182,10 +199,15 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
   await expect(page.getByText("points", { exact: true })).toBeVisible();
   await expect(page.locator("img.share-image")).toHaveAttribute("alt", /^Typo Hero · Proof\n/);
 
-  // A chosen card opens to the whole text, as it was shown and as it should read.
+  // A chosen card opens to the whole text put right, with what was there above it.
   await page.locator("button.spot").first().click();
-  const versions = page.locator(".card.chosen .version");
-  await expect(versions).toHaveCount(2);
+  const chosen = page.locator(".card.chosen");
+  await expect(chosen.locator(".sentence")).toHaveCount(1);
+  expect(await chosen.locator(".sentence mark, .sentence del").count()).toBeGreaterThan(0);
+  // The first segment was played again, and the others were heard just once.
+  await expect(chosen.getByRole("img", { name: "Heard just once" })).toHaveCount(0);
+  await page.locator("button.spot").nth(1).click();
+  await expect(chosen.getByRole("img", { name: "Heard just once" })).toHaveCount(1);
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
   expect(errors).toEqual([]);

@@ -6,6 +6,7 @@
   import type { GamePack, ReadingPace } from "@typo-hero/core";
   import { m } from "../../paraglide/messages.js";
   import { PACES, paceName } from "../difficulty";
+  import Info from "./Info.svelte";
 
   interface Props {
     pack: Pick<GamePack, "reading">;
@@ -19,7 +20,10 @@
 
 <div class="pace" style:--filled={PACES.indexOf(value) / (PACES.length - 1)}>
   <div class="head">
-    <label for={id}>{m.pace_label()}</label>
+    <span>
+      <label for={id}>{m.pace_label()}</label>
+      <Info label={m.info_about({ what: m.pace_label() })} note={m.pace_note()} />
+    </span>
     <output for={id}>{name}</output>
   </div>
   <input
@@ -29,10 +33,8 @@
     max={PACES.length - 1}
     step="1"
     aria-valuetext={name}
-    aria-describedby="{id}-note"
     bind:value={() => PACES.indexOf(value), (at) => (value = PACES[at]!)}
   />
-  <p id="{id}-note">{m.pace_note()}</p>
 </div>
 
 <style>
@@ -41,6 +43,7 @@
     max-width: 28rem;
   }
   .head {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -113,9 +116,5 @@
   }
   input:active::-moz-range-thumb {
     transform: scale(0.94);
-  }
-  p {
-    margin: 0;
-    color: var(--th-muted);
   }
 </style>

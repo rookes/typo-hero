@@ -20,7 +20,7 @@ import {
 } from "./engine";
 import { loadPack } from "./load";
 import { apart } from "./marks";
-import { easySeconds, rateSegment, readingLevel } from "./material";
+import { easySeconds, rateReading, rateSegment, readingLevel, typosToReach } from "./material";
 import type { Warn } from "./measures";
 import { createRandom, newSeed, weightedPick } from "./random";
 import { createReader, type ReadingLoad } from "./reading";
@@ -116,12 +116,14 @@ export interface SegmentOptions {
   scenes?: readonly number[];
 }
 
-/** What Proof's segments hold, from the first to the last. */
+/** What Proof's segments hold. */
 const SEGMENTS = {
   scenes: [10, 10],
-  /** The rating to aim at in each typo. */
-  rating: [1.5, 4],
-  /** Typos for each one the pack's `density` gives, since there is time to find them. */
+  /** The sizes in a scene, in an order of their own each time (see `cutScene`). */
+  sizes: [0.5, 0.8, 1.1, 1.5],
+  /** The ratings a game is spread over, so that it holds every fruit it can. */
+  ratings: [1, 5],
+  /** Typos for each one the pack's `density` gives, from the easiest segment to the hardest. */
   crowd: [2.4, 3.6],
   /** The fewest typos, where its lines have room. */
   fewest: 2,
@@ -442,8 +444,11 @@ export async function createPlanter(
     /**
      * Segments of a few lines, for Proof: one track's lines in story order. Lines said close
      * together share a segment, and a short line by itself plays between two (see `cutScene`).
-     * There are more typos than in a run, and subtler ones toward the end. They may be side by
-     * side, so long as each can be marked by itself (see `canTellApart`).
+     * There are more typos than in a run. They may be side by side, so long as each can be marked
+     * by itself (see `canTellApart`).
+     *
+     * A game's segments are spread over the ratings, so there is a variety of fruit in each: the
+     * lines that are hardest to read get the subtlest typos, and the easiest the plainest.
      */
     segments({ scenes: wanted = SEGMENTS.scenes }: SegmentOptions = {}): PlannedSegment[] {
       const chosen = scenesFor(wanted, wanted.length);
@@ -460,7 +465,10 @@ export async function createPlanter(
       const sizeOf = (text: string) => letters(text) / lettersPerTypo;
       const groups = scenes.flatMap((own, scene) => {
         const cues = own.map((k) => track.cues[k]!);
-        const cuts = cutScene(cues.map((c) => ({ ...c, size: sizeOf(c.text) })));
+        const cuts = cutScene(
+          cues.map((c) => ({ ...c, size: sizeOf(c.text) })),
+          shuffle([...SEGMENTS.sizes], rng),
+        );
         return cuts.map(({ from, to }, i) => {
           const before = cuts[i - 1];
           return {
@@ -471,25 +479,30 @@ export async function createPlanter(
         });
       });
       const variety = createVariety(setup.words);
-      const between = ([from, to]: readonly [number, number], i: number) =>
-        from + ((to - from) * i) / Math.max(1, groups.length - 1);
-      return groups.map(({ scene, ...group }, section) => {
+      const segments = groups.map(({ scene, ...group }, section) => {
         const line = (k: number) => bare(track, k, { section, scene, pace: "wait" });
         const lines = group.lines.map(line);
         const texts = lines.map(({ original }) => original);
-        const size = sizeOf(texts.join("\n"));
+        const passed = group.passed.map(line);
+        return { lines, passed, texts, reading: rateReading(setup, texts) };
+      });
+      const byReading = [...segments].sort((a, b) => a.reading - b.reading);
+      return segments.map((segment) => {
+        const { lines, passed, texts, reading } = segment;
+        const place = byReading.indexOf(segment) / Math.max(1, segments.length - 1);
+        const at = ([from, to]: readonly [number, number]) => from + (to - from) * place;
+        const wanted = typosToReach(at(SEGMENTS.ratings), reading);
         const count = Math.max(
           SEGMENTS.fewest,
-          Math.floor(size * between(SEGMENTS.crowd, section) + rng()),
+          Math.floor(sizeOf(texts.join("\n")) * at(SEGMENTS.crowd) + rng()),
         );
-        for (let k = 0; k < count; k++)
-          if (!addTo(lines, track, between(SEGMENTS.rating, section), variety)) break;
-        return {
-          lines,
-          passed: group.passed.map(line),
-          rating: rateSegment(setup, lines),
-          seconds: easySeconds(setup, texts),
-        };
+        for (let k = 0; k < count; k++) {
+          // Each makes up for how far the ones before it were off.
+          const have = sum(lines.flatMap((l) => l.typos.map((t) => t.difficulty)));
+          if (!addTo(lines, track, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
+        }
+        const rating = rateSegment(setup, lines);
+        return { lines, passed, rating, seconds: easySeconds(setup, texts) };
       });
     },
 

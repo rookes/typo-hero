@@ -21,10 +21,8 @@
     ontrial: () => void;
     /** The game's lines follow the difficulty's pace. Not in Hunt, which has a clock. */
     paced?: boolean;
-    /** Say what the trial is. */
-    explain?: boolean;
   }
-  let { settings = $bindable(), pack, ontrial, paced = true, explain = false }: Props = $props();
+  let { settings = $bindable(), pack, ontrial, paced = true }: Props = $props();
 
   const language = $derived(pack.language.id);
   const difficulty = $derived(settings.difficulties[language] ?? "");
@@ -41,10 +39,9 @@
     bind:value={() => difficulty, (id) => (settings = withDifficulty(settings, language, id))}
   />
   <div>
-    <Button variant={explain ? "secondary" : "quiet"} icon={Target} onclick={ontrial}>
+    <Button variant="quiet" icon={Target} onclick={ontrial}>
       {m.trial_offer()}
     </Button>
-    {#if explain}<p>{m.settings_trial_note()}</p>{/if}
   </div>
   {#if paced && pack.reading && speed !== null}
     <PacePicker
@@ -60,9 +57,5 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 1.5rem;
-  }
-  p {
-    margin: 0.25rem 0 0.75rem;
-    color: var(--th-muted);
   }
 </style>

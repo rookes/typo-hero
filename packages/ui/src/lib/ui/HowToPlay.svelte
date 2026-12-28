@@ -1,11 +1,11 @@
 <!--
   The rules in two steps, in a dialog, each with a small picture drawn like the game's own
-  subtitles: a line with a typo in it, then the typo being tapped and fixed. The example is in
-  the language chosen on the title screen. Keyboard hints are hidden on touch screens.
+  subtitles: a line with a typo in it, then the typo being tapped and put right. The example is
+  in the language chosen on the title screen.
 -->
 <script lang="ts">
   import Eye from "@lucide/svelte/icons/eye";
-  import Pencil from "@lucide/svelte/icons/pencil";
+  import Highlighter from "@lucide/svelte/icons/highlighter";
   import Pointer from "@lucide/svelte/icons/pointer";
   import { m } from "../../paraglide/messages.js";
   import Button from "./Button.svelte";
@@ -32,18 +32,6 @@
   };
   const example = $derived(EXAMPLES[language] ?? EXAMPLES.english!);
   const line = $derived(example.before + example.typo + example.after);
-
-  /** The modes where the player types the whole fix, named in bold in the sentence. */
-  const MARK = ["\uE000", "\uE001"];
-  const typing = $derived(
-    m
-      .how_fix_typing({ clips: MARK[0]!, hunt: MARK[1]! })
-      .split(/([\uE000\uE001])/)
-      .map((text) => ({
-        text: text === MARK[0] ? m.mode_clips() : text === MARK[1] ? m.mode_hunt() : text,
-        bold: text === MARK[0] || text === MARK[1],
-      })),
-  );
 
   let dialog: HTMLDialogElement;
 
@@ -77,16 +65,10 @@
         </div>
       </li>
       <li style:--step="var(--th-level-5)" style:--on-step="var(--th-on-level-5)">
-        <span class="badge"><Pencil size={26} strokeWidth={2.6} aria-hidden="true" /></span>
+        <span class="badge"><Highlighter size={26} strokeWidth={2.6} aria-hidden="true" /></span>
         <div>
           <h3>{m.how_fix_title()}</h3>
-          <p>
-            {m.how_fix_body()}
-            {#each typing as part, i (i)}{#if part.bold}<strong>
-                  {part.text}
-                </strong>{:else}{part.text}{/if}{/each}
-            <span class="keys">{m.how_fix_keys()}</span>
-          </p>
+          <p>{m.how_fix_body()}</p>
           <figure
             role="img"
             aria-label={m.how_fix_picture({ typo: example.typo, fix: example.fix })}

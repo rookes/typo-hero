@@ -16,6 +16,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Controls show a press themselves. A browser would flash all of anything that takes one. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {

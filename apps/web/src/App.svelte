@@ -249,7 +249,7 @@
     if (prepared.mode === "clips") report = clipsReport(prepared.game, prepared.pack, setting);
     else if (prepared.mode === "proof") {
       const played = result as ProofResult;
-      report = proofReport(played, prepared.pack, setting, prepared.daily);
+      report = proofReport(played, prepared.pack, prepared.daily);
       if (prepared.daily) {
         const typos = played.segments.flatMap((s) => s.typos);
         const caught = typos.filter((t) => t.outcome === "caught").length;

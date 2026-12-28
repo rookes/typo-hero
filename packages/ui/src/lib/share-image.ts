@@ -210,7 +210,7 @@ export function shareLayout(
     x: PAD,
     y: foot,
     text: fit(
-      `${report.setting} · ${report.note}`,
+      [report.setting, report.note].filter(Boolean).join(" · "),
       fonts.small(body),
       right - PAD - siteWidth - 16,
       measure,

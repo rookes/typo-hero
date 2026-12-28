@@ -58,7 +58,6 @@
   <div class="center">
     {#if scores && suggested}
       <h1>{m.trial_done_title({ difficulty: difficultyName(suggested) })}</h1>
-      <p class="body">{m.trial_done_body()}</p>
       <ol class="parts">
         {#each DIFFICULTIES as d, i (d.id)}
           {@const score = scores[i]}

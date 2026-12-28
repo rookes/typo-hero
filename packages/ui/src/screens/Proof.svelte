@@ -8,9 +8,9 @@
 -->
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Ear from "@lucide/svelte/icons/ear";
+  import Check from "@lucide/svelte/icons/check";
   import House from "@lucide/svelte/icons/house";
-  import Lock from "@lucide/svelte/icons/lock-keyhole";
-  import LockOpen from "@lucide/svelte/icons/lock-keyhole-open";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import {
     charSpot,
@@ -230,7 +230,13 @@
     const passed = Array.from({ length: Math.abs(start - to) + 1 }, (_, i) =>
       segment!.spots.at(charSpot(first + i)),
     );
-    const wanted = new Set(passed.filter((spot) => !isGap(spot)));
+    // Clearing takes the marked gaps on the way too, and the one it began on or is on now.
+    const ends = [drag.spot, spotNear(event)].filter((spot) => spot !== null && isGap(spot));
+    const gaps = passed.slice(1).map((_, i) => segment!.spots.at(gapSpot(first + i + 1)));
+    const wanted = new Set([
+      ...passed.filter((spot) => !isGap(spot)),
+      ...(drag.on ? [] : [...gaps, ...(ends as Spot[])]),
+    ]);
     // What it passed and left again goes back to how it was.
     const back = [...drag.touched].filter((spot) => !wanted.has(spot));
     play.mark(
@@ -504,18 +510,28 @@
   </div>
 
   <div class="controls">
-    <Button
-      variant="secondary"
-      size="lg"
-      icon={RotateCcw}
-      label={m.proof_replay()}
-      class={["replay", view?.playing && view.heard && "on"]}
-      disabled={!view || view.loading || view.needsTap || !view.heard}
-      onclick={() => play?.hear()}
-    />
+    <span class="again">
+      <Button
+        variant="secondary"
+        size="lg"
+        icon={RotateCcw}
+        label={m.proof_replay()}
+        class={["replay", view?.playing && view.heard && "on"]}
+        disabled={!view || view.loading || view.needsTap || !view.heard}
+        onclick={() => play?.hear()}
+      />
+      <!-- A bonus for hearing the lines just once. Playing them again gives it up. -->
+      <span
+        class={["bonus", view?.replayed && "lost", score?.first && "won"]}
+        class:ready={view?.heard}
+        aria-hidden="true"
+      >
+        <Ear size={17} strokeWidth={2.6} />
+      </span>
+    </span>
     <Button
       size="xl"
-      icon={score ? ArrowRight : view?.marks.size ? Lock : LockOpen}
+      icon={score ? ArrowRight : Check}
       label={lockLabel}
       class={["lock", !score && !view?.marks.size && "bare"]}
       disabled={!view?.heard}
@@ -551,6 +567,8 @@
     height: var(--screen-height);
     padding: 0.5rem clamp(0.5rem, 3vw, 2rem) max(0.6rem, env(safe-area-inset-bottom));
     overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
   }
   .proof > :not(:global(.sr-only)) {
     width: 100%;
@@ -763,8 +781,47 @@
     gap: 1rem;
     min-height: calc(76px + var(--th-depth));
   }
-  .controls > :global(.replay) {
+  .again {
+    position: relative;
     justify-self: end;
+  }
+  .bonus {
+    position: absolute;
+    top: -0.4rem;
+    right: -0.4rem;
+    display: grid;
+    padding: 0.2rem;
+    border: 2px solid color-mix(in oklab, var(--level) 58%, black);
+    border-radius: 50%;
+    background: var(--level);
+    color: var(--on-level);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms;
+  }
+  .bonus.ready {
+    opacity: 1;
+  }
+  .bonus.won {
+    animation: won 520ms var(--th-ease);
+  }
+  .bonus.lost {
+    opacity: 0;
+    animation: lost 480ms ease-in;
+  }
+  @keyframes won {
+    45% {
+      transform: translateY(-0.7rem) scale(1.7) rotate(72deg);
+    }
+  }
+  @keyframes lost {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(1.6rem) rotate(80deg);
+    }
   }
   .controls > :global(.lock) {
     width: 8.5rem;
@@ -861,7 +918,7 @@
       width: auto;
       min-height: 0;
     }
-    .controls > :global(.replay) {
+    .again {
       align-self: end;
       justify-self: center;
     }
@@ -887,6 +944,7 @@
   @media (prefers-reduced-motion: reduce) {
     .place :global(.splotch),
     .now,
+    .bonus,
     .points b {
       animation: none;
     }

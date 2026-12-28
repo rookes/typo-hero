@@ -5,7 +5,6 @@
  */
 import {
   accuracyOf,
-  chars,
   type Game,
   type GamePack,
   type HuntResult,
@@ -23,9 +22,11 @@ import {
   cardOf,
   changeText,
   type Mark,
-  type MarkedLine,
-  piecesOf,
+  fixOf,
+  kindOf,
+  markPart,
   type ResultCard,
+  segmentPieces,
   type TypoCard,
 } from "./cards";
 import { dayTitle, type Day } from "./daily";
@@ -53,9 +54,6 @@ export interface ReportWords {
   heading: string;
   /** What each mark means. */
   marks: Record<Mark, string>;
-  /** The two versions of a line: as the player saw or heard it, and as it should read. */
-  shown: string;
-  line: string;
 }
 
 /** The particles of a round of Last Word: the chart, and what the round added to it. */
@@ -82,10 +80,10 @@ export interface Report {
   stats: { label: string; value: string; tone?: "good" | "bad" }[];
   highlights: Highlight[];
   kinds: KindScore[];
-  /** What was played, such as "Moderate clip · Hard". */
+  /** What was played, such as "Moderate clip · Hard". Empty where it is the same for everyone. */
   setting: string;
   rows: ReportRow[];
-  /** Mistakes in one line, such as "2 false alarms". */
+  /** Mistakes in one line, such as "2 false alarms". Empty when there is nothing to say. */
   note: string;
   share: string;
   words: ReportWords;
@@ -161,8 +159,6 @@ const typoWords = (): ReportWords => ({
     found: m.results_status_found(),
     missed: m.results_status_missed(),
   },
-  shown: m.results_as_shown(),
-  line: m.results_should_read(),
 });
 
 /** Group typos into one row per fruit, easiest first. */
@@ -231,7 +227,7 @@ export function clipsReport(game: Game, pack: GamePack, setting: Setting): Repor
       },
     ],
     rows,
-    note: falseAlarms,
+    note: summary.falseAlarms ? falseAlarms : "",
     share: shareOf([m.mode_clips(), `${title} · ${caughtText}`], rows, [
       settingText(setting),
       falseAlarms,
@@ -265,49 +261,33 @@ export const wrongText = (count: number) => plural(count, m.proof_wrong_one, m.p
 
 /** A segment of a Proof as a card: one fruit, whole or in part, with all of its typos. */
 function segmentCard(pack: GamePack, score: ProofScore): ResultCard {
-  const typos = score.typos.map((typo) => ({
-    change: changeText(typo.original, typo.edit),
-    mark: typo.outcome,
-    kind: pack.kinds.find((k) => k.id === typo.edit.kind)?.label ?? typo.edit.kind,
-  }));
-  // Where each typo's right text is, in the segment as it should read.
-  let shift = 0;
-  const right = score.typos.map(({ edit, outcome, planted }) => {
-    const from = planted.from + shift;
-    shift += edit.end - edit.start - (planted.to - planted.from);
-    return { from, to: from + edit.end - edit.start, mark: outcome };
-  });
-  const whole = { before: score.original.replaceAll("\n", " / "), typo: "", after: "", gap: false };
-  const points = numberOf(score.points);
   return {
     level: score.level,
     mark: segmentMark(score),
-    line: whole,
-    shown: whole,
-    change: typos.map((t) => t.change).join(", ") || m.proof_nothing_wrong(),
+    pieces: segmentPieces(score),
+    change:
+      score.typos.map((typo) => changeText(typo.original, typo.edit)).join(", ") ||
+      m.proof_nothing_wrong(),
     kind: "",
     rating: score.rating,
     at: { start: score.start, end: score.end },
     segment: {
       text: score.original.replaceAll("\n", " "),
-      typos,
-      shown: piecesOf(score.text, [
-        ...score.typos.map(({ range, outcome }) => ({ ...range, mark: outcome })),
-        ...score.wrong.map((range) => ({ ...range, mark: "wrong" as const })),
-      ]),
-      right: piecesOf(score.original, right),
-      earned: m.proof_took({ points, time: clock(score.seconds) }),
+      typos: score.typos.map(({ original, edit, outcome }) => ({
+        ...fixOf(pack, original, edit),
+        mark: outcome,
+        kind: kindOf(pack, edit),
+      })),
+      points: numberOf(score.points),
+      time: clock(score.seconds),
+      perfect: score.perfect,
+      first: score.first,
     },
   };
 }
 
 /** The results of a Proof or a daily climb. Each segment is one fruit. */
-export function proofReport(
-  result: ProofResult,
-  pack: GamePack,
-  setting: Pick<Setting, "clip">,
-  daily: NamedDay | null,
-): Report {
+export function proofReport(result: ProofResult, pack: GamePack, daily: NamedDay | null): Report {
   const { segments } = result;
   const cards = segments.map((score) => segmentCard(pack, score));
   const typos = segments.flatMap((s) =>
@@ -319,10 +299,7 @@ export function proofReport(
   const wrong = segments.reduce((sum, s) => sum + s.mistakes, 0);
   const title = verdictOf(accuracyOf({ typos: total, caught, wrongTaps: wrong }));
   const kicker = daily ? dayTitle(daily) : m.mode_proof();
-  const clip = clipName(setting.clip);
-  const note = [wrongText(wrong), ...(result.complete ? [] : [m.results_ended_early()])].join(
-    " · ",
-  );
+  const early = result.complete ? [] : [m.results_ended_early()];
   const points = numberOf(result.points);
   const whole = cards.filter((c) => c.mark === "caught");
   const any = whole.length ? whole : cards.filter((c) => c.mark === "found");
@@ -331,7 +308,7 @@ export function proofReport(
     level: any.length ? (Math.max(...any.map((c) => c.level!)) as Level) : null,
     highlights: [],
     kinds: kindsOf(typos),
-    setting: clip,
+    setting: "",
     kicker,
     headline: points,
     headlineLabel: m.proof_headline(),
@@ -346,10 +323,10 @@ export function proofReport(
       { label: m.results_time(), value: clock(segments.reduce((sum, s) => sum + s.seconds, 0)) },
     ],
     rows,
-    note,
+    note: [...(wrong ? [wrongText(wrong)] : []), ...early].join(" · "),
     share: shareOf([kicker, `${title} · ${m.proof_points({ points })}`], rows, [
       m.share_caught({ caught, total }),
-      note,
+      [wrongText(wrong), ...early].join(" · "),
     ]),
     words: {
       ...typoWords(),
@@ -376,7 +353,7 @@ export function rushReport(result: RushResult, pack: GamePack, setting: Setting)
   const title = verdictOf(accuracy);
   const kicker = m.mode_rush();
   const falseAlarms = plural(result.wrongTaps, m.results_false_alarm_one, m.results_false_alarms_n);
-  const note = [falseAlarms, ...(result.complete ? [] : [m.results_ended_early()])].join(" · ");
+  const early = result.complete ? [] : [m.results_ended_early()];
   const speed = result.seconds > 0 ? result.characters / result.seconds : 0;
   return {
     ...fromCards(cards),
@@ -392,10 +369,10 @@ export function rushReport(result: RushResult, pack: GamePack, setting: Setting)
       { label: m.results_speed(), value: numberOf(speed) },
     ],
     rows,
-    note,
+    note: [...(result.wrongTaps ? [falseAlarms] : []), ...early].join(" · "),
     share: shareOf([kicker, `${title} · ${m.share_caught({ caught, total })}`], rows, [
       settingText(setting),
-      note,
+      [falseAlarms, ...early].join(" · "),
     ]),
     details: [],
   };
@@ -431,7 +408,7 @@ export function huntReport(result: HuntResult, pack: GamePack, setting: Setting)
       { label: m.results_wrong_edits(), value: String(result.wrongEdits), tone: "bad" },
     ],
     rows,
-    note: wrong,
+    note: "",
     share: shareOf(
       [m.mode_hunt(), `${pages} · ${m.share_fixed({ fixed: result.fixed, total: cards.length })}`],
       rows,
@@ -439,18 +416,6 @@ export function huntReport(result: HuntResult, pack: GamePack, setting: Setting)
     ),
     details: [],
   };
-}
-
-/** A line with one of its endings picked out, reading `text` there. */
-function markEnding(original: string, ending: { from: number; to: number }, text: string) {
-  const c = chars(original);
-  const line: MarkedLine = {
-    before: c.slice(0, ending.from).join(""),
-    typo: text,
-    after: c.slice(ending.to).join(""),
-    gap: text === "",
-  };
-  return line;
 }
 
 /** A few words on how a round went, from the share named on the first guess. */
@@ -483,8 +448,6 @@ export function lastWordReport(
       found: m.last_word_later(),
       missed: m.last_word_missed(),
     },
-    shown: m.last_word_heard(),
-    line: m.last_word_said(),
   };
   const cards = result.lines.flatMap(({ line, blanks }) =>
     blanks.map((blank): ResultCard => {
@@ -496,13 +459,13 @@ export function lastWordReport(
         level: null,
         tone: lastTone(chart, ending.particles),
         mark,
-        line: markEnding(line.original, ending, ending.text),
-        shown: markEnding(line.original, ending, heard.join("")),
+        pieces: markPart(line.original, ending, heard.join(""), mark),
         change:
           mark === "caught" || !heard.length
             ? said
             : m.results_change({ was: `${heard.join("")} ${read(heard)}`, now: said }),
         kind: words.marks[mark],
+        sounds: { was: mark === "caught" ? "" : read(heard), now: read(ending.particles) },
         rating: null,
         at: { start: line.start, end: line.end },
       };

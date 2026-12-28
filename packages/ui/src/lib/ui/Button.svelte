@@ -78,7 +78,6 @@
     letter-spacing: 0.01em;
     cursor: pointer;
     user-select: none;
-    -webkit-tap-highlight-color: transparent;
     transition:
       transform var(--th-motion) var(--th-ease),
       box-shadow var(--th-motion) var(--th-ease),

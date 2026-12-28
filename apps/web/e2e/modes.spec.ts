@@ -103,14 +103,11 @@ test("Rush: tap a typo before its line leaves; mistakes never end the run", asyn
   // A splotch and its card are chosen together.
   await page.locator("button.spot.caught").click();
   await expect(page.locator(".card.chosen")).toHaveCount(1);
-  // The chosen card shows the line as it was shown, above the line as it should read.
-  const versions = page.locator(".card.chosen .version");
-  await expect(versions).toHaveCount(2);
-  await expect(versions.nth(0)).toContainText("As shown");
-  await expect(versions.nth(1)).toContainText("Should read");
-  await expect(versions.nth(0).locator("mark.slip")).toBeVisible();
+  // The chosen card shows the line as it should read, with what was there in place of the typo.
+  const sentence = page.locator(".card.chosen .sentence");
+  await expect(sentence).toHaveCount(1);
+  await expect(sentence.locator("mark, del").first()).toBeVisible();
   // The open card's text can be selected without closing it; the splotch closes it.
-  const sentence = versions.nth(1).locator(".sentence");
   await sentence.click({ clickCount: 3 });
   expect(await page.evaluate(() => getSelection()?.toString().trim())).toBeTruthy();
   await expect(page.locator(".card.chosen")).toHaveCount(1);

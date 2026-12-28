@@ -93,19 +93,21 @@ Each mode is a core state machine with its own screen.
 
 ## Proof
 
-A few lines play and stop, and the player marks **every wrong character** at leisure. A padlock locks the marks in, and a second press goes on. It can be replayed.
+A few lines play and stop, and the player marks **every wrong character** at leisure. A check mark locks the marks in. The lines can be replayed.
 
-**Segments.** A scene of ten lines makes two to five. Lines said close together share one: usually two to four, with several typos. A short line alone plays by unstopped. `cutScene` weighs text (by the pack's `density`) against silence.
+**Segments.** A scene of ten lines makes two to five, of up to five lines and several typos. A short line alone plays by unstopped. `cutScene` weighs text (by the pack's `density`) against silence, aiming at varied sizes.
 
-**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and both its sides are one gap. Dragging marks a stretch. A lens shows what a finger is on. Marks are hand-drawn, since browsers cannot select a gap: a blob, a stroke for several characters, or a wedge.
+**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and both its sides are one gap. Dragging marks a stretch, or clears it, gaps and all. A lens shows what a finger is on. Marks are hand-drawn: browsers cannot select a gap.
 
-**Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's letters or its whole word will do, and each right word marked is one mistake. Where several answers explain a typo ("the the"), any counts.
+**Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
 
-**Score.** Every segment is worth 100, shared equally between its typos, or in Chinese its wrong characters. A typo marked in part earns half its share. A miss costs half a share and a mistake 0.35, or more in a short line, so marking everything earns nothing. Mistakes that all touch a typo are forgiven. A perfect segment earns half as much again, and speed up to a fifth more: at most 180.
+**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. A typo marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that all touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by its length, how rare its words are and how subtle its typos.
+**A fruit is a whole segment,** rated by its length, how rare its words are and how subtle its typos. Each game is spread over the ratings: harder lines get subtler typos.
 
-**The reveal** puts the text right in place: right characters pop in, and wrong ones shrink away above, in gray. Right marks burst into splotches, mistakes get a scribble, missed typos a dashed outline.
+**Later:** players keep each fruit they get perfect on one listen.
+
+**The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Right marks burst, mistakes get a scribble, missed typos a dashed outline.
 
 ## Last Word
 
@@ -294,7 +296,7 @@ A game pack can plant the forms a standard rejects (`formsOf`).
 
 ## Player
 
-The app draws the subtitles itself, so it can edit them. Each player is asked whether it can play a track:
+The app draws the subtitles itself, so it can edit them. Each player says whether it can play a track:
 
 - **Media** plays audio and video from a URL, including the player's own files. A track's clips share one loaded file, so moving to the next clip only seeks.
 - **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It loads the video by playing it muted for a moment, so it starts at once later.
@@ -302,9 +304,9 @@ The app draws the subtitles itself, so it can edit them. Each player is asked wh
 
 **Starting.** A video can take many seconds to load, so a cover hides it, and the site's own buttons, while lines of a subtitle fill in. Once it is ready the cover offers a start button, which also gives browsers the tap they want before playing sound. Audio starts by itself, except in Last Word. When it stops part-way to load more, every mode waits with it.
 
-**Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Only Proof shows a number, its score.
+**Show, don't tell.** Every screen uses as little text as it can: a look or an icon before a label. What still needs saying waits behind a small "i". Progress is a row of dots, one per clip. Only Proof shows a number, its score.
 
-**Clips.** A clip stops at its end and waits, showing a Next button, before the next one starts. The player can skip a clip.
+**Clips.** A clip stops at its end and waits, showing a Next button. A clip can be skipped.
 
 **Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
 
@@ -352,13 +354,13 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 Every mode ends on the same results screen. It leads with the headline (typos caught, pages cleared, or Proof's score) and a verdict in words, colored by the hardest fruit caught.
 
-**Report.** A line can be reported as wrong, here and during Last Word: this copies its source, time, text and links (the moment, and its place in the subtitle file, such as CantoCaptions' on GitHub) for the player to paste. An app may send it somewhere instead.
+**Report.** A line can be reported as wrong, here and during Last Word: this copies its source, time, text and links (the moment, and its place in the subtitle file) for the player to paste. An app may send it somewhere instead.
 
-**Highlights.** A few cards show the quickest catch, the hardest catch, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the player's difficulty.
+**Highlights.** Cards show the quickest catch, the hardest, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the difficulty, if there is one.
 
-**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo (in Proof, one per segment): full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, one card per typo shows the line as it should read and, opened up, as the player saw it. Proof's cards show a segment's start and its typos, and open to its whole text. A splotch and its card light each other up. Details add each typo's kind, change, rating and what the player typed.
+**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo (in Proof, one per segment): full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, a card per typo shows the line as it should read, with what the player saw small and gray above. Opened, it adds the typo's kind and what they typed. Proof's cards show a segment's start and typos, and open to its whole text, its points, a star if perfect and an ear if heard once. A splotch and its card light up together.
 
-**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied. It is drawn by hand on a canvas, since emoji look different in every app. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
+**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied. It is drawn on a canvas, since emoji differ between apps. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 
 Clips also shows wrong spots, stops with no edit and correct fixes under Details, with the seed and **Export JSON** for the full log.
 

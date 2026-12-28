@@ -110,7 +110,6 @@
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--th-line) 55%, transparent);
     font: 600 1.375rem/1 var(--th-font);
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
     transition:
       transform 90ms ease-out,
       background-color 160ms ease-out,

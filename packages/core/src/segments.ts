@@ -17,9 +17,8 @@ export interface SizedLine {
 
 /** What makes a segment good. Sizes are as in `SizedLine`. */
 const CUT = {
-  /** The size to aim at, and how far from it costs 1: more is much to take in, less is dull. */
-  size: 1,
-  spread: 0.45,
+  /** How far from the size it aims at costs 1. */
+  spread: 0.4,
   /** The most lines, so that they fit on a phone. */
   mostLines: 5,
   /** A silence inside a segment that costs 1, in seconds. */
@@ -40,19 +39,26 @@ export interface Cut {
 
 /**
  * The segments of one scene, in order. Lines in none of them are passed over. There is always at
- * least one segment, unless the scene has no lines.
+ * least one segment, unless the scene has no lines. `sizes` is what each should hold, in turn and
+ * then over again, so a scene can mix short segments and long ones.
  */
-export function cutScene(lines: readonly SizedLine[]): Cut[] {
+export function cutScene(lines: readonly SizedLine[], sizes: readonly number[] = [1]): Cut[] {
   if (!lines.length) return [];
-  /** The cheapest way to cut the lines up to each position: its cost, and its last step. */
-  const best: { cost: number; from: number; cut: boolean }[] = [{ cost: 0, from: 0, cut: false }];
+  interface Step {
+    cost: number;
+    /** Where the last segment began, or null when the last line was passed over. */
+    from: number | null;
+  }
+  /** The cheapest way to cut the lines up to each position into each number of segments. */
+  const best: (Step | undefined)[][] = [[{ cost: 0, from: null }]];
   for (let end = 1; end <= lines.length; end++) {
-    const last = lines[end - 1]!;
-    let choice = {
-      cost: best[end - 1]!.cost + CUT.passed + CUT.passedSize * last.size,
-      from: end - 1,
-      cut: false,
+    const steps: (Step | undefined)[] = [];
+    best.push(steps);
+    const offer = (count: number, cost: number, from: number | null) => {
+      if (cost < (steps[count]?.cost ?? Infinity)) steps[count] = { cost, from };
     };
+    const over = CUT.passed + CUT.passedSize * lines[end - 1]!.size;
+    best[end - 1]!.forEach((step, count) => step && offer(count, step.cost + over, null));
     let size = 0;
     let silences = 0;
     for (let from = end - 1; from >= 0 && end - from <= CUT.mostLines; from--) {
@@ -60,15 +66,28 @@ export function cutScene(lines: readonly SizedLine[]): Cut[] {
       size += line.size;
       if (from < end - 1)
         silences += (Math.max(0, lines[from + 1]!.start - line.end) / CUT.silence) ** 2;
-      const own = ((size - CUT.size) / CUT.spread) ** 2 + silences;
-      const cost = best[from]!.cost + own + (end - from === 1 ? CUT.alone : 0);
-      if (cost < choice.cost) choice = { cost, from, cut: true };
+      const own = silences + (end - from === 1 ? CUT.alone : 0);
+      best[from]!.forEach((step, count) => {
+        const wanted = sizes[count % sizes.length]!;
+        if (step) offer(count + 1, step.cost + own + ((size - wanted) / CUT.spread) ** 2, from);
+      });
     }
-    best.push(choice);
   }
-  const cuts: Cut[] = [];
-  for (let end = lines.length; end > 0; end = best[end]!.from)
-    if (best[end]!.cut) cuts.unshift({ from: best[end]!.from, to: end - 1 });
   // A scene with next to nothing in it is one segment all the same.
-  return cuts.length ? cuts : [{ from: 0, to: lines.length - 1 }];
+  let count = 1;
+  const last = best[lines.length]!;
+  last.forEach((step, n) => {
+    if (n && step && step.cost < last[count]!.cost) count = n;
+  });
+  const cuts: Cut[] = [];
+  for (let end = lines.length; count > 0;) {
+    const { from } = best[end]![count]!;
+    if (from === null) end--;
+    else {
+      cuts.unshift({ from, to: end - 1 });
+      end = from;
+      count--;
+    }
+  }
+  return cuts;
 }

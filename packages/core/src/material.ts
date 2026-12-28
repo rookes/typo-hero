@@ -121,12 +121,12 @@ function varietyOf(words: readonly string[]): number | null {
 /** What makes a segment hard, each as [easy, hard], and the most each part adds. */
 const SEGMENT = {
   /** The seconds it takes to read at the pack's easy speed. */
-  seconds: [3.5, 10.5],
+  seconds: [5, 11.5],
   /** How rare its words are, as a share of what counts as rare (`Material.rareFrom`). */
-  rarity: [0.3, 0.7],
+  rarity: [0.35, 0.75],
   /** The mean rating of its typos. */
-  typos: [1.5, 3.5],
-  most: { seconds: 2.25, rarity: 1.75, typos: 1.75 },
+  typos: [1.9, 3.6],
+  most: { seconds: 2.25, rarity: 1.25, typos: 2 },
 } as const;
 /** Letters read in a second, for a pack that gives no reading speed. */
 const LETTERS_A_SECOND = 10;
@@ -139,15 +139,30 @@ export function rateSegment(
   setup: PackSetup,
   lines: readonly { original: string; typos: readonly { difficulty: number }[] }[],
 ): number {
-  const texts = lines.map((line) => line.original);
   const typos = lines.flatMap((line) => line.typos.map((t) => t.difficulty));
-  const { most } = SEGMENT;
   const total =
+    rateReading(
+      setup,
+      lines.map((line) => line.original),
+    ) +
+    SEGMENT.most.typos * share(mean(typos), SEGMENT.typos);
+  return tenths(clamp(total, 1, 5));
+}
+
+/** The part of a segment's rating that its lines give it, before any typos: from 1 up. */
+export function rateReading(setup: PackSetup, texts: readonly string[]): number {
+  const { most } = SEGMENT;
+  return (
     1 +
     most.seconds * share(easySeconds(setup, texts), SEGMENT.seconds) +
-    most.rarity * share(rarityOf(setup, texts), SEGMENT.rarity) +
-    most.typos * share(mean(typos), SEGMENT.typos);
-  return tenths(clamp(total, 1, 5));
+    most.rarity * share(rarityOf(setup, texts), SEGMENT.rarity)
+  );
+}
+
+/** The mean rating its typos need, for lines with this much from their reading to reach `rating`. */
+export function typosToReach(rating: number, reading: number): number {
+  const [easy, hard] = SEGMENT.typos;
+  return easy + clamp((rating - reading) / SEGMENT.most.typos, 0, 1) * (hard - easy);
 }
 
 /** The seconds it takes to read some lines at the pack's easy speed. */

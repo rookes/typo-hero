@@ -45,6 +45,8 @@ export const PROOF_SCORE = {
   perfect: 1.5,
   /** The most that a quick answer adds, as a share of the rest. */
   speed: 0.2,
+  /** Locked in after hearing the lines just once, whatever the marks: this many times as much. */
+  first: 10 / 9,
   /** The seconds for each typo, on top of reading the lines once more, that still count as quick. */
   perTypo: 3,
   /** From this many times as long, speed adds nothing. */
@@ -57,8 +59,11 @@ export const PROOF_SCORE = {
  */
 export const revealStep = (count: number): number => Math.min(120, 900 / Math.max(1, count));
 
-/** What a segment earns for its marks, and for the seconds they took against a quick time. */
-export function proofPoints(grade: MarkGrade, seconds: number, quick: number): number {
+/** What a segment earns for its marks, and for the `seconds` they took against a `quick` time. */
+export function proofPoints(
+  grade: MarkGrade,
+  { seconds, quick, first }: { seconds: number; quick: number; first: boolean },
+): number {
   const { total, found, missed, mistake, perfect, speed, slow } = PROOF_SCORE;
   // Lines that are right as they stand are worth as much to a player who leaves them alone.
   const shares = grade.total || 1;
@@ -69,7 +74,8 @@ export function proofPoints(grade: MarkGrade, seconds: number, quick: number): n
     caught + found * grade.found - missed * grade.missed - cost * grade.mistakes,
   );
   const pace = clamp((slow - seconds / Math.max(1, quick)) / (slow - 1), 0, 1);
-  return Math.round(((total * kept) / shares) * (grade.perfect ? perfect : 1) * (1 + speed * pace));
+  const times = (grade.perfect ? perfect : 1) * (first ? PROOF_SCORE.first : 1);
+  return Math.round(((total * kept) / shares) * times * (1 + speed * pace));
 }
 
 /** A line of a segment while it is played. */
@@ -123,6 +129,8 @@ export interface ProofScore extends Pick<ProofSegment, "level" | "rating" | "ori
   whole: boolean;
   /** It is whole, and no mark was astray, not even one near enough to be forgiven. */
   perfect: boolean;
+  /** Its lines were heard just once. */
+  first: boolean;
   points: number;
   /** The seconds the player took, from the end of the lines to locking in. */
   seconds: number;
@@ -213,8 +221,11 @@ export function createProof(
       return true;
     },
 
-    /** Lock in the marks, `seconds` after the lines ended. Null when there is nothing to lock. */
-    lock(seconds: number): ProofScore | null {
+    /**
+     * Lock in the marks, `seconds` after the lines ended, and say whether they were heard just
+     * once. Null when there is nothing to lock.
+     */
+    lock(seconds: number, first = true): ProofScore | null {
       const now = segment();
       if (!now || grade || over) return null;
       const judged = gradeMarks(now.spots, now.typos, marks, unit);
@@ -253,7 +264,8 @@ export function createProof(
         mistakes: judged.mistakes,
         whole: !judged.mistakes && judged.typos.every((t) => t.outcome === "caught"),
         perfect: judged.perfect,
-        points: proofPoints(judged, seconds, now.quick),
+        first,
+        points: proofPoints(judged, { seconds, quick: now.quick, first }),
         seconds,
       };
       scores.push(score);

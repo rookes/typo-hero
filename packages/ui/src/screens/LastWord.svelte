@@ -7,6 +7,7 @@
 <script lang="ts">
   import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Check from "@lucide/svelte/icons/check";
+  import Ear from "@lucide/svelte/icons/ear";
   import Delete from "@lucide/svelte/icons/delete";
   import Flag from "@lucide/svelte/icons/flag";
   import Grid from "@lucide/svelte/icons/grid-3x3";
@@ -554,7 +555,9 @@
             {#if blank.result !== "first" && blank.guesses[0]}
               {@const heard = blank.guesses[0].particles}
               <span class="heard">
-                {m.last_word_heard()}: <span {lang}>{heard.join("")}</span>
+                <Ear size={16} aria-hidden="true" />
+                <span class="sr-only">{m.last_word_heard()}</span>
+                <span {lang}>{heard.join("")}</span>
                 {read(heard)}
               </span>
             {/if}
@@ -1060,7 +1063,6 @@
     box-shadow: 0 var(--th-depth) 0 var(--th-line);
     font: 400 0.9375rem var(--th-font);
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
     transition:
       transform var(--th-motion) var(--th-ease),
       box-shadow var(--th-motion) var(--th-ease);
