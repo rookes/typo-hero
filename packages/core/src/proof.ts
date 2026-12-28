@@ -18,6 +18,7 @@ import {
   joinLines,
   type MarkedTypo,
   type MarkGrade,
+  type MarkUnit,
   markTypos,
   markRuns,
   type Spot,
@@ -26,14 +27,20 @@ import {
 } from "./spots";
 import { chars, clamp } from "./text";
 
-/** What a segment earns, in points. */
+/**
+ * What a segment earns. Its `total` is shared equally between its typos, or its wrong characters
+ * where those are counted (see `MarkUnit`), so it is the same however many there are. `found`,
+ * `missed` and `mistake` are parts of one such share.
+ */
 export const PROOF_SCORE = {
-  /** For each typo marked whole. */
-  caught: 100,
-  /** For each typo marked in part, times the share of it that was marked. */
-  found: 50,
-  /** Taken off for each wrong mark, as far as nothing. */
-  wrong: 20,
+  /** For a segment with every typo marked whole, in points. */
+  total: 100,
+  /** Earned for a typo marked in part. */
+  found: 0.5,
+  /** Taken off for a typo that was missed. */
+  missed: 0.5,
+  /** Taken off for a mistake: at least this, and enough that marking everything earns nothing. */
+  mistake: 0.35,
   /** Every typo marked whole and nothing else: this many times as much. */
   perfect: 1.5,
   /** The most that a quick answer adds, as a share of the rest. */
@@ -52,15 +59,17 @@ export const revealStep = (count: number): number => Math.min(120, 900 / Math.ma
 
 /** What a segment earns for its marks, and for the seconds they took against a quick time. */
 export function proofPoints(grade: MarkGrade, seconds: number, quick: number): number {
-  const { caught, found, wrong, perfect, speed, slow } = PROOF_SCORE;
-  const earned = grade.typos.reduce(
-    (sum, t) => sum + (t.outcome === "caught" ? caught : found * t.share),
-    // Lines that are right as they stand are worth a typo to a player who leaves them alone.
-    grade.typos.length ? 0 : caught,
+  const { total, found, missed, mistake, perfect, speed, slow } = PROOF_SCORE;
+  // Lines that are right as they stand are worth as much to a player who leaves them alone.
+  const shares = grade.total || 1;
+  const caught = grade.total ? grade.caught : 1;
+  const cost = Math.max(mistake, shares / Math.max(1, grade.clean));
+  const kept = Math.max(
+    0,
+    caught + found * grade.found - missed * grade.missed - cost * grade.mistakes,
   );
-  const kept = Math.max(0, earned - wrong * grade.wrong.length) * (grade.perfect ? perfect : 1);
   const pace = clamp((slow - seconds / Math.max(1, quick)) / (slow - 1), 0, 1);
-  return Math.round(kept * (1 + speed * pace));
+  return Math.round(((total * kept) / shares) * (grade.perfect ? perfect : 1) * (1 + speed * pace));
 }
 
 /** A line of a segment while it is played. */
@@ -102,10 +111,13 @@ export interface ProofScore extends Pick<ProofSegment, "level" | "rating" | "ori
    * to, and `planted` is where it was put, which differs only for a typo with several answers.
    */
   typos: (RunTypo & { range: Range; planted: Range })[];
-  /** Stretches of `text` marked though nothing was wrong there. */
+  /** Stretches of `text` marked by mistake. */
   wrong: Range[];
-  /** How many characters and gaps those are. */
-  wrongMarks: number;
+  /** How many mistakes those are: words, or characters where those are counted. */
+  mistakes: number;
+  /** Every typo caught, with no mistakes. */
+  whole: boolean;
+  /** It is whole, and no mark was astray, not even one near enough to be forgiven. */
   perfect: boolean;
   points: number;
   /** The seconds the player took, from the end of the lines to locking in. */
@@ -132,9 +144,14 @@ export type Proof = ReturnType<typeof createProof>;
 /** Start a game on planned segments (see `Planter.segments`). */
 export function createProof(
   planned: readonly PlannedSegment[],
-  options: { events?: GameEvents } = {},
+  options: {
+    events?: GameEvents;
+    /** What marks are counted in: see `markUnitOf`. Default: words. */
+    unit?: MarkUnit;
+  } = {},
 ) {
   const events = options.events ?? createGameEvents();
+  const { unit = "word" } = options;
   const segments = prepareSegments(planned);
   const scores: ProofScore[] = [];
   let current = 0;
@@ -196,7 +213,7 @@ export function createProof(
     lock(seconds: number): ProofScore | null {
       const now = segment();
       if (!now || grade || over) return null;
-      const judged = gradeMarks(now.typos, marks);
+      const judged = gradeMarks(now.spots, now.typos, marks, unit);
       grade = judged;
       const wrong = markRuns(now.spots, judged.wrong);
       // What each typo's marks cover, from the first to the last.
@@ -228,7 +245,8 @@ export function createProof(
           }),
         ),
         wrong,
-        wrongMarks: judged.wrong.length,
+        mistakes: judged.mistakes,
+        whole: !judged.mistakes && judged.typos.every((t) => t.outcome === "caught"),
         perfect: judged.perfect,
         points: proofPoints(judged, seconds, now.quick),
         seconds,

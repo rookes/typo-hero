@@ -28,7 +28,7 @@ describe("the modes offered", () => {
     expect(modesFor(true, "hunt").offered).toContain("last-word");
     expect(modesFor(false, "last-word")).toEqual({
       offered: ["proof", "rush", "hunt", "clips"],
-      mode: "rush",
+      mode: "proof",
     });
   });
 });
@@ -49,7 +49,7 @@ describe("settings", () => {
     const store = memory();
     saveSettings(
       {
-        version: 4,
+        version: 5,
         mode: "rush",
         clips: 10,
         difficulties: { english: "hard" },
@@ -59,7 +59,7 @@ describe("settings", () => {
       store,
     );
     expect(loadSettings(store)).toEqual({
-      version: 4,
+      version: 5,
       mode: "rush",
       clips: 10,
       difficulties: { english: "hard" },
@@ -70,8 +70,8 @@ describe("settings", () => {
 
   it("keep what still makes sense from older or damaged settings", () => {
     expect(upgrade({ level: 2, clips: 3, standards: {}, language: "cantonese" })).toEqual({
-      version: 4,
-      mode: "rush",
+      version: 5,
+      mode: "proof",
       clips: 3,
       difficulties: {},
       paces: {},
@@ -81,8 +81,8 @@ describe("settings", () => {
     expect(
       upgrade({ mode: "drill", level: 3, clips: 7, standards: { english: 5, french: null } }),
     ).toEqual({
-      version: 4,
-      mode: "rush",
+      version: 5,
+      mode: "proof",
       clips: DEFAULTS.clips,
       difficulties: {},
       paces: {},
@@ -103,8 +103,8 @@ describe("settings", () => {
         language: "cantonese",
       }),
     ).toEqual({
-      version: 4,
-      mode: "rush",
+      version: 5,
+      mode: "proof",
       clips: 10,
       difficulties: {},
       paces: {},
@@ -116,6 +116,11 @@ describe("settings", () => {
       mode: "clips",
       standards: { cantonese: null },
     });
+    // Rush was the default until version 5, so it moves on to Proof once. Chosen since, it stays.
+    const before = { version: 4, mode: "rush", difficulties: { english: "hard" } };
+    expect(upgrade(before)).toMatchObject({ mode: "proof", difficulties: { english: "hard" } });
+    expect(upgrade({ ...before, version: 5 })).toMatchObject({ mode: "rush" });
+    expect(upgrade({ ...before, mode: "hunt" })).toMatchObject({ mode: "hunt" });
   });
 
   it("keep a difficulty for each language, and drop one that is gone", () => {

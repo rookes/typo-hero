@@ -12,6 +12,7 @@ import {
   createProof,
   createRandom,
   createRush,
+  markUnitOf,
   DIFFICULTIES,
   findEndings,
   fitScript,
@@ -336,7 +337,7 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
   await fonts;
   const { words } = planter;
   if (choices.mode === "proof") {
-    const proof = createProof(planter.segments());
+    const proof = createProof(planter.segments(), { unit: markUnitOf(pack.language) });
     if (!proof.segments.length) throw new Error(m.error_no_lines());
     return { mode: "proof", proof, daily: null, source, pack, choices: played, words, clip };
   }
@@ -460,7 +461,7 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
   };
   const { cues } = tracks.find((t) => t.id === source.id)!;
   const clip = rateMaterial(planter.setup, cues);
-  const proof = createProof(segments);
+  const proof = createProof(segments, { unit: markUnitOf(pack.language) });
   return { mode: "proof", proof, daily: day, source, pack, choices, words, clip };
 }
 

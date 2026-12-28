@@ -69,7 +69,7 @@ A session is a run of clips picked at random from a track, each of whole lines w
 
 **Pacing.** A line's pause follows the player's difficulty. At Normal, a line that goes by faster than their reading speed gets the time it is short of, from 1 to 6 seconds; one short of under half a second is left alone. At Easy a pause lasts until the player goes on. Pacing never changes which typos are planted. Media runs on a little after it is told to pause, so each pause is measured and the next asked for that much sooner; meanwhile the line stays on screen. During the pause it goes back to 0.2 seconds before the next line, so no line starts midway. In Rush it also plays 0.2 seconds past a line, where there is room.
 
-**Settings.** Setup offers the mode (Rush to start), what to play (a sample or own files, each with its clip rating), the difficulty, Normal's reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** Setup offers the mode (Proof to start), what to play (a sample or own files, each with its clip rating), the difficulty, Normal's reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
 **Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
@@ -93,21 +93,19 @@ Each mode is a core state machine with its own screen.
 
 ## Proof
 
-Proof trains an editor's eye. One to three lines play and stop, and the player marks **every wrong character** at leisure. A padlock locks the marks in, and a second press goes on. The excerpt can be replayed whole, at normal speed.
+One to three lines play and stop, and the player marks **every wrong character** at leisure. A padlock locks the marks in, and a second press goes on. The excerpt can be replayed whole.
 
-**One gesture marks everything.** A line is made of characters and the places between them, and both can be tapped. A place between two opens, with a wedge in it, because something belongs there. So dropped text needs no special move. A space and both its sides are one place. As play stops, dots run along the places. Dragging marks a stretch; a second tap clears. A finger hides the text, so a lens above it shows what it is on.
+**One gesture marks everything.** Characters can be tapped, and so can the places between them, which open with a wedge, because something belongs there. A space and both its sides are one place. Dragging marks a stretch; a second tap clears. A lens above a finger shows what it is on.
 
-**Highlights:** one character is a round blob, a stretch one long stroke. They are drawn by hand, since the browser's selection has one shape and cannot select a gap.
+**Highlights:** one character is a round blob, a stretch one long stroke. They are drawn by hand, since a browser cannot select a gap.
 
-**Judging.** Where several answers explain a typo ("the the", balloon as baloon), any one counts. A typo is caught when marked whole, and found when marked in part. Every other mark is wrong.
+**Judging** goes by words in a language written with spaces, and by characters in others (see `wordBreaks`). In English, marking a typo's letters or its whole word catches it, and each right word marked is one mistake. In Chinese every character counts by itself. Where several answers explain a typo ("the the", baloon), any one counts.
 
-**Score.** A caught typo earns 100, a found one up to half that, and each wrong mark costs 20, down to nothing. A perfect segment earns half as much again, and a quick answer up to a fifth more. The clock starts once a segment has played.
+**Score.** Every segment is worth 100, shared equally between its typos, or in Chinese its wrong characters. A typo marked in part earns half its share. A miss takes back half a share and a mistake 0.35, or more in a short line, so marking everything earns nothing. When every mistake touches a typo, they are forgiven. A perfect segment earns half as much again, and a quick answer up to a fifth more: at most 180.
 
-**A fruit is a whole segment.** Its rating adds its length, how rare its words are, and how subtle its typos are. Marks and splotches wear its color.
+**A fruit is a whole segment,** rated by its length, how rare its words are and how subtle its typos. Marks and splotches wear its color. Typos are thicker than in Rush, some side by side.
 
-**The reveal.** One by one, right marks burst into splotches, wrong ones get a cold scribble, and missed typos a dashed outline, with the right text above. A perfect segment sends a wave through its lines.
-
-**Typos** are much thicker than in Rush, some side by side.
+**The reveal.** Right marks burst into splotches, wrong ones get a cold scribble, forgiven ones fade, and missed typos a dashed outline, with the right text above. A perfect segment sends a wave through its lines.
 
 ## Last Word
 

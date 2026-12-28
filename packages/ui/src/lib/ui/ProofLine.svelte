@@ -12,9 +12,11 @@
 
   /**
    * What a mark says: made by the player; under the pointer; under the keyboard's cursor; or once
-   * judged, right, right in part, wrong, or a typo they missed.
+   * judged, right, right in part, beside a typo and so forgiven, wrong, or a typo they missed.
    */
-  export type Look = "mark" | "ghost" | "cursor" | "caught" | "found" | "wrong" | "missed";
+  export type Look = "mark" | "ghost" | "cursor" | "caught" | "found" | "near" | "wrong" | "missed";
+  /** What a mark of the player's can turn into. */
+  const JUDGED: readonly Look[] = ["caught", "found", "near", "wrong"];
   export interface LineMark extends Range {
     look: Look;
     /** Where it comes in the reveal, in milliseconds. */
@@ -182,7 +184,7 @@
       />
     {/each}
     {#each marks.filter((mark) => !mark.bare) as mark (keyOf(mark))}
-      {#if mark.look === "caught" || mark.look === "found" || mark.look === "wrong"}
+      {#if JUDGED.includes(mark.look)}
         <!-- The player's mark stays until its turn to be judged. -->
         <g class="shape held" style:--at="{mark.delay ?? 0}ms">
           {#each drawn({ ...mark, look: "mark" }) as d, i (i)}
@@ -304,6 +306,7 @@
   /* Judged: right marks burst into juice, and what was missed is left dry. */
   .caught,
   .found,
+  .near,
   .wrong,
   .missed {
     animation: burst 320ms var(--at) var(--th-ease) backwards;
@@ -319,6 +322,11 @@
     stroke: var(--level);
     stroke-width: 2;
     stroke-dasharray: 5 4;
+  }
+  /* Near enough: it fades to a trace of the fruit's color. */
+  .near {
+    fill: color-mix(in oklab, var(--level) 26%, #0c0a12);
+    animation-name: fade;
   }
   .wrong {
     fill: #39445c;
@@ -336,6 +344,12 @@
   @keyframes burst {
     from {
       transform: scale(0.45);
+      opacity: 0;
+    }
+  }
+  @keyframes fade {
+    from {
+      fill: color-mix(in oklab, var(--level) 78%, #0c0a12);
       opacity: 0;
     }
   }

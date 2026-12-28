@@ -8,8 +8,10 @@
  * are. A space is never wrong by itself, so a run of spaces and both its sides are one gap.
  */
 import type { Edit } from "./api/game-pack";
+import type { Language } from "./api/language";
 import type { Range } from "./edits";
-import { chars, isSpace } from "./text";
+import { wordsOf } from "./marks";
+import { chars, isLetter, isSpace } from "./text";
 
 /** A place in a text that can be marked: a character, or a gap between two. */
 export type Spot = number;
@@ -85,6 +87,8 @@ export interface MarkedTypo {
   edit: Edit;
   /** Where it is in the shown text: its new characters, or an empty range for dropped text. */
   range: Range;
+  /** Whether the text it changed was one word with what stands before it, and after it. */
+  joined: { before: boolean; after: boolean };
   /** Marking any one of these is right. The first is where the typo was planted. */
   answers: readonly Answer[];
 }
@@ -164,8 +168,11 @@ export function markTypos(
     });
   };
 
+  const oneWord = (i: number) =>
+    i > 0 && i < was.length && !isSpace(was[i - 1]) && !isSpace(was[i]);
   const typos = placed.map((p) => ({
     edit: p.edit,
+    joined: { before: oneWord(p.edit.start), after: oneWord(p.edit.end) },
     range: { from: p.at, to: p.at + p.added.length },
     answers: distinct(answersTo(p)),
   }));
@@ -225,42 +232,148 @@ export function joinLines(
   return [lines.map((l) => l.original).join("\n"), edits];
 }
 
+/**
+ * What marks are counted in: whole words where a language is written with spaces between them,
+ * so a word is as good an answer as its wrong letters, or else single characters.
+ */
+export type MarkUnit = "word" | "character";
+export const markUnitOf = (language: Pick<Language, "wordBreaks">): MarkUnit =>
+  language.wordBreaks === "segmenter" ? "character" : "word";
+
 /** How one typo was answered. */
 export interface TypoGrade {
   /** Marked whole; marked in part; or not at all. */
   outcome: "caught" | "found" | "missed";
-  /** The share of it that was marked, from 0 to 1. */
-  share: number;
   /** Where to show it: the answer the player came closest to. */
   spots: readonly Spot[];
+  /** The marks that go with it: those that answer it, and any others in its word. */
+  marked: Spot[];
 }
 
-/** How a text was marked. */
+/** How a text was marked. Counts are in the language's own unit (see `MarkUnit`). */
 export interface MarkGrade {
   /** One for each typo, in order. */
   typos: TypoGrade[];
-  /** Marks that answer no typo, in order. */
+  /** The marks that were mistakes, in order. */
   wrong: Spot[];
-  /** Every typo marked whole, and nothing else. */
+  /** Marks that touch a typo, and are forgiven because every stray mark does. */
+  near: Spot[];
+  /** How many typos (or wrong characters) there are, and how those went. */
+  total: number;
+  caught: number;
+  found: number;
+  missed: number;
+  /** How many mistakes the wrong marks are, and how many there could be. */
+  mistakes: number;
+  clean: number;
+  /** Every typo marked whole, and no mark astray. */
   perfect: boolean;
 }
 
+const touch = (a: Range, b: Range) => a.from <= b.to && b.from <= a.to;
+const holds = (word: Range, i: number) => word.from <= i && i < word.to;
+
 /** Judge the marks a player made (spots, as `spotsOf` gives them) against a text's typos. */
-export function gradeMarks(typos: readonly MarkedTypo[], marks: ReadonlySet<Spot>): MarkGrade {
+export function gradeMarks(
+  { chars: text, range }: SpotFinder,
+  typos: readonly MarkedTypo[],
+  marks: ReadonlySet<Spot>,
+  unit: MarkUnit,
+): MarkGrade {
+  const words = unit === "word" ? wordsOf(text.join("")) : [];
+  const spotsIn = ({ from, to }: Range) =>
+    Array.from({ length: to - from }, (_, i) => charSpot(from + i));
+
+  // First the answers themselves.
   const used = new Set<Spot>();
-  const grades = typos.map(({ answers }): TypoGrade => {
+  const answered = typos.map((typo) => {
     const hits = ({ need }: Answer) => need.filter((spot) => marks.has(spot)).length;
     const share = (a: Answer) => hits(a) / Math.max(1, a.need.length);
-    const best = answers.reduce((a, b) => (share(b) > share(a) ? b : a));
-    const part = share(best);
-    if (part > 0) for (const spot of [...best.need, ...best.free]) used.add(spot);
+    const best = typo.answers.reduce((a, b) => (share(b) > share(a) ? b : a));
+    const own = hits(best) ? [...best.need, ...best.free].filter((spot) => marks.has(spot)) : [];
+    for (const spot of own) used.add(spot);
+    return { typo, best, own, right: hits(best), homes: homesOf(typo, best) };
+  });
+
+  /** The words a typo is in: those with its letters, or that lost a letter or were split. */
+  function homesOf({ range: at, joined }: MarkedTypo, { need }: Answer): Range[] {
+    if (!isGap(need[0]!))
+      return words.filter((word) => need.some((spot) => holds(word, range(spot).from)));
+    return words.filter(
+      (word) =>
+        (word.from < at.from && at.to < word.to) ||
+        (joined.before && word.to === at.from) ||
+        (joined.after && word.from === range(need[0]!).to),
+    );
+  }
+
+  // Then the other marks. One in a typo's own word goes with that typo.
+  const stray = [...marks].filter((spot) => !used.has(spot)).sort((a, b) => a - b);
+  const within = (word: Range, spot: Spot) => {
+    const { from, to } = range(spot);
+    return isGap(spot) ? word.from < from && to < word.to : holds(word, from);
+  };
+  const claimed = new Set<Spot>();
+  const grades = answered.map(({ best, own, right, homes }): TypoGrade => {
+    const beside = stray.filter((spot) => homes.some((word) => within(word, spot)));
+    const whole =
+      right === best.need.length ||
+      (homes.length > 0 && homes.flatMap(spotsIn).every((spot) => marks.has(spot)));
+    const marked = [...own, ...beside.filter((spot) => !claimed.has(spot))];
+    for (const spot of beside) claimed.add(spot);
     return {
-      outcome: part === 1 ? "caught" : part > 0 ? "found" : "missed",
-      share: part,
+      outcome: whole ? "caught" : right || beside.length ? "found" : "missed",
       spots: best.need,
+      marked: marked.sort((a, b) => a - b),
     };
   });
-  const wrong = [...marks].filter((spot) => !used.has(spot)).sort((a, b) => a - b);
-  const perfect = !wrong.length && grades.every((g) => g.outcome === "caught");
-  return { typos: grades, wrong, perfect };
+
+  // What is left is astray, counted by the word or the character it is on.
+  const astray = stray.filter((spot) => !claimed.has(spot));
+  const unitAt = (spot: Spot): Range => words.find((word) => within(word, spot)) ?? range(spot);
+  const mistakes = new Map(
+    astray.map(unitAt).map((at) => [`${at.from}-${at.to}`, at] as [string, Range]),
+  );
+  const isLetterIn = ({ from, to }: Range) => text.slice(from, to).some((ch) => isLetter(ch));
+  const homes = answered.flatMap((a) => a.homes);
+  const answers = new Set(answered.flatMap(({ best }) => [...best.need, ...best.free]));
+  const clean = (
+    unit === "word"
+      ? words.filter((word) => !homes.includes(word))
+      : text
+          .map((_, i) => ({ from: i, to: i + 1 }))
+          .filter(({ from }) => !answers.has(charSpot(from)))
+  ).filter(isLetterIn);
+
+  // Marks that touch a typo are near enough, unless everything was marked.
+  const places = answered.flatMap(({ typo, homes }) => [
+    ...homes,
+    ...typo.answers.map(({ need }) => ({
+      from: range(need[0]!).from,
+      to: range(need.at(-1)!).to,
+    })),
+  ]);
+  const everything = clean.every((at) => mistakes.has(`${at.from}-${at.to}`));
+  const near =
+    !everything && [...mistakes.values()].every((at) => places.some((place) => touch(at, place)));
+
+  // By words a typo counts once; by characters, as often as it has wrong ones.
+  const count = (outcome: TypoGrade["outcome"]) =>
+    grades.filter((g) => g.outcome === outcome).length;
+  const total =
+    unit === "word" ? typos.length : answered.reduce((sum, a) => sum + a.best.need.length, 0);
+  const right = unit === "word" ? count("caught") : answered.reduce((sum, a) => sum + a.right, 0);
+  const found = unit === "word" ? count("found") : 0;
+  return {
+    typos: grades,
+    wrong: near ? [] : astray,
+    near: near ? astray : [],
+    total,
+    caught: right,
+    found,
+    missed: total - right - found,
+    mistakes: near ? 0 : mistakes.size,
+    clean: clean.length,
+    perfect: !astray.length && grades.every((g) => g.outcome === "caught"),
+  };
 }

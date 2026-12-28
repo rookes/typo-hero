@@ -3,7 +3,10 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible, playUntil } from "./helpers";
 
-/** The first visit: a trial, or a choice, sets the difficulty, and it is remembered. */
+/**
+ * The first visit: Play starts on Proof, which has no difficulty. For a mode that has one, a
+ * trial or a choice sets it, and it is remembered.
+ */
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const fakeYouTube = readFileSync(
@@ -14,9 +17,19 @@ const fakeYouTube = readFileSync(
 const play = (page: Page) => page.getByRole("button", { name: "Play", exact: true });
 const heading = (page: Page) => page.getByRole("heading", { name: "Find your difficulty" });
 
+/** From the title to the trial, by choosing a mode that needs a difficulty. */
+async function toTrial(page: Page) {
+  await play(page).click();
+  await expect(page.getByRole("radio", { name: "Proof", exact: true })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
+  await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
+  await expect(page.getByRole("button", { name: "Start" })).toBeDisabled();
+  await page.getByRole("button", { name: "Take the trial" }).click();
+}
+
 test("a first visit offers the trial, or a choice that later visits remember", async ({ page }) => {
   await page.goto("./");
-  await play(page).click();
+  await toTrial(page);
   await expect(heading(page)).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: /^Hard/ }).click();
@@ -40,7 +53,7 @@ test("the trial suggests a difficulty, then goes on to setup", async ({ page }) 
   );
   await page.goto("./");
   await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
-  await play(page).click();
+  await toTrial(page);
   await page.getByRole("button", { name: "Start the trial" }).click();
   const tap = page.getByRole("button", { name: "Tap to start" });
   const lines = page.locator('[data-part="subtitle"][data-line]');
@@ -72,7 +85,7 @@ test("Normal's reading speed can be set by hand, until a difficulty is chosen", 
   page,
 }) => {
   await page.goto("./");
-  await play(page).click();
+  await toTrial(page);
   await page.getByRole("button", { name: /^Normal/ }).click();
   const speed = page.getByRole("slider", { name: "Reading speed" });
   await expect(speed).toHaveAttribute("aria-valuetext", "2.5 words a second");
@@ -102,7 +115,6 @@ test(
   async ({ page }) => {
     await page.goto("./");
     await play(page).click();
-    await page.getByRole("button", { name: /^Easy/ }).click();
     const word = /^(Gentle|Easygoing|Moderate|Busy|Intense) to read$/;
     await expect(page.locator(".card").getByText(word)).toHaveCount(2);
     await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });

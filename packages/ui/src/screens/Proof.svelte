@@ -323,13 +323,13 @@
     said = "";
     void tick().then(() => (said = text));
   }
-  function verdict({ typos, wrongMarks, perfect, points }: ProofScore): string {
+  function verdict({ typos, mistakes, perfect, points }: ProofScore): string {
     if (perfect) return m.proof_say_perfect({ points });
     const caught = typos.filter((t) => t.outcome === "caught").length;
     const missed = typos.filter((t) => t.outcome !== "caught");
     return [
       m.proof_say({ caught, total: typos.length, points }),
-      ...(wrongMarks ? [wrongText(wrongMarks)] : []),
+      ...(mistakes ? [wrongText(mistakes)] : []),
       ...(missed.length
         ? [
             m.proof_say_missed({

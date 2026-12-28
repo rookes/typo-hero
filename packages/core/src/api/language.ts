@@ -56,7 +56,8 @@ export interface Language {
   segment?: (text: string, lexicon: Lexicon) => Piece[];
   /**
    * Where the words a player taps and sees move as one begin and end: between spaces (the
-   * default), or as `segment` finds them, for languages written without spaces.
+   * default), or as `segment` finds them, for languages written without spaces. Proof counts
+   * marks by the word for the first, and by the character for the second (see `markUnitOf`).
    */
   wordBreaks?: "spaces" | "segmenter";
   /**

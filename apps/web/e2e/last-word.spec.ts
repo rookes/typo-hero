@@ -564,15 +564,15 @@ test("Last Word shows only under a house style with a particle chart", async ({ 
   await expectAccessible(page);
   await page.getByRole("radio", { name: "Any", exact: true }).check({ force: true });
   await expect(mode).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: "Rush", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Proof", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "CantoCaptions" }).check({ force: true });
   await expect(mode).toBeChecked();
 
-  // English has no chart, so the saved mode gives way to Rush there.
+  // English has no chart, so the saved mode gives way to Proof there.
   await page.getByRole("button", { name: "Start" }).waitFor();
   await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("radio", { name: "English" }).check({ force: true });
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Rush", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Proof", exact: true })).toBeChecked();
   await expect(mode).toHaveCount(0);
 });

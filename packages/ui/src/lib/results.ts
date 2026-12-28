@@ -316,7 +316,7 @@ export function proofReport(
   const caught = caughtOf(typos);
   // Everyone's daily climb holds the same typos, so all of them count, reached or not.
   const total = daily ? result.planted : typos.length;
-  const wrong = segments.reduce((sum, s) => sum + s.wrongMarks, 0);
+  const wrong = segments.reduce((sum, s) => sum + s.mistakes, 0);
   const title = verdictOf(accuracyOf({ typos: total, caught, wrongTaps: wrong }));
   const kicker = daily ? dayTitle(daily) : m.mode_proof();
   const clip = clipName(setting.clip);
@@ -338,7 +338,11 @@ export function proofReport(
     title,
     stats: [
       { label: m.results_caught(), value: `${caught}/${total}`, tone: "good" },
-      { label: m.proof_perfect(), value: `${whole.length}/${result.planned}`, tone: "good" },
+      {
+        label: m.proof_perfect(),
+        value: `${segments.filter((s) => s.perfect).length}/${result.planned}`,
+        tone: "good",
+      },
       { label: m.results_time(), value: clock(segments.reduce((sum, s) => sum + s.seconds, 0)) },
     ],
     rows,
@@ -351,7 +355,7 @@ export function proofReport(
       ...typoWords(),
       heading: m.proof_heading(),
       marks: {
-        caught: m.proof_mark_perfect(),
+        caught: m.proof_mark_whole(),
         found: m.proof_mark_part(),
         missed: m.proof_mark_missed(),
       },

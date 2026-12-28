@@ -77,22 +77,22 @@ export function gradedOn(
   };
   return [
     ...score.typos.flatMap((typo, k) => {
-      const { outcome, spots } = grade.typos[k]!;
+      const { outcome, spots, marked } = grade.typos[k]!;
       const delay = k * step;
       const fix = fixText(typo);
-      if (outcome !== "found") return put(typo.range, { look: outcome, delay, fix });
-      // Marked in part: what was marked is juice, and the rest is dry.
-      const runs = (marked: boolean) =>
-        markRuns(
-          segment.spots,
-          spots.filter((spot) => marks.has(spot) === marked),
-        );
+      if (outcome === "missed") return put(typo.range, { look: outcome, delay, fix });
+      // What was marked is juice, which may be all of its word, or a part, whose rest is dry.
+      const rest = outcome === "found" ? spots.filter((spot) => !marks.has(spot)) : [];
+      const runs = (list: readonly Spot[]) => markRuns(segment.spots, list);
       return [
-        ...runs(true).flatMap((run) => put(run, { look: "found", delay })),
-        ...runs(false).flatMap((run) => put(run, { look: "missed", delay })),
-        ...put(typo.range, { look: "found", delay, fix }).map((mark) => ({ ...mark, bare: true })),
+        ...runs(marked).flatMap((run) => put(run, { look: outcome, delay })),
+        ...runs(rest).flatMap((run) => put(run, { look: "missed", delay })),
+        ...put(typo.range, { look: outcome, delay, fix }).map((mark) => ({ ...mark, bare: true })),
       ];
     }),
+    ...markRuns(segment.spots, grade.near).flatMap((run) =>
+      put(run, { look: "near", delay: score.typos.length * step }),
+    ),
     ...score.wrong.flatMap((range, k) =>
       put(range, { look: "wrong", delay: (score.typos.length + k) * step }),
     ),

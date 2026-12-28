@@ -131,6 +131,7 @@ test("Rush climbs through the fruits, a stage at a time", { tag: "@once" }, asyn
   await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await startOwn(page, "Rush");
   const tier = page.locator(".tier");
@@ -147,6 +148,7 @@ test("on Easy, Rush waits after every line, with a prompt to go on", async ({ pa
   await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "Easy", exact: true }).check({ force: true });
   await expect(page.getByRole("slider", { name: "Reading speed" })).toHaveCount(0);
   await startOwn(page, "Rush");
@@ -229,6 +231,7 @@ test("a stage's news stays clear of the lines, the frenzy's included", async ({ 
   await page.clock.install();
   await page.goto("./");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await startOwn(page, "Rush");
   for (const news of ["Persimmon", "Lychee", "Cherry frenzy!", "Plum"]) {

@@ -9,6 +9,8 @@ import {
   gradeMarks,
   joinLines,
   markRuns,
+  type MarkUnit,
+  markUnitOf,
   markTypos,
   type Spot,
   spotsOf,
@@ -184,56 +186,132 @@ describe("telling typos apart", () => {
 
 const one = ([text, edits]: [string, Edit[]]): [string, Edit] => [text, edits[0]!];
 
-describe("judging marks", () => {
-  const judge = (original: string, edits: Edit[], drawing: string) => {
-    const { text, typos } = markTypos(original, edits);
-    expect(drawing.replace(/[[\]^]/g, "")).toBe(text);
-    const { typos: grades, wrong, perfect } = gradeMarks(typos, marksIn(drawing));
-    return { grades: grades.map((g) => [g.outcome, g.share]), wrong: wrong.length, perfect };
-  };
+/** Judge a text's typos as marked in a drawing, by the word or the character. */
+const judged = (unit: MarkUnit) => (original: string, edits: Edit[], drawing: string) => {
+  const { text, typos } = markTypos(original, edits);
+  expect(drawing.replace(/[[\]^]/g, "")).toBe(text);
+  const grade = gradeMarks(spotsOf(text), typos, marksIn(drawing), unit);
+  const { mistakes, perfect, near } = grade;
+  return { went: grade.typos.map((t) => t.outcome), mistakes, perfect, near: near.length, grade };
+};
 
-  it("wants every wrong character", () => {
-    const theirs = [edit(3, 5, "re")];
-    expect(judge("their hat", theirs, "the[re] hat")).toEqual({
-      grades: [["caught", 1]],
-      wrong: 0,
+describe("judging marks by the character", () => {
+  const judge = judged("character");
+  // 學 shown as 斈, and 生 as 牲.
+  const two = [edit(3, 4, "斈"), edit(4, 5, "牲")];
+
+  it("counts each wrong character, caught or missed, whichever typo it is in", () => {
+    const { grade, went } = judge("我係大學生呀", [edit(3, 5, "斈牲")], "我係大[斈]牲呀");
+    expect(went).toEqual(["found"]);
+    expect(grade).toMatchObject({ total: 2, caught: 1, found: 0, missed: 1, clean: 4 });
+    expect(judge("我係大學生呀", two, "我係大[斈牲]呀")).toMatchObject({
+      went: ["caught", "caught"],
       perfect: true,
     });
-    expect(judge("their hat", theirs, "the[r]e hat")).toEqual({
-      grades: [["found", 0.5]],
-      wrong: 0,
-      perfect: false,
-    });
-    expect(judge("their hat", theirs, "there hat").grades).toEqual([["missed", 0]]);
   });
 
-  it("counts each mark on what was right, even beside a typo", () => {
-    expect(judge("their hat", [edit(3, 5, "re")], "[there] hat")).toEqual({
-      grades: [["caught", 1]],
-      wrong: 3,
+  it("counts each other character marked as a mistake", () => {
+    expect(judge("我係大學生呀", two, "[我係]大[斈牲]呀")).toMatchObject({
+      mistakes: 2,
       perfect: false,
+      near: 0,
     });
   });
 
-  it("takes any one answer, but not two", () => {
+  it("forgives marks that touch a typo, but such an answer is not perfect", () => {
+    expect(judge("我係大學生呀", two, "我係[大斈牲呀]")).toMatchObject({
+      went: ["caught", "caught"],
+      mistakes: 0,
+      near: 2,
+      perfect: false,
+    });
+    // One that is further away, and they all count.
+    expect(judge("我係大學生呀", two, "我[係大斈牲呀]")).toMatchObject({ mistakes: 3, near: 0 });
+    // Beside a gap, that is the character on each side.
+    expect(judge("我哋去飲茶", [edit(2, 3, "")], "我[哋]^飲茶")).toMatchObject({ near: 1 });
+    expect(judge("我哋去飲茶", [edit(2, 3, "")], "[我]哋^飲茶")).toMatchObject({ mistakes: 1 });
+  });
+
+  it("forgives nothing when everything was marked", () => {
+    expect(judge("去飲茶", [edit(1, 2, "欽")], "[去欽茶]")).toMatchObject({ mistakes: 2, near: 0 });
+  });
+});
+
+describe("judging marks by the word", () => {
+  const judge = judged("word");
+  const theirs = [edit(3, 5, "re")];
+
+  it("takes a typo's letters, or its whole word", () => {
+    for (const drawing of ["the[re] hat", "[there] hat", "t[here] hat"])
+      expect(judge("their hat", theirs, drawing)).toMatchObject({
+        went: ["caught"],
+        perfect: true,
+      });
+    for (const drawing of ["the[r]e hat", "[the]re hat"])
+      expect(judge("their hat", theirs, drawing)).toMatchObject({
+        went: ["found"],
+        mistakes: 0,
+        perfect: false,
+      });
+    expect(judge("their hat", theirs, "there hat").went).toEqual(["missed"]);
+  });
+
+  it("takes the whole word where a letter or a space was dropped", () => {
+    const lost = (original: string, e: Edit, drawing: string) =>
+      judge(original, [e], drawing).went[0];
+    expect(lost("a restful day", edit(5, 6, ""), "a [resful] day")).toBe("caught");
+    expect(lost("a restful day", edit(8, 9, ""), "a [restfu] day")).toBe("caught");
+    expect(lost("a restful day", edit(2, 3, ""), "a [estful] day")).toBe("caught");
+    expect(lost("a lot of it", edit(1, 2, ""), "[alot] of it")).toBe("caught");
+    // A word that was split is both its parts.
+    expect(lost("see today now", edit(6, 6, " "), "see [to] [day] now")).toBe("caught");
+    expect(lost("see today now", edit(6, 6, " "), "see [to] day now")).toBe("found");
+    // A missing word is in neither of its neighbours.
+    expect(judge("on the back row", [edit(3, 7, "")], "on [back] row")).toMatchObject({
+      went: ["missed"],
+      near: 4,
+    });
+  });
+
+  it("finds both typos in a word that is marked whole", () => {
+    const both = [edit(5, 6, ""), edit(8, 9, "")];
+    expect(judge("a restful day", both, "a [resfu] day")).toMatchObject({
+      went: ["caught", "caught"],
+      perfect: true,
+    });
+    expect(judge("a restful day", both, "a res^fu day").went).toEqual(["caught", "missed"]);
+  });
+
+  it("counts words marked by mistake, not letters", () => {
+    expect(judge("their hat is on", theirs, "[there] hat [is] [on]")).toMatchObject({
+      mistakes: 2,
+    });
+    expect(judge("their hat is on", theirs, "the[re] hat i[s] on")).toMatchObject({ mistakes: 1 });
+    expect(judge("their hat is on", theirs, "the[re] hat is^ on")).toMatchObject({ mistakes: 1 });
+    // The next word does not touch the typo's.
+    expect(judge("their hat is on", theirs, "[there] [hat] is on")).toMatchObject({ mistakes: 1 });
+  });
+
+  it("takes any one answer, and forgives another", () => {
     const twice = [edit(3, 3, "the ")];
     for (const drawing of ["in [the] the hat", "in the [the] hat"])
       expect(judge("in the hat", twice, drawing).perfect).toBe(true);
-    expect(judge("in the hat", twice, "in [the] [the] hat")).toEqual({
-      grades: [["caught", 1]],
-      wrong: 3,
+    expect(judge("in the hat", twice, "in [the] [the] hat")).toMatchObject({
+      went: ["caught"],
+      mistakes: 0,
       perfect: false,
     });
     expect(judge("balloon", [edit(2, 3, "")], "bal^oon").perfect).toBe(true);
-    expect(judge("balloon", [edit(2, 3, "")], "ba^l^oon")).toMatchObject({ wrong: 1 });
-  });
-
-  it("forgives a gap beside text of another length", () => {
     expect(judge("enough", [edit(3, 6, "uf")], "eno[uf]^").perfect).toBe(true);
   });
 
   it("is perfect with no marks where nothing is wrong", () => {
     expect(judge("all right", [], "all right").perfect).toBe(true);
-    expect(judge("all right", [], "[a]ll right").perfect).toBe(false);
+    expect(judge("all right", [], "[a]ll right")).toMatchObject({ mistakes: 1, perfect: false });
+  });
+
+  it("is the way for languages written with spaces", () => {
+    expect(markUnitOf({})).toBe("word");
+    expect(markUnitOf({ wordBreaks: "segmenter" })).toBe("character");
   });
 });

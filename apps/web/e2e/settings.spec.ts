@@ -24,6 +24,7 @@ test("the difficulty can be changed from the title screen, and is kept", async (
 
   await page.reload();
   await button(page, "Play").click();
+  await radio(page, "Rush").check({ force: true });
   await expect(radio(page, "Hard")).toBeChecked();
 });
 

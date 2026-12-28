@@ -71,6 +71,29 @@ describe("marks once they are judged", () => {
     expect(last).toEqual([{ from: 6, to: 6, look: "missed", delay: step, fix: "a" }]);
   });
 
+  it("turn a whole word to juice, with the right text over its typo", () => {
+    const proof = begin();
+    proof.mark([3, 4, 5, 6].map(charSpot), true);
+    const score = proof.lock(2)!;
+    const { segment, grade, marks } = proof;
+    const judged = gradedOn(segment!, segment!.lines[0]!, score, grade!, marks);
+    expect(judged.filter((m) => !m.bare)).toEqual([{ from: 3, to: 7, look: "caught", delay: 0 }]);
+    expect(judged.filter((m) => m.bare)).toMatchObject([{ look: "caught", fix: "home" }]);
+  });
+
+  it("only fade when they touch a typo and are forgiven", () => {
+    const lines = [line(0, "我去太平山飲茶", edit(2, 3, "大"))];
+    const proof = createProof([{ rating: 3, seconds: 2, lines }], { unit: "character" });
+    proof.mark([charSpot(2), charSpot(3)], true);
+    const score = proof.lock(2)!;
+    const { segment, grade, marks } = proof;
+    const judged = gradedOn(segment!, segment!.lines[0]!, score, grade!, marks);
+    expect(judged.filter((m) => !m.bare)).toMatchObject([
+      { from: 2, to: 3, look: "caught" },
+      { from: 3, to: 4, look: "near" },
+    ]);
+  });
+
   it("show the right text, a sign for a space, or that text should go", () => {
     const fix = (original: string, e: Edit) =>
       fixText({ original, edit: e } as Parameters<typeof fixText>[0]);

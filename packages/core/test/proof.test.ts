@@ -11,6 +11,7 @@ import {
   gapSpot,
   type GameEventMap,
   joinLines,
+  type MarkUnit,
   type PlannedSegment,
   PROOF_SCORE,
   segmentSizes,
@@ -158,27 +159,70 @@ describe("a game of Proof", () => {
     expect(seen.filter((s) => s.type === "run-end")).toHaveLength(1);
   });
 
-  it("scores care first, then a whole segment, and speed a little", () => {
-    const { caught, found, wrong, perfect, speed } = PROOF_SCORE;
-    const points = (marks: number[], seconds = 1000) => {
-      const { proof } = begin();
-      proof.mark(marks, true);
-      return proof.lock(seconds)!.points;
-    };
-    expect(points([])).toBe(0);
-    expect(points([a])).toBe(caught);
-    expect(points([a, gap])).toBe(2 * caught * perfect);
-    expect(points([a, gap, charSpot(0)])).toBe(2 * caught - wrong);
-    // Marking everything earns nothing.
-    expect(points(begin().proof.segment!.spots.all)).toBe(0);
-    // Two typos and four seconds' reading: ten seconds is quick, and forty is not.
-    expect(points([a], 10)).toBeCloseTo(caught * (1 + speed));
-    expect(points([a], 25)).toBeCloseTo(caught * (1 + speed / 2));
-    expect(points([a], 40)).toBe(caught);
-    // Half a typo is worth half of a found one.
-    const { proof } = begin(plan({ lines: [["their hat", edit(3, 5, "re")]] }));
-    proof.mark([charSpot(3)], true);
-    expect(proof.lock(1000)!.points).toBe(found / 2);
+  /** The points for one line of text, marked at leisure (or in some seconds). */
+  function points(text: Text, marks: number[], unit: MarkUnit = "character", seconds = 1000) {
+    const proof = createProof(plan({ lines: [text] }), { unit });
+    proof.mark(marks, true);
+    return proof.lock(seconds)!.points;
+  }
+  /** A line of Chinese with its first characters wrong, two apart, and marks on characters. */
+  const chinese = (length: number, typos: number): Text => [
+    "一二三四五六七八九十百千萬天地人".slice(0, length),
+    ...Array.from({ length: typos }, (_, i) => edit(i * 2, i * 2 + 1, "口")),
+  ];
+  const at = (...list: number[]) => list.map(charSpot);
+
+  it("makes every segment worth 100, shared between its typos", () => {
+    // Each miss takes back half of what a typo is worth.
+    const five = chinese(16, 5);
+    expect(points(five, at(0, 2, 4, 6, 8))).toBe(150);
+    expect(points(five, at(0, 2, 4, 6))).toBe(70); // 80, less half of 20
+    const three = chinese(16, 3);
+    expect(points(three, at(0, 2, 4))).toBe(150);
+    expect(points(three, at(0, 2))).toBe(50);
+    // Two misses undo a catch.
+    expect(points(three, at(0))).toBe(0);
+    // In a language counted by words, half a typo is worth half its share.
+    const words: Text = [
+      "their old hat was on the back of that chair",
+      edit(3, 5, "re"),
+      edit(10, 13, "hut"),
+    ];
+    expect(points(words, [charSpot(3), charSpot(11)], "word")).toBe(75);
+    expect(points(words, at(0, 1, 2, 3, 4, 10, 11, 12), "word")).toBe(150);
+  });
+
+  it("takes a third of a typo's worth for a mistake, and more in a short line", () => {
+    const { mistake } = PROOF_SCORE;
+    const long = chinese(16, 1);
+    expect(points(long, at(0, 9))).toBeCloseTo(100 * (1 - mistake));
+    expect(points(long, at(0, 9, 10))).toBeCloseTo(100 * (1 - 2 * mistake));
+    expect(points(long, at(0, 9, 10, 11))).toBe(0);
+    // Marking all of a line earns nothing, however short it is.
+    for (const length of [2, 3, 4, 8, 16])
+      for (const place of [0, 1]) {
+        const text: Text = [long[0].slice(0, length), edit(place, place + 1, "口")];
+        const all = Array.from({ length }, (_, i) => i);
+        expect(points(text, at(...all)), `${length} characters`).toBe(0);
+      }
+    const words: Text = ["their hat", edit(3, 5, "re")];
+    expect(points(words, at(0, 1, 2, 3, 4, 6, 7, 8), "word")).toBe(0);
+  });
+
+  it("gives the full 100, but no more, when the only stray marks touch a typo", () => {
+    expect(points(chinese(16, 1), at(0, 1))).toBe(100);
+    const proof = createProof(plan({ lines: [chinese(16, 1)] }), { unit: "character" });
+    proof.mark(at(0, 1), true);
+    expect(proof.lock(1000)).toMatchObject({ whole: true, perfect: false, mistakes: 0, wrong: [] });
+  });
+
+  it("adds a fifth for speed, so the most is 180", () => {
+    // One typo and four seconds' reading: seven seconds is quick, and twenty-eight is not.
+    const one = chinese(16, 1);
+    expect(points(one, at(0), "character", 7)).toBe(180);
+    expect(points(one, at(0), "character", 17.5)).toBe(165);
+    expect(points(one, at(0), "character", 28)).toBe(150);
+    expect(points(one, at(0, 1), "character", 7)).toBe(120);
   });
 
   it("rewards leaving a segment with no typos alone", () => {

@@ -240,7 +240,7 @@ describe("proofReport", () => {
       `${report.title} · ${result.points} points`,
       "●◐○",
       "2 of 4 caught",
-      "1 wrong mark",
+      "1 mistake",
     ]);
     expect(report.headline).toBe(String(result.points));
     expect(report.stats.map((s) => [s.label, s.value])).toEqual([
@@ -251,6 +251,20 @@ describe("proofReport", () => {
     // The color of the hardest fruit that was whole.
     expect(report.level).toBe(3);
     expect(report.kinds).toHaveLength(1);
+  });
+
+  it("counts a segment whole, but not perfect, when its only stray marks are forgiven", () => {
+    const line = { track: "t", index: 0, start: 0, end: 2, section: 0, scene: 0, hot: false };
+    const typos = [typo(2, 3, "大")];
+    const lines = [{ ...line, original: "我去太平山飲茶", pause: Infinity, typos }];
+    const proof = createProof([{ rating: 3, seconds: 2, lines }], { unit: "character" });
+    proof.mark([charSpot(2), charSpot(3)], true);
+    proof.lock(1000);
+    const report = proofReport(proof.finish(), pack, setting, null);
+    expect(report.headline).toBe("100");
+    expect(report.rows[0]!.cards[0]!.mark).toBe("caught");
+    expect(report.stats[1]).toMatchObject({ label: "Perfect", value: "0/1" });
+    expect(report.note).toBe("0 mistakes");
   });
 
   it("holds a segment's start and its typos, and the whole text to open", () => {
@@ -274,7 +288,7 @@ describe("proofReport", () => {
   it("counts a daily climb's every typo, though not those a game ended before", () => {
     const early = played(1);
     expect(proofReport(early, pack, setting, day).stats[0]!.value).toBe("1/4");
-    expect(proofReport(early, pack, setting, day).note).toBe("0 wrong marks · ended early");
+    expect(proofReport(early, pack, setting, day).note).toBe("0 mistakes · ended early");
     const own = proofReport(early, pack, setting, null);
     expect(own.kicker).toBe("Proof");
     expect(own.stats[0]!.value).toBe("1/1");

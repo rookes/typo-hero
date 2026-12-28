@@ -56,9 +56,9 @@ export interface ProofPlayOptions {
 
 export type ProofPlay = ReturnType<typeof createProofPlay>;
 
-/** A segment as one mark: whole when it was perfect, in part, or with nothing right in it. */
-export const segmentMark = ({ perfect, points, typos }: ProofScore): Mark =>
-  perfect ? "caught" : points > 0 || typos.some((t) => t.outcome === "caught") ? "found" : "missed";
+/** A segment as one mark: whole with every typo caught and no mistake, in part, or nothing right. */
+export const segmentMark = ({ whole, points, typos }: ProofScore): Mark =>
+  whole ? "caught" : points > 0 || typos.some((t) => t.outcome === "caught") ? "found" : "missed";
 
 export function createProofPlay(options: ProofPlayOptions) {
   const { prepared, onState, onDone } = options;

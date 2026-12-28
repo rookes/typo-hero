@@ -50,8 +50,8 @@ test("the title screen offers each language, and the choice is kept", async ({ p
 
   // Setup offers the chosen language's samples, and reads own files in it.
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  // The game starts on Rush, and Cantonese on its own house style.
-  await expect(page.getByRole("radio", { name: "Rush", exact: true })).toBeChecked();
+  // The game starts on Proof, and Cantonese on its own house style.
+  await expect(page.getByRole("radio", { name: "Proof", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "CantoCaptions" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /慢慢嚟、快快脆/ })).toBeAttached();
   await expect(page.getByRole("radio", { name: /The Open Window/ })).toHaveCount(0);
