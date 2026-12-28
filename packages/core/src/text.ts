@@ -14,6 +14,9 @@ export const length = (text: string): number => chars(text).length;
 /** True for a letter or digit in any script. */
 export const isLetter = (ch: string | undefined): boolean => !!ch && /[\p{L}\p{N}]/u.test(ch);
 
+/** How many letters and digits a text holds. */
+export const lettersIn = (text: string): number => chars(text).filter((ch) => isLetter(ch)).length;
+
 /** True for a Chinese character. */
 export const isHan = (ch: string | undefined): boolean => !!ch && /\p{Script=Han}/u.test(ch);
 

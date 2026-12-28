@@ -54,6 +54,17 @@ export function spotsOf(text: string) {
   };
 }
 
+/** The spots inside some stretches of a text: their characters, and the gaps between those. */
+export function spotsInside(finder: SpotFinder, ranges: readonly Range[]): Set<Spot> {
+  return new Set(
+    ranges.flatMap(({ from, to }) =>
+      Array.from({ length: Math.max(0, 2 * (to - from) - 1) }, (_, i) =>
+        finder.at(charSpot(from) + i),
+      ),
+    ),
+  );
+}
+
 /**
  * Marks as the stretches of text they cover, for drawing: characters side by side are one, over
  * the spaces between them too. A gap is a stretch of its own, and parts those either side.
@@ -281,12 +292,16 @@ export interface MarkGrade {
 const touch = (a: Range, b: Range) => a.from <= b.to && b.from <= a.to;
 const holds = (word: Range, i: number) => word.from <= i && i < word.to;
 
-/** Judge the marks a player made (spots, as `spotsOf` gives them) against a text's typos. */
+/**
+ * Judge the marks a player made (spots, as `spotsOf` gives them) against a text's typos. Marks on
+ * the `free` spots, such as those in names, count for nothing.
+ */
 export function gradeMarks(
   { chars: text, range }: SpotFinder,
   typos: readonly MarkedTypo[],
   marks: ReadonlySet<Spot>,
   unit: MarkUnit,
+  free: ReadonlySet<Spot> = new Set(),
 ): MarkGrade {
   const words = unit === "word" ? wordsOf(text.join("")) : [];
   const spotsIn = ({ from, to }: Range) =>
@@ -316,7 +331,9 @@ export function gradeMarks(
   }
 
   // Then the other marks. One in a typo's own word goes with that typo.
-  const stray = [...marks].filter((spot) => !used.has(spot)).sort((a, b) => a - b);
+  const stray = [...marks]
+    .filter((spot) => !used.has(spot) && !free.has(spot))
+    .sort((a, b) => a - b);
   const within = (word: Range, spot: Spot) => {
     const { from, to } = range(spot);
     return isGap(spot) ? word.from < from && to < word.to : holds(word, from);
@@ -343,7 +360,8 @@ export function gradeMarks(
   const mistakes = new Map(
     astray.map(unitAt).map((at) => [`${at.from}-${at.to}`, at] as [string, Range]),
   );
-  const isLetterIn = ({ from, to }: Range) => text.slice(from, to).some((ch) => isLetter(ch));
+  const canBeWrong = ({ from, to }: Range) =>
+    text.slice(from, to).some((ch, i) => isLetter(ch) && !free.has(charSpot(from + i)));
   const homes = answered.flatMap((a) => a.homes);
   const answers = new Set(answered.flatMap(({ best }) => [...best.need, ...best.free]));
   const clean = (
@@ -352,7 +370,7 @@ export function gradeMarks(
       : text
           .map((_, i) => ({ from: i, to: i + 1 }))
           .filter(({ from }) => !answers.has(charSpot(from)))
-  ).filter(isLetterIn);
+  ).filter(canBeWrong);
 
   // Marks that touch a typo are near enough, unless everything was marked.
   const places = answered.flatMap(({ typo, homes }) => [

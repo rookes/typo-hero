@@ -29,8 +29,27 @@ export function cleanText(text: string): string {
     .trim();
 }
 
+/** The dash that opens each voice's line, where a subtitle holds more than one. */
+const VOICE = /^\s*[-\u2010-\u2015\u2212\uFF0D]\s*/;
+
+/** How many voices a subtitle holds: one, unless several of its lines open with a dash. */
+export const voicesIn = (text: string): number =>
+  Math.max(1, text.split("\n").filter((line) => VOICE.test(line)).length);
+
 /**
- * Read subtitle text into lines, sorted by start time. Broken or empty lines are skipped.
+ * Write what several voices say together once: "-Hooray!" twice becomes "Hooray!". It is one
+ * thing to read, and a typo in it is one typo.
+ */
+export function foldChorus(text: string): string {
+  const lines = text.split("\n");
+  if (lines.length < 2 || !lines.every((line) => VOICE.test(line))) return text;
+  const [first, ...rest] = lines.map((line) => line.replace(VOICE, "").trim());
+  return first && rest.every((line) => line === first) ? first : text;
+}
+
+/**
+ * Read subtitle text into lines, sorted by start time. Broken or empty lines are skipped, and what
+ * several voices say together is written once (see `foldChorus`).
  * When no format is given, it is guessed from the content.
  */
 export async function parseSubtitles(content: string, format?: SubtitleFormat): Promise<Cue[]> {
@@ -39,7 +58,7 @@ export async function parseSubtitles(content: string, format?: SubtitleFormat): 
   const { cues } = await parseText(content, options);
   const out: Cue[] = [];
   for (const cue of cues) {
-    const text = cleanText(cue.text);
+    const text = foldChorus(cleanText(cue.text));
     if (text && Number.isFinite(cue.startTime) && cue.endTime > cue.startTime) {
       out.push({ start: cue.startTime, end: cue.endTime, text });
     }

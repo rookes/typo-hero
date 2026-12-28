@@ -19,6 +19,7 @@ import {
   longestMatch,
   prepareTrack,
   R,
+  readLine,
   type Script,
   setupPack,
   tapAt,
@@ -26,6 +27,7 @@ import {
   apart,
   type Edit,
 } from "../src/index";
+import { namesIn, touchesName } from "../src/names";
 import { generic } from "./fixtures/generic";
 
 // A toy Simplified script. Both 髮 (hair) and 發 (to issue) are 发 in Simplified, so a
@@ -116,7 +118,7 @@ describe("names a track lists", () => {
       applyEdit(text, e),
     );
 
-  it("are never written as others that sound the same", () => {
+  it("are never written with other characters", () => {
     expect(shownWith([], "阿發嚟")).toContain("阿法嚟");
     expect(shownWith(["阿發"], "阿發嚟")).toEqual([]);
     // The same character outside the name is still fair.
@@ -129,8 +131,44 @@ describe("names a track lists", () => {
     for (const name of ["头发", "頭髮"]) expect(shownWith([name], "这个头发")).toEqual([]);
   });
 
-  it("change nothing in a language that cannot tell how they sound", () => {
-    expect(shownWith(["阿發"], "阿發嚟", setup())).toContain("阿法嚟");
+  it("are found wherever they are, and as one where they overlap", () => {
+    const track = (names: string[]) => prepareTrack(heard, [], names);
+    const at = (names: string[], text: string) => namesIn(text, track(names));
+    expect(at(["阿發"], "阿發同阿發")).toEqual([
+      { from: 0, to: 2 },
+      { from: 3, to: 5 },
+    ]);
+    expect(at(["阿發", "發仔"], "阿發仔")).toEqual([{ from: 0, to: 3 }]);
+    expect(at(["阿發", "仔"], "阿發仔")).toEqual([
+      { from: 0, to: 2 },
+      { from: 2, to: 3 },
+    ]);
+    expect(at([], "阿發")).toEqual([]);
+  });
+
+  it("may have text added or dropped beside them, but none that repeats their edge", () => {
+    const text = "嗱阿發發嚟";
+    const ctx = prepareTrack(heard, [cue(text)], ["阿發"]);
+    const line = readLine(cue(text), ctx.language, ctx.lexicon);
+    const touches = (start: number, end: number, replacement: string) =>
+      touchesName({ start, end, replacement }, line, ctx);
+    // Inside: another character, one dropped, and one added.
+    expect([touches(2, 3, "法"), touches(1, 2, ""), touches(2, 2, "嘅")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    // Beside: a copy of its last character, and of its first.
+    expect([touches(3, 3, "發"), touches(3, 4, ""), touches(1, 1, "阿")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect([touches(3, 3, "又"), touches(0, 1, ""), touches(3, 4, "法")]).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 });
 

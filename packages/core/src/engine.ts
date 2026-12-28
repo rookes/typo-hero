@@ -15,7 +15,7 @@ import type { Script } from "./api/language";
 import { levelOf } from "./difficulty";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
-import { readNames, respellsName } from "./names";
+import { readNames, touchesName } from "./names";
 import { buildCorpus, readLine } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
 import { originalWord, shownWord } from "./rulekit";
@@ -204,13 +204,12 @@ export function rateChange(
 
 /**
  * Whether a change makes a typo: the line no longer counts as the same under the standard,
- * the change does not correct a spelling the standard rejects, and it does not only write a
- * name another way.
+ * the change does not correct a spelling the standard rejects, and it leaves names alone.
  */
 const isTypo = (edit: Edit, line: LineView, ctx: TrackContext): boolean =>
   !ctx.standard.same(line.text, applyEdit(line.text, edit)) &&
   !correctsTheLine(edit, line, ctx) &&
-  !respellsName(edit, line, ctx);
+  !touchesName(edit, line, ctx);
 
 /**
  * Write a replacement in the line's own style: a character with variants (such as a straight

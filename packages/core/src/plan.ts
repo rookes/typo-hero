@@ -8,6 +8,7 @@
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Standard } from "./api/standard";
 import type { Section, Stage } from "./difficulty";
+import type { Range } from "./edits";
 import {
   candidates,
   fitScript,
@@ -20,8 +21,17 @@ import {
 } from "./engine";
 import { loadPack } from "./load";
 import { apart } from "./marks";
-import { easySeconds, rateReading, rateSegment, readingLevel, typosToReach } from "./material";
+import {
+  DENSITY,
+  easySeconds,
+  rateReading,
+  rateSegment,
+  rateTogether,
+  readingLevel,
+  typosToReach,
+} from "./material";
 import type { Warn } from "./measures";
+import { namesIn } from "./names";
 import { createRandom, newSeed, weightedPick } from "./random";
 import { createReader, type ReadingLoad } from "./reading";
 import { SCENE, SCENE_LIMITS, sceneRuns, sceneSpans, shareOut } from "./scenes";
@@ -29,7 +39,7 @@ import { cutScene, segmentsOf } from "./segments";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import { canTellApart, joinLines } from "./spots";
 import type { Cue } from "./subtitles";
-import { chars, clamp, isLetter } from "./text";
+import { clamp, lettersIn as letters } from "./text";
 import { createVariety, type Variety } from "./variety";
 
 /** A line to play, with its typos (none, one or several). */
@@ -50,6 +60,8 @@ export interface PlannedLine {
   pause: number;
   /** Edits to the original line, in order and never overlapping. */
   typos: Edit[];
+  /** Where the original line has names, which hold no typos. Only Proof's lines say. */
+  names?: readonly Range[];
 }
 
 /** How typos are planted in a run of lines. */
@@ -85,19 +97,10 @@ export interface RunOptions {
   minTypos?: number;
 }
 
-/** The game pack's `density`, with its defaults. */
-export const DENSITY = {
-  lettersPerTypo: 100,
-  lettersPerExtraTypo: 12,
-  fewestLetters: 6,
-  fewestToTopUp: 10,
-} as const;
 /** The highest chance of a typo in any one line. */
 const MOST_LIKELY = 0.85;
 
 const sum = (list: readonly number[]) => list.reduce((total, x) => total + x, 0);
-
-const letters = (text: string) => chars(text).filter((ch) => isLetter(ch)).length;
 
 /** A few lines played together, for Proof: the player marks all of them at once. */
 export interface PlannedSegment {
@@ -105,7 +108,7 @@ export interface PlannedSegment {
   lines: PlannedLine[];
   /** Short lines just before it, which play on the way there and hold no typo. Often none. */
   passed?: PlannedLine[];
-  /** How hard it is, from 1 to 5: mostly its typos, then its words and pace (see `rateSegment`). */
+  /** How hard it is, from 1 to 5: mostly its typos, then what is said in it (see `rateSegment`). */
   rating: number;
   /** The seconds it takes to read at the pack's easy speed. */
   seconds: number;
@@ -481,7 +484,12 @@ export async function createPlanter(
       });
       const variety = createVariety(setup.words);
       const segments = groups.map(({ scene, ...group }, section) => {
-        const line = (k: number) => bare(track, k, { section, scene, pace: "wait" });
+        const ctx = contexts.get(track)!;
+        const line = (k: number): PlannedLine => {
+          const planned = bare(track, k, { section, scene, pace: "wait" });
+          const names = namesIn(ctx.script?.toLexicon(planned.original) ?? planned.original, ctx);
+          return names.length ? { ...planned, names } : planned;
+        };
         const lines = group.lines.map(line);
         const texts = lines.map(({ original }) => original);
         const passed = group.passed.map(line);
@@ -499,7 +507,7 @@ export async function createPlanter(
         );
         for (let k = 0; k < count; k++) {
           // Each makes up for how far the ones before it were off.
-          const have = sum(lines.flatMap((l) => l.typos.map((t) => t.difficulty)));
+          const have = sum(lines.flatMap((l) => rateTogether(setup, l.typos)));
           if (!addTo(lines, track, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
         }
         const rating = rateSegment(setup, lines);
