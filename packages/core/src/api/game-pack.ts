@@ -336,7 +336,10 @@ export interface Segments {
    * takes these sizes in an order of its own. Default [1.2, 1.5, 1.8], about four lines.
    */
   sizes?: readonly number[];
-  /** The ratings a game's segments are spread over, so it holds many fruits. Default [1, 5]. */
+  /**
+   * The ratings a game's segments are spread over, so it holds most fruits. Default [1, 4.6]: the
+   * top is just inside the hardest fruit, so that about half of daily climbs have one.
+   */
   ratings?: readonly [easy: number, hard: number];
   /**
    * Typos planted for each one `density.lettersPerTypo` gives, from the easiest segment to the
@@ -358,7 +361,7 @@ export interface Segments {
   near?: number;
   /**
    * What a segment's rating starts from, before its parts are added. It is below 1 since nearly
-   * every segment has something hard in it. Default 0.7.
+   * every segment has something hard in it. Default 0.5.
    */
   start?: number;
   /**
@@ -368,10 +371,34 @@ export interface Segments {
   typos?: readonly [easy: number, hard: number];
   /** The most its typos add to its rating. Default 3.5. */
   mostTypos?: number;
-  /** The most that how much is said in a second adds, between `reading`'s speeds. Default 0.5. */
-  mostDensity?: number;
+  /**
+   * How much harder the hardest of some typos side by side is, since each hides the others.
+   * Default 0.5.
+   */
+  mostBeside?: number;
+  /** The most characters between two typos for them to be side by side. Default 1. */
+  besideNear?: number;
+  /**
+   * The most that fast speech adds. It counts from halfway between `reading`'s speeds, up to as
+   * far past the hard one. Default 1.2.
+   */
+  mostSpeed?: number;
+  /** What it adds that everything is said while someone else speaks. Default 1. */
+  mostOverlap?: number;
+  /**
+   * How much text adds nothing, and how much adds all of `mostLength`, in typos' worth at
+   * `density.lettersPerTypo`. Default [0.8, 2].
+   */
+  length?: readonly [easy: number, hard: number];
+  /** The most that having much text adds. Default 0.5. */
+  mostLength?: number;
   /** The most that rare words add (see `Material.rarity`). Default 0.5. */
   mostRarity?: number;
+  /**
+   * How much the text of a name counts for in all of that, from 0 to 1: it is read past, as
+   * nothing in it is ever wrong. Default 0.2.
+   */
+  nameShare?: number;
 }
 
 /** What counts as easy and hard text, as ranges from easy to hard. See `GamePack.material`. */

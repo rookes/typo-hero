@@ -207,6 +207,66 @@ test("short lines stay a modest size, near the picture", { tag: "@once" }, async
   }
 });
 
+test.describe("names", () => {
+  // The offline worker would fetch the stories by itself, past the lines made up here.
+  test.use({ serviceWorkers: "block" });
+
+  test("a name is tinted, and a mark on it is hollow and costs nothing", async ({ page }) => {
+    await page.clock.install();
+    // A story that says the samples' names in every line.
+    const said = ["大雄你今日去咗邊度玩呀", "我同靜香去咗公園睇花呀", "唔好話畀胖虎知我哋去過呀"];
+    const srt = Array.from({ length: 40 }, (_, i) => {
+      const at = (s: number) => `00:0${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")},000`;
+      return `${i + 1}\n${at(i * 3 + 1)} --> ${at(i * 3 + 3)}\n${said[i % said.length]}\n`;
+    }).join("\n");
+    await page.route("**/*.srt", (route) =>
+      route.fulfill({ contentType: "text/plain", body: srt }),
+    );
+    await chooseCantonese(page);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByText("More options").click();
+    await page.getByLabel("Seed").fill("7");
+    await page.getByRole("button", { name: "Start" }).click();
+    await page.getByRole("button", { name: "Tap to start" }).click();
+    await playUntil(page, page.locator(".lock:enabled"));
+    await settle(page);
+
+    const lines = page.locator('[data-part="subtitle"][data-line]');
+    const names = lines.locator("path.name");
+    await expect(names).toHaveCount(await lines.count());
+    // Find a name in a line, whole as the file has it, and press its characters.
+    const line = lines.filter({ hasText: "大雄" }).first();
+    const at = [...(await line.locator(".text").innerText())].indexOf("大");
+    const middle = async (i: number) => {
+      const box = (await line.locator(`[data-i="${i}"]`).boundingBox())!;
+      return [box.x + box.width * 0.45, box.y + box.height / 2] as const;
+    };
+    const tint = (await line.locator("path.name").boundingBox())!;
+    const [first, last] = [await middle(at), await middle(at + 1)];
+    expect(tint.x).toBeLessThan(first[0]);
+    expect(tint.x + tint.width).toBeGreaterThan(last[0]);
+    expect(tint.y).toBeLessThan(first[1]);
+
+    await page.mouse.move(...first);
+    await page.mouse.down();
+    await page.mouse.move(...last, { steps: 4 });
+    await page.mouse.up();
+    const hollow = page.locator('[data-mark="mark-free"]');
+    await expect(hollow).toHaveCount(1);
+    await expect(hollow).toHaveCSS("fill", "none");
+    await expect(page.locator('[data-mark="mark"]')).toHaveCount(0);
+    // It is no answer, so the button does not ask to be pressed.
+    await expect(page.locator(".lock.bare")).toHaveCount(1);
+    await expectAccessible(page);
+
+    await page.getByRole("button", { name: "Lock in" }).click();
+    await page.clock.runFor(1000);
+    await expect(hollow).toHaveCount(1);
+    await expect(page.locator('[data-mark="wrong"]')).toHaveCount(0);
+    await expect(page.locator("main [aria-live]")).not.toContainText("mistake");
+  });
+});
+
 test("each language keeps its own daily climb", { tag: "@once" }, async ({ page }) => {
   await chooseCantonese(page);
   const daily = page.getByRole("button", { name: /^Daily climb #\d+$/ });

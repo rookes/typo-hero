@@ -255,6 +255,37 @@ describe("a game of Proof", () => {
   });
 });
 
+describe("names in a game of Proof", () => {
+  // "oh go / see Mary nw": the name moves along by the typo before it.
+  const named = () => {
+    const [segment] = plan({
+      lines: [["oh go"], ["so see Mary now", edit(0, 3, ""), edit(13, 14, "")]],
+    });
+    const [first, last] = segment!.lines;
+    return [{ ...segment!, lines: [first!, { ...last!, names: [{ from: 7, to: 11 }] }] }];
+  };
+  const mary = [10, 11, 12, 13].map(charSpot);
+
+  it("are where the shown text has them", () => {
+    const { segment } = createProof(named());
+    expect(segment!.text).toBe("oh go\nsee Mary nw");
+    expect(segment!.lines.map((l) => l.names)).toEqual([[], [{ from: 4, to: 8 }]]);
+    expect(mary.every((spot) => segment!.free.has(spot))).toBe(true);
+    expect(segment!.free.size).toBe(7);
+  });
+
+  it("can be marked, and cost nothing", () => {
+    const [plain, marked] = [[], mary].map((extra) => {
+      const proof = createProof(named());
+      proof.mark([gapSpot(6), gapSpot(16), ...extra], true);
+      return { marks: proof.marks.size, score: proof.lock(2)! };
+    });
+    expect(marked!.marks).toBe(plain!.marks + 4);
+    expect(plain!.score).toMatchObject({ perfect: true, mistakes: 0 });
+    expect(marked!.score).toEqual(plain!.score);
+  });
+});
+
 describe("planning segments", () => {
   const words = "many quiet lines about nothing much were spoken slowly there".split(" ");
   const cues: Cue[] = Array.from({ length: 60 }, (_, i) => ({
@@ -308,7 +339,14 @@ describe("planning segments", () => {
     expect(sum(typosIn(await withSegments({ crowd: [6, 6] })))).toBeGreaterThan(
       sum(typosIn(await withSegments({ crowd: [1, 1] }))),
     );
-    const flat = await withSegments({ start: 4, mostTypos: 0.1, mostDensity: 0, mostRarity: 0 });
+    const flat = await withSegments({
+      start: 4,
+      mostTypos: 0.1,
+      mostSpeed: 0,
+      mostOverlap: 0,
+      mostLength: 0,
+      mostRarity: 0,
+    });
     for (const { rating } of flat) expect(rating).toBeCloseTo(4, 0);
   });
 
@@ -316,10 +354,25 @@ describe("planning segments", () => {
     [{ sizes: [] }, /"segments.sizes" must be a list/],
     [{ ratings: [5, 1] }, /"segments.ratings" must be two numbers, easy first/],
     [{ typos: [2, 2] }, /"segments.typos" must end above/],
+    [{ length: [2, 2] }, /"segments.length" must end above/],
+    [{ nameShare: 2 }, /"segments.nameShare" must be a share/],
     [{ beside: -1 }, /"segments.beside" must be a number/],
     [{ aim: 0 }, /"segments.aim" must be a number above 0/],
   ] as [Segments, RegExp][])("rejects segments that cannot work: %j", (segments, problem) => {
     expect(() => defineGamePack({ ...generic, segments })).toThrow(problem);
+  });
+
+  it("says where each line's names are, and plants nothing in them", async () => {
+    const names = ["lines", "spoken"];
+    const planter = await createPlanter([{ id: "t", cues, names }], generic, { seed: 5 });
+    const lines = planter.segments().flatMap((s) => s.lines);
+    expect(lines.some((l) => l.names)).toBe(true);
+    for (const { original, names: at = [], typos } of lines) {
+      const found = at.map(({ from, to }) => original.slice(from, to));
+      expect(found).toEqual(original.split(" ").filter((word) => names.includes(word)));
+      for (const { from, to } of at)
+        for (const t of typos) expect(t.end <= from || t.start >= to).toBe(true);
+    }
   });
 
   it("spreads a game from easy segments to hard ones", async () => {

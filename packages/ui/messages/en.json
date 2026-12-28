@@ -361,6 +361,7 @@
   "proof_segment": "Part {number} of {total}, {fruit}",
   "proof_text": "The lines. Arrow keys move between characters and gaps, and Space marks one.",
   "proof_marked": "{spot}, marked",
+  "proof_in_name": "{spot}, in a name, not checked",
   "proof_between": "between {before} and {after}",
   "proof_start": "before {after}",
   "proof_finish": "after {before}",
