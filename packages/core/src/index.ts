@@ -154,6 +154,7 @@ export {
 } from "./scenes";
 export { cutScene, type Cut, type SizedLine } from "./segments";
 export {
+  CLIMB_SCENES,
   createPlanter,
   DENSITY,
   type PlannedLine,

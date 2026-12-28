@@ -241,8 +241,8 @@ function correctsTheLine(edit: RawEdit, line: LineView, ctx: TrackContext): bool
 const SPREAD = 0.5;
 
 /** How well a difficulty fits the target: 1 on target, falling off on either side. */
-export const fit = (difficulty: number, target: number | null): number =>
-  target == null ? 1 : Math.exp(-((difficulty - target) ** 2) / (2 * SPREAD ** 2));
+export const fit = (difficulty: number, target: number | null, spread: number = SPREAD): number =>
+  target == null ? 1 : Math.exp(-((difficulty - target) ** 2) / (2 * spread ** 2));
 
 /** The pack's mix of kinds for a rating (see `GamePack.levelMix`), or null when it has none. */
 export const mixFor = (pack: GamePack, rating: number): KindMix | null =>
@@ -256,8 +256,11 @@ export interface PickOptions {
    * picked. Default: the target's mix in plantTypo, and otherwise kinds are chosen by fit.
    */
   mix?: KindMix | null;
-  /** With a mix, also favor kinds that have something near the target. Default: no. */
-  aim?: boolean;
+  /**
+   * How closely to keep to the target, as a standard deviation. With a mix, kinds that have
+   * something that near are then favored too. Default: 0.5, and kinds go by the mix alone.
+   */
+  aim?: number;
   /** The rating to aim for, before any reading is counted. */
   target?: number | null;
   /** What was planted before this line, to keep a run varied (see `createVariety`). */
@@ -273,7 +276,7 @@ export interface PickOptions {
  */
 export function pick(
   cands: readonly Edit[],
-  { kinds = null, mix = null, aim = false, target = null, variety = null, allow, rng }: PickOptions,
+  { kinds = null, mix = null, aim, target = null, variety = null, allow, rng }: PickOptions,
 ): Edit | null {
   const allowed = cands.filter((c) => (!kinds || kinds.includes(c.kind)) && (!allow || allow(c)));
   const byKind = new Map<string, Edit[]>();
@@ -292,7 +295,7 @@ export function pick(
       ? (g) => {
           const { kind } = g[0]!;
           const share = (mix[kind] ?? 0) * (variety?.kind(kind, mix) ?? 1);
-          const best = (c: Edit) => fresh.get(c)! * (aim ? fit(c.difficulty, target) : 1);
+          const best = (c: Edit) => fresh.get(c)! * (aim ? fit(c.difficulty, target, aim) : 1);
           return share * Math.max(...g.map(best));
         }
       : (g) =>
@@ -302,7 +305,7 @@ export function pick(
     rng,
   );
   return group
-    ? weightedPick(group, (c) => c.weight * fit(c.difficulty, target) * fresh.get(c)!, rng)
+    ? weightedPick(group, (c) => c.weight * fit(c.difficulty, target, aim) * fresh.get(c)!, rng)
     : null;
 }
 

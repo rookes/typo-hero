@@ -109,6 +109,14 @@ describe("how hard a typo is, with time to look", () => {
     expect(rate("成個廚房瀰漫住香味", "瀰", "彌")).toBeGreaterThan(3);
   });
 
+  it("is most for a word left out, since there is nothing wrong to see", () => {
+    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThanOrEqual(3.5);
+    expect(rate("我哋買咗三隻杯返嚟", "隻", "")).toBeGreaterThanOrEqual(3.5);
+    // Harder than one added, or written as another.
+    const added = rate("我哋聽日一齊去學校", "去學校", "去咗學校");
+    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThan(added);
+  });
+
   it("is little for one particle as another, which any reader can check in the standard", () => {
     expect(rate("佢搵到我枝墨水筆喇", "喇", "嗱")).toBeLessThan(2.5);
     expect(rate("今日個天好靚啊", "啊", "呀")).toBeLessThan(2.5);

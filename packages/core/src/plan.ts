@@ -116,6 +116,12 @@ export interface SegmentOptions {
   scenes?: readonly number[];
 }
 
+/**
+ * The lines in each scene of a daily climb: a long one, then a short one. It is longer than a
+ * usual game, since there is only one a day.
+ */
+export const CLIMB_SCENES: readonly number[] = [24, 16];
+
 /** What Proof's segments hold. */
 const SEGMENTS = {
   scenes: [12, 12],
@@ -123,6 +129,8 @@ const SEGMENTS = {
   sizes: [1.2, 1.5, 1.8],
   /** The ratings a game is spread over, so that it holds every fruit it can. */
   ratings: [1, 5],
+  /** How closely each typo keeps to the rating it should have (see `PickOptions.aim`). */
+  aim: 0.4,
   /** Typos for each one the pack's `density` gives, from the easiest segment to the hardest. */
   crowd: [2.4, 3.6],
   /** The fewest typos, where its lines have room. */
@@ -313,7 +321,7 @@ export async function createPlanter(
         plantTypo(cue, contexts.get(track)!, {
           kinds,
           target,
-          aim: true,
+          aim: SEGMENTS.aim,
           variety: before,
           allow,
           rng,

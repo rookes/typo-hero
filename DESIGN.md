@@ -81,7 +81,7 @@ Each mode is a core state machine with its own screen.
 - **Proof:** mark everything that is wrong, with no hurry (see Proof).
 - **Rush:** five stages of a story play in order, and nobody can fail. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, Mango to Plum.
 - **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes earn time; wrong edits cost it.
-- **Daily climb:** a Proof on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
+- **Daily climb:** a longer Proof (scenes of 24 lines and 16) on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
 - **Last Word:** name the particles that end a line, by ear.
 
@@ -103,7 +103,7 @@ A few lines play and stop. The player marks **every wrong character** at leisure
 
 **Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so each game has several fruits. Plum is rare.
+**A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
 
 **Type** has a largest size, and shrinks to give each line a row.
 
