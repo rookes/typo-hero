@@ -1,7 +1,7 @@
 /**
  * Proof, and the daily climb: the rules of play, with no screen attached. See DESIGN.md, Proof.
  *
- * A few lines play and stop. The player marks every wrong character, and every gap where text is
+ * Some lines play and stop. The player marks every wrong character, and every gap where text is
  * missing, for as long as they like, then locks the answer in and goes on. Nobody can fail. The
  * app calls `mark` and `clear` as the player marks, `lock` with the seconds they took, and `next`.
  */
@@ -97,6 +97,9 @@ export interface ProofSegment {
   quick: number;
   /** What to play of the media, in seconds. */
   play: { from: number; to: number };
+  /** Short lines that play on the way to it, the first time only, and where that starts. */
+  passed: PlannedLine[];
+  start: number;
   /** It starts a new scene, so getting there is a jump. */
   jump: boolean;
 }
@@ -109,8 +112,9 @@ export interface ProofScore extends Pick<ProofSegment, "level" | "rating" | "ori
   /**
    * Its typos in order. `range` is where each is in `text`, by the answer the player came closest
    * to, and `planted` is where it was put, which differs only for a typo with several answers.
+   * `replaced` is all that this answer replaces, which may hold right characters too.
    */
-  typos: (RunTypo & { range: Range; planted: Range })[];
+  typos: (RunTypo & { range: Range; planted: Range; replaced: Range })[];
   /** Stretches of `text` marked by mistake. */
   wrong: Range[];
   /** How many mistakes those are: words, or characters where those are counted. */
@@ -232,7 +236,7 @@ export function createProof(
         typos: now.lines.flatMap(({ original, start, end, typos }) =>
           typos.map((edit) => {
             const at = k++;
-            const { outcome } = judged.typos[at]!;
+            const { outcome, at: replaced } = judged.typos[at]!;
             return {
               original,
               start,
@@ -241,6 +245,7 @@ export function createProof(
               outcome,
               range: shownAt[at]!,
               planted: now.typos[at]!.range,
+              replaced,
             };
           }),
         ),
@@ -291,15 +296,16 @@ export function createProof(
 }
 
 function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
-  const all = planned.flatMap((s) => s.lines);
+  const all = planned.flatMap((s) => [...(s.passed ?? []), ...s.lines]);
   const rests = breakTimes(all, PADDING);
   let last = -1;
-  return planned.map(({ lines, rating, seconds }, number) => {
-    const first = lines[0]!;
+  return planned.map(({ lines, passed = [], rating, seconds }, number) => {
+    const first = passed[0] ?? lines[0]!;
     const before = all[last];
-    last += lines.length;
+    last += passed.length + lines.length;
     const jump = !!before && before.scene !== first.scene;
     const lead = jump || !before ? SCENE.lead : PADDING;
+    const start = Math.max(0, first.start - lead);
     const [original, edits] = joinLines(lines);
     const { text, typos } = markTypos(original, edits);
     let from = 0;
@@ -318,7 +324,12 @@ function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
       typos,
       spots: spotsOf(text),
       quick: seconds + PROOF_SCORE.perTypo * typos.length,
-      play: { from: Math.max(0, first.start - lead), to: rests[last]!.at },
+      play: {
+        from: passed.length ? Math.max(start, lines[0]!.start - PADDING) : start,
+        to: rests[last]!.at,
+      },
+      passed,
+      start,
       jump,
     };
   });

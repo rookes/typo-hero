@@ -1,8 +1,8 @@
 /**
  * The shapes of marks in Proof, as SVG paths. One character gets a round blob, a stretch of them
  * one long brush stroke, and a gap a wedge that stands between its neighbours. Once judged, right
- * ones turn to juice, with arms and drops. Every shape comes from its place, so it does not
- * flicker as it grows.
+ * ones turn to juice, with arms and drops. A shape comes from a number, or else from its place, so
+ * it does not flicker as it grows or moves.
  */
 import { createRandom } from "@typo-hero/core";
 import { smooth, type Point } from "../splotch";
@@ -10,7 +10,7 @@ import type { Box, GapPlace } from "./marking";
 
 const middle = ({ left, right }: Box) => (left + right) / 2;
 
-/** A random source for a place on the line, the same each time it is drawn. */
+/** A random source for a number, the same each time it is drawn. */
 function chance(place: number) {
   const rng = createRandom(Math.imul(Math.round(place) + 7, 0x9e3779b1));
   rng();
@@ -24,8 +24,8 @@ function band({ top, bottom }: Box) {
 }
 
 /** A blob for one character: round, and never quite a circle. */
-export function blob(box: Box): string {
-  const range = chance(box.left + box.top * 3);
+export function blob(box: Box, seed = box.left + box.top * 3): string {
+  const range = chance(seed);
   const { y, ry, em } = band(box);
   const cx = middle(box);
   const rx = Math.max((box.right - box.left) / 2 + em * 0.07, em * 0.24);
@@ -88,8 +88,8 @@ export function wedge({ x, top, bottom, width }: GapPlace): string {
 }
 
 /** Juice around a box: a ragged splash with an arm or two, and drops that landed beside it. */
-export function juice(box: Box): string {
-  const range = chance(box.left * 5 + box.top);
+export function juice(box: Box, seed = box.left * 5 + box.top): string {
+  const range = chance(seed);
   const { y, ry, em } = band(box);
   const cx = middle(box);
   const rx = Math.max((box.right - box.left) / 2 + em * 0.2, em * 0.4);

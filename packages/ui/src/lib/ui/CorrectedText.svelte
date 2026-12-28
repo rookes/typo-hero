@@ -1,0 +1,105 @@
+<!--
+  A line's text once its marks are locked in. Where it was wrong, the right characters fit into
+  place and the line closes up or opens around them, while the wrong ones shrink away above, in
+  gray. Each character that was right keeps its `data-i`, and so does the start of each swap.
+-->
+<script lang="ts">
+  import { chars, type WordFinder } from "@typo-hero/core";
+  import { swapGroups, type Swap } from "../play/swaps";
+
+  let { text, swaps, words }: { text: string; swaps: Swap[]; words: WordFinder } = $props();
+  const letters = $derived(chars(text));
+  const groups = $derived(swapGroups(text, swaps, words));
+
+  /** Give a swap its widths, before and after, which it moves between. */
+  function sized(node: HTMLElement) {
+    const em = parseFloat(getComputedStyle(node).fontSize) || 16;
+    for (const part of node.querySelectorAll<HTMLElement>("[data-width]")) {
+      const width = part.dataset.empty === undefined ? part.offsetWidth / em : 0;
+      node.style.setProperty(`--${part.dataset.width}`, `${width.toFixed(3)}em`);
+    }
+    node.dataset.sized = "";
+  }
+</script>
+
+{#each groups as group, g (g)}<span
+    class={{ whole: group.swaps }}
+    data-word={group.word || undefined}
+  >
+    {#each group.pieces as piece, p (p)}{#if typeof piece === "number"}<span data-i={piece}>
+          {letters[piece]}
+        </span>{:else}<span
+          class={["swap", piece.look]}
+          data-i={piece.from < piece.to ? piece.from : undefined}
+          data-swap={piece.number}
+          style:--at="{piece.delay}ms"
+          {@attach sized}
+        >
+          <!-- An empty place still needs a line of text in it, to sit level with the rest. --><span
+            class="now"
+            data-width="now"
+            data-empty={piece.now ? undefined : ""}
+          >
+            {piece.now || "\u200b"}
+          </span>{#if piece.was}<span class="was" data-width="was" aria-hidden="true">
+              {piece.was}
+            </span>{/if}
+        </span>{/if}{/each}
+  </span>{/each}
+
+<style>
+  /* A swap would let the line break around it, even inside a word. */
+  .whole {
+    white-space: pre;
+  }
+  .swap {
+    position: relative;
+    display: inline-flex;
+    justify-content: center;
+    white-space: pre;
+  }
+  .swap:global([data-sized]) {
+    width: var(--now);
+    animation: refit 260ms calc(var(--at) + 60ms) var(--th-ease) backwards;
+  }
+  @keyframes refit {
+    from {
+      width: var(--was, 0em);
+    }
+  }
+  .now {
+    flex: none;
+    animation: settle 340ms calc(var(--at) + 60ms) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  }
+  .missed .now {
+    color: color-mix(in oklab, var(--level) 60%, white);
+  }
+  @keyframes settle {
+    from {
+      transform: translateY(0.55em) scale(0.3);
+      opacity: 0;
+    }
+  }
+  .was {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    color: #a49db6;
+    transform: translate(-50%, -0.94em) scale(0.6);
+    pointer-events: none;
+    animation: leave 260ms var(--at) ease-out backwards;
+  }
+  @keyframes leave {
+    from {
+      transform: translate(-50%, 0);
+      color: #ffffff;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .swap:global([data-sized]),
+    .now,
+    .was {
+      animation: none;
+    }
+  }
+</style>

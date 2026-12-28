@@ -121,12 +121,12 @@ function varietyOf(words: readonly string[]): number | null {
 /** What makes a segment hard, each as [easy, hard], and the most each part adds. */
 const SEGMENT = {
   /** The seconds it takes to read at the pack's easy speed. */
-  seconds: [2, 8],
+  seconds: [3.5, 10.5],
   /** How rare its words are, as a share of what counts as rare (`Material.rareFrom`). */
-  rarity: [0.2, 0.8],
+  rarity: [0.3, 0.7],
   /** The mean rating of its typos. */
   typos: [1.5, 3.5],
-  most: { seconds: 2.25, rarity: 1.5, typos: 1.5 },
+  most: { seconds: 2.25, rarity: 1.75, typos: 1.75 },
 } as const;
 /** Letters read in a second, for a pack that gives no reading speed. */
 const LETTERS_A_SECOND = 10;

@@ -450,7 +450,7 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
   const source = mine.find((s) => s.id === lines[0]?.track);
   if (!source || lines.length < 2) throw new Error(m.error_no_lines());
   const { words } = planter;
-  await loadFonts(textOf(lines));
+  await loadFonts(textOf(segments.flatMap(({ passed = [], lines }) => [...passed, ...lines])));
   const choices: Choices = {
     mode: "proof",
     // Proof has no difficulty; the easiest only fills its place.

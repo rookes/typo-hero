@@ -113,7 +113,7 @@ test(
   async ({ page }) => {
     test.setTimeout(90_000);
     // A fixed day, so the climb is always the same one: a story with a break between its scenes.
-    await page.clock.install({ time: new Date("2026-12-28T12:00:00") });
+    await page.clock.install({ time: new Date("2026-12-29T12:00:00") });
     await chooseCantonese(page);
     await page.getByRole("button", { name: /^Daily climb #\d+$/ }).click();
     const tap = page.getByRole("button", { name: "Tap to start" });
@@ -134,11 +134,13 @@ test(
     });
     await tap.click();
     const lock = page.getByRole("button", { name: "Lock in" });
-    for (let segment = 0; segment < 10; segment++) {
+    const segments = await page.locator(".tray .place").count();
+    for (let segment = 0; segment < segments; segment++) {
       await playUntil(page, page.locator(".lock:enabled"));
       await lock.click();
       await page.clock.runFor(1000);
-      if (segment < 9) await page.getByRole("button", { name: "Next", exact: true }).click();
+      if (segment < segments - 1)
+        await page.getByRole("button", { name: "Next", exact: true }).click();
     }
     const jumps = await page.evaluate(
       () => (window as unknown as { jumps: { by: number; dark: boolean }[] }).jumps,
@@ -149,7 +151,7 @@ test(
     // Within a scene it only skips the pauses between lines, and never far.
     for (const { by } of jumps.filter((jump) => !jump.dark)) expect(Math.abs(by)).toBeLessThan(6);
     await page.getByRole("button", { name: "See results" }).click();
-    await expect(page.locator(".card")).toHaveCount(10);
+    await expect(page.locator(".card")).toHaveCount(segments);
     await expectNoSidewaysScroll(page);
   },
 );

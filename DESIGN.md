@@ -93,19 +93,19 @@ Each mode is a core state machine with its own screen.
 
 ## Proof
 
-One to three lines play and stop, and the player marks **every wrong character** at leisure. A padlock locks the marks in, and a second press goes on. The excerpt can be replayed whole.
+A few lines play and stop, and the player marks **every wrong character** at leisure. A padlock locks the marks in, and a second press goes on. It can be replayed.
 
-**One gesture marks everything.** Characters can be tapped, and so can the places between them, which open with a wedge, because something belongs there. A space and both its sides are one place. Dragging marks a stretch; a second tap clears. A lens above a finger shows what it is on.
+**Segments.** A scene of ten lines makes two to five. Lines said close together share one: usually two to four, with several typos. A short line alone plays by unstopped. `cutScene` weighs text (by the pack's `density`) against silence.
 
-**Highlights:** one character is a round blob, a stretch one long stroke. They are drawn by hand, since a browser cannot select a gap.
+**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and both its sides are one gap. Dragging marks a stretch. A lens shows what a finger is on. Marks are hand-drawn, since browsers cannot select a gap: a blob, a stroke for several characters, or a wedge.
 
-**Judging** goes by words in a language written with spaces, and by characters in others (see `wordBreaks`). In English, marking a typo's letters or its whole word catches it, and each right word marked is one mistake. In Chinese every character counts by itself. Where several answers explain a typo ("the the", baloon), any one counts.
+**Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's letters or its whole word will do, and each right word marked is one mistake. Where several answers explain a typo ("the the"), any counts.
 
-**Score.** Every segment is worth 100, shared equally between its typos, or in Chinese its wrong characters. A typo marked in part earns half its share. A miss takes back half a share and a mistake 0.35, or more in a short line, so marking everything earns nothing. When every mistake touches a typo, they are forgiven. A perfect segment earns half as much again, and a quick answer up to a fifth more: at most 180.
+**Score.** Every segment is worth 100, shared equally between its typos, or in Chinese its wrong characters. A typo marked in part earns half its share. A miss costs half a share and a mistake 0.35, or more in a short line, so marking everything earns nothing. Mistakes that all touch a typo are forgiven. A perfect segment earns half as much again, and speed up to a fifth more: at most 180.
 
-**A fruit is a whole segment,** rated by its length, how rare its words are and how subtle its typos. Marks and splotches wear its color. Typos are thicker than in Rush, some side by side.
+**A fruit is a whole segment,** rated by its length, how rare its words are and how subtle its typos.
 
-**The reveal.** Right marks burst into splotches, wrong ones get a cold scribble, forgiven ones fade, and missed typos a dashed outline, with the right text above. A perfect segment sends a wave through its lines.
+**The reveal** puts the text right in place: right characters pop in, and wrong ones shrink away above, in gray. Right marks burst into splotches, mistakes get a scribble, missed typos a dashed outline.
 
 ## Last Word
 
