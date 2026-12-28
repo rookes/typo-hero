@@ -105,7 +105,7 @@ A few lines play and stop. The player marks **every wrong character** at leisure
 
 **Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
 
-**A fruit is a whole segment,** rated by its typos. With no clock, fast speech and rare words add a fruit at most, and length nothing. Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
+**A fruit is a whole segment** (see Segment ratings). Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
 
 **Type** shrinks to give each line a row.
 
@@ -228,6 +228,21 @@ A pack may add its own with `defineFactor`.
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 
 **Later:** the ratings tool joins the app.
+
+## Segment ratings
+
+A segment of Proof is rated from 1 to 5, and that is its fruit. No clock hurries the player, so its **typos** are most of it: their mean rating adds up to 3.5. Of typos side by side, with at most one character between them, the hardest counts half a fruit more, since each hides the others.
+
+What is said adds the rest:
+
+- **Speed**, up to 1.2: the text over the time in which someone is **speaking**. Silences do not count, nor the 0.2 seconds a subtitle lingers when no line follows (the mean of 9,000 lines). Ordinary speech adds nothing.
+- **Talking at once**, up to 1: the share of the text said while someone else speaks, whether in one subtitle, with a dash for each voice, or in two that overlap. Such lines are fast as well, so a segment of nothing else is about two fruits harder.
+- **Length**, up to 0.5: how much text there is to take in.
+- **Rare words**, up to 0.5.
+
+**Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
+
+**A chorus** is one line. Where several voices say the same thing ("-Hooray!" twice), it is written once as the subtitles are read, so it is no harder to read, and a typo in it is one typo.
 
 ## Language packs
 

@@ -21,7 +21,15 @@ import {
 } from "./engine";
 import { loadPack } from "./load";
 import { apart } from "./marks";
-import { easySeconds, rateReading, rateSegment, readingLevel, typosToReach } from "./material";
+import {
+  DENSITY,
+  easySeconds,
+  rateReading,
+  rateSegment,
+  rateTogether,
+  readingLevel,
+  typosToReach,
+} from "./material";
 import type { Warn } from "./measures";
 import { namesIn } from "./names";
 import { createRandom, newSeed, weightedPick } from "./random";
@@ -31,7 +39,7 @@ import { cutScene } from "./segments";
 import { fewestTypos, shuffle, type TrackCues } from "./session";
 import { canTellApart, joinLines } from "./spots";
 import type { Cue } from "./subtitles";
-import { chars, clamp, isLetter } from "./text";
+import { clamp, lettersIn as letters } from "./text";
 import { createVariety, type Variety } from "./variety";
 
 /** A line to play, with its typos (none, one or several). */
@@ -89,19 +97,10 @@ export interface RunOptions {
   minTypos?: number;
 }
 
-/** The game pack's `density`, with its defaults. */
-export const DENSITY = {
-  lettersPerTypo: 100,
-  lettersPerExtraTypo: 12,
-  fewestLetters: 6,
-  fewestToTopUp: 10,
-} as const;
 /** The highest chance of a typo in any one line. */
 const MOST_LIKELY = 0.85;
 
 const sum = (list: readonly number[]) => list.reduce((total, x) => total + x, 0);
-
-const letters = (text: string) => chars(text).filter((ch) => isLetter(ch)).length;
 
 /** A few lines played together, for Proof: the player marks all of them at once. */
 export interface PlannedSegment {
@@ -109,7 +108,7 @@ export interface PlannedSegment {
   lines: PlannedLine[];
   /** Short lines just before it, which play on the way there and hold no typo. Often none. */
   passed?: PlannedLine[];
-  /** How hard it is, from 1 to 5: mostly its typos, then its words and pace (see `rateSegment`). */
+  /** How hard it is, from 1 to 5: mostly its typos, then what is said in it (see `rateSegment`). */
   rating: number;
   /** The seconds it takes to read at the pack's easy speed. */
   seconds: number;
@@ -131,8 +130,11 @@ const SEGMENTS = {
   scenes: [12, 12],
   /** The sizes in a scene, in an order of their own each time: about four lines (see `cutScene`). */
   sizes: [1.2, 1.5, 1.8],
-  /** The ratings a game is spread over, so that it holds every fruit it can. */
-  ratings: [1, 5],
+  /**
+   * The ratings a game is spread over, so that it holds most fruits. The top one is just inside
+   * the hardest fruit, so that about half of daily climbs have one.
+   */
+  ratings: [1, 4.6],
   /** How closely each typo keeps to the rating it should have (see `PickOptions.aim`). */
   aim: 0.4,
   /** Typos for each one the pack's `density` gives, from the easiest segment to the hardest. */
@@ -524,7 +526,7 @@ export async function createPlanter(
         );
         for (let k = 0; k < count; k++) {
           // Each makes up for how far the ones before it were off.
-          const have = sum(lines.flatMap((l) => l.typos.map((t) => t.difficulty)));
+          const have = sum(lines.flatMap((l) => rateTogether(l.typos)));
           if (!addTo(lines, track, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
         }
         const rating = rateSegment(setup, lines);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanText, formatOf, parseSubtitles } from "../src/index";
+import { cleanText, foldChorus, formatOf, parseSubtitles, voicesIn } from "../src/index";
 
 describe("subtitles", () => {
   it("reads SRT with a byte-order mark, Windows line ends, styling and two-line text", async () => {
@@ -39,6 +39,21 @@ describe("subtitles", () => {
       "1\n00:00:09,000 --> 00:00:10,000\nlate\n\n2\n00:00:05,000 --> 00:00:04,000\nbackwards\n\n" +
       "3\n00:00:06,000 --> 00:00:07,000\n<i></i>\n\n4\n00:00:01,000 --> 00:00:02,000\nearly\n";
     expect((await parseSubtitles(srt)).map((c) => c.text)).toEqual(["early", "late"]);
+  });
+
+  it("writes what several voices say together once", async () => {
+    const srt = "00:00:01,000 --> 00:00:02,000\n-Hooray!\n- <i>Hooray!</i>\n";
+    expect((await parseSubtitles(srt, "srt")).map((c) => c.text)).toEqual(["Hooray!"]);
+    expect(foldChorus("–Go!\n–Go!\n–Go!")).toBe("Go!");
+    // An answer, a different line, and a line one person says twice are left alone.
+    for (const text of ["-You?\n-You!", "-Come on\n-No", "Row\nRow", "-Hooray!", "-\n-"])
+      expect(foldChorus(text)).toBe(text);
+  });
+
+  it("counts the voices in a subtitle", () => {
+    expect(voicesIn("-Come on\n-No")).toBe(2);
+    for (const text of ["Well-made", "-Come on", "Come on\n-No", "Come\non"])
+      expect(voicesIn(text), text).toBe(1);
   });
 
   it("guesses formats from file names and cleans text", () => {
