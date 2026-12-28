@@ -1,8 +1,9 @@
 /**
- * Names in the subtitles. A name has no one right spelling a player could know: 托 and 託 sound
- * the same, and so do Jon and John. A change that writes a name as something that sounds much
- * the same is therefore no typo. One that can be heard still is, and so is a dropped or doubled
- * character. A track lists its names (see `Track.names`).
+ * Names in the subtitles. A name has no one right spelling a player could know. Where a language
+ * is written in characters, any other character may look like part of the name, so writing one as
+ * another is no typo. Where it is written in words, only one that sounds much the same is none,
+ * such as Jon for John: a slip like Jhon can be seen. A dropped or doubled character is always a
+ * typo. A track lists its names (see `Track.names`).
  */
 import type { LineView, RawEdit, RuleContext } from "./api/game-pack";
 import type { Script } from "./api/language";
@@ -25,19 +26,21 @@ export function readNames(
   return [...new Set(written.map((name) => lexicon.fold(name.trim())))].filter(Boolean);
 }
 
-/** True when an edit replaces characters of a name with others that sound much the same. */
+/** True when an edit only writes a name another way, so that no one could tell which is right. */
 export function respellsName(
   edit: RawEdit,
   line: LineView,
   ctx: Pick<RuleContext, "language" | "measures"> & { names: readonly string[] },
 ): boolean {
-  if (!ctx.names.length || !edit.replacement || !ctx.measures.has("sound")) return false;
+  if (!ctx.names.length || !edit.replacement) return false;
   const byWord = markUnitOf(ctx.language) === "word";
   if (!touchesName(edit, line, ctx.names, byWord)) return false;
-  // Letters have no sound by themselves, so where words have spaces, whole words are compared.
-  const was = byWord ? originalWord(edit, line) : line.chars.slice(edit.start, edit.end).join("");
-  const now = byWord ? shownWord(edit, line) : edit.replacement;
-  if (!was || !now) return false;
+  // One character for another, whatever its sound. One that is only added replaces nothing.
+  if (!byWord) return edit.end > edit.start;
+  // Letters have no sound by themselves, so whole words are compared.
+  const was = originalWord(edit, line);
+  const now = shownWord(edit, line);
+  if (!was || !now || !ctx.measures.has("sound")) return false;
   // Without a known sound for both, nothing says they sound alike.
   if ([was, now].some((text) => ctx.measures.encode("sound", text) == null)) return false;
   return ctx.measures.distance("sound", was, now) <= ALIKE;

@@ -43,18 +43,20 @@ describe("the Cantonese pack", () => {
     for (const rule of cantonese.rules) expect(checkRule(rule, ctx), rule.id).toEqual([]);
   });
 
-  it("writes a name another way only where it can be heard", () => {
+  it("never writes a character of a name as another, but may drop or double one", () => {
     const text = "大雄你返咗嚟嗱？";
     const all = (names: string[]) =>
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, [], names), createRandom(1));
     const inName = (names: string[]) => all(names).filter((e) => e.start < 2 && e.end > 0);
-    const far = (e: { start: number; end: number; replacement: string }) =>
-      styled.measures.distance("sound", [...text].slice(e.start, e.end).join(""), e.replacement);
-    expect(inName([]).some((e) => e.kind === "same-sound")).toBe(true);
-    // What is left can be heard, such as 大同, and the rest of the line is as it was.
+    // Without the list, 大同 is planted too, though anyone can hear it.
+    const before = inName([]);
+    expect(before.some((e) => e.kind === "same-sound")).toBe(true);
+    expect(before.map((e) => e.replacement)).toContain("同");
+    // What is left only adds or drops, and the rest of the line is as it was.
     const left = inName(["大雄"]);
-    expect(left.map((e) => e.replacement)).toContain("同");
-    for (const e of left) expect(far(e), e.note).toBeGreaterThan(0.25);
+    const replaces = (e: { start: number; end: number; replacement: string }) =>
+      e.end > e.start && e.replacement !== "";
+    expect(left).toEqual(before.filter((e) => !replaces(e)));
     const outside = (names: string[]) => all(names).filter((e) => e.start >= 2);
     expect(outside(["大雄"])).toEqual(outside([]));
   });
