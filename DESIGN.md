@@ -238,6 +238,8 @@ What is said adds the rest:
 - **Length**, up to 0.5: how much text there is to take in.
 - **Rare words**, up to 0.5.
 
+**Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
+
 **A chorus** is one line. Where several voices say the same thing ("-Hooray!" twice), it is written once as the subtitles are read, so it is no harder to read, and a typo in it is one typo.
 
 ## Language packs

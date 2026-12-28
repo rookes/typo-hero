@@ -7,6 +7,7 @@
  * the game pack may set what counts as easy and hard (`GamePack.material`).
  */
 import type { DifficultyAmount, Edit } from "./api/game-pack";
+import type { Range } from "./edits";
 import { fitScript } from "./engine";
 import type { PackSetup } from "./load";
 import { createReader } from "./reading";
@@ -61,7 +62,7 @@ export function readingLevel(setup: PackSetup, lines: readonly Cue[]): number {
 export function rateMaterial(setup: PackSetup, lines: readonly Cue[]): MaterialRating {
   const cues = fitScript(setup, lines);
   const reader = createReader(setup.pack.reading, setup.words);
-  const words = cues.flatMap((cue) => wordsIn(cue.text, setup));
+  const words = cues.flatMap((cue) => wordsIn(cue.text, setup).map((word) => word.text));
   const ranges = { ...MATERIAL, ...setup.pack.material };
 
   const load = mean(cues.map((_, k) => reader.loadAt(cues, k)));
@@ -96,13 +97,13 @@ const mean = (list: readonly number[]) =>
 const share = (x: number, [easy, hard]: readonly [number, number]) =>
   clamp((x - easy) / (hard - easy), 0, 1);
 
-/** A text's words, without the punctuation around them, in lower case. */
-function wordsIn(text: string, setup: PackSetup): string[] {
+/** A text's words, without the punctuation around them, in lower case, and where each is. */
+function wordsIn(text: string, setup: PackSetup): (Range & { text: string })[] {
   const c = chars(text);
   return setup.words(text).flatMap(({ from, to }) => {
     while (from < to && !isLetter(c[from]!)) from++;
     while (to > from && !isLetter(c[to - 1]!)) to--;
-    return to > from ? [c.slice(from, to).join("").toLowerCase()] : [];
+    return to > from ? [{ from, to, text: c.slice(from, to).join("").toLowerCase() }] : [];
   });
 }
 
@@ -146,6 +147,8 @@ export const SEGMENT = {
    */
   beside: 0.5,
   near: 1,
+  /** How much the text of a name counts for: it is read past, as nothing in it is ever wrong. */
+  names: 0.2,
 } as const;
 /** Letters read in a second at the easy speed and the hard, for a pack that gives neither. */
 const LETTERS_A_SECOND = { easy: 10, hard: 20 };
@@ -162,6 +165,8 @@ export interface SaidLine {
   original: string;
   start: number;
   end: number;
+  /** Where it has names the player need not check. A name that may hold a typo is not one. */
+  names?: readonly Range[];
 }
 
 /** What rating a typo in a segment takes: its own rating, and where it is in its line. */
@@ -199,21 +204,20 @@ export function rateTogether(typos: readonly PlacedTypo[]): number[] {
 export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): number {
   const { start, most } = SEGMENT;
   const { easy, hard } = setup.pack.reading ?? LETTERS_A_SECOND;
-  const texts = lines.map((line) => line.original);
-  const count = countOf(setup, texts);
+  const count = toCheck(lines, (text) => countOf(setup, [text]));
   const seconds = spokenSeconds(lines);
   // Plain speech is about halfway up the pack's scale, so only what is faster counts, up to as far
   // past the scale's end. Two people at once get there.
   const half = (hard - easy) / 2;
   const speed = share(seconds > 0 ? count / seconds : 0, [easy + half, hard + half]);
   const perTypo = setup.pack.density?.lettersPerTypo ?? DENSITY.lettersPerTypo;
-  const rarity = rarityOf(setup, texts);
+  const rarity = rarityOf(setup, lines);
   const range = { ...MATERIAL, ...setup.pack.material }.rarity;
   return (
     start +
     most.speed * speed +
     most.overlap * overlapOf(setup, lines) +
-    most.length * share(lettersIn(texts.join("")) / perTypo, SEGMENT.length) +
+    most.length * share(toCheck(lines, lettersIn) / perTypo, SEGMENT.length) +
     // Where nobody knows which words are rare, how fast they come stands in for them.
     most.rarity * (rarity === null ? speed : share(rarity, range))
   );
@@ -251,13 +255,16 @@ export function overlapOf(setup: PackSetup, lines: readonly SaidLine[]): number 
       (after && end - after.start > AT_ONCE)
     );
   });
-  const count = (some: readonly SaidLine[]) =>
-    countOf(
-      setup,
-      some.map((line) => line.original),
-    );
-  return shared.length ? count(shared) / Math.max(1, count(lines)) : 0;
+  const count = (some: readonly SaidLine[]) => toCheck(some, (text) => countOf(setup, [text]));
+  return shared.length ? count(shared) / (count(lines) || 1) : 0;
 }
+
+/** How much some lines hold by a count of their text, where names count for little. */
+const toCheck = (lines: readonly SaidLine[], count: (text: string) => number): number =>
+  lines.reduce((sum, { original, names = [] }) => {
+    const inNames = names.map(({ from, to }) => count(chars(original).slice(from, to).join("")));
+    return sum + count(original) - (1 - SEGMENT.names) * inNames.reduce((a, n) => a + n, 0);
+  }, 0);
 
 /** The mean rating its typos need, for lines with this much from their reading to reach `rating`. */
 export function typosToReach(rating: number, reading: number): number {
@@ -278,17 +285,28 @@ const countOf = (setup: PackSetup, texts: readonly string[]): number =>
  * a language written without spaces each character counts too, since a common word may be
  * written with rare ones. Null without word frequencies, since then nothing is known.
  */
-function rarityOf(setup: PackSetup, texts: readonly string[]): number | null {
+function rarityOf(setup: PackSetup, lines: readonly SaidLine[]): number | null {
   if (!setup.lexicon.frequencies().size) return null;
   const { rareFrom } = { ...MATERIAL, ...setup.pack.material };
-  const words = texts.flatMap((text) => wordsIn(text, setup));
-  const alone =
-    setup.language.wordBreaks === "segmenter"
-      ? words.flatMap((word) => chars(word).filter((ch) => isLetter(ch)))
-      : [];
   const rarity = (text: string) => {
     const at = setup.measures.encode("rarity", text);
     return typeof at === "number" ? Math.min(1, at / rareFrom) : 0;
   };
-  return mean([mean(words.map(rarity)), ...(alone.length ? [mean(alone.map(rarity))] : [])]);
+  const words = lines.flatMap(({ original, names = [] }) =>
+    wordsIn(original, setup).map(({ from, to, text }) => {
+      const named = names.some((name) => name.from < to && from < name.to);
+      return { text, weight: named ? SEGMENT.names : 1 };
+    }),
+  );
+  const alone =
+    setup.language.wordBreaks === "segmenter"
+      ? words.flatMap(({ text, weight }) =>
+          chars(text).flatMap((ch) => (isLetter(ch) ? [{ text: ch, weight }] : [])),
+        )
+      : [];
+  const typical = (list: typeof words) => {
+    const total = list.reduce((sum, { weight }) => sum + weight, 0);
+    return total && list.reduce((sum, { text, weight }) => sum + weight * rarity(text), 0) / total;
+  };
+  return mean([typical(words), ...(alone.length ? [typical(alone)] : [])]);
 }

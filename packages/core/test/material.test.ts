@@ -137,6 +137,34 @@ describe("rating a segment", () => {
     expect(overlapOf(setup, [])).toBe(0);
   });
 
+  it("counts names for little, as nothing in them is checked", async () => {
+    const setup = await loadPack(pack);
+    const ends = words(4).length;
+    const [text, name] = [words(4), `${rare.join(" ")} ${words(5, 4)}`];
+    const whole = { ...line(`${text} ${name}`, 0, 2.2) };
+    const names = [{ from: ends + 1, to: whole.original.length }];
+    const [plain, named, checked] = [
+      rateReading(setup, [line(text, 0, 2.2)]),
+      rateReading(setup, [{ ...whole, names }]),
+      rateReading(setup, [whole]),
+    ];
+    // A name adds something, but far less than as much other text would.
+    expect(named).toBeGreaterThan(plain);
+    expect(named - plain).toBeLessThan((checked - plain) / 3);
+    expect(rateReading(setup, [{ ...whole, names: [] }])).toBe(checked);
+    // People calling names at once are not hard to follow either.
+    const calls = line("-Anna\n-Bella", 2.2, 4);
+    const both = [
+      { from: 1, to: 5 },
+      { from: 7, to: 12 },
+    ];
+    expect(overlapOf(setup, [whole, { ...calls, names: both }])).toBeLessThan(
+      overlapOf(setup, [whole, calls]) / 2,
+    );
+    // Lines of only names count, and nothing divides by zero.
+    expect(overlapOf(setup, [{ ...calls, names: both }])).toBe(1);
+  });
+
   it("counts the harder of two typos side by side for more", async () => {
     const setup = await loadPack(pack);
     const rateWith = (...typos: [start: number, end: number, difficulty: number][]) =>
