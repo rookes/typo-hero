@@ -236,5 +236,5 @@ Four checks keep a pack honest.
    npm run typos -- my-subtitles.srt --pack english --difficulty hard --explain
    ```
 
-3. **The lab** (`npm run lab`, or [on the web](https://rookes.github.io/typo-hero/lab/) for the packs that are in the app) is a page for tuning ratings. Type a line and a typo to see how every kind rates it, step by step, or type some lines to see every typo they can get and how likely each is. Change any setting, try any measure, and copy the result as code. It takes its packs from `apps/web/src/plugins.ts`.
+3. **The lab** (`npm run lab`, or [on the web](https://rookes.github.io/typo-hero/lab/) for the packs that are in the app) is a page for tuning ratings. Type a line and a typo to see how every kind rates it, step by step, or type some lines to see every typo they can get and how likely each is. See how ratings spread over a whole story, play it on your settings, or time yourself on typos of every level. Change any setting, try any measure, and copy the result as code. It takes its packs from `apps/web/src/plugins.ts`.
 4. **Playing it.** List the pack and its standards in `apps/web/src/plugins.ts` and try a few sessions at each difficulty. With two or more packs, the title screen offers each language that has a sample library, and a player's own subtitle files are read in the one chosen.

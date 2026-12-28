@@ -15,8 +15,10 @@ import {
   mixFor,
   pickChances,
   segmentsOf,
+  type TrackContext,
   scriptOf,
 } from "@typo-hero/core";
+import type { GamePack } from "@typo-hero/core";
 import type { Bench, Tuning } from "./bench";
 import { rerate } from "./rate";
 import type { Story } from "./story";
@@ -39,13 +41,17 @@ export function cuesOf(story: Story, texts: readonly string[]): Cue[] {
   });
 }
 
+/** Find every typo of a story's own lines. */
+export function readCues(ctx: TrackContext, cues: readonly Cue[]): ReadLine[] {
+  const rng = createRandom(1);
+  return cues.map((cue) => ({ cue, edits: candidates(cue, ctx, rng) }));
+}
+
 /** Find every typo of some lines, with every number the factors can read from them. */
 export function readLines(story: Story, lines: readonly Cue[]): ReadLine[] {
   const cues = fitScript(story.setup, lines);
   const script = scriptOf(cues.map((c) => c.text).join("\n"), story.setup.scripts);
-  const ctx = { ...story.ctx, script };
-  const rng = createRandom(1);
-  return cues.map((cue) => ({ cue, edits: candidates(cue, ctx, rng) }));
+  return readCues({ ...story.ctx, script }, cues);
 }
 
 export type PlayedAs = "rush" | "proof";
@@ -90,25 +96,22 @@ export interface Statistics {
 }
 
 /** How likely a line is to be the one that gets a typo, beside the others. */
-function weightOf(bench: Bench, text: string, as: PlayedAs): number {
+function weightOf(pack: GamePack, text: string, as: PlayedAs): number {
   const n = letters(text);
-  const density = { ...DENSITY, ...bench.pack.density };
+  const density = { ...DENSITY, ...pack.density };
   if (n < density.fewestLetters) return 0;
   if (as === "rush") return n;
   const room = Math.max(1, Math.floor(n / density.lettersPerExtraTypo));
-  return Math.min(segmentsOf(bench.pack).mostInLine, room);
+  return Math.min(segmentsOf(pack).mostInLine, room);
 }
 
-const tally = (id: string, label: string, typos: readonly Chance[]): Tally => {
-  const cell = (of: readonly Chance[]): Cell => ({
-    possible: of.length,
-    chance: of.reduce((sum, { chance }) => sum + chance, 0),
-  });
-  const levels = [1, 2, 3, 4, 5].map((level) =>
-    cell(typos.filter(({ edit }) => levelOf(edit.difficulty) === level)),
-  );
-  return { id, label, levels, all: cell(typos) };
-};
+const emptyCell = (): Cell => ({ possible: 0, chance: 0 });
+const emptyTally = (id: string, label: string): Tally => ({
+  id,
+  label,
+  levels: Array.from({ length: 5 }, emptyCell),
+  all: emptyCell(),
+});
 
 /**
  * Count the typos and work out the chance of each: a line is drawn, then a kind, then a typo,
@@ -120,15 +123,24 @@ export function count(
   lines: readonly ReadLine[],
   { at, as }: Aim,
 ): Statistics {
-  const rated = lines.map(({ edits }) => rerate(bench, tuning, edits));
-  const weights = lines.map(({ cue }) => weightOf(bench, cue.text, as));
+  // The mix, the density and how close Proof keeps to a rating can be changed too.
+  const pack = bench.tuned(tuning);
+  // Rated all together, so what the factors add is worked out once.
+  const all = rerate(
+    bench,
+    tuning,
+    lines.flatMap(({ edits }) => edits),
+  );
+  let from = 0;
+  const rated = lines.map(({ edits }) => all.slice(from, (from += edits.length)));
+  const weights = lines.map(({ cue }) => weightOf(pack, cue.text, as));
   const typos: Chance[] = rated.flatMap((edits, line) =>
     edits.map((edit) => ({ line, edit, chance: 0 })),
   );
   const targets = at === "even" ? [1, 2, 3, 4, 5] : [at === "none" ? null : at];
-  const aim = as === "proof" ? { aim: segmentsOf(bench.pack).aim } : {};
+  const aim = as === "proof" ? { aim: segmentsOf(pack).aim } : {};
   const shares = targets.map((target) => {
-    const mix = target == null ? null : mixFor(bench.pack, target);
+    const mix = target == null ? null : mixFor(pack, target);
     const chances = rated.flatMap((edits, i) => {
       const found = pickChances(edits, { target, mix, ...aim });
       return edits.map((edit) => weights[i]! * found.get(edit)!);
@@ -140,19 +152,22 @@ export function count(
   const planted = shares.filter((share) => share != null);
   for (const share of planted)
     for (const [i, c] of share.entries()) typos[i]!.chance += c / planted.length;
-  const total = tally("", "Every kind", typos);
+  const total = emptyTally("", "Every kind");
+  const kinds = new Map(pack.kinds.map(({ id, label }) => [id, emptyTally(id, label)]));
+  let sum = 0;
+  for (const { edit, chance } of typos) {
+    const level = levelOf(edit.difficulty) - 1;
+    for (const tally of [total, kinds.get(edit.kind)!])
+      for (const cell of [tally.levels[level]!, tally.all]) {
+        cell.possible++;
+        cell.chance += chance;
+      }
+    sum += chance * edit.difficulty;
+  }
   return {
-    kinds: bench.pack.kinds.map(({ id, label }) =>
-      tally(
-        id,
-        label,
-        typos.filter(({ edit }) => edit.kind === id),
-      ),
-    ),
+    kinds: [...kinds.values()],
     total,
-    mean: total.all.chance
-      ? typos.reduce((sum, t) => sum + t.chance * t.edit.difficulty, 0) / total.all.chance
-      : null,
+    mean: total.all.chance ? sum / total.all.chance : null,
     typos,
     bare: lines.filter((line, i) => !weights[i] || !line.edits.length).length,
   };

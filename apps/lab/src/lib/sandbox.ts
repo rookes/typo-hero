@@ -13,6 +13,7 @@ import {
   type Cue,
   type Edit,
   fitScript,
+  LEVEL_SHARE,
   R,
   type RawEdit,
   rateChange,
@@ -74,8 +75,8 @@ export interface Look {
   /** False when the house style accepts the change, so the game would never plant it. */
   isTypo: boolean;
   measures: MeasureView[];
-  /** What the reading adds in Rush and Clips, or null when the pack has no `reading`. */
-  load: { speed: number; level: number } | null;
+  /** The line as it plays, with its time on screen, for working out how fast it is read. */
+  cue: Cue;
 }
 
 /** The change between two lines, as one edit, or null when they are the same. */
@@ -144,7 +145,7 @@ export function look(story: Story, right: string, typed: string, seconds: number
       planted: null,
       isTypo: false,
       measures: [],
-      load: null,
+      cue,
     };
   }
 
@@ -209,7 +210,6 @@ export function look(story: Story, right: string, typed: string, seconds: number
     change: changed[0] && changed[1] ? compare(ctx, id, changed[0], changed[1]) : null,
   }));
 
-  const reading = bench.pack.reading;
   return {
     notes,
     was,
@@ -218,9 +218,7 @@ export function look(story: Story, right: string, typed: string, seconds: number
     planted: isTypo ? (made[0]?.rule ?? null) : null,
     isTypo,
     measures,
-    load: reading
-      ? { speed: createReader(reading, setup.words).loadAt([cue], 0), level: story.level }
-      : null,
+    cue,
   };
 }
 
@@ -231,11 +229,23 @@ export interface Row extends Reading {
   inPlay: number | null;
 }
 
+/** What the reading adds in Rush and Clips, or null when the pack has no `reading`. */
+export function loadOf(story: Story, tuning: Tuning, { cue }: Look) {
+  const { reading } = story.bench.tuned(tuning);
+  if (!reading) return null;
+  const speed = createReader(reading, story.setup.words).loadAt([cue], 0);
+  return { speed, level: story.levelAt(reading.levelShare ?? LEVEL_SHARE) };
+}
+
 /**
  * Every way the pack could rate the typo, those its rules really make first. A rule has a row
  * of its own only while it has a rating of its own, and its kind's row then leaves it out.
  */
-export function rowsOf({ bench }: Story, tuning: Tuning, { readings, load }: Look): Row[] {
+export function rowsOf(story: Story, tuning: Tuning, found: Look): Row[] {
+  const { bench } = story;
+  const { readings } = found;
+  const load = loadOf(story, tuning, found);
+  const { reading: shares } = bench.tuned(tuning);
   const rows = readings
     .filter(({ rule }) => rule === null || tuning.rules[rule])
     .map((reading): Row => {
@@ -244,7 +254,7 @@ export function rowsOf({ bench }: Story, tuning: Tuning, { readings, load }: Loo
         : reading.makers.filter(({ rule }) => !tuning.rules[rule]);
       const worked = explain(bench, tuning, reading);
       const plain = { ...worked, difficultyParts: [] } as unknown as Edit;
-      const inPlay = load ? withReading(plain, load, bench.pack.reading).difficulty : null;
+      const inPlay = load ? withReading(plain, load, shares).difficulty : null;
       return { ...reading, makers, worked, inPlay };
     });
   return [...rows.filter((r) => r.makers.length), ...rows.filter((r) => !r.makers.length)];

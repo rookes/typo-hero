@@ -4,7 +4,7 @@
   import type { Lab } from "../lib/lab.svelte";
   import type { Tuning } from "../lib/bench";
   import { plain, signed } from "../lib/numbers";
-  import { look, rowsOf, type Compared, type Row } from "../lib/sandbox";
+  import { loadOf, look, rowsOf, type Compared, type Row } from "../lib/sandbox";
   import { toText, type Story } from "../lib/story";
   import Rated from "./Rated.svelte";
   import SumTable from "./SumTable.svelte";
@@ -15,6 +15,7 @@
   let seconds = $state(2);
   const found = $derived(look(story, toText(lab.right), toText(lab.typo), seconds));
   const rows = $derived(found ? rowsOf(story, tuning, found) : []);
+  const load = $derived(found && loadOf(story, tuning, found));
   const idOf = (row: Row) => (row.rule ? `rule:${row.rule}` : row.kind);
   /** The parts that count, in short: "start 2.6, looksAlike +0.5". */
   const brief = ({ worked: { own, adjust } }: Row) =>
@@ -111,11 +112,11 @@
       {/each}
     </section>
 
-    {#if found.load}
+    {#if load}
       <p class="muted small">
         In Rush and Clips, a typo's own rating counts for less, and the reading is added: {signed(
-          found.load.speed,
-        )} for a line this long in {plain(seconds)} seconds, and {signed(found.load.level)} for the story's
+          load.speed,
+        )} for a line this long in {plain(seconds)} seconds, and {signed(load.level)} for the story's
         words. Proof and Hunt use the typo's own rating.
       </p>
     {/if}

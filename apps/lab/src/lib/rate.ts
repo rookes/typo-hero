@@ -3,7 +3,7 @@
  * parts exactly as the engine does, which the tests check on real subtitles.
  */
 import { clamp, type DifficultyAmount, type Edit, levelOf, type Level } from "@typo-hero/core";
-import type { Bench, Rating, Tuning } from "./bench";
+import type { Bench, Rating, Ratings } from "./bench";
 
 /** One factor's share of a rating. */
 export interface FactorLine {
@@ -35,7 +35,7 @@ export interface Worked {
 }
 
 /** The rating that counts for a typo: its rule's own, or its kind's. */
-export const ratingFor = (tuning: Tuning, kind: string, rule: string | null): Rating =>
+export const ratingFor = (tuning: Ratings, kind: string, rule: string | null): Rating =>
   (rule != null && tuning.rules[rule]) || tuning.kinds[kind]!;
 
 /** From 1 to 5 in tenths, as the engine rounds. */
@@ -68,7 +68,7 @@ const amountsOf = ({ start, factors }: Sum) => [
 /** A typo's rating with every step shown. */
 export function explain(
   bench: Bench,
-  tuning: Tuning,
+  tuning: Ratings,
   { kind, rule, factorValues }: Pick<Edit, "kind" | "factorValues"> & { rule: string | null },
 ): Worked {
   const own = workOut(bench, ratingFor(tuning, kind, rule), factorValues);
@@ -78,6 +78,43 @@ export function explain(
   return { own, adjust, total, difficulty, level: levelOf(difficulty) };
 }
 
-/** The same typos, rated by these settings. */
-export const rerate = (bench: Bench, tuning: Tuning, edits: readonly Edit[]): Edit[] =>
-  edits.map((edit) => ({ ...edit, difficulty: explain(bench, tuning, edit).difficulty }));
+/** Only the amounts of a list of parts, for rating many typos: see `amountsOf`. */
+function adder(bench: Bench, { start, factors }: Rating) {
+  // Many typos share a number, such as a distance, so what it adds is worked out once.
+  const list = Object.entries(factors).map(([id, settings]) => ({
+    id,
+    settings,
+    factor: bench.factors.get(id)!.factor,
+    known: new Map<number, readonly number[]>(),
+  }));
+  return (total: number, values: Edit["factorValues"]): number => {
+    total += start;
+    for (const { id, settings, factor, known } of list) {
+      const value = values[id];
+      if (value === undefined) continue;
+      let amounts = known.get(value);
+      if (!amounts) {
+        const rated = factor.rate(value, settings);
+        const parts = rated == null ? [] : "amount" in rated ? [rated] : rated;
+        known.set(value, (amounts = parts.map((part) => part.amount)));
+      }
+      for (const amount of amounts) total += amount;
+    }
+    return total;
+  };
+}
+
+/** The same typos, rated by these settings: as `explain` would, but quickly. */
+export function rerate(bench: Bench, tuning: Ratings, edits: readonly Edit[]): Edit[] {
+  const adders = new Map<Rating, ReturnType<typeof adder>>();
+  const adderOf = (rating: Rating) => {
+    let add = adders.get(rating);
+    if (!add) adders.set(rating, (add = adder(bench, rating)));
+    return add;
+  };
+  return edits.map((edit) => {
+    const own = adderOf(ratingFor(tuning, edit.kind, edit.rule))(0, edit.factorValues);
+    const difficulty = rounded(adderOf(tuning.adjust)(own, edit.factorValues));
+    return { ...edit, difficulty };
+  });
+}

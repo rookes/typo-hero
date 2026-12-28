@@ -141,6 +141,27 @@ describe("getting a game ready", () => {
     practice: false,
   } as const;
 
+  it("plays with the pack a source names, or its language's own", async () => {
+    // One that only ever drops words, so its typos show whose rules were used.
+    const only = { dropped: 100 };
+    const own = defineGamePack({ ...english, levelMix: [only, only, only, only, only] });
+    const kinds = async (from: Source) => {
+      const difficulty = DIFFICULTIES[0];
+      const choices = { mode: "proof", difficulty, clips: 0, standard: null, seed: 1 } as const;
+      const game = await prepare(from, choices);
+      if (game.mode !== "proof") throw new Error("not a Proof");
+      const typos = game.proof.segments.flatMap((s) => s.lines.flatMap((line) => line.typos));
+      return { pack: game.pack, kinds: new Set(typos.map((t) => t.kind)) };
+    };
+    expect(await kinds({ ...source, pack: own })).toEqual({
+      pack: own,
+      kinds: new Set(["dropped"]),
+    });
+    const usual = await kinds(source);
+    expect(usual.pack).toBe(english);
+    expect(usual.kinds.size).toBeGreaterThan(1);
+  });
+
   it("gives everyone the same daily climb: a few segments, each with something to find", async () => {
     const climb = async (seed: number) => {
       const game = await prepareDaily([source], { ...day, seed });

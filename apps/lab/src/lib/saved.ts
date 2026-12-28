@@ -3,12 +3,18 @@
  * so settings left alone follow the pack when it changes.
  */
 import type { Bench, Rating, Tuning } from "./bench";
+import { differing, FIELDS, fits, sameValue, type Values } from "./values";
 
 /** What differs from the pack. A rule set to null goes back to its kind's rating. */
 export interface Changes {
   kinds?: Record<string, Rating>;
   rules?: Record<string, Rating | null>;
   adjust?: Rating;
+  /** Whole, since a level's shares only mean something together. */
+  mix?: Record<string, number>[];
+  reading?: Values;
+  density?: Values;
+  segments?: Values;
 }
 
 const inOrder = (record: Record<string, unknown>) =>
@@ -32,6 +38,14 @@ export function changesOf(bench: Bench, tuning: Tuning): Changes {
     ...(kinds.length && { kinds: Object.fromEntries(kinds) }),
     ...(rules.length && { rules: Object.fromEntries(rules) }),
     ...(!sameRating(tuning.adjust, own.adjust) && { adjust: tuning.adjust }),
+    ...(tuning.mix && !sameValue(tuning.mix, own.mix) && { mix: tuning.mix }),
+    ...Object.fromEntries(
+      FIELDS.flatMap((field) => {
+        const [values, from] = [tuning[field], own[field]];
+        const changed = values && from && differing(values, from);
+        return changed ? [[field, changed]] : [];
+      }),
+    ),
   };
 }
 
@@ -90,5 +104,22 @@ export function withChanges(
     }
   }
   if (changes.adjust != null) tuning.adjust = rating(changes.adjust, "adjust") ?? tuning.adjust;
+  if (changes.mix != null) {
+    const { mix } = changes;
+    const ids = bench.pack.kinds.map((k) => k.id);
+    if (Array.isArray(mix) && mix.length === 5 && mix.every(isRecord))
+      tuning.mix = mix.map((level) =>
+        Object.fromEntries(
+          ids.map((id) => [id, isNumber(level[id]) ? Math.min(100, Math.max(0, level[id])) : 0]),
+        ),
+      );
+    else problems.push(`"mix" needs a list of five levels.`);
+  }
+  for (const field of FIELDS)
+    for (const [key, value] of each(changes[field])) {
+      const values = tuning[field];
+      if (values && fits(value, values[key])) values[key] = value;
+      else problems.push(`"${field}.${key}" does not fit this pack.`);
+    }
   return { tuning, problems };
 }

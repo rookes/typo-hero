@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
-import { expectAccessible, expectNoSidewaysScroll } from "../../web/e2e/helpers";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { endGame, expectAccessible, expectNoSidewaysScroll } from "../../web/e2e/helpers";
 
 /** The lab: a workbench for people building packs, published in the game's folder. */
 const story = fileURLToPath(new URL("../../web/e2e/fixtures/story.srt", import.meta.url));
@@ -25,6 +25,10 @@ async function settings(page: Page) {
   return page.getByRole("region", { name: "Settings", exact: true });
 }
 
+/** Unfold a group of settings. */
+const unfold = (panel: Locator, name: string) =>
+  panel.locator("summary").filter({ hasText: name }).first().click();
+
 test("a typo is rated by every kind, and settings change it", async ({ page }) => {
   await open(page, "Cantonese");
   await type(page, "我哋一齊去公園", "我哋一起去公園");
@@ -44,7 +48,7 @@ test("a typo is rated by every kind, and settings change it", async ({ page }) =
 
   // Start the kind 1 higher, and give it a measure it does not use.
   let panel = await settings(page);
-  await panel.getByText("Written Chinese", { exact: true }).click();
+  await unfold(panel, "Written Chinese");
   await panel.getByLabel("start of Written Chinese, as a number").fill("3.5");
   await panel
     .getByRole("combobox", { name: "Add a factor" })
@@ -103,6 +107,99 @@ test("lines show how many typos there are and how likely each is", async ({ page
   await page.getByRole("button", { name: "They left there coats behind" }).click();
   await expect(page.getByLabel("With a typo")).toHaveValue("They left there coats behind");
   await expect(ratings(page).locator("details").first()).toContainText("Sound-alikes");
+});
+
+const view = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Views" }).getByRole("button", { name, exact: true });
+
+for (const pack of ["English", "Cantonese"])
+  test(`a whole ${pack} story shows its spread, and settings move it`, async ({ page }) => {
+    await open(page, pack);
+    await view(page, "Story").click();
+    const spread = page.getByRole("region", { name: "Spread of ratings" });
+    await expect(spread.getByRole("button")).toHaveCount(21, { timeout: 60_000 });
+    await expect(page.getByText("The pack's own", { exact: true })).toBeHidden();
+    // The easiest typos of all, some of them listed.
+    await spread.getByRole("button", { name: /^Rated 1.0:/ }).click();
+    const samples = page.getByRole("region", { name: "Samples" });
+    await expect(samples.getByRole("row").nth(1)).toContainText("1.0");
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+
+    const panel = await settings(page);
+    await unfold(panel, "Added to all");
+    await panel.getByLabel("adjust of Added to all, as a number").fill("1");
+    await unfold(panel, "Kind mix");
+    await unfold(panel, "Typo density");
+    // A pack without a mix can be given one.
+    if (pack === "English") await panel.getByRole("button", { name: "Add a kind mix" }).click();
+    await expect(panel.getByLabel(/ at Plum$/).first()).toBeAttached();
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+    await view(page, "Story").click();
+    await expect(page.getByText("The pack's own", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.getByRole("button", { name: "Plan 8 games" }).click();
+    await expect(page.getByRole("columnheader", { name: "Segment 1" })).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+test("settings the core would refuse are explained", { tag: "@once" }, async ({ page }) => {
+  await open(page);
+  const panel = await settings(page);
+  await unfold(panel, "Reading");
+  await panel.getByLabel("easy of reading, as a number").fill("15");
+  await expect(panel.getByRole("alert")).toContainText('with "hard" the faster');
+  await view(page, "Play").click();
+  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("main").getByRole("alert").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Home" })).toBeHidden();
+});
+
+test("a game played from the lab comes back to it", async ({ page }) => {
+  await open(page);
+  await view(page, "Play").click();
+  await page.getByLabel("Mode").selectOption("clips");
+  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Home" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Typo Hero lab" })).toBeHidden();
+  await endGame(page, "game");
+  await expect(page.getByRole("heading", { name: "The typos" })).toBeVisible();
+  await page.getByRole("button", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { name: "Play on your settings" })).toBeVisible();
+});
+
+test("the spot test times a person on typos of every level", async ({ page }) => {
+  await open(page, "Cantonese");
+  await view(page, "Spot test").click();
+  await page.getByRole("button", { name: "Start" }).click({ timeout: 60_000 });
+  await expect(page.getByRole("region", { name: /^Line 1 of/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "I see it" }).click();
+  await expect(page.getByText(/^Found in/)).toBeVisible();
+  await page.getByRole("button", { name: "Harder than its rating" }).click();
+  await page.getByRole("button", { name: "Next line" }).click();
+
+  // Tapping every character in turn finds the typo sooner or later.
+  const letters = page.getByRole("region", { name: /^Line 2 of/ }).locator("[data-i]");
+  const found = page.getByText(/^Found in/);
+  for (let i = 0; i < (await letters.count()) && !(await found.isVisible()); i++)
+    await letters.nth(i).click();
+  await expect(found).toBeVisible();
+
+  const done = page.getByRole("button", { name: "See the results" });
+  while (!(await done.isVisible())) {
+    await page.getByRole("button", { name: "Next line" }).click();
+    await page.getByRole("button", { name: "Give up" }).click();
+  }
+  await done.click();
+  await expect(page.getByRole("img", { name: /^Seconds taken/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "harder" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
 });
 
 test("a person's own subtitles can be the story", { tag: "@once" }, async ({ page }) => {
