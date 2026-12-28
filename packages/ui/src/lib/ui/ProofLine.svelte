@@ -23,9 +23,11 @@
 
   /**
    * What a mark says: made by the player; under the pointer; under the keyboard's cursor; or once
-   * judged, right, right in part, beside a typo and so forgiven, wrong, or a typo they missed.
+   * judged, right, right in part, beside a typo and so forgiven, wrong, or a typo they missed. A
+   * word being looked up has one too.
    */
-  export type Look = "mark" | "ghost" | "cursor" | "caught" | "found" | "near" | "wrong" | "missed";
+  export type Look =
+    "mark" | "ghost" | "cursor" | "looked" | "caught" | "found" | "near" | "wrong" | "missed";
   /** What a mark of the player's can turn into. */
   const JUDGED: readonly Look[] = ["caught", "found", "near", "wrong"];
   export interface LineMark extends Range {
@@ -138,18 +140,33 @@
   export const spotNear = (event: { clientX: number; clientY: number }): Spot | null =>
     spotAt(boxes, ...inside(event));
   /**
-   * How its rows look: "whole" when it wraps nowhere but where it was written to, "stray" when
-   * that leaves next to nothing on the last row, and "even" otherwise.
+   * How many rows it takes, whether it wraps where it was not written to, and whether that leaves
+   * next to nothing on the last row.
    */
-  export function rows(): "whole" | "even" | "stray" {
+  export function rows(): { count: number; wraps: boolean; stray: boolean } {
     measure();
     const widths = rowsOf(boxes).map(({ left, right }) => right - left);
-    if (widths.length <= text.trim().split("\n").length) return "whole";
-    return widths.at(-1)! < STRAY * Math.max(...widths) ? "stray" : "even";
+    const wraps = widths.length > text.trim().split("\n").length;
+    return {
+      count: widths.length,
+      wraps,
+      stray: wraps && widths.at(-1)! < STRAY * Math.max(...widths),
+    };
   }
   /** The character nearest a point on the page. */
   export const charNear = (event: { clientX: number; clientY: number }): number | null =>
     charAt(boxes, ...inside(event));
+
+  /** Where some of its characters are on the page, by the first row they are on. */
+  export function placeOf(range: Range): Box | null {
+    const [box] = piecesOf(boxes, range);
+    if (!box) return null;
+    const own = line.getBoundingClientRect();
+    return {
+      ...{ left: box.left + own.left, right: box.right + own.left },
+      ...{ top: box.top + own.top, bottom: box.bottom + own.top },
+    };
+  }
 
   /** A mark's shapes: a gap may show in two places, and a stretch on several rows. */
   function drawn({ from, to, look, free }: LineMark): string[] {
@@ -166,7 +183,7 @@
       return gapPlaces(boxes, { from, to }).map((p) => wedge(p));
     }
     return piecesOf(boxes, { from, to }).map((box, i) => {
-      if (free) return plate(box);
+      if (free || look === "looked") return plate(box);
       if (look === "caught") return juice(box, seed + i);
       return to - from === 1 ? blob(box, seed) : stroke(box);
     });
@@ -385,6 +402,12 @@
   .cursor {
     fill: color-mix(in oklab, var(--level) 22%, transparent);
     stroke: #ffffff;
+    stroke-width: 2;
+  }
+
+  .looked {
+    fill: none;
+    stroke: white;
     stroke-width: 2;
   }
 

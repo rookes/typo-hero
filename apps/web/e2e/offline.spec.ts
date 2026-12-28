@@ -1,12 +1,19 @@
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { endGame } from "./helpers";
+import { endGame, playUntil } from "./helpers";
 
 /**
  * Offline play: once the app has been opened, it starts and plays with no connection. A
  * sample story's audio plays offline once a game with it has ended.
  */
 const story = fileURLToPath(new URL("./fixtures/story.srt", import.meta.url));
+
+const episode = fileURLToPath(
+  new URL(
+    "../../../packages/library-cantocaptions-samples/media/doraemon-004.srt",
+    import.meta.url,
+  ),
+);
 
 const stop = (page: Page) => page.getByRole("button", { name: "Stop", exact: true });
 
@@ -59,5 +66,44 @@ test(
     await page.getByLabel(/^Subtitles/).setInputFiles(story);
     await page.getByRole("button", { name: "Start" }).click();
     await expect(stop(page)).toBeEnabled();
+  },
+);
+
+test(
+  "the dictionary is not saved with the app, but works offline once a word was looked up",
+  { tag: "@once" },
+  async ({ page, context }) => {
+    /** The word card, once a Cantonese game of Proof is up and its first character pressed. */
+    async function lookUp() {
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      await page.getByRole("radio", { name: "Proof", exact: true }).check({ force: true });
+      await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
+      await page.getByLabel(/^Subtitles/).setInputFiles(episode);
+      await page.getByRole("button", { name: "Start" }).click();
+      await playUntil(page, page.locator(".lock:enabled"));
+      await page.getByRole("button", { name: "Look up a word" }).click();
+      await expect(page.getByText("Point at a word")).toBeVisible();
+      await page.keyboard.press("ArrowRight");
+      return page.locator('[data-part="word"]');
+    }
+    const saved = () =>
+      page.evaluate(async () => {
+        const names = await caches.keys();
+        const urls = await Promise.all(
+          names.map(async (name) => (await (await caches.open(name)).keys()).map((r) => r.url)),
+        );
+        return urls.flat().filter((url) => /\/glossary-/.test(url)).length;
+      });
+    await page.clock.install();
+    await page.goto("./");
+    await page.getByRole("radio", { name: "Cantonese" }).check({ force: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    expect(await saved()).toBe(0);
+    await expect(await lookUp()).toBeVisible();
+    await expect.poll(saved).toBe(1);
+
+    await context.setOffline(true);
+    await page.goto("./");
+    await expect(await lookUp()).toBeVisible();
   },
 );

@@ -3,7 +3,7 @@
  * the chosen standard. Each is loaded once and shared.
  */
 import type { GamePack } from "./api/game-pack";
-import type { Language, Script, Segmenter } from "./api/language";
+import type { Glossary, Language, Script, Segmenter } from "./api/language";
 import type { Measure, Measures } from "./api/measure";
 import type { Standard, StandardRules, StandardView } from "./api/standard";
 import type { Range } from "./edits";
@@ -12,7 +12,7 @@ import { wordsOf } from "./marks";
 import { consoleWarn, createMeasures, rarityMeasure, spellingMeasure, type Warn } from "./measures";
 import { segmentWords } from "./parse";
 import { chars, isLetter } from "./text";
-import { standardRules, standardView } from "./standards";
+import { scriptOf, standardRules, standardView } from "./standards";
 
 /** A language with its dictionary and measures loaded. */
 export interface LoadedLanguage {
@@ -102,6 +102,42 @@ export function loadLanguage(
     languages.set(language, found);
   }
   return found;
+}
+
+const glossaries = new WeakMap<Language, Promise<Glossary>>();
+
+/**
+ * Load a language's dictionary for players, once, or null when it has none. A text in another
+ * script is looked up in the dictionary's script, and its words come back as they stand in it.
+ */
+export async function loadGlossary(language: Language): Promise<Glossary | null> {
+  const load = language.loadGlossary;
+  if (!load) return null;
+  let found = glossaries.get(language);
+  if (!found) {
+    found = (async () => {
+      const { lexicon, scripts } = await loadLanguage(language);
+      return throughScripts(await load(lexicon), scripts);
+    })();
+    glossaries.set(language, found);
+    // One that failed, as with no connection, can be tried again.
+    found.catch(() => glossaries.delete(language));
+  }
+  return found;
+}
+
+function throughScripts(glossary: Glossary, scripts: readonly Script[]): Glossary {
+  return {
+    source: glossary.source,
+    lookUp(text, at) {
+      const read = scriptOf(text, scripts)?.toLexicon(text) ?? text;
+      const c = chars(text);
+      // A conversion that changes the length would point at the wrong characters.
+      if (read === text || chars(read).length !== c.length) return glossary.lookUp(text, at);
+      const gloss = glossary.lookUp(read, at);
+      return gloss && { ...gloss, text: c.slice(gloss.start, gloss.end).join("") };
+    },
+  };
 }
 
 /** The measures a game pack needs that its language lacks. */

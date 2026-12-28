@@ -5,6 +5,8 @@
  * misses the end of it, as when the app is left at that moment, it sends no pointer events for any
  * touch until the page is loaded again. Touch events and clicks still come, so a press that no
  * pointer event told of is taken from those.
+ *
+ * A press on a button or a link inside the element is that control's own, and is left alone.
  */
 import type { Attachment } from "svelte/attachments";
 
@@ -35,6 +37,11 @@ const CLICK_MS = 600;
 
 export function presses(on: PressHandlers): Attachment<HTMLElement> {
   return (node) => {
+    /** On a control inside the element. The element may itself be in one. */
+    const isOwn = ({ target }: Event) => {
+      const control = (target as Element | null)?.closest?.("button, a, input");
+      return !!control && control !== node && node.contains(control);
+    };
     /** What tells of the press that is held, if one is. */
     let held: { by: "pointer" | "touch"; id: number } | null = null;
     /** When a pointer event last told of a touch, and when anything last happened to a press. */
@@ -49,6 +56,7 @@ export function presses(on: PressHandlers): Attachment<HTMLElement> {
 
     const isHeld = (event: PointerEvent) => held?.by === "pointer" && held.id === event.pointerId;
     function pointerdown(event: PointerEvent) {
+      if (isOwn(event)) return;
       const isTouch = event.pointerType === "touch";
       if (isTouch) told = performance.now();
       // A second finger waits for the first.
@@ -82,6 +90,7 @@ export function presses(on: PressHandlers): Attachment<HTMLElement> {
         ? [...event.changedTouches].find((touch) => touch.identifier === held!.id)
         : undefined;
     function touchstart(event: TouchEvent) {
+      if (isOwn(event)) return;
       const touch = event.changedTouches[0];
       if (!touch || performance.now() - told < SAME_MS) return;
       // The browser may still count a finger that is long gone, so the newest touch is the one.
@@ -99,7 +108,7 @@ export function presses(on: PressHandlers): Attachment<HTMLElement> {
 
     function click(event: MouseEvent) {
       // One made by the keyboard or a screen reader has no place of its own.
-      if (!event.detail || held || performance.now() - last < CLICK_MS) return;
+      if (isOwn(event) || !event.detail || held || performance.now() - last < CLICK_MS) return;
       on.down({
         ...{ clientX: event.clientX, clientY: event.clientY, target: event.target },
         pointerType: (event as Partial<PointerEvent>).pointerType || "touch",

@@ -209,7 +209,6 @@ describe("proofReport", () => {
   function played(segments = 3) {
     const plan = (rating: number, scene: number, ...lines: [string, ...Edit[]][]) => ({
       rating,
-      seconds: 4,
       lines: lines.map(([original, ...typos], i) => ({
         track: "t",
         index: scene * 10 + i,
@@ -229,9 +228,9 @@ describe("proofReport", () => {
       plan(2, 2, ["The end.", typo(4, 5, "a")]),
     ]);
     const marks = [[charSpot(3)], [gapSpot(6), charSpot(0)], []];
-    for (const spots of marks.slice(0, segments)) {
+    for (const [i, spots] of marks.slice(0, segments).entries()) {
       proof.mark(spots, true);
-      proof.lock(3);
+      proof.lock(3, { first: i > 0, unaided: i < 2 });
       proof.next();
     }
     return proof.finish();
@@ -263,11 +262,11 @@ describe("proofReport", () => {
     const line = { track: "t", index: 0, start: 0, end: 2, section: 0, scene: 0, hot: false };
     const typos = [typo(2, 3, "大")];
     const lines = [{ ...line, original: "我去太平山飲茶", pause: Infinity, typos }];
-    const proof = createProof([{ rating: 3, seconds: 2, lines }], { unit: "character" });
+    const proof = createProof([{ rating: 3, lines }], { unit: "character" });
     proof.mark([charSpot(2), charSpot(3)], true);
     proof.lock(1000);
     const report = proofReport(proof.finish(), pack, null);
-    expect(report.headline).toBe("111");
+    expect(report.headline).toBe("133");
     expect(report.rows[0]!.cards[0]!.mark).toBe("caught");
     expect(report.stats[1]).toMatchObject({ label: "Perfect", value: "0/1" });
     // With no mistakes there is nothing to say.
@@ -292,15 +291,28 @@ describe("proofReport", () => {
     ]);
   });
 
-  it("says which segments were perfect, and which were heard just once", () => {
-    const { segments, ...rest } = played();
-    const [one, ...others] = segments;
-    const again = { ...rest, segments: [{ ...one!, first: false }, ...others] };
-    const cards = proofReport(again, pack, null).rows[0]!.cards;
-    expect(cards.map(({ segment }) => [segment!.perfect, segment!.first])).toEqual([
-      [true, false],
-      [false, true],
-      [false, true],
+  it("says which segments were perfect, heard just once, and marked without help", () => {
+    const care = (language: typeof pack.language) =>
+      proofReport(played(), { ...pack, language }, null).rows[0]!.cards.map(({ segment: s }) => [
+        s!.perfect,
+        s!.first,
+        s!.unaided,
+      ]);
+    const loadGlossary = () => ({ source: "", lookUp: () => null });
+    expect(care({ ...pack.language, loadGlossary })).toEqual([
+      [true, false, true],
+      [false, true, true],
+      [false, true, false],
+    ]);
+    // Without a dictionary to look words up in, there is no sign to earn.
+    expect(care(pack.language).map(([, , unaided]) => unaided)).toEqual([false, false, false]);
+  });
+
+  it("holds the lines that were heard, for reporting", () => {
+    const [, card] = proofReport(played(), pack, null).rows[0]!.cards;
+    expect(card!.heard).toEqual([
+      { text: "Good night,", at: { start: 100, end: 102 } },
+      { text: "then stay here.", at: { start: 102, end: 104 } },
     ]);
   });
 

@@ -16,6 +16,7 @@ import {
   type MarkUnit,
   type PlannedSegment,
   PROOF_SCORE,
+  type ProofCare,
   SEGMENTS,
   type Segments,
 } from "../src/index";
@@ -42,7 +43,6 @@ function plan(...segments: { lines: Text[]; scene?: number; rating?: number }[])
   let index = 0;
   return segments.map(({ lines, scene = 0, rating = 3 }, section) => ({
     rating,
-    seconds: 4,
     lines: lines.map(([original, ...typos]) => {
       const start = index++ * 2 + scene * 100 + 1;
       return {
@@ -174,16 +174,16 @@ describe("a game of Proof", () => {
     expect(seen.filter((s) => s.type === "run-end")).toHaveLength(1);
   });
 
-  /** The points for one line of text, marked at leisure (or in some seconds). */
+  /** The points for one line of text, marked with no care taken unless it says so. */
   function points(
     text: Text,
     marks: number[],
     unit: MarkUnit = "character",
-    { seconds = 1000, first = false } = {},
+    { first = false, unaided = false }: Partial<ProofCare> = {},
   ) {
     const proof = createProof(plan({ lines: [text] }), { unit });
     proof.mark(marks, true);
-    return proof.lock(seconds, first)!.points;
+    return proof.lock(1000, { first, unaided })!.points;
   }
   /** A line of Chinese with its first characters wrong, two apart, and marks on characters. */
   const chinese = (length: number, typos: number): Text => [
@@ -236,22 +236,41 @@ describe("a game of Proof", () => {
     expect(proof.lock(1000)).toMatchObject({ whole: true, perfect: false, mistakes: 0, wrong: [] });
   });
 
-  it("adds a fifth for speed and a ninth for hearing it once, so the most is an even 200", () => {
-    // One typo and four seconds' reading: seven seconds is quick, and twenty-eight is not.
+  it("adds a fifth for hearing it once and a ninth for no help, so the most is an even 200", () => {
     const one = chinese(16, 1);
-    expect(points(one, at(0), "character", { seconds: 7 })).toBe(180);
-    expect(points(one, at(0), "character", { seconds: 17.5 })).toBe(165);
-    expect(points(one, at(0), "character", { seconds: 28 })).toBe(150);
-    expect(points(one, at(0, 1), "character", { seconds: 7 })).toBe(120);
-    expect(points(one, at(0), "character", { seconds: 7, first: true })).toBe(200);
-    // Hearing it once counts whatever the marks are.
-    expect(points(one, at(0, 1), "character", { first: true })).toBe(111);
-    expect(points(chinese(16, 3), at(0, 2), "character", { first: true })).toBe(56);
+    const both = { first: true, unaided: true };
+    expect(points(one, at(0), "character", { first: true })).toBe(180);
+    expect(points(one, at(0), "character", { unaided: true })).toBe(167);
+    expect(points(one, at(0), "character", both)).toBe(200);
+    // Both count whatever the marks are.
+    expect(points(one, at(0, 1), "character", { first: true })).toBe(120);
+    expect(points(one, at(0, 1), "character", { unaided: true })).toBe(111);
+    expect(points(chinese(16, 3), at(0, 2), "character", both)).toBe(67);
+  });
+
+  it("takes no notice of the time", () => {
+    const [quick, slow] = [1, 1000].map((seconds) => {
+      const { proof } = begin();
+      proof.mark([a, gap], true);
+      return proof.lock(seconds)!;
+    });
+    expect(quick!.points).toBe(slow!.points);
+    expect([quick!.seconds, slow!.seconds]).toEqual([1, 1000]);
+  });
+
+  it("remembers every line that was heard, with those passed over", () => {
+    const [one] = plan({ lines: [["oh"], ["the end"]] });
+    const [oh, end] = one!.lines;
+    const { proof } = begin([{ ...one!, lines: [end!], passed: [oh!] }]);
+    expect(proof.lock(1)!.heard).toEqual([
+      { original: "oh", start: 1, end: 3 },
+      { original: "the end", start: 3, end: 5 },
+    ]);
   });
 
   it("rewards leaving a segment with no typos alone", () => {
     const { proof } = begin(plan({ lines: [["all right"]] }));
-    expect(proof.lock(1000, false)).toMatchObject({ perfect: true, points: 150 });
+    expect(proof.lock(1000)).toMatchObject({ perfect: true, points: 200 });
   });
 });
 

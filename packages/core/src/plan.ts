@@ -23,7 +23,6 @@ import { loadPack } from "./load";
 import { apart } from "./marks";
 import {
   DENSITY,
-  easySeconds,
   rateReading,
   rateSegment,
   rateTogether,
@@ -110,8 +109,6 @@ export interface PlannedSegment {
   passed?: PlannedLine[];
   /** How hard it is, from 1 to 5: mostly its typos, then what is said in it (see `rateSegment`). */
   rating: number;
-  /** The seconds it takes to read at the pack's easy speed. */
-  seconds: number;
 }
 
 export interface SegmentOptions {
@@ -511,7 +508,7 @@ export async function createPlanter(
           if (!addTo(lines, track, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
         }
         const rating = rateSegment(setup, lines);
-        return { lines, passed, rating, seconds: easySeconds(setup, texts) };
+        return { lines, passed, rating };
       });
     },
 

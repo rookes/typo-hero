@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { endGame, expectAccessible, expectFitsSideways, skipWalk } from "./helpers";
+import { endGame, expectAccessible, expectFitsSideways, settle, skipWalk } from "./helpers";
 
 /**
  * Last Word, on a Cantonese sample: naming the particles that end each line. YouTube's script is
@@ -144,10 +144,19 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   }
   await expectAccessible(page);
 
-  // Report the line where it is: the file is a link away, though it gives the answer.
-  const flag = page.getByRole("button", { name: "Report this line" });
-  await flag.click();
-  await expect(page.getByText(/^Copied\. Paste it/)).toBeVisible();
+  // Report the line where it is. Its blanks stay blank, and the lines around it can be reported.
+  await page.getByRole("button", { name: "Report this line" }).click();
+  const dialog = page.getByRole("dialog", { name: "Report the subtitles" });
+  const own = dialog
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("checkbox", { checked: true }) });
+  await expect(own).toHaveCount(1);
+  await expect(own).toContainText("○");
+  expect(await dialog.getByRole("listitem").count()).toBeGreaterThan(1);
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Copy the report" }).click();
+  // The file is a link away, though it gives the answer.
+  await expect(dialog.getByText(/^Copied\. Paste it/)).toBeVisible();
   const early = page.getByRole("link", {
     name: "Open the file on github.com (it shows the answer)",
   });
@@ -155,21 +164,18 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   const reported = await page.evaluate(() => navigator.clipboard.readText());
   expect(said).toContain(/^Line: ([\s\S]+)$/m.exec(reported)![1]!.trim());
   await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
 
   // A wrong guess leaves a clue; the right one fills the blank.
   const wrong = first.map((ending) => (ending === "啊" ? "啦" : "啊"));
   await answer(page, wrong);
   await expect(page.getByText("2 guesses left")).toBeVisible();
   await expect(page.locator(".clues li").first()).toContainText(wrong[0]!);
-  // On a laptop the report's note takes that room: see the test of a whole scene.
-  if (await isTouch(page))
-    await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Check" })).toBeInViewport({ ratio: 1 });
   await expect(heardAloud(page)).toContainText("Not quite.");
   await answer(page, first);
   await expect(heardAloud(page)).toContainText("Right!");
-  await expect(
-    page.getByRole("link", { name: "Open the file on github.com", exact: true }),
-  ).toBeVisible();
   await expect(line(page).locator(".blank").first()).toHaveText(first[0]!);
   await expectAccessible(page);
 
@@ -187,18 +193,36 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await expect(page.getByText(/^\d+ of 52 particles named$/).first()).toBeVisible();
   await expectAccessible(page);
 
-  // Report a line: what is needed to find it is copied, and the player is told to paste it.
+  // Report a line: once confirmed, what is needed to find it is copied, for the player to paste.
   await page
     .getByRole("button", { name: /^Report this line/ })
     .first()
     .click();
-  await expect(page.getByText(/^Copied\. Paste it/)).toBeVisible();
+  // It is picked already, and it and those around it can be heard first, in a player here.
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await dialog
+    .getByRole("button", { name: /^Hear this line/ })
+    .last()
+    .click();
+  await expect(dialog.locator("iframe[data-fake-youtube]")).toBeVisible();
+  await expect(dialog.locator(".hearing")).toHaveCount(1);
+  await expect(dialog.locator(".hearing")).toHaveCount(0, { timeout: 15_000 });
+  await settle(page);
+  await expectAccessible(page);
+  const copy = dialog.getByRole("button", { name: "Copy the report" });
+  await expect(copy).toBeInViewport({ ratio: 1 });
+  await copy.click();
+  await expect(dialog.getByText(/^Copied\. Paste it/)).toBeVisible();
   const report = await page.evaluate(() => navigator.clipboard.readText());
   expect(report).toMatch(/^Link: https:\/\/youtu\.be\/\S+\?t=\d+$/m);
   expect(/^File: (.+)$/m.exec(report)![1]).toMatch(GITHUB_LINE);
   expect(report).toMatch(/^ID: doraemon-\d+$/m);
   expect(report).toMatch(/^Time: 00:\d\d:\d\d,\d{3} --> 00:\d\d:\d\d,\d{3}$/m);
   expect(said).toContain(/^Line: ([\s\S]+)$/m.exec(report)![1]!.trim());
+  await expect(
+    dialog.getByRole("link", { name: "Open the file on github.com", exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
 
   // A line can be heard again here.
   await page

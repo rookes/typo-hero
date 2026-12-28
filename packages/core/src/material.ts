@@ -262,10 +262,6 @@ export function typosToReach(setup: PackSetup, rating: number, reading: number):
   return easy + clamp((rating - reading) / mostTypos, 0, 1) * (hard - easy);
 }
 
-/** The seconds it takes to read some lines at the pack's easy speed. */
-export const easySeconds = (setup: PackSetup, texts: readonly string[]): number =>
-  countOf(setup, texts) / (setup.pack.reading?.easy ?? LETTERS_A_SECOND.easy);
-
 /** What a reader takes in from some lines, in the pack's units (see `Reading.unit`). */
 const countOf = (setup: PackSetup, texts: readonly string[]): number =>
   createReader(setup.pack.reading, setup.words).count(texts.join("\n"));

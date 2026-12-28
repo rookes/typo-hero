@@ -33,7 +33,6 @@ const begin = () =>
   createProof([
     {
       rating: 3,
-      seconds: 4,
       lines: [
         line(0, "go home now", edit(3, 7, "hame")),
         line(1, "and stay there", edit(6, 7, "")),
@@ -68,7 +67,6 @@ describe("marks on names", () => {
     createProof([
       {
         rating: 3,
-        seconds: 2,
         lines: [
           { ...line(0, "I met Mary there", edit(13, 14, "a")), names: [{ from: 6, to: 10 }] },
         ],
@@ -123,7 +121,7 @@ describe("marks once they are judged", () => {
 
   it("only fade when they touch a typo and are forgiven", () => {
     const lines = [line(0, "我去太平山飲茶", edit(2, 3, "大"))];
-    const proof = createProof([{ rating: 3, seconds: 2, lines }], { unit: "character" });
+    const proof = createProof([{ rating: 3, lines }], { unit: "character" });
     proof.mark([charSpot(2), charSpot(3)], true);
     const score = proof.lock(2)!;
     const { segment, grade, marks } = proof;
@@ -138,7 +136,7 @@ describe("marks once they are judged", () => {
 describe("putting a segment right", () => {
   /** What each line swaps, once these spots are locked in. */
   function swapped(lines: ReturnType<typeof line>[], marks: Spot[] = []) {
-    const proof = createProof([{ rating: 3, seconds: 4, lines }]);
+    const proof = createProof([{ rating: 3, lines }]);
     proof.mark(marks, true);
     const score = proof.lock(2)!;
     return proof.segment!.lines.map((l) => ({ text: l.shown, swaps: swapsOn(l, score, 10) }));

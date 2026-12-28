@@ -26,7 +26,7 @@ The code is one repository of small packages, and the dependencies flow one way.
 - `packages/ui` holds the screens any app needs: playing each mode, the trial, the results, and all the app text. It uses only the core.
 - `apps/web` is the app: the title, setup and settings screens, and offline play. It is the only place plug-ins meet: `apps/web/src/plugins.ts` lists them, and the app hands them to the shared screens as it starts.
 
-**Other apps** can use the same screens with plug-ins of their own. An app may also decide where a report of a line goes, how results are shared, and the address a shared image shows.
+**Other apps** can use the same screens with plug-ins of their own. An app may also decide where a report goes and what the player is told of it, how results are shared, and the address a shared image shows.
 
 A check (dependency-cruiser) runs on every change and fails if the core uses a plug-in, if a plug-in uses another or the screens, or if any package uses the app. Inside a language pack, the check also keeps its three layers in order (see Language packs).
 
@@ -92,23 +92,27 @@ Each mode is a core state machine with its own screen.
 
 ## Proof
 
-A few lines play and stop. The player marks **every wrong character** at leisure, may replay it, and locks in.
+A few lines play and stop. The player marks **every wrong character** at leisure, and locks in.
 
-**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text (by the pack's `density`) against silence.
+**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text against silence.
 
 **One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on.
 
+**Hearing it again.** One button replays it all, and one beside each line just that line. Either gives up the ear.
+
+**Looking a word up.** With a glossary, a magnifying glass shows the reading and meaning of the word pointed at or tapped. The first gives up the eye.
+
 **Names,** lightly tinted, are not checked: a mark on one is hollow and counts for nothing.
 
-**Judging** goes by words in a language written with spaces, and by characters in others. In English, a typo's whole word will do. Where several answers explain a typo ("the the"), any counts.
+**Judging** goes by words in a language written with spaces, and by characters in others. Where several answers explain a typo ("the the"), any counts.
 
-**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again, speed up to a fifth more, and hearing it once a ninth more, whatever the marks: at most 200.
+**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again. Whatever the marks, hearing it once (the ear) earns a fifth more, and looking nothing up (the eye) a ninth more: at most 200. Time earns nothing.
 
-**A fruit is a whole segment** (see Segment ratings). Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
+**A fruit is a whole segment.** Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
 
 **Type** shrinks to give each line a row.
 
-**Later:** players keep fruit perfect on one listen.
+**Later:** players keep perfect fruit.
 
 **The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Mistakes get a scribble, missed typos a dashed outline.
 
@@ -270,8 +274,6 @@ A language pack teaches the engine which mistakes are realistic in one language,
 2. **Standards:** subtitle house styles, such as American spelling or the CantoCaptions conventions.
 3. **Game pack:** the choices: kinds of typo, rules, ratings and the mix of kinds at each rating.
 
-Dependencies run one way: game pack, standards, language, core.
-
 **English pack.** The reference pack (see `docs/write-a-language-pack.md`). Kinds:
 
 - **Spelling:** a neighbouring key, swapped, doubled or dropped letters.
@@ -281,14 +283,14 @@ Dependencies run one way: game pack, standards, language, core.
 
 Its 127,000 words are from SCOWL, whose size levels stand in for frequency; sounds are CMU's. It has American and British standards.
 
-**Cantonese pack.** It reads written Cantonese and standard Chinese, in either script, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified. Frequencies are counted in CantoCaptions subtitles. Its kinds: same-sound characters (係 as 系), mishearings, lookalikes, dropped words, English slips, and:
+**Cantonese pack.** It reads written Cantonese and standard Chinese, in either script, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified. Frequencies are counted in CantoCaptions subtitles. For looking words up, it has words.hk's English meanings, and to-jyutping reads each word by its whole line. Its kinds: same-sound characters (係 as 系), mishearings, lookalikes, dropped words, English slips, and:
 
 - **Added words:** mostly one that goes with a neighbor (淨 before 係), harder to spot where it fits both sides (因 in 係因為佢).
 - **Simplified characters:** 来 for 來, the harder the more alike they look.
-- **Written Chinese:** the formal word for the one spoken (一齊 as 一起), from a list written for the pack.
+- **Written Chinese:** the formal word for the one spoken (一齊 as 一起).
 - **Standardization:** a form the standard rejects (噉 as 咁).
 
-Every level holds every kind. A swap to a far rarer character (噉 to 禁) is never planted, nor is a sentence's last particle dropped. The CantoCaptions standard prefers 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇). Characters that map one to one (揾, 搵) may be either, since find and replace fixes those.
+Every level holds every kind. Far rarer characters (禁 for 噉) are never planted, and a sentence's last particle stays. The CantoCaptions standard prefers 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇). Characters that map one to one (揾, 搵) may be either.
 
 ## Measures
 
@@ -376,7 +378,7 @@ After a catch, a false alarm or a typo found too late, play carries on by itself
 
 ## Stats
 
-Only Proof has points, to weigh care against speed (see Proof). Each session records simple counts and times.
+Only Proof has points, for care alone (see Proof). Each session records simple counts and times.
 
 - **Caught** and **missed** typos, and the **percent caught** (caught ÷ typos that played).
 - **Time spent** playing (stopped time included, loading and waiting between clips left out), and **time per character**: time spent ÷ characters in the lines that played.
@@ -396,13 +398,13 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 Every mode ends on the same results screen. It leads with the headline (typos caught, pages cleared, or Proof's score) and a verdict in words, colored by the hardest fruit caught.
 
-**Report.** A line can be reported as wrong, here and during Last Word: this copies its source, time, text and links (the moment, and its place in the subtitle file) for the player to paste. An app may send it somewhere instead.
+**Report.** Subtitles can be reported as wrong, here and during Last Word. A pop-up offers the lines around the one chosen (in Proof, all that were heard), to pick whole or by the word, and to hear again. It says what confirming does: the source, times, text and links are copied for the player to paste. An app may send them somewhere instead, with a note of its own.
 
-**Highlights.** Cards show the quickest catch, the hardest, and the easiest typo that got away. Bars compare the kinds of typo. A line gives the clip's rating and the difficulty, if there is one.
+**Highlights.** Cards show the quickest catch, the hardest, and the easiest typo that got away. Bars compare the kinds of typo.
 
-**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo (in Proof, one per segment): full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, a card per typo shows the line as it should read, with what the player saw small and gray above. Opened, it adds the typo's kind and what they typed. Proof's cards show a segment's start and typos, and open to its whole text, its points, a star if perfect and an ear if heard once. A splotch and its card light up together.
+**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo (in Proof, one per segment): full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, a card per typo shows the line as it should read, with what the player saw small and gray above. Opened, it adds the typo's kind and what they typed. Proof's cards show a segment's start and typos, and open to its text, a row to a line, that scrolls when long, over its points, a star if perfect, the ear and the eye.
 
-**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied. It is drawn on a canvas, since emoji differ between apps. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
+**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 
 Clips also shows wrong spots, stops with no edit and correct fixes under Details, with the seed and **Export JSON** for the full log.
 
@@ -432,7 +434,7 @@ The game must be fully playable on a phone. Browser tests also run on an emulate
 
 **Touch.** In Clips, tapping the subtitle stops play and selects that character. Hand-written: once Chrome on Android misses the end of a touch, it sends no pointer events, so touch events and clicks stand in.
 
-**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts.
+**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) and glossary (1 MB) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts.
 
 Saving audio is hand-written, because a media element asks for a file in pieces. The app fetches the whole file once; later plays cut pieces from that copy.
 

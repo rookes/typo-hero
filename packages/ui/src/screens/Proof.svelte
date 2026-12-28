@@ -2,7 +2,9 @@
   The Proof screen, also used for the daily climb. The picture is above, and under it the lines of
   one segment, in large type, which show as they are said and then wait. The player marks what is
   wrong: a tap on a character or on the gap between two, a drag along several, or the arrow keys
-  and Space. One big button locks the marks in, and then goes on. Each segment has a fruit, whose
+  and Space. A button beside each line plays it again. Another lets the player look words up, and
+  until it is pressed again the text shows what each word means and takes no marks. One big button
+  locks the marks in, and then goes on. Each segment has a fruit, whose
   color the page and the marks take, and leaves its splotch in the row at the top. A short line
   that is in no segment shows by itself as it plays by.
 -->
@@ -10,12 +12,18 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Ear from "@lucide/svelte/icons/ear";
   import Check from "@lucide/svelte/icons/check";
+  import Eye from "@lucide/svelte/icons/eye";
   import House from "@lucide/svelte/icons/house";
+  import PlayIcon from "@lucide/svelte/icons/play";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Search from "@lucide/svelte/icons/search";
   import {
     charSpot,
     gapSpot,
+    type Gloss,
+    type Glossary,
     isGap,
+    loadGlossary,
     revealStep,
     type ProofLine as Line,
     type ProofResult,
@@ -29,6 +37,7 @@
   import { dayTitle } from "../lib/daily";
   import { levelName } from "../lib/levels";
   import { createProofPlay, type ProofPlay, type ProofState } from "../lib/play/proof";
+  import type { Box } from "../lib/play/marking";
   import { gradedOn, marksOn } from "../lib/play/proof-marks";
   import { swapsOn } from "../lib/play/swaps";
   import { namedAt, showsPicture, type Prepared } from "../lib/prepare";
@@ -42,6 +51,7 @@
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
   import { presses, type Press } from "../lib/ui/presses";
   import Splotch from "../lib/ui/Splotch.svelte";
+  import WordCard from "../lib/ui/WordCard.svelte";
 
   interface Props {
     prepared: Extract<Prepared, { mode: "proof" }>;
@@ -95,8 +105,8 @@
 
   /**
    * Sizes to try, largest first, in rem. The first that fits the room under the picture will do,
-   * but a smaller one is better when it gives every line a row of its own, or at least leaves no
-   * row with just a character or two.
+   * but a smaller one is better when the lines then take fewer rows, or none is left with just a
+   * character or two.
    */
   const SIZES = [2.375, 2.125, 1.9375, 1.75, 1.5625, 1.4375, 1.3125, 1.1875, 1.0625, 0.9375];
   let size = $state(1.75);
@@ -105,7 +115,7 @@
   /** Short lines grow no larger than this, and a little more on a wide screen. */
   const LARGEST = 1.75;
   const WIDE = 640;
-  /** Lines do not shrink past this just to fit on a row. */
+  /** Lines do not shrink past this just to take fewer rows. */
   const SMALLEST_ROW = 1.1875;
   /** Counts the fits, so a newer one stops an older one from measuring its sizes. */
   let fits = 0;
@@ -113,7 +123,7 @@
     if (!sheet?.clientHeight) return;
     const mine = ++fits;
     let fitting: number | null = null;
-    let even: number | null = null;
+    let best: { size: number; rows: number } | null = null;
     for (const next of SIZES) {
       if (next > LARGEST && sheet.clientWidth < WIDE) continue;
       if (fitting && next < SMALLEST_ROW) break;
@@ -123,13 +133,12 @@
       if (lineBox.offsetHeight > sheet.clientHeight) continue;
       fitting ??= next;
       const lines = lineViews.flatMap((line) => line?.rows() ?? []);
-      if (lines.every((rows) => rows === "whole")) {
-        crowded = false;
-        return;
-      }
-      if (!lines.includes("stray")) even ??= next;
+      const rows = lines.reduce((sum, { count }) => sum + count, 0);
+      if (!lines.some(({ stray }) => stray) && (!best || rows < best.rows))
+        best = { size: next, rows };
+      if (!lines.some(({ wraps }) => wraps)) break;
     }
-    size = even ?? fitting ?? size;
+    size = best?.size ?? fitting ?? size;
     crowded = fitting === null;
   }
   $effect(() => {
@@ -170,6 +179,7 @@
     void segment;
     ghost = cursor = null;
     letGo();
+    inspect(false);
   });
 
   interface Drag {
@@ -215,6 +225,7 @@
     letGo();
     if (!open || !play) return;
     for (const line of lineViews) line?.measure();
+    if (inspecting) return lookNear(event, true);
     const spot = spotNear(event);
     if (spot === null) return;
     event.preventDefault();
@@ -294,8 +305,70 @@
     down: press,
     move,
     up: release,
-    hover: (event) => (ghost = open ? spotNear(event) : null),
+    hover: (event) => {
+      if (inspecting) lookNear(event, false);
+      else ghost = open ? spotNear(event) : null;
+    },
   });
+
+  // ---- Looking words up -------------------------------------------------------------------
+
+  /** The language has a dictionary for players. */
+  const hasWords = $derived(!!prepared.pack.language.loadGlossary);
+  let inspecting = $state(false);
+  let glossary = $state.raw<Glossary | null>(null);
+  let unread = $state(false);
+  /** The word being looked up, the line it is on, and where it is on the page. */
+  let found = $state.raw<{ line: number; gloss: Gloss; at: Box } | null>(null);
+  const mouse = matchMedia("(hover: hover)").matches;
+
+  async function inspect(on: boolean) {
+    inspecting = on;
+    unread = false;
+    ghost = cursor = found = null;
+    letGo();
+    if (!on || glossary) return;
+    try {
+      glossary = await loadGlossary(prepared.pack.language);
+    } catch {
+      unread = inspecting;
+      inspecting = false;
+    }
+  }
+  /** Show the word at a character of a line. Pressed again, it goes away. */
+  function lookUp(line: Line, i: number, again = false) {
+    const same = found?.line === line.number && found.gloss.start <= i && i < found.gloss.end;
+    if (same) {
+      if (again) found = null;
+      return;
+    }
+    const gloss = glossary?.lookUp(line.shown, i);
+    const at = gloss && lineViews[line.number]?.placeOf({ from: gloss.start, to: gloss.end });
+    found = gloss && at ? { line: line.number, gloss, at } : null;
+    if (found) play?.look();
+  }
+  function lookNear(event: Press, pressed: boolean) {
+    const line = lineAt(event.clientY);
+    const view = line && lineViews[line.number];
+    const i = view && view.spotNear(event) !== null ? view.charNear(event) : null;
+    // A tap on the word that shows closes it, as one beside the text does. A mouse just leaves it.
+    if (line && i != null) lookUp(line, i, pressed && event.pointerType !== "mouse");
+    else found = null;
+  }
+  /** What to do, or what went wrong, over the button. */
+  const inspectNote = $derived(
+    unread
+      ? m.proof_inspect_failed()
+      : !inspecting
+        ? ""
+        : !glossary
+          ? m.proof_inspect_loading()
+          : view?.looked
+            ? ""
+            : mouse
+              ? m.proof_inspect_point()
+              : m.proof_inspect_tap(),
+  );
 
   // ---- Keys -------------------------------------------------------------------------------
 
@@ -323,7 +396,18 @@
       const place = Math.min(at - 2 * own.from, 2 * [...to.shown].length);
       cursor = segment.spots.at(2 * to.from + place);
     }
+    if (inspecting) return lookAtCursor();
     say(nameOf(cursor));
+  }
+  /** Look up the word the keyboard is on, or that comes after the gap it is on. */
+  function lookAtCursor() {
+    const { from } = segment!.spots.range(cursor!);
+    const line = segment!.lines.findLast((l) => from >= l.from)!;
+    lookUp(line, Math.min(from - line.from, [...line.shown].length - 1));
+    if (!found) return say(nameOf(cursor!));
+    const { text, reading, readings } = found.gloss;
+    const meaning = readings[0]?.senses[0]?.text ?? m.word_none();
+    say([text, reading, meaning].filter(Boolean).join(", "));
   }
   /** A spot in words, for a screen reader. */
   function nameOf(spot: Spot): string {
@@ -346,7 +430,7 @@
     const { key } = event;
     if (key === "Escape") {
       event.preventDefault();
-      return play.hold(true);
+      return inspecting ? void inspect(false) : play.hold(true);
     }
     if (key.startsWith("Arrow")) {
       if (!open) return;
@@ -359,7 +443,8 @@
     if (view.needsTap) void play.hear();
     else if (key === "Enter") {
       if (!event.repeat) play.goOn();
-    } else if (cursor !== null && open) {
+    } else if (inspecting) return;
+    else if (cursor !== null && open) {
       play.mark([cursor], !view.marks.has(cursor));
       say(nameOf(cursor));
     } else if (!event.repeat) void play.hear();
@@ -388,7 +473,9 @@
     ].join(" ");
   }
   $effect(() => {
-    if (score) say(verdict(score));
+    if (!score) return;
+    say(verdict(score));
+    void inspect(false);
   });
   $effect(() => {
     if (!segment) return;
@@ -410,6 +497,8 @@
     if (ghost !== null && !view.marks.has(ghost))
       marks.push(...marksOn(segment, line, [ghost], "ghost"));
     if (cursor !== null) marks.push(...marksOn(segment, line, [cursor], "cursor"));
+    if (found?.line === line.number)
+      marks.push({ from: found.gloss.start, to: found.gloss.end, look: "looked" });
     return marks;
   }
 
@@ -506,6 +595,7 @@
     <div
       class="sheet"
       class:open
+      class:inspecting
       class:crowded
       role="group"
       aria-label={m.proof_text()}
@@ -513,7 +603,11 @@
       style:font-size="{size}rem"
       bind:this={sheet}
       {@attach marking}
-      onpointerleave={() => (ghost = null)}
+      onpointerleave={(event) => {
+        ghost = null;
+        if (event.pointerType === "mouse") found = null;
+      }}
+      onscroll={() => (found = null)}
     >
       {#if view?.aside}
         <p class="aside" data-part="aside" {lang}>{view.aside.original}</p>
@@ -522,24 +616,41 @@
         {#if segment && view}
           {#key segment.number}
             {#each segment.lines as line, i (line.number)}
-              <ProofLine
-                bind:this={lineViews[i]}
-                text={line.shown}
-                number={line.number}
-                {lang}
-                words={prepared.words}
-                marks={marksFor(line)}
-                names={line.names}
-                swaps={swaps?.[i] ?? null}
-                shown={view.shown > i}
-                speaking={view.speaking === i}
-                hint={view.heard && !score}
-              />
+              <div class="row">
+                <!-- In a column of its own, clear of the text, since it costs the bonus too. -->
+                <button
+                  type="button"
+                  class="replay-line"
+                  class:ready={view.heard}
+                  disabled={!view.heard}
+                  aria-label={m.proof_replay_line({ text: line.shown })}
+                  title={m.last_word_hear_line()}
+                  onclick={() => play?.hear(i)}
+                >
+                  <PlayIcon size={16} fill="currentColor" aria-hidden="true" />
+                </button>
+                <ProofLine
+                  bind:this={lineViews[i]}
+                  text={line.shown}
+                  number={line.number}
+                  {lang}
+                  words={prepared.words}
+                  marks={marksFor(line)}
+                  names={line.names}
+                  swaps={swaps?.[i] ?? null}
+                  shown={view.shown > i}
+                  speaking={view.speaking === i}
+                  hint={view.heard && !score && !inspecting}
+                />
+              </div>
             {/each}
           {/key}
         {/if}
       </div>
     </div>
+    {#if found && glossary}
+      <WordCard gloss={found.gloss} at={found.at} source={glossary.source} {lang} />
+    {/if}
   </div>
 
   <div class="controls">
@@ -570,7 +681,32 @@
       disabled={!view?.heard}
       onclick={() => play?.goOn()}
     />
-    <span class="keys" aria-hidden="true"><kbd>Enter</kbd></span>
+    <span class="side">
+      {#if hasWords}
+        <span class="look">
+          <Button
+            variant="secondary"
+            size="lg"
+            icon={Search}
+            label={m.proof_inspect()}
+            class={[inspecting && "on"]}
+            aria-pressed={inspecting}
+            disabled={!view?.heard || !!score}
+            onclick={() => inspect(!inspecting)}
+          />
+          <!-- A bonus for looking nothing up. The first word that shows gives it up. -->
+          <span
+            class={["bonus", view?.looked && "lost", score?.unaided && "won"]}
+            class:ready={view?.heard}
+            aria-hidden="true"
+          >
+            <Eye size={17} strokeWidth={2.6} />
+          </span>
+          <span class="tip" role="status">{inspectNote}</span>
+        </span>
+      {/if}
+      <span class="keys" aria-hidden="true"><kbd>Enter</kbd></span>
+    </span>
   </div>
   <p class="sr-only" aria-live="polite" aria-atomic="true">{said}</p>
 </main>
@@ -785,6 +921,9 @@
     cursor: pointer;
     touch-action: none;
   }
+  .sheet.inspecting {
+    cursor: help;
+  }
   .sheet.crowded {
     touch-action: pan-y;
   }
@@ -792,9 +931,52 @@
     display: grid;
     gap: 0.3em;
     align-self: start;
-    justify-items: center;
     padding: 2px;
     transition: opacity 160ms;
+  }
+  /* Each line is in the middle of what its button leaves, or of the sheet where there is room. */
+  .row {
+    --button: 2.5rem;
+    display: grid;
+    grid-template-columns: var(--button) minmax(0, 1fr);
+    justify-items: center;
+    align-items: center;
+    column-gap: 0.4rem;
+    font-size: 1em;
+  }
+  .replay-line {
+    display: grid;
+    place-content: center;
+    align-self: stretch;
+    width: 100%;
+    padding: 0;
+    border: 2px solid var(--th-line);
+    border-radius: calc(var(--th-radius) * 0.6);
+    background: var(--th-raised);
+    color: var(--th-text);
+    cursor: pointer;
+    visibility: hidden;
+  }
+  .replay-line.ready {
+    visibility: visible;
+  }
+  @media (hover: hover) {
+    .replay-line:hover {
+      background: color-mix(in oklab, var(--th-raised) 85%, var(--th-text));
+    }
+  }
+  .replay-line:focus-visible {
+    outline: 3px solid var(--th-focus);
+    outline-offset: -1px;
+  }
+  @media (min-width: 40rem) {
+    /* No wider than the longest line, so the buttons are near the text. */
+    .lines {
+      justify-self: center;
+    }
+    .row {
+      grid-template-columns: var(--button) minmax(0, 1fr) var(--button);
+    }
   }
   .lines.passing {
     opacity: 0;
@@ -822,9 +1004,41 @@
     gap: 1rem;
     min-height: calc(76px + var(--th-depth));
   }
-  .again {
+  .again,
+  .look {
     position: relative;
+  }
+  .again {
     justify-self: end;
+  }
+  .side {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .look :global(.btn.on) {
+    --face: var(--level);
+    --ink: var(--on-level);
+    --edge: color-mix(in oklab, var(--level) 58%, black);
+  }
+  /* It lies over the foot of the text for a moment, and is gone once a word is looked up. */
+  .tip {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.5rem);
+    z-index: 4;
+    width: max-content;
+    max-width: min(16rem, 70vw);
+    padding: 0.3rem 0.7rem;
+    border-radius: 1rem;
+    background: var(--level);
+    color: var(--on-level);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    pointer-events: none;
+  }
+  .tip:empty {
+    display: none;
   }
   .bonus {
     position: absolute;
@@ -972,12 +1186,25 @@
     .controls {
       z-index: 1;
       grid-area: 3 / 1;
-      grid-template: auto / auto auto;
+      grid-template: auto / auto auto auto;
       justify-content: center;
+      gap: 0.5rem;
       min-height: 0;
     }
     .controls > :global(.lock) {
+      width: 7rem;
       height: 64px;
+    }
+    .controls :global(.round) {
+      width: 58px;
+      height: 58px;
+    }
+    .side {
+      gap: 0;
+    }
+    .tip {
+      right: auto;
+      left: 0;
     }
     .controls .keys {
       display: none;
@@ -986,6 +1213,12 @@
   @media (max-width: 26rem) {
     .hud {
       gap: 0.3rem;
+    }
+    .controls {
+      gap: 0.75rem;
+    }
+    .controls .keys {
+      display: none;
     }
     .points {
       min-width: 2.7rem;

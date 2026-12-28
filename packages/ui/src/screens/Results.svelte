@@ -17,12 +17,12 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Share from "@lucide/svelte/icons/share-2";
-  import { onDestroy, tick } from "svelte";
+  import { type ComponentProps, onDestroy, tick } from "svelte";
   import { m } from "../paraglide/messages.js";
   import { showsPicture, type Prepared } from "../lib/prepare";
   import type { ResultCard } from "../lib/cards";
-  import { createStretcher, type Stretcher } from "../lib/play/stretch";
-  import { reportLine, type Reported } from "../lib/report-line";
+  import { createListener, type Listener } from "../lib/play/listen";
+  import { linesAround } from "../lib/report-line";
   import { exportLog, type Report } from "../lib/results";
   import { drawShare, pngOf, sendResults, sharesAway, WIDTH } from "../lib/share-image";
   import Button from "../lib/ui/Button.svelte";
@@ -30,11 +30,10 @@
   import Fruit from "../lib/ui/Fruit.svelte";
   import Highlights from "../lib/ui/Highlights.svelte";
   import ParticleResults from "../lib/ui/ParticleResults.svelte";
-  import ReportNote from "../lib/ui/ReportNote.svelte";
+  import ReportDialog from "../lib/ui/ReportDialog.svelte";
   import SegmentText from "../lib/ui/SegmentText.svelte";
   import Sentence from "../lib/ui/Sentence.svelte";
   import Splotch from "../lib/ui/Splotch.svelte";
-  import { app } from "../lib/app";
 
   interface Props {
     report: Report;
@@ -69,38 +68,28 @@
   });
   const status = $derived(report.words.marks);
 
-  /** The card whose line was reported last. */
-  let reported = $state.raw<(Reported & { i: number }) | null>(null);
-
-  async function flag(card: ResultCard & { i: number }) {
-    const line = { text: card.pieces.map((p) => p.text).join(""), at: card.at };
-    reported = { i: card.i, ...(await reportLine(prepared.source, line)) };
+  /** The lines the player may report, and the one they were looking at. */
+  let reporting = $state.raw<Pick<ComponentProps<typeof ReportDialog>, "lines" | "picked"> | null>(
+    null,
+  );
+  function flag({ heard, pieces, at }: ResultCard) {
+    ear?.stop();
+    // What was heard for the card, or else its line with those around it.
+    const around = heard ?? linesAround(prepared, at);
+    const lines = around.length ? around : [{ text: pieces.map((p) => p.text).join(""), at }];
+    const own = lines.findIndex((line) => line.at.start === at.start && line.at.end === at.end);
+    reporting = { lines, picked: own < 0 ? null : own };
   }
 
   // Last Word is about sound, so its lines can be heard again here.
   let mediaHost = $state<HTMLElement>();
   let listening = $state(false);
-  let ear: { ready: Promise<Stretcher>; destroy: () => void } | null = null;
-  function listener() {
-    if (ear) return ear.ready;
-    const { media } = prepared.source;
-    const player = app()
-      .players.find((p) => p.canPlay(media))!
-      .create(mediaHost!);
-    ear = {
-      ready: player.load(media, 0).then(() => createStretcher(player, () => undefined)),
-      destroy: () => player.destroy(),
-    };
-    return ear.ready;
-  }
+  let ear: Listener | null = null;
   async function hear(card: ResultCard) {
     listening = true;
     await tick();
-    try {
-      await (await listener()).play({ from: card.at.start, to: card.at.end });
-    } catch {
-      // The browser or the site would not play it: the button can be tried again.
-    }
+    ear ??= createListener(prepared.source.media);
+    await ear.hear(mediaHost!, card.at);
   }
   onDestroy(() => ear?.destroy());
 
@@ -372,9 +361,6 @@
                   <Flag size={18} aria-hidden="true" />
                 </button>
               </div>
-              <div class="reported">
-                <ReportNote reported={reported?.i === card.i ? reported : null} />
-              </div>
             </li>
           {/each}
         </ol>
@@ -440,6 +426,16 @@
     </details>
   {/if}
 </main>
+
+{#if reporting}
+  <ReportDialog
+    source={prepared.source}
+    words={prepared.words}
+    {...reporting}
+    {lang}
+    onclose={() => (reporting = null)}
+  />
+{/if}
 
 <style>
   .results {
@@ -722,13 +718,6 @@
       background: color-mix(in oklab, var(--th-text) 9%, transparent);
       color: var(--th-text);
     }
-  }
-  .reported:not(:empty) {
-    padding: 0 0.8rem 0 2.6rem;
-  }
-  .reported :global(p) {
-    margin-top: 0;
-    padding-bottom: 0.6rem;
   }
   .player {
     position: absolute;

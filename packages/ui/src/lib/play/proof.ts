@@ -2,17 +2,19 @@
  * Playing Proof or the daily climb: joins the game (in the core), the media player and the
  * screen. Each segment plays once by itself, its lines showing as they are said, and stops. Short
  * lines before it play too, that first time, and are gone when it starts. The
- * player may already mark by then, plays it again as often as they like, locks in, and goes on.
+ * player may already mark by then, plays it or one of its lines again as often as they like, locks
+ * in, and goes on.
  * The clock runs from the end of a segment's first play until its marks are locked in, and
  * stands still while the menu is open.
  */
-import type {
-  PlannedLine,
-  PlayerPlugin,
-  ProofResult,
-  ProofScore,
-  ProofSegment,
-  Spot,
+import {
+  PADDING,
+  type PlannedLine,
+  type PlayerPlugin,
+  type ProofResult,
+  type ProofScore,
+  type ProofSegment,
+  type Spot,
 } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
 import type { Mark } from "../cards";
@@ -45,8 +47,10 @@ export interface ProofState {
   playing: boolean;
   /** It has played to its end once, so its marks can be locked in. */
   heard: boolean;
-  /** It was played again before its marks were locked in, which gives up a bonus. */
+  /** It, or a line of it, was played again before its marks were locked in: that costs a bonus. */
   replayed: boolean;
+  /** A word was looked up before its marks were locked in, which gives up another. */
+  looked: boolean;
   /** On the way to the next scene: the picture is dark until it plays. */
   skipping: boolean;
   /** The player opened the menu, and nothing plays. */
@@ -96,6 +100,9 @@ export function createProofPlay(options: ProofPlayOptions) {
   let waiting = false;
   let heard = false;
   let replayed = false;
+  let looked = false;
+  /** The one line that plays, by its number, or null for them all. */
+  let alone: number | null = null;
   let skipping = false;
   let held = false;
   /** The menu cut off what was playing. */
@@ -128,6 +135,7 @@ export function createProofPlay(options: ProofPlayOptions) {
           shown = Math.max(shown, line.number + 1);
           if (t < line.end) saying = line.number;
         }
+      saying = alone ?? saying;
     } else if (!held) {
       // It played to its end. From here on it waits for the player.
       shown = segment.lines.length;
@@ -160,6 +168,7 @@ export function createProofPlay(options: ProofPlayOptions) {
     playing,
     heard,
     replayed,
+    looked,
     skipping,
     held,
     marks: proof.marks,
@@ -170,19 +179,27 @@ export function createProofPlay(options: ProofPlayOptions) {
   });
   const changed = () => onState(state());
 
-  /** Play the segment to its end: the first time from any lines that lead to it. */
-  async function hear() {
+  /**
+   * Play the segment to its end: the first time from any lines that lead to it. Once it has been
+   * heard, one line of it can play alone.
+   */
+  async function hear(only: number | null = null) {
     const { segment } = proof;
     if (!segment || over || closed || loading || held) return;
+    const line = only === null ? null : segment.lines[only];
+    if (line && !heard) return;
     turn++;
     const mine = turn;
     if (heard && !proof.grade) replayed = true;
+    alone = line ? only : null;
+    const stretch = line
+      ? { from: Math.max(0, line.start - PADDING), to: line.end }
+      : { ...segment.play, ...(!heard && { from: segment.start }) };
     starting = true;
     needsTap = false;
     changed();
     try {
-      if (!(await stretcher.play({ ...segment.play, ...(!heard && { from: segment.start }) })))
-        return;
+      if (!(await stretcher.play(stretch))) return;
     } catch {
       if (mine === turn) needsTap = true;
     }
@@ -203,7 +220,8 @@ export function createProofPlay(options: ProofPlayOptions) {
     speaking = null;
     passing = segment.passed.length > 0;
     aside = null;
-    heard = replayed = false;
+    heard = replayed = looked = false;
+    alone = null;
     moved = "";
     clock = { spent: 0, since: null };
     if (segment.jump) {
@@ -247,8 +265,15 @@ export function createProofPlay(options: ProofPlayOptions) {
       changed();
     },
 
-    /** Play the segment, or play it again. */
+    /** Play the segment, or play it or one of its lines again. */
     hear,
+
+    /** The player looked a word up. */
+    look() {
+      if (looked || proof.grade || over) return;
+      looked = true;
+      changed();
+    },
 
     /** Mark some spots, or clear them. */
     mark(spots: readonly Spot[], on: boolean) {
@@ -267,7 +292,7 @@ export function createProofPlay(options: ProofPlayOptions) {
       run(false);
       lockedAt = performance.now();
       stretcher.stop();
-      proof.lock(clock.spent, !replayed);
+      proof.lock(clock.spent, { first: !replayed, unaided: !looked });
       changed();
     },
 
@@ -288,7 +313,7 @@ export function createProofPlay(options: ProofPlayOptions) {
       } else {
         if (heard && !proof.grade) run(true);
         changed();
-        if (cut) void hear();
+        if (cut) void hear(alone);
         cut = false;
       }
     },

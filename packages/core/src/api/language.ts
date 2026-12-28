@@ -45,6 +45,30 @@ export interface Script {
   forms?: ReadonlyMap<string, string>;
 }
 
+/** One way a word is read, and what it means read that way. */
+export interface GlossReading {
+  /** How it is read, spelled out, such as "hang4". */
+  reading: string;
+  /** What it means, commonest first, each with what kind of word it is, such as "v.", if known. */
+  senses: readonly { kind: string; text: string }[];
+}
+
+/** A word looked up where it stands in a text. Its range counts the text's characters. */
+export interface Gloss extends Piece {
+  /** How it is read there, or null when that is not known. */
+  reading: string | null;
+  /** Each way it can be read, that one first. None when the dictionary does not have it. */
+  readings: readonly GlossReading[];
+}
+
+/** A dictionary for players, who can look up a word they do not know. */
+export interface Glossary {
+  /** Whose dictionary it is, to give credit, such as "words.hk". */
+  source: string;
+  /** The word at one of a text's characters, or null where there is none, as on a comma. */
+  lookUp(text: string, at: number): Gloss | null;
+}
+
 /** A language. Create one with `defineLanguage`. */
 export interface Language {
   apiVersion: 3;
@@ -96,4 +120,10 @@ export interface Language {
    * replaces the built-in one.
    */
   loadMeasures?: (lexicon: Lexicon) => Promise<Measure[]> | Measure[];
+  /**
+   * Load a dictionary that tells players how a word is read and what it means. It only loads once
+   * a player first looks a word up, so it may be large. Without it, games offer no such button.
+   * Texts reach it in the dictionary's script.
+   */
+  loadGlossary?: (lexicon: Lexicon) => Promise<Glossary> | Glossary;
 }

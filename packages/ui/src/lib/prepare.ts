@@ -254,6 +254,8 @@ interface Common {
   words: WordFinder;
   /** How hard the clip is to read, before any typo (see the core's `rateMaterial`). */
   clip: MaterialRating;
+  /** Every line of the source, with no typos, in the script it plays in. */
+  cues: readonly Cue[];
 }
 
 /** A game ready to play, in one of the modes. The trial is a Rush that ends in a difficulty. */
@@ -267,8 +269,6 @@ export type Prepared =
       mode: "last-word";
       round: LastWord;
       chart: ParticleChart;
-      /** Every line of the story, for the scenes that lead up to the round's lines. */
-      cues: readonly Cue[];
       /** How the player had done with each particle before this round. */
       history: ParticleHistory;
       daily: Day | null;
@@ -324,6 +324,7 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
     return (a: string, b: string) => view.same(a, b);
   };
   const clip = rateMaterial(await setup(), cues);
+  const lines = fitScript(await setup(), cues);
   const { difficulty } = choices;
 
   if (choices.mode === "clips") {
@@ -336,26 +337,26 @@ export async function prepare(source: Source, choices: Choices): Promise<Prepare
     const game = createGame(session, { same: await same() });
     const { words } = await setup();
     await fonts;
-    return { mode: "clips", game, source, pack, choices, words, clip };
+    return { mode: "clips", game, source, pack, choices, words, clip, cues: lines };
   }
 
   const planter = await createPlanter(tracks, pack, { standard, ...seed });
   const played = { ...choices, seed: planter.seed };
   await fonts;
   const { words } = planter;
+  const common = { source, pack, choices: played, words, clip, cues: lines };
   if (choices.mode === "proof") {
     const proof = createProof(planter.segments(), { unit: markUnitOf(pack.language) });
     if (!proof.segments.length) throw new Error(m.error_no_lines());
-    return { mode: "proof", proof, daily: null, source, pack, choices: played, words, clip };
+    return { mode: "proof", proof, daily: null, ...common };
   }
   if (choices.mode === "rush") {
-    const lines = planter.run(sectionsOf(difficulty.stages, difficulty.pace));
-    if (lines.length < 2) throw new Error(m.error_no_lines());
-    const rush = createRush(lines, { words });
-    return { mode: "rush", rush, source, pack, choices: played, words, clip };
+    const run = planter.run(sectionsOf(difficulty.stages, difficulty.pace));
+    if (run.length < 2) throw new Error(m.error_no_lines());
+    return { mode: "rush", rush: createRush(run, { words }), ...common };
   }
   const hunt = createHunt(planter, { stages: difficulty.stages, same: await same() });
-  return { mode: "hunt", hunt, source, pack, choices: played, words, clip };
+  return { mode: "hunt", hunt, ...common };
 }
 
 /**
@@ -389,8 +390,8 @@ async function lastWordRound(
   const round = createLastWord(planned, chart, { history });
   await fonts;
   const clip = rateMaterial(setup, cues);
-  const common = { source, pack, choices: played, words, clip };
-  return { mode: "last-word", round, chart, cues: lines, history, daily, ...common };
+  const common = { source, pack, choices: played, words, clip, cues: lines };
+  return { mode: "last-word", round, chart, history, daily, ...common };
 }
 
 /** Lines for each difficulty in the trial: about a minute and a half in all. */
@@ -429,6 +430,7 @@ export async function prepareTrial(source: Source): Promise<Prepared> {
     },
     words,
     clip: rateMaterial(planter.setup, cues),
+    cues: fitScript(planter.setup, cues),
   };
 }
 
@@ -466,10 +468,11 @@ export async function prepareDaily(sources: readonly Source[], day: Day): Promis
     standard: standard?.id ?? null,
     seed: day.seed,
   };
-  const { cues } = tracks.find((t) => t.id === source.id)!;
-  const clip = rateMaterial(planter.setup, cues);
+  const { cues: read } = tracks.find((t) => t.id === source.id)!;
+  const clip = rateMaterial(planter.setup, read);
+  const cues = fitScript(planter.setup, read);
   const proof = createProof(segments, { unit: markUnitOf(pack.language) });
-  return { mode: "proof", proof, daily: day, source, pack, choices, words, clip };
+  return { mode: "proof", proof, daily: day, source, pack, choices, words, clip, cues };
 }
 
 /** True when a language has a final particle daily: its default house style has a chart. */
