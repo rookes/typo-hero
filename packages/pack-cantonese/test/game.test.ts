@@ -3,6 +3,7 @@ import {
   applyEdit,
   buildSession,
   candidates,
+  chars,
   checkRule,
   createRandom,
   levelOf,
@@ -193,7 +194,11 @@ describe("Proof's fruit", () => {
         styled,
         lines.map(([original, ...typos], i) => ({
           ...{ original, start: i * 1.4, end: (i + 1) * 1.4 },
-          typos: typos.map(([was, now]) => ({ difficulty: rate(original, was, now) })),
+          typos: typos.map(([was, now]) => {
+            const start = chars(original.slice(0, original.indexOf(was))).length;
+            const end = start + chars(was).length;
+            return { start, end, difficulty: rate(original, was, now) };
+          }),
         })),
       ),
     );
@@ -224,6 +229,34 @@ describe("Proof's fruit", () => {
         ["我覺得應該係噉樣做先啱", ["噉", "咁"]],
       ]),
     ).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("people talking at once", () => {
+  const typos = [{ start: 2, end: 3, difficulty: 2 }];
+  const round = (...texts: string[]) =>
+    texts.map((original, i) => ({ original, start: i * 2, end: i * 2 + 2, typos }));
+
+  it("make a segment up to about two fruits harder", () => {
+    const alone = rateSegment(
+      styled,
+      round("我哋聽日去公園玩", "佢話要買啲嘢食先", "噉就早啲起身啦"),
+    );
+    const some = rateSegment(
+      styled,
+      round("我哋聽日去公園玩", "-佢話要買嘢\n-我唔去啊", "噉就早啲起身啦"),
+    );
+    const all = rateSegment(
+      styled,
+      round(
+        "-我哋聽日去公園玩\n-你哋等埋我先走啊",
+        "-佢話要買啲嘢食先\n-邊度有嘢食啊而家",
+        "-噉就早啲起身啦\n-我實起唔到身㗎喇",
+      ),
+    );
+    expect(some - alone).toBeGreaterThan(0.2);
+    expect(all - alone).toBeGreaterThan(1.5);
+    expect(all - alone).toBeLessThan(2.8);
   });
 });
 

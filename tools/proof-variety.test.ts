@@ -79,14 +79,14 @@ it(
   },
 );
 
-it("rates a segment by its typos, a little by its words and pace, and not by its length", async () => {
+it("rates a segment by its typos, and a little by its words, pace and length", async () => {
   const setup = await loadPack(english);
   const paced = (seconds: number, typo: number, ...lines: string[]) =>
     rateSegment(
       setup,
       lines.map((original, i) => ({
         ...{ original, start: i * seconds, end: (i + 1) * seconds },
-        typos: [{ difficulty: typo }],
+        typos: [{ start: 0, end: 1, difficulty: typo }],
       })),
     );
   const rate = (typo: number, ...lines: string[]) => paced(3, typo, ...lines);
@@ -101,5 +101,7 @@ it("rates a segment by its typos, a little by its words and pace, and not by its
     expect(other).toBeLessThan(long + 1);
   }
   expect(rate(3, ...plain)).toBeGreaterThan(long + 1);
-  expect(rate(3, ...plain, ...plain)).toBe(rate(3, ...plain));
+  const longer = rate(3, ...plain, ...plain, ...plain);
+  expect(longer).toBeGreaterThan(rate(3, ...plain));
+  expect(longer).toBeLessThan(rate(3, ...plain) + 1);
 });
