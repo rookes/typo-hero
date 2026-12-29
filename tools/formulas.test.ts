@@ -1,6 +1,7 @@
 // Each factor's formula is written out for people, and its `rate` is what counts. This runs the
 // formula as code, over many numbers and settings, to check that the two agree.
 import { clamp, factors, type Factor } from "@typo-hero/core";
+import bulgarian from "@typo-hero/pack-bulgarian";
 import cantonese from "@typo-hero/pack-cantonese";
 import english from "@typo-hero/pack-english";
 import { describe, expect, it } from "vitest";
@@ -29,7 +30,7 @@ function variations({ settings }: Factor): Record<string, number>[] {
 
 const all = [
   ...Object.values(factors).map((factor) => ["core", factor] as const),
-  ...[english, cantonese].flatMap((pack) =>
+  ...[english, bulgarian, cantonese].flatMap((pack) =>
     (pack.factors ?? []).map((factor) => [pack.id, factor] as const),
   ),
 ];

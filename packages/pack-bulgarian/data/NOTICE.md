@@ -1,0 +1,17 @@
+# Bulgarian pack data
+
+The files in this folder are built by `scripts/build-data.ts` from the sources below. They are not covered by this project's MIT license. Each file holds data from one source and is shared under that source's license.
+
+| File                               | Source                                                                                                                                                                                                                                                               | What was changed                                                                                                                     | License                                                                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `words.json`                       | The Bulgarian Hunspell dictionary by the [bgOffice project](https://sourceforge.net/projects/bgoffice/), as packaged in [wooorm/dictionaries](https://github.com/wooorm/dictionaries/tree/836d7c2032167880e639a1fe522748733e528c2d/dictionaries/bg) (commit 836d7c2) | Every form was written out from its stem, forms rare in subtitles were left out, and some forms were marked with their kind          | Offered under the GPL, the LGPL and the MPL; used under the Mozilla Public License 1.1: see [MPL-1.1.txt](MPL-1.1.txt) |
+| `counts.json`                      | [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (commit cdd9802), which counts words in the [OpenSubtitles](https://www.opensubtitles.org) subtitles                                                                                   | Counts were rounded. Misspellings were found by comparing the words that are in no dictionary with common words that sound like them | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)                                                        |
+| `wiktionary.json`, `glossary.json` | [Wiktionary](https://en.wiktionary.org), as read by [kaikki.org](https://kaikki.org/dictionary/Bulgarian/)                                                                                                                                                           | Entries were cut down to their stress, forms and meanings                                                                            | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)                                                        |
+
+Building one file can take a decision from another: the counts say which forms are rare, and all the word lists together say what is a misspelling, or which articles are also other words. No subtitle lines are included.
+
+To rebuild the data, run the command below. The sources are downloaded and checked against fixed checksums. Wiktionary's file changes every week, so a fresh download may need a new checksum in the script.
+
+```
+npm run build:data -w @typo-hero/pack-bulgarian
+```

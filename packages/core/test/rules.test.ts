@@ -230,6 +230,40 @@ describe("rule kit", () => {
     expect(R.matchCase("hello", "Bye")).toBe("Bye");
   });
 
+  it("misspells words the way people really do, commoner mistakes likelier", () => {
+    const lexicon = createLexicon({
+      misspellings: [
+        ["knight", "nite", 3],
+        ["knight", "night", 5000],
+        ["a lot", "alot", 900],
+      ],
+    });
+    expect(lexicon.misspellingsOf("knight").map((m) => m.text)).toEqual(["night", "nite"]);
+    expect(lexicon.misspellingsOf("day")).toEqual([]);
+
+    const plant = (text: string, words?: number) => {
+      const rule = defineRule({
+        id: "real",
+        kind: "k",
+        about: "Misspells.",
+        where: R.tokens({ words: true }),
+        change: R.misspelled(words ? { words } : {}),
+      });
+      const cue = { text, start: 0, end: 2 };
+      return candidates(cue, ctxFor(packWith([rule]), lexicon), createRandom(1));
+    };
+    const one = plant("Knight, eat a lot");
+    expect(one.map((e) => applyEdit("Knight, eat a lot", e))).toEqual([
+      "Night, eat a lot",
+      "Nite, eat a lot",
+    ]);
+    expect(one[0]!.weight).toBeGreaterThan(one[1]!.weight);
+    // Several words in a row, joined into one.
+    expect(plant("Knights eat a lot", 2).map((e) => applyEdit("Knights eat a lot", e))).toEqual([
+      "Knights eat alot",
+    ]);
+  });
+
   describe("collocates", () => {
     let asked = 0;
     const own = createLexicon({

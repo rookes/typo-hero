@@ -122,7 +122,7 @@ test("lines show how many typos there are and how likely each is", async ({ page
   await expect(ratings(page).locator("details").first()).toContainText("planted as this");
 });
 
-for (const pack of ["English", "Cantonese"])
+for (const pack of ["English", "Bulgarian", "Cantonese"])
   test(`a whole ${pack} story shows its spread, and settings move it`, async ({ page }) => {
     await open(page, pack);
     await view(page, "Story").click();
@@ -149,7 +149,7 @@ for (const pack of ["English", "Cantonese"])
     const add = panel.getByRole("button", { name: "Add a kind mix" });
     if (await add.isVisible()) await add.click();
     await expect(
-      panel.getByLabel(pack === "English" ? / at Watermelon$/ : / at Durian$/).first(),
+      panel.getByLabel(pack === "Cantonese" ? / at Durian$/ : / at Watermelon$/).first(),
     ).toBeAttached();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);

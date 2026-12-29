@@ -112,6 +112,8 @@
       ? ownPack
       : packFor(tracks.find((t) => t.key === chosen)?.library.language ?? ""),
   );
+  /** Who made the chosen sample. Open licences ask for this to be shown. */
+  const credits = $derived(tracks.find((t) => t.key === chosen)?.track.credits ?? []);
   /** The style last chosen for this language, or its default until one is chosen. */
   const standard = $derived(pack && startingStandard(pack, settings.standards[pack.language.id]));
   const style = $derived(standard?.id ?? null);
@@ -324,6 +326,17 @@
           </Button>
         </div>
       {/if}
+      {#if credits.length}
+        <ul class="credits">
+          {#each credits as { role, name, url, licence } (role)}
+            <li>
+              {role}
+              {#if url}<a href={url} target="_blank" rel="noreferrer">{name}</a>{:else}{name}{/if}
+              {#if licence}({licence}){/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {#if chosen === OWN}
         <div class="files">
           <label class="file">
@@ -500,6 +513,19 @@
     margin: 0 0 0.6rem;
     color: var(--th-muted);
     font-size: 0.9375rem;
+  }
+  .credits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    color: var(--th-muted);
+    font-size: 0.8125rem;
+    list-style: none;
+  }
+  .credits a {
+    color: inherit;
   }
   .all {
     display: flex;

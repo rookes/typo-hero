@@ -56,6 +56,8 @@ async function startOwnGame(page: Page, { clips = "3", seed = "7" } = {}) {
   await openSetup(page);
   await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
   await page.getByLabel(/^Subtitles/).setInputFiles(fileURLToPath(story));
+  // Reading the file adds controls above the ones below, which move down.
+  await expect(page.getByText("Read as English")).toBeVisible();
   await page.getByRole("radio", { name: clips, exact: true }).check({ force: true });
   await page.getByText("More options").click();
   await page.getByLabel("Seed").fill(seed);

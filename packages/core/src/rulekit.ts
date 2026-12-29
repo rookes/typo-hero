@@ -326,6 +326,37 @@ export function swapWithin(
   };
 }
 
+/**
+ * Write a word the way people really misspell it, by the dictionary's `misspellings`. The more
+ * often a misspelling was counted, the likelier it is. `words` looks up that many words in a
+ * row, starting with the target, for mistakes such as "незнам" for "не знам".
+ */
+export const misspelled =
+  ({ words = 1 }: { words?: number } = {}): ChangeFn =>
+  (t, line) => {
+    const { lexicon, tokens } = line;
+    const first = tokens.findIndex((token) => token.start === t.start);
+    const run = first < 0 ? [] : tokens.slice(first, first + words);
+    if (run.length < words) return [];
+    const end = run[run.length - 1]!.end;
+    const was = line.chars.slice(t.start, end).join("");
+    const exact = lexicon.misspellingsOf(was);
+    return (exact.length ? exact : lexicon.misspellingsOf(was.toLowerCase())).map(
+      ({ text, count }) => {
+        const replacement = matchCase(was, text);
+        return {
+          end,
+          replacement,
+          note: `${was} written as ${replacement}`,
+          weight: Math.min(1, Math.log1p(count) / Math.log1p(COMMON_MISSPELLING)),
+        };
+      },
+    );
+  };
+
+/** A misspelling counted this often is as likely as any. */
+const COMMON_MISSPELLING = 1000;
+
 /** Add text at a gap. A string gives one option per character; a list gives whole options. */
 export function insert(list: List | ((ctx: RuleContext) => List)): ChangeFn {
   return (_t, _line, ctx) => {
