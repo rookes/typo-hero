@@ -3,7 +3,8 @@
   one segment, in large type, which show as they are said and then wait. The player marks what is
   wrong: a tap on a character or on the gap between two, a drag along several, or the arrow keys
   and Space. A button beside each line plays it again. Another lets the player look words up, and
-  until it is pressed again the text shows what each word means and takes no marks. One big button
+  until it is pressed again the text shows what each word means and takes no marks. It still works
+  once the marks are locked in, when a flag that reports the lines comes too. One big button
   locks the marks in, and then goes on. Each segment has a fruit, whose
   color the page and the marks take, and leaves its splotch in the row at the top. A short line
   that is in no segment shows by itself as it plays by.
@@ -13,11 +14,13 @@
   import Ear from "@lucide/svelte/icons/ear";
   import Check from "@lucide/svelte/icons/check";
   import Eye from "@lucide/svelte/icons/eye";
+  import Flag from "@lucide/svelte/icons/flag";
   import House from "@lucide/svelte/icons/house";
   import PlayIcon from "@lucide/svelte/icons/play";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Search from "@lucide/svelte/icons/search";
   import {
+    chars,
     charSpot,
     gapSpot,
     type Gloss,
@@ -48,6 +51,7 @@
   import GameMenu from "../lib/ui/GameMenu.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import ProofLine, { type LineMark } from "../lib/ui/ProofLine.svelte";
+  import ReportDialog from "../lib/ui/ReportDialog.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
   import { presses, type Press } from "../lib/ui/presses";
   import Splotch from "../lib/ui/Splotch.svelte";
@@ -177,9 +181,10 @@
   let loupe = $state<{ x: number; y: number } | null>(null);
   $effect(() => {
     void segment;
-    ghost = cursor = null;
     letGo();
-    inspect(false);
+    // A word of the next one costs a bonus, so it is never looked up by accident.
+    void inspect(false);
+    shownHow = false;
   });
 
   interface Drag {
@@ -223,7 +228,7 @@
 
   function press(event: Press) {
     letGo();
-    if (!open || !play) return;
+    if (!play || !(open || inspecting)) return;
     for (const line of lineViews) line?.measure();
     if (inspecting) return lookNear(event, true);
     const spot = spotNear(event);
@@ -318,8 +323,12 @@
   let inspecting = $state(false);
   let glossary = $state.raw<Glossary | null>(null);
   let unread = $state(false);
-  /** The word being looked up, the line it is on, and where it is on the page. */
-  let found = $state.raw<{ line: number; gloss: Gloss; at: Box } | null>(null);
+  /** The word being looked up, and the line it is on. */
+  let found = $state.raw<{ line: number; gloss: Gloss } | null>(null);
+  /** Where it is on the page, which may move while the text is put right. */
+  const foundAt = $derived(found && placeOf(found.line, found.gloss));
+  /** A word of this segment has been looked up, so the player knows how. */
+  let shownHow = $state(false);
   const mouse = matchMedia("(hover: hover)").matches;
 
   async function inspect(on: boolean) {
@@ -335,6 +344,11 @@
       inspecting = false;
     }
   }
+  function placeOf(line: number, { start, end }: Gloss): Box | null {
+    return lineViews[line]?.placeOf({ from: start, to: end }) ?? null;
+  }
+  /** A line as it reads now: put right, once the marks are locked in. */
+  const textOf = (line: Line) => (score ? line.original : line.shown);
   /** Show the word at a character of a line. Pressed again, it goes away. */
   function lookUp(line: Line, i: number, again = false) {
     const same = found?.line === line.number && found.gloss.start <= i && i < found.gloss.end;
@@ -342,10 +356,11 @@
       if (again) found = null;
       return;
     }
-    const gloss = glossary?.lookUp(line.shown, i);
-    const at = gloss && lineViews[line.number]?.placeOf({ from: gloss.start, to: gloss.end });
-    found = gloss && at ? { line: line.number, gloss, at } : null;
-    if (found) play?.look();
+    const gloss = glossary?.lookUp(textOf(line), i);
+    found = gloss && placeOf(line.number, gloss) ? { line: line.number, gloss } : null;
+    if (!found) return;
+    shownHow = true;
+    play?.look();
   }
   function lookNear(event: Press, pressed: boolean) {
     const line = lineAt(event.clientY);
@@ -363,7 +378,7 @@
         ? ""
         : !glossary
           ? m.proof_inspect_loading()
-          : view?.looked
+          : shownHow
             ? ""
             : mouse
               ? m.proof_inspect_point()
@@ -404,7 +419,33 @@
     const { from } = segment!.spots.range(cursor!);
     const line = segment!.lines.findLast((l) => from >= l.from)!;
     lookUp(line, Math.min(from - line.from, [...line.shown].length - 1));
-    if (!found) return say(nameOf(cursor!));
+    sayFound(nameOf(cursor!));
+  }
+  /** Once the text is put right it has no spots, so the keys go from word to word. */
+  function stepWord(key: string) {
+    const back = key === "ArrowLeft" || key === "ArrowUp";
+    const lines = segment!.lines;
+    if (found && (key === "ArrowUp" || key === "ArrowDown")) {
+      const to = lines[found.line + (back ? -1 : 1)];
+      if (to) lookUp(to, Math.min(found.gloss.start, chars(to.original).length - 1));
+      return sayFound();
+    }
+    const places = lines.flatMap((line) => chars(line.original).map((_, i) => ({ line, i })));
+    const on = found;
+    const at = on
+      ? places.findIndex(
+          ({ line, i }) =>
+            line.number === on.line && i === (back ? on.gloss.start : on.gloss.end - 1),
+        )
+      : -1;
+    const ahead = back ? places.slice(0, on ? at : undefined).reverse() : places.slice(at + 1);
+    const next = ahead.find(({ line, i }) => glossary?.lookUp(line.original, i));
+    if (next) lookUp(next.line, next.i);
+    sayFound();
+  }
+  /** Say the word that shows, for a screen reader, or else something in its place. */
+  function sayFound(otherwise = "") {
+    if (!found) return say(otherwise);
     const { text, reading, readings } = found.gloss;
     const meaning = readings[0]?.senses[0]?.text ?? m.word_none();
     say([text, reading, meaning].filter(Boolean).join(", "));
@@ -433,9 +474,9 @@
       return inspecting ? void inspect(false) : play.hold(true);
     }
     if (key.startsWith("Arrow")) {
-      if (!open) return;
+      if (!open && !(score && inspecting)) return;
       event.preventDefault();
-      return step(key);
+      return open ? step(key) : stepWord(key);
     }
     if ((event.target as HTMLElement)?.closest?.("button, a")) return;
     if (key !== " " && key !== "Enter") return;
@@ -475,7 +516,8 @@
   $effect(() => {
     if (!score) return;
     say(verdict(score));
-    void inspect(false);
+    // The glass stays as it was, but the text it was over changes.
+    ghost = cursor = found = null;
   });
   $effect(() => {
     if (!segment) return;
@@ -492,8 +534,10 @@
   function marksFor(line: Line): LineMark[] {
     if (!segment || !view) return [];
     const { grade } = prepared.proof;
-    if (score && grade) return gradedOn(segment, line, score, grade, view.marks);
-    const marks = marksOn(segment, line, view.marks, "mark");
+    const marks =
+      score && grade
+        ? gradedOn(segment, line, score, grade, view.marks)
+        : marksOn(segment, line, view.marks, "mark");
     if (ghost !== null && !view.marks.has(ghost))
       marks.push(...marksOn(segment, line, [ghost], "ghost"));
     if (cursor !== null) marks.push(...marksOn(segment, line, [cursor], "cursor"));
@@ -510,6 +554,21 @@
     if (!segment || !score) return null;
     const step = revealStep(score.typos.length + score.wrong.length);
     return segment.lines.map((line) => swapsOn(line, score, step));
+  });
+
+  // ---- Reporting --------------------------------------------------------------------------
+
+  /** The player is reporting lines, and nothing plays. */
+  let reporting = $state(false);
+  function report(on: boolean) {
+    reporting = on;
+    found = null;
+    play?.hold(on);
+  }
+  /** How long putting the text right takes, in milliseconds. The flag waits for that. */
+  const revealed = $derived.by(() => {
+    const count = score ? score.typos.length + score.wrong.length : 0;
+    return count * revealStep(count) + 400;
   });
 
   /** The text around the spot under the finger, and whether it is marked. */
@@ -648,29 +707,35 @@
         {/if}
       </div>
     </div>
-    {#if found && glossary}
-      <WordCard gloss={found.gloss} at={found.at} source={glossary.source} {lang} />
+    {#if found && foundAt && glossary}
+      <WordCard gloss={found.gloss} at={foundAt} source={glossary.source} {lang} />
     {/if}
   </div>
 
   <div class="controls">
-    <span class="again">
-      <Button
-        variant="secondary"
-        size="lg"
-        icon={RotateCcw}
-        label={m.proof_replay()}
-        class={["replay", view?.playing && view.heard && "on"]}
-        disabled={!view || view.loading || view.needsTap || !view.heard}
-        onclick={() => play?.hear()}
-      />
-      <!-- A bonus for hearing the lines just once. Playing them again gives it up. -->
-      <span
-        class={["bonus", view?.replayed && "lost", score?.first && "won"]}
-        class:ready={view?.heard}
-        aria-hidden="true"
-      >
-        <Ear size={17} strokeWidth={2.6} />
+    <span class="side start">
+      <!-- Its place is there from the start, so nothing moves when it comes. -->
+      <span class={["flag", score && "ready"]} style:--at="{revealed}ms">
+        <Button variant="quiet" icon={Flag} label={m.proof_report()} onclick={() => report(true)} />
+      </span>
+      <span class="again">
+        <Button
+          variant="secondary"
+          size="lg"
+          icon={RotateCcw}
+          label={m.proof_replay()}
+          class={["replay", view?.playing && view.heard && "on"]}
+          disabled={!view || view.loading || view.needsTap || !view.heard}
+          onclick={() => play?.hear()}
+        />
+        <!-- A bonus for hearing the lines just once. Playing them again gives it up. -->
+        <span
+          class={["bonus", view?.replayed && "lost", score?.first && "won"]}
+          class:ready={view?.heard}
+          aria-hidden="true"
+        >
+          <Ear size={17} strokeWidth={2.6} />
+        </span>
       </span>
     </span>
     <Button
@@ -691,7 +756,7 @@
             label={m.proof_inspect()}
             class={[inspecting && "on"]}
             aria-pressed={inspecting}
-            disabled={!view?.heard || !!score}
+            disabled={!view?.heard}
             onclick={() => inspect(!inspecting)}
           />
           <!-- A bonus for looking nothing up. The first word that shows gives it up. -->
@@ -723,8 +788,19 @@
   </div>
 {/if}
 
+{#if reporting && score}
+  <ReportDialog
+    source={prepared.source}
+    lines={score.heard.map(({ original, start, end }) => ({ text: original, at: { start, end } }))}
+    picked={score.heard.length > 1 ? null : 0}
+    words={prepared.words}
+    language={prepared.pack.language}
+    onclose={() => report(false)}
+  />
+{/if}
+
 <GameMenu
-  open={!!view?.held}
+  open={!!view?.held && !reporting}
   end={m.proof_end()}
   onresume={() => play?.hold(false)}
   onend={() => play?.quit()}
@@ -1008,8 +1084,26 @@
   .look {
     position: relative;
   }
-  .again {
+  .start {
     justify-self: end;
+  }
+  .flag {
+    visibility: hidden;
+  }
+  .flag.ready {
+    visibility: visible;
+    animation: flag 260ms var(--at) var(--th-ease) backwards;
+  }
+  .flag > :global(.btn) {
+    width: 48px;
+    height: 48px;
+  }
+  @keyframes flag {
+    from {
+      visibility: hidden;
+      opacity: 0;
+      transform: scale(0.6);
+    }
   }
   .side {
     display: flex;
@@ -1020,6 +1114,22 @@
     --face: var(--level);
     --ink: var(--on-level);
     --edge: color-mix(in oklab, var(--level) 58%, black);
+  }
+  /* In use, it has a ring around it too, so it does not rest on color alone. */
+  .look:has(:global(.btn.on))::before {
+    content: "";
+    position: absolute;
+    inset: -5px -5px calc(var(--th-depth) * -1 - 5px);
+    border: 3px solid var(--th-text);
+    border-radius: 999px;
+    pointer-events: none;
+    animation: ring 200ms var(--th-ease);
+  }
+  @keyframes ring {
+    from {
+      opacity: 0;
+      transform: scale(1.25);
+    }
   }
   /* It lies over the foot of the text for a moment, and is gone once a word is looked up. */
   .tip {
@@ -1186,21 +1296,28 @@
     .controls {
       z-index: 1;
       grid-area: 3 / 1;
-      grid-template: auto / auto auto auto;
+      grid-template: auto / auto minmax(0, 7rem) auto;
       justify-content: center;
-      gap: 0.5rem;
+      gap: 0.4rem;
       min-height: 0;
     }
+    /* The column may be just 200 pixels wide, so the main button gives way. */
     .controls > :global(.lock) {
-      width: 7rem;
+      width: 100%;
+      min-width: 0;
       height: 64px;
+      padding-inline: 0.25em;
+      font-size: 1.5rem;
     }
-    .controls :global(.round) {
-      width: 58px;
-      height: 58px;
+    .controls :global(.round.lg) {
+      width: 52px;
+      height: 52px;
     }
     .side {
-      gap: 0;
+      gap: 0.25rem;
+    }
+    .flag > :global(.btn) {
+      width: 40px;
     }
     .tip {
       right: auto;
@@ -1215,7 +1332,19 @@
       gap: 0.3rem;
     }
     .controls {
-      gap: 0.75rem;
+      gap: 0.6rem;
+    }
+    .controls > :global(.lock) {
+      width: 6.75rem;
+      padding-inline: 0.5em;
+      font-size: 1.625rem;
+    }
+    .controls :global(.round.lg) {
+      width: 60px;
+      height: 60px;
+    }
+    .side {
+      gap: 0.1rem;
     }
     .controls .keys {
       display: none;
@@ -1232,6 +1361,8 @@
     .place :global(.splotch),
     .now,
     .bonus,
+    .flag.ready,
+    .look:has(:global(.btn.on))::before,
     .points b {
       animation: none;
     }
