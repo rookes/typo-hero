@@ -5,6 +5,9 @@
  */
 import {
   accuracyOf,
+  addFruit,
+  type FruitCounts,
+  fruitOf,
   type Game,
   type GamePack,
   type HuntResult,
@@ -89,6 +92,8 @@ export interface Report {
   words: ReportWords;
   /** Last Word's particles. */
   particles?: ParticleReport;
+  /** The fruit this game added to the player's, and all they now have. Left out for practice. */
+  fruit?: { gained: FruitCounts; total: FruitCounts };
   /** Extra counts for Details, with zeros left out. */
   details: { label: string; value: string }[];
 }
@@ -291,8 +296,16 @@ function segmentCard(pack: GamePack, score: ProofScore): ResultCard {
   };
 }
 
-/** The results of a Proof or a daily climb. Each segment is one fruit. */
-export function proofReport(result: ProofResult, pack: GamePack, daily: NamedDay | null): Report {
+/**
+ * The results of a Proof or a daily climb. Each segment is one fruit. `kept` is the fruit the
+ * player had before it, for an app that keeps any.
+ */
+export function proofReport(
+  result: ProofResult,
+  pack: GamePack,
+  daily: NamedDay | null,
+  kept?: FruitCounts,
+): Report {
   const { segments } = result;
   const cards = segments.map((score) => segmentCard(pack, score));
   const typos = segments.flatMap((s) =>
@@ -309,7 +322,9 @@ export function proofReport(result: ProofResult, pack: GamePack, daily: NamedDay
   const whole = cards.filter((c) => c.mark === "caught");
   const any = whole.length ? whole : cards.filter((c) => c.mark === "found");
   const rows = cards.length ? [{ label: "", level: null, cards }] : [];
+  const gained = fruitOf(segments);
   return {
+    ...(kept && !daily?.practice && { fruit: { gained, total: addFruit(kept, gained) } }),
     level: any.length ? (Math.max(...any.map((c) => c.level!)) as Level) : null,
     highlights: [],
     kinds: kindsOf(typos),

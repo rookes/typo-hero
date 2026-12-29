@@ -229,7 +229,7 @@ describe("playing Proof", () => {
     await wait(6);
     play.goOn();
     expect(play.state.score).toMatchObject({ perfect: true });
-    expect(play.state.done).toEqual([{ level: 3, mark: "caught" }]);
+    expect(play.state.done).toEqual([{ level: 3, mark: "caught", perfect: true }]);
     play.destroy();
   });
 

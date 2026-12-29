@@ -60,7 +60,7 @@ export interface ProofState {
   score: ProofScore | null;
   points: number;
   /** How each segment went so far, in order, as the results will show it. */
-  done: { level: ProofSegment["level"]; mark: Mark }[];
+  done: { level: ProofSegment["level"]; mark: Mark; perfect: boolean }[];
   total: number;
 }
 
@@ -174,7 +174,10 @@ export function createProofPlay(options: ProofPlayOptions) {
     marks: proof.marks,
     score: proof.grade ? proof.scores.at(-1)! : null,
     points: proof.points,
-    done: proof.scores.map((score) => ({ level: score.level, mark: segmentMark(score) })),
+    done: proof.scores.map((score) => ({
+      ...{ level: score.level, perfect: score.perfect },
+      mark: segmentMark(score),
+    })),
     total: proof.segments.length,
   });
   const changed = () => onState(state());

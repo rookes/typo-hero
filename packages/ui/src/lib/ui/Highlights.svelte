@@ -40,7 +40,7 @@
             {#if moment.value}
               {moment.value}
             {:else}
-              <Fruit level={moment.card.level} size={34} />
+              <Fruit level={moment.card.level} size={42} />
               {levelName(moment.card.level)}
             {/if}
           </span>

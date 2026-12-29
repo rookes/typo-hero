@@ -18,7 +18,7 @@ export function followCatches(events: GameEvents, element: HTMLElement): () => v
   };
 }
 
-/** Follow the run's stages, from Mango at the first to Plum at the last. */
+/** Follow the run's stages, from the easiest fruit at the first to the hardest at the last. */
 export function followStages(events: GameEvents, element: HTMLElement): () => void {
   const follow = ({ stage, of }: Pick<GameEventMap["stage"], "stage" | "of">) => {
     element.dataset.level = String(stageLevel(stage, of));

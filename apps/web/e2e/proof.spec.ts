@@ -69,6 +69,35 @@ async function press(page: Page, line: Locator, i: number, where: "middle" | "ga
   await page.mouse.click(x, box.y + box.height / 2);
 }
 
+/** Mark all that differs from the file, which is every typo where each line has just one. */
+async function markWhatDiffers(page: Page) {
+  for (const line of await lines(page).all()) {
+    const text = await textOf(line);
+    const part = wrongPart(text);
+    if (!part) continue;
+    if (part.from === part.to) {
+      if (part.from < text.length) await press(page, line, part.from, "gap");
+    } else
+      for (let i = part.from; i < part.to; i++) if (text[i] !== " ") await press(page, line, i);
+  }
+}
+
+/** Play until a segment comes out perfect, and stay on it. Says its number, from 0. */
+async function playToPerfect(page: Page): Promise<number> {
+  const lock = page.locator(".lock");
+  await playUntil(page, heard(page));
+  const segments = await page.locator(".tray .place").count();
+  for (let segment = 0; segment < segments; segment++) {
+    await playUntil(page, heard(page));
+    await markWhatDiffers(page);
+    await lock.click();
+    if (await page.locator(`[data-place="${segment}"] .kept`).count()) return segment;
+    await page.clock.runFor(1000);
+    await lock.click();
+  }
+  throw new Error("No segment came out perfect.");
+}
+
 /** The English story, or a Cantonese one, whose language has a dictionary for players. */
 async function startProof(page: Page, language?: "Cantonese") {
   await page.clock.install();
@@ -234,15 +263,7 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
       await expect(marks(page)).toHaveCount(1);
       await press(page, lines(page).first(), 0);
     }
-    for (const line of await lines(page).all()) {
-      const text = await textOf(line);
-      const part = wrongPart(text);
-      if (!part) continue;
-      if (part.from === part.to) {
-        if (part.from < text.length) await press(page, line, part.from, "gap");
-      } else
-        for (let i = part.from; i < part.to; i++) if (text[i] !== " ") await press(page, line, i);
-    }
+    await markWhatDiffers(page);
     await lock.click();
     await expect(marks(page)).toHaveCount(0);
     await page.clock.runFor(1000);
@@ -291,6 +312,8 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const flag = page.getByRole("button", { name: /^Report this line/ }).nth(1);
   await flag.click();
+  // At a button's edge, the mouse would make it rise and sink for as long as it stays.
+  await page.mouse.move(0, 0);
   const dialog = page.getByRole("dialog", { name: "Report the subtitles" });
   const ticks = dialog.getByRole("checkbox");
   expect(await ticks.count()).toBeGreaterThan(1);
@@ -320,6 +343,50 @@ test("a whole game: mark, lock in, and see each segment as a fruit", async ({ pa
   await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("a perfect segment's fruit gathers from its typos, and is kept", async ({ page }) => {
+  await startProof(page);
+  const segment = await playToPerfect(page);
+  const kept = page.locator(`[data-place="${segment}"] .kept`);
+  // It forms in the middle of the screen, over everything, and its place waits for it.
+  await expect(page.locator(".flight .fruit")).toBeAttached();
+  await expect(page.locator(".flight")).toHaveCSS("pointer-events", "none");
+  await expect(kept).toBeHidden();
+  await expect(said(page)).toHaveText(/^Perfect! \d+ points\. Fruit collected: \w+\.$/);
+  await expect(kept).toBeVisible();
+  await expect(page.locator(".flight")).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+  const level = (await kept.locator(".collected").getAttribute("data-level"))!;
+
+  // The results say which fruit is new, and the title screen how many there are.
+  await endGame(page, "game");
+  const harvest = page.locator(".harvest");
+  await expect(harvest.locator(".more")).toHaveText("+1");
+  await expect(harvest.locator(`li[data-level="${level}"] b`)).toHaveText("1");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Home" }).first().click();
+  const fruit = page.locator(`.basket button[data-level="${level}"]`);
+  await expect(fruit).toHaveAccessibleName(/^\w+: 1$/);
+  await expect(fruit.locator("b")).toHaveCSS("opacity", "0");
+  await fruit.click();
+  await expect(fruit.locator("b")).toHaveCSS("opacity", "1");
+  await expect(fruit.locator("b")).toHaveText("1");
+  await page.reload();
+  await expect(fruit).toHaveAccessibleName(/^\w+: 1$/);
+});
+
+test(
+  "with reduced motion, a perfect segment's fruit is just there",
+  { tag: "@once" },
+  async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await startProof(page);
+    const segment = await playToPerfect(page);
+    await expect(page.locator(`[data-place="${segment}"] .kept`)).toBeVisible();
+    await expect(page.locator(".flight")).toHaveCount(0);
+    await expect(page.locator(".kept .sway")).toHaveCSS("animation-name", "none");
+  },
+);
 
 test("a line can be played again by itself, for the same bonus as all of them", async ({
   page,

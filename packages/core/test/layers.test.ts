@@ -264,6 +264,9 @@ describe("defining and loading the layers", () => {
       /"material.variety" must be two shares/,
     );
     const mix = (level: object) => [level, level, level, level, level] as never;
+    const fruits = ["plum", "plum", "lemon", "orange", "durian"] as const;
+    expect(() => defineGamePack({ ...generic, fruits })).toThrow(/five different fruits/);
+    expect(() => defineGamePack({ ...generic, fruits: ["pear"] as never })).toThrow(/from: cherry/);
     expect(() => defineGamePack({ ...generic, levelMix: [{ swap: 1 }] as never })).toThrow(
       /five mixes/,
     );

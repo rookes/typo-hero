@@ -204,7 +204,7 @@
       <CatchPlate caught={view.caught} streak={view.streak} level={fruit} />
       {#if stageFruit}
         <span class="tier">
-          <Fruit level={stageFruit} size={22} /> <span>{levelName(stageFruit)}</span>
+          <Fruit level={stageFruit} size={30} /> <span>{levelName(stageFruit)}</span>
         </span>
       {/if}
     </div>

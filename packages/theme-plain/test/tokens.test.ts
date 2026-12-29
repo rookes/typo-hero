@@ -1,8 +1,8 @@
-import { THEME_TOKENS, TONE_TOKENS } from "@typo-hero/core";
+import { DEFAULT_FRUITS, FRUITS, THEME_TOKENS, TONE_TOKENS } from "@typo-hero/core";
 import { differenceEuclidean, wcagContrast } from "culori";
 import { describe, expect, it } from "vitest";
 import plainTheme from "../src/index";
-import { colors, levels, night, onLevel, tokenValues, tones, type Pair } from "../src/tokens";
+import { colors, fruits, night, onFruit, tokenValues, tones, type Pair } from "../src/tokens";
 
 type Color = keyof typeof colors;
 const schemes = ["light", "dark"] as const;
@@ -32,8 +32,23 @@ describe("the Plain theme", () => {
   });
 
   it("keeps text readable on every fruit color (4.5:1)", () => {
-    for (const [token, color] of Object.entries(levels))
-      expect(wcagContrast(onLevel, color), token).toBeGreaterThanOrEqual(4.5);
+    for (const [fruit, color] of Object.entries(fruits))
+      expect(wcagContrast(onFruit, color), fruit).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("tells the fruits of a set apart by color, and from a mistake", () => {
+    const apart = differenceEuclidean("oklab");
+    // The other set is a pack's own. A theme may not import a pack, so it is what the first is not.
+    const others = FRUITS.filter((fruit) => !DEFAULT_FRUITS.includes(fruit));
+    for (const set of [DEFAULT_FRUITS, others])
+      for (const fruit of set) {
+        for (const other of set)
+          if (other !== fruit)
+            expect(apart(fruits[fruit], fruits[other]), `${fruit} and ${other}`).toBeGreaterThan(
+              0.12,
+            );
+        expect(apart(fruits[fruit], colors["--th-bad"].dark), fruit).toBeGreaterThan(0.1);
+      }
   });
 
   it("makes borders, focus rings and the main button stand out (3:1)", () => {
@@ -55,7 +70,7 @@ describe("the Plain theme", () => {
       expect(wcagContrast(night["--th-on-accent"], color), token).toBeGreaterThan(4.5);
     }
     for (const [token, color] of neon) {
-      for (const [fruit, other] of Object.entries(levels))
+      for (const [fruit, other] of Object.entries(fruits))
         expect(apart(color, other), `${token} and ${fruit}`).toBeGreaterThan(0.1);
       for (const [other, second] of neon)
         if (other !== token)

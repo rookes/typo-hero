@@ -21,6 +21,7 @@
     LastWordScreen,
     leaveScene,
     librariesFor,
+    loadFruit,
     loadSettings,
     PlayScreen,
     prepare,
@@ -33,11 +34,13 @@
     rushReport,
     RushScreen,
     saveDay,
+    saveFruit,
     saveParticles,
     saveSettings,
     sightsOf,
     theme,
     trackSource,
+    useFruits,
     TrialScreen,
     withDifficulty,
     type Choices,
@@ -96,6 +99,9 @@
   /** The language chosen on the title screen. */
   const pack = $derived(chosenPack(settings.language));
   const language = $derived(pack?.language.id ?? "");
+
+  // The fruits are the language's own. They come before anything is drawn in their colors.
+  $effect.pre(() => useFruits(pack));
 
   // The page carries the language, so a theme may style each one its own way.
   $effect(() => {
@@ -249,7 +255,8 @@
     if (prepared.mode === "clips") report = clipsReport(prepared.game, prepared.pack, setting);
     else if (prepared.mode === "proof") {
       const played = result as ProofResult;
-      report = proofReport(played, prepared.pack, prepared.daily);
+      report = proofReport(played, prepared.pack, prepared.daily, loadFruit(language));
+      if (report.fruit) saveFruit(language, report.fruit.total);
       if (prepared.daily) {
         const typos = played.segments.flatMap((s) => s.typos);
         const caught = typos.filter((t) => t.outcome === "caught").length;

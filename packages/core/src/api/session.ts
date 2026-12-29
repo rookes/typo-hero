@@ -5,7 +5,7 @@
 import type { Range } from "../edits";
 import type { Edit } from "./game-pack";
 
-/** The five levels a typo's rating falls in, from 1 (Mango, easiest) to 5 (Plum, hardest). */
+/** The five levels a typo's rating falls in, from 1 (easiest) to 5 (hardest). */
 export type Level = 1 | 2 | 3 | 4 | 5;
 
 /** One subtitle line in a session, with its typo if it has one. */

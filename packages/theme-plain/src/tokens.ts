@@ -2,11 +2,10 @@
  * The Plain theme's design tokens. They are kept as data, so the tests can check the
  * contrast of every pair of colors that meet, and turned into CSS by `tokenCss`.
  *
- * The fruit colors are warm, so mistakes (`bad`) use a cold slate instead of red, and the
- * two never clash. The fruit colors are the same in light and dark; they are fills, with
- * dark text on them.
+ * No fruit is blue or gray, so mistakes (`bad`) use a cold slate, and the two never clash. The
+ * fruit colors are the same in light and dark; they are fills, with dark text on them.
  */
-import type { ThemeToken, ToneToken } from "@typo-hero/core";
+import type { FruitId, ThemeToken, ToneToken } from "@typo-hero/core";
 
 /** A color for each scheme. */
 export interface Pair {
@@ -29,16 +28,21 @@ export const colors = {
   "--th-leaf": { light: "#3e9a4c", dark: "#6fcf6b" },
 } satisfies Partial<Record<ThemeToken, Pair>>;
 
-/** The fruit colors, Mango to Plum, and the text color on each. */
-export const levels = {
-  "--th-level-1": "#ffbf3c",
-  "--th-level-2": "#ff8a3d",
-  "--th-level-3": "#ff6f9f",
-  "--th-level-4": "#ff4d5e",
-  "--th-level-5": "#b783ff",
-} satisfies Partial<Record<ThemeToken, string>>;
+/** The color of each fruit, and the text color on them all. */
+export const fruits = {
+  cherry: "#ff5a68",
+  plum: "#b98aff",
+  lemon: "#ffdc4a",
+  orange: "#ff9a3a",
+  watermelon: "#58bd6a",
+  kumquat: "#ff9433",
+  lychee: "#ff6683",
+  mangosteen: "#b184ff",
+  mango: "#ffcb3d",
+  durian: "#a3b341",
+} satisfies Record<FruitId, string>;
 
-export const onLevel = "#15121c";
+export const onFruit = "#15121c";
 
 /**
  * Neon for Last Word, a color for each tone: tungsten white, lime, green, cyan, blue and
@@ -82,9 +86,9 @@ export function tokenValues(): Record<ThemeToken, string> {
   const values: Record<string, string> = {};
   for (const [token, pair] of Object.entries(colors))
     values[token] = `light-dark(${pair.light}, ${pair.dark})`;
-  for (const [token, color] of Object.entries(levels)) {
-    values[token] = color;
-    values[token.replace("--th-level", "--th-on-level")] = onLevel;
+  for (const [fruit, color] of Object.entries(fruits)) {
+    values[`--th-fruit-${fruit}`] = color;
+    values[`--th-on-fruit-${fruit}`] = onFruit;
   }
   Object.assign(values, other);
   return values as Record<ThemeToken, string>;

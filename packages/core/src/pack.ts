@@ -3,6 +3,7 @@
  * measures a language provides. Each `define` function checks its input and returns it
  * unchanged, so mistakes are reported straight away, in plain words.
  */
+import { FRUITS } from "./api/fruit";
 import type { GamePack, Rule } from "./api/game-pack";
 import type { Language } from "./api/language";
 import type { Measure } from "./api/measure";
@@ -99,6 +100,12 @@ export function defineGamePack(pack: GamePack): GamePack {
   if (pack.needs != null && !(Array.isArray(pack.needs) && pack.needs.every(isText)))
     fail(`"needs" must be a list of measure ids or roles, such as ["sound"].`);
   const kindIds = new Set(pack.kinds.map((k) => k?.id));
+  if (pack.fruits != null) {
+    const { fruits } = pack;
+    const known = Array.isArray(fruits) && fruits.every((fruit) => FRUITS.includes(fruit));
+    if (!known || new Set(fruits).size !== 5)
+      fail(`"fruits" must be five different fruits, easiest first, from: ${FRUITS.join(", ")}.`);
+  }
   if (pack.levelMix != null) {
     const mix = pack.levelMix;
     if (!Array.isArray(mix) || mix.length !== 5)

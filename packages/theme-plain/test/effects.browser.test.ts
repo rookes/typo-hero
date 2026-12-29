@@ -349,6 +349,12 @@ describe("Proof: a segment's marks, judged one after another", () => {
     await vi.waitFor(() => expect(drawn("spray")).toBe(2));
   });
 
+  it("plays a note, and draws nothing, when a fruit reaches its place", () => {
+    const before = colorsUsed();
+    events.emit("fruit", { level: 4 });
+    expect(colorsUsed()).toBe(before);
+  });
+
   it("sends a wave through a perfect segment, in good time", async () => {
     answer({ typos: [right], perfect: true });
     await vi.waitFor(() => expect(drawn("wave")).toBe(1));

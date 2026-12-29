@@ -28,6 +28,20 @@ body {
   font: 1.0625rem/1.5 var(--th-font);
 }
 
+/* The five fruits' colors, until the app says which are in use (see lib/fruits). */
+:root {
+  --th-level-1: var(--th-fruit-cherry);
+  --th-level-2: var(--th-fruit-plum);
+  --th-level-3: var(--th-fruit-lemon);
+  --th-level-4: var(--th-fruit-orange);
+  --th-level-5: var(--th-fruit-watermelon);
+  --th-on-level-1: var(--th-on-fruit-cherry);
+  --th-on-level-2: var(--th-on-fruit-plum);
+  --th-on-level-3: var(--th-on-fruit-lemon);
+  --th-on-level-4: var(--th-on-fruit-orange);
+  --th-on-level-5: var(--th-on-fruit-watermelon);
+}
+
 /* The level's color: the page's, or an element's own. The theme's accent stands for no level. */
 :root {
   --level: var(--th-accent);

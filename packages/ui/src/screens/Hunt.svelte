@@ -227,7 +227,7 @@
       })}
     >
       {#each view.slots as slot, i (`${view.page}-${i}`)}
-        <span class={["slot", slot.state]}><Fruit level={slot.level} size={28} /></span>
+        <span class={["slot", slot.state]}><Fruit level={slot.level} size={34} /></span>
       {/each}
     </span>
     <span
