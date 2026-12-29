@@ -20,7 +20,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { createBench, type Bench, type Tuning } from "./bench";
 import { codeOf } from "./code";
-import { cantoneseStory, englishStory } from "./fixture";
+import { bulgarianStory, cantoneseStory, englishStory } from "./fixture";
 import { planGames } from "./games";
 import { eitherSpelling, madeUp, madeUpStory } from "./made-up";
 import { barOf, readStory, spreadOf } from "./pool";
@@ -35,11 +35,12 @@ const stories: Record<string, Story> = {};
 
 beforeAll(async () => {
   stories.english = await englishStory();
+  stories.bulgarian = await bulgarianStory();
   stories.cantonese = await cantoneseStory();
   stories.madeUp = await madeUpStory();
 }, 120_000);
 
-const LANGUAGES = ["english", "cantonese"] as const;
+const LANGUAGES = ["english", "bulgarian", "cantonese"] as const;
 
 /** Every seventh line, which is plenty and keeps the tests quick. */
 const someLines = ({ cues }: Story) => cues.filter((_, i) => i % 7 === 0);

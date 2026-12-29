@@ -1,0 +1,160 @@
+{
+  "about": "The films in this library and where they come from. scripts/build.ts reads this file to build media/; src/index.ts reads it for titles and credits. A film plays from YouTube (`youtube`), or its `video` is stored in media/. Its subtitles come from Wikimedia Commons, always the same `revision`. `until` is where the closing credits start, in seconds; `skip` lists other captions nobody speaks, and `corrections` the mistakes we fixed.",
+  "films": [
+    {
+      "id": "elephants-dream",
+      "title": "Elephants Dream",
+      "byline": "Blender Foundation",
+      "seconds": 653,
+      "youtube": "ePVe9FzuFfQ",
+      "by": "Blender Foundation and Netherlands Media Art Institute",
+      "licence": "CC BY 2.5",
+      "subtitles": {
+        "file": "Elephants_Dream.ogv",
+        "revision": 606356571,
+        "by": "Wikimedia Commons volunteers",
+        "licence": "CC BY-SA 4.0"
+      },
+      "names": ["Емо", "Пруг"],
+      "skip": [],
+      "corrections": []
+    },
+    {
+      "id": "katherine-maher",
+      "title": "Уики обича Земята",
+      "byline": "Катрин Мар",
+      "seconds": 147,
+      "video": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cf/Katherine_Maher_video_message_Wiki_Loves_Earth_Bulgaria_awards_ceremony_2016.webm/Katherine_Maher_video_message_Wiki_Loves_Earth_Bulgaria_awards_ceremony_2016.webm.240p.vp9.webm",
+      "by": "SLien (WMF)",
+      "licence": "CC BY-SA 3.0",
+      "subtitles": {
+        "file": "Katherine_Maher_video_message_Wiki_Loves_Earth_Bulgaria_awards_ceremony_2016.webm",
+        "revision": 208227899,
+        "by": "Spiritia",
+        "licence": "CC BY-SA 4.0"
+      },
+      "names": ["Катрин Мар", "Уики обича Земята", "Уикимедия", "Уикипедия", "Сан Франциско"],
+      "skip": ["Thank you, and благодаря!"],
+      "corrections": []
+    },
+    {
+      "id": "impact-of-wikipedia",
+      "title": "Влиянието на Уикипедия",
+      "byline": "Фондация Уикимедия",
+      "seconds": 250,
+      "youtube": "3Knv6D6Thi0",
+      "by": "Victor Grigas, Wikimedia Foundation",
+      "licence": "CC BY-SA 3.0",
+      "subtitles": {
+        "file": "The_Impact_Of_Wikipedia.webm",
+        "revision": 83890120,
+        "by": "Vladimir Penov",
+        "licence": "CC BY-SA 4.0"
+      },
+      "names": ["Мариам Нур", "Уикипедия", "Уикимедия", "Йелоустоун", "Пинк Флойд"],
+      "until": 238,
+      "skip": [
+        "Чикаго, Илинойс - Ла Пас, Боливия - Найроби, Кения",
+        "Куала Лумпур, Малайзия - Милано, Италия - Южна Африка",
+        "Полша - Япония - Армения",
+        "Бразилия - Русия - Ботсвана",
+        "Израел - Узбекистан - Хонконг",
+        "Истанбул - Мексико",
+        "Чатануга, Тенеси"
+      ],
+      "corrections": [
+        {
+          "wrong": "са позвали",
+          "right": "са ползвали"
+        },
+        {
+          "wrong": "Първат ми",
+          "right": "Първата ми"
+        },
+        {
+          "wrong": "радиоктивност",
+          "right": "радиоактивност"
+        }
+      ]
+    },
+    {
+      "id": "european-central-bank",
+      "title": "Историята на Европейската централна банка",
+      "byline": "Европейска централна банка",
+      "seconds": 453,
+      "youtube": "Aijn_4TFF_8",
+      "by": "European Central Bank",
+      "licence": "CC BY 3.0",
+      "subtitles": {
+        "file": "The_History_of_the_European_Central_Bank.webm",
+        "revision": 1144085038,
+        "by": "European Central Bank",
+        "licence": "CC BY 3.0"
+      },
+      "names": [
+        "Жан Моне",
+        "Робер Шуман",
+        "Пиер Вернер",
+        "Вернер",
+        "Жак Делор",
+        "Делор",
+        "Вилем Дуйзенберг",
+        "Маастрихт"
+      ],
+      "skip": [],
+      "corrections": [
+        {
+          "wrong": "1 януари 2002 г.",
+          "right": "1 януари 2002 г.,"
+        },
+        {
+          "wrong": "Но сега вече",
+          "right": "но сега вече"
+        }
+      ]
+    },
+    {
+      "id": "history-of-geodesy",
+      "title": "Кратка история на геодезията",
+      "byline": "НАСА",
+      "seconds": 144,
+      "youtube": "_Cj1vgmXr5M",
+      "by": "NASA/Goddard Space Flight Center",
+      "licence": "Public domain",
+      "subtitles": {
+        "file": "A_Brief_History_of_Geodesy.ogv",
+        "revision": 123168645,
+        "by": "Цветелина Борджукова",
+        "licence": "CC BY-SA 4.0"
+      },
+      "names": ["Ератостен", "Лапландия", "Перу"],
+      "skip": ["Превод и субтитри: Цветелина Борджукова"],
+      "corrections": [
+        {
+          "wrong": "науката Геодезия",
+          "right": "науката геодезия"
+        },
+        {
+          "wrong": "по-просто - това",
+          "right": "по-просто – това"
+        },
+        {
+          "wrong": "се ориетират",
+          "right": "се ориентират"
+        },
+        {
+          "wrong": "ЖП линии",
+          "right": "жп линии"
+        },
+        {
+          "wrong": "измененинията",
+          "right": "измененията"
+        },
+        {
+          "wrong": "окените",
+          "right": "океаните"
+        }
+      ]
+    }
+  ]
+}

@@ -63,10 +63,12 @@ export const night = {
 const shadow = "light-dark(rgb(60 30 90 / 0.28), rgb(0 0 0 / 0.6))";
 
 export const other = {
-  "--th-font": "'Atkinson Hyperlegible Next Variable', 'Chiron Hei HK', system-ui, sans-serif",
-  "--th-font-heading": "'Bricolage Grotesque Variable', 'Chiron Hei HK', system-ui, sans-serif",
+  "--th-font":
+    "'Atkinson Hyperlegible Next Variable', 'Sofia Sans', 'Chiron Hei HK', system-ui, sans-serif",
+  "--th-font-heading":
+    "'Bricolage Grotesque Variable', 'Sofia Sans', 'Chiron Hei HK', system-ui, sans-serif",
   "--th-font-subtitle":
-    "'Atkinson Hyperlegible Next Variable', 'Chiron Hei HK', system-ui, sans-serif",
+    "'Atkinson Hyperlegible Next Variable', 'Sofia Sans', 'Chiron Hei HK', system-ui, sans-serif",
   "--th-radius": "18px",
   "--th-border": "2px",
   "--th-shadow": `0 14px 34px -14px ${shadow}`,

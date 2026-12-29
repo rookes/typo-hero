@@ -19,8 +19,8 @@ const returning = {
           name: "typo-hero:settings",
           value: JSON.stringify({
             version: 4,
-            difficulties: { english: "normal", cantonese: "normal" },
-            paces: { english: -0.5, cantonese: -0.5 },
+            difficulties: { english: "normal", bulgarian: "normal", cantonese: "normal" },
+            paces: { english: -0.5, bulgarian: -0.5, cantonese: -0.5 },
           }),
         },
       ],

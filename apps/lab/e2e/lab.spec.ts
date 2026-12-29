@@ -122,7 +122,7 @@ test("lines show how many typos there are and how likely each is", async ({ page
   await expect(ratings(page).locator("details").first()).toContainText("planted as this");
 });
 
-for (const pack of ["English", "Cantonese"])
+for (const pack of ["English", "Bulgarian", "Cantonese"])
   test(`a whole ${pack} story shows its spread, and settings move it`, async ({ page }) => {
     await open(page, pack);
     await view(page, "Story").click();

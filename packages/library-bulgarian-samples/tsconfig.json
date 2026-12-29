@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Libraries run in the app, so they may use the browser's fetch.
+    "lib": ["ES2023", "DOM"],
+    "types": []
+  },
+  "include": ["src", "test", "samples.json"]
+}

@@ -33,7 +33,7 @@ async function buildTime(page: Page): Promise<number> {
   return ms!;
 }
 
-for (const language of ["English", "Cantonese"]) {
+for (const language of ["English", "Bulgarian", "Cantonese"]) {
   test(`a ten-clip game in ${language} is ready within two seconds on a slow phone`, async ({
     page,
   }, info) => {
