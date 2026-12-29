@@ -6,8 +6,9 @@ export type Point = readonly [x: number, y: number];
 /** A point of a stroke, and how wide the stroke is there. 0 at an end makes it a tip. */
 export type Dab = readonly [x: number, y: number, width: number];
 
-/** About as many points as a shape needs for its curves to show no corners. */
+/** How many points the curves of a large shape need, and how far apart they are on a small one. */
 const ENOUGH = 24;
+const APART = 1.6;
 
 /**
  * The same points with others between them, on the smoothest curve through them all (a cubic
@@ -16,7 +17,11 @@ const ENOUGH = 24;
 function smooth<P extends Point | Dab>(points: readonly P[], closed = false): P[] {
   const count = points.length;
   const last = count - 1;
-  const steps = Math.ceil(ENOUGH / (closed ? count : last));
+  const length = points.reduce((sum, [x, y], i) => {
+    const next = points[i + 1] ?? (closed ? points[0]! : points[i]!);
+    return sum + Math.hypot(next[0] - x, next[1] - y);
+  }, 0);
+  const steps = Math.ceil(Math.min(ENOUGH, length / APART) / (closed ? count : last));
   if (steps < 2) return [...points];
   /** One number of every point, on the curve. */
   const along = (k: number): number[] => {
