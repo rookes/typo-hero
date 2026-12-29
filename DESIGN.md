@@ -243,6 +243,8 @@ Players see the five levels of difficulty as five fruits. **Size says which is h
 
 The screens hold a drawing of every fruit, and a theme a color for each. The app points the page's level colors at the five in use (`useFruits`).
 
+**The drawings** (`fruit-art.ts`) are lit from the upper left, and every line swells and tapers, as a brush's does: a stroke is a filled shape around its line (`brush.ts`), and an outline is thicker in the shade. Paints are mixed from the theme's color. A mangosteen's skin is far darker than its color on the page, which has to carry dark text.
+
 **Collecting.** A perfect segment of Proof gives the player its fruit, however often they listened or looked words up. A daily's practice gives none, since its answers are known. Only a game that reaches its results counts.
 
 **Gaining one is the best moment in the game,** so it may take two seconds. Bubbles rise from the segment's typos and gather in the middle of the screen, where they become the fruit, which shrinks into its place in the row at the top. It takes no taps and holds nothing up: going on only makes it hurry. Collected fruits sway there on a glowing disc. With reduced motion the fruit is just there.
