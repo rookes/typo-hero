@@ -119,6 +119,8 @@ const REFUSED: Record<NoTypo, string> = {
   same: "The house style counts both lines as right, so the game never plants this change.",
   correction: "The house style wants the new spelling, so this change corrects the line.",
   name: "This change touches one of the story's names, and the game never changes those.",
+  spelling:
+    "The house style spells this ending another way that sounds the same, so the game never shows it.",
 };
 
 /** Look at one typo. `seconds` is how long its line is on screen. */

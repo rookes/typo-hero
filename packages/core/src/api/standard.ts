@@ -50,6 +50,12 @@ export interface ParticleChart {
    * What a player types lists the commonest endings first. Default: the chart's own order.
    */
   counts?: Readonly<Record<string, number>>;
+  /**
+   * Endings with more than one spelling, and the one this standard uses, such as
+   * { 嘅啫: "㗎啫" }. They count as the same. A line that ends in another spelling plays in the
+   * standard's, and so does a guess. Default: none.
+   */
+  respell?: Readonly<Record<string, string>>;
 }
 
 /** What a standard says about forms. Every field is optional. */
@@ -124,6 +130,8 @@ export interface StandardView {
   particles: ParticleChart | null;
   /** True when two texts count as the same under the standard. */
   same(a: string, b: string): boolean;
+  /** A line with its endings spelled the standard's way (see `ParticleChart.respell`). */
+  respell(text: string): string;
   /** A text with every accepted variant written one way, for comparing. */
   canonical(text: string): string;
   /** True when the standard counts this form as a mistake. */

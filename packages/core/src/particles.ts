@@ -43,6 +43,9 @@ export function particlesProblem(chart: ParticleChart | undefined): string | nul
   for (const compound of chart.compounds ?? [])
     if (!readEnding(compound, chart))
       return `has the compound "${compound}", which is not made of its particles.`;
+  for (const [from, to] of Object.entries(chart.respell ?? {}))
+    if (!readEnding(from, chart) || !readEnding(to, chart))
+      return `respells "${from}" as "${to}", which are not both made of its particles.`;
   for (const [tone, pitch] of Object.entries(chart.contours ?? {}))
     if (!Array.isArray(pitch) || pitch.length < 2 || pitch.some((p) => !(p >= 1 && p <= 5)))
       return `gives tone "${tone}" a pitch that is not two or more numbers from 1 to 5.`;
@@ -66,6 +69,44 @@ export function readEnding(text: string, chart: ParticleChart): string[] | null 
     i += n;
   }
   return out.length ? out : null;
+}
+
+/** An ending spelled the chart's way: 嘅 and 啫 make 㗎啫, for a chart that says so. */
+export function respellEnding(particles: readonly string[], chart: ParticleChart): string[] {
+  let text = particles.join("");
+  for (const [from, to] of Object.entries(chart.respell ?? {})) text = text.replaceAll(from, to);
+  return readEnding(text, chart) ?? [...particles];
+}
+
+/**
+ * A line with its endings spelled the chart's way. Only particles that close a clause change: 嘅呢
+ * in the middle of 我嘅呢個 is two words. `breaks` is as for `findEndings`.
+ */
+export function respellLine(
+  text: string,
+  chart: ParticleChart,
+  breaks: RegExp = CLAUSE_BREAKS,
+): string {
+  if (!Object.keys(chart.respell ?? {}).some((from) => text.includes(from))) return text;
+  const respell = (clause: string): string => {
+    // The longest run of particles at its end. A clause of nothing else counts here too.
+    const c = chars(clause);
+    for (let at = 0; at < c.length; at++) {
+      const particles = readEnding(c.slice(at).join(""), chart);
+      if (particles) return c.slice(0, at).join("") + respellEnding(particles, chart).join("");
+    }
+    return clause;
+  };
+  let out = "";
+  let clause = "";
+  for (const ch of chars(text)) {
+    if (!breaks.test(ch)) clause += ch;
+    else {
+      out += (OPENS.test(ch) ? clause : respell(clause)) + ch;
+      clause = "";
+    }
+  }
+  return out + respell(clause);
 }
 
 /**
@@ -187,7 +228,7 @@ export function matchParticles(typed: string, chart: ParticleChart): string[][] 
     );
     const seen = new Set<string>();
     return found
-      .map((f) => f.particles)
+      .map((f) => respellEnding(f.particles, chart))
       .filter((p) => !seen.has(p.join(" ")) && seen.add(p.join(" ")));
   }
   return [];

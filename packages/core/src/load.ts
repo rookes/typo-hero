@@ -151,12 +151,13 @@ export function loadStandard(
   loaded: LoadedLanguage,
   standard: Standard | null = null,
 ): Promise<StandardView> {
+  const { lexicon, segment, scripts, language } = loaded;
   let byStandard = views.get(loaded);
   if (!byStandard) views.set(loaded, (byStandard = new Map()));
   let found = byStandard.get(standard);
   if (!found) {
     found = standardRules(standard).then((rules) =>
-      standardView(standard?.id ?? null, rules, loaded.lexicon, loaded.segment, loaded.scripts),
+      standardView(standard?.id ?? null, rules, lexicon, segment, scripts, language.clauseBreaks),
     );
     byStandard.set(standard, found);
   }
@@ -216,6 +217,13 @@ export function setupPack(
     segment,
     scripts,
     words: wordFinder(pack.language, segment),
-    standard: standardView(standard?.id ?? null, rules, lexicon, segment, scripts),
+    standard: standardView(
+      standard?.id ?? null,
+      rules,
+      lexicon,
+      segment,
+      scripts,
+      pack.language.clauseBreaks,
+    ),
   };
 }

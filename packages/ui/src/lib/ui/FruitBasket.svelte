@@ -30,6 +30,7 @@
       type="button"
       class:tapped={tapped === level}
       data-level={level}
+      data-press="none"
       style:--i={i}
       aria-label={m.fruit_count({ name: levelName(level), count })}
       onclick={() => tap(level)}

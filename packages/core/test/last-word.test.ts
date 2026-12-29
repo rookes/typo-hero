@@ -13,6 +13,7 @@ import {
   LAST_WORD,
   canMatch,
   matchParticles,
+  respellLine,
   standardRules,
   type Cue,
   type LastWordLine,
@@ -381,6 +382,31 @@ describe("playing a round", () => {
   });
 });
 
+describe("an ending with two spellings", () => {
+  // 㗎咩 is written 啊咩 here.
+  const respell = { ...chart, respell: { 㗎咩: "啊咩" } };
+  const line = (text: string) => respellLine(text, respell);
+
+  it("is written the chart's way where a clause ends, and nowhere else", () => {
+    expect(line("你去㗎咩？")).toBe("你去啊咩？");
+    expect(line("去㗎咩，唔去㗎咩")).toBe("去啊咩，唔去啊咩");
+    expect(line("去喇㗎咩\n㗎咩！")).toBe("去喇啊咩\n啊咩！");
+    expect(line("㗎咩佢")).toBe("㗎咩佢");
+    expect(line("㗎咩「佢」")).toBe("㗎咩「佢」");
+    expect(line("你去㗎")).toBe("你去㗎");
+    expect(respellLine("你去㗎咩？", chart)).toBe("你去㗎咩？");
+  });
+
+  it("counts as one ending in what is typed and guessed", () => {
+    expect(matchParticles("gaa3me1", respell)).toEqual([["啊", "咩"]]);
+    const cues = [{ start: 0, end: 4, text: "你去啊咩？" }];
+    const lines = buildLastWord(cues, respell, { rng: createRandom(1) });
+    const game = createLastWord(lines, respell);
+    expect(game.guess([["㗎", "咩"]])).toEqual({ result: "right", done: true });
+    expect(game.blanks[0]!.guesses[0]!.particles).toEqual(["啊", "咩"]);
+  });
+});
+
 describe("a standard's particle chart", () => {
   const base = {
     apiVersion: API_VERSION,
@@ -405,6 +431,7 @@ describe("a standard's particle chart", () => {
     expect(define({ particles: [chart.particles[0], chart.particles[0]] })).toThrow(/twice/);
     expect(define({ ...chart, compounds: ["定啦"] })).toThrow(/not made of its particles/);
     expect(define({ ...chart, contours: { "1": [7, 5] } })).toThrow(/tone "1" a pitch/);
+    expect(define({ ...chart, respell: { 嘅啫: "㗎" } })).toThrow(/respells "嘅啫" as "㗎"/);
     expect(define({ ...chart, contours: { "1": [5, 5] } })).not.toThrow();
   });
 });

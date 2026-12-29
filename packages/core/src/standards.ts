@@ -6,6 +6,7 @@
 import type { Script, Segmenter } from "./api/language";
 import type { Standard, StandardRules, StandardView } from "./api/standard";
 import type { Lexicon, VariantGroup } from "./lexicon";
+import { respellLine } from "./particles";
 import { matchCase } from "./rulekit";
 import { chars } from "./text";
 
@@ -40,7 +41,7 @@ export const scriptOf = (text: string, scripts: readonly Script[]): Script | nul
 /**
  * The standard as rules and the judge use it. With no standard, forms that sound the same
  * count as the same, and forms that sound different do not, and a line reads the same in
- * any of the language's scripts.
+ * any of the language's scripts. `breaks` is what ends a clause: the language's `clauseBreaks`.
  */
 export function standardView(
   id: string | null,
@@ -48,7 +49,10 @@ export function standardView(
   lexicon: Lexicon,
   segment: Segmenter,
   scripts: readonly Script[] = [],
+  breaks?: RegExp,
 ): StandardView {
+  const { particles = null } = rules;
+  const respell = (text: string) => (particles ? respellLine(text, particles, breaks) : text);
   // Character variants (such as straight and curly apostrophes) count as one character.
   const fold = lexicon.fold;
   const prefer = new Set((rules.prefer ?? []).map(fold));
@@ -126,7 +130,8 @@ export function standardView(
 
   const canonical = (text: string): string => {
     const read = inLexiconScript(text);
-    const raw = (rules.normalize ? rules.normalize(read) : read).replace(/\s+/g, " ").trim();
+    const plain = (rules.normalize ? rules.normalize(read) : read).replace(/\s+/g, " ").trim();
+    const raw = respell(plain);
     const kept = signature(raw);
     const t = fold(raw);
     const c = chars(t);
@@ -143,7 +148,8 @@ export function standardView(
   return {
     id,
     scripts: rules.scripts ?? null,
-    particles: rules.particles ?? null,
+    particles,
+    respell,
     canonical,
     same: (a, b) => a === b || canonical(a) === canonical(b),
     rejects(raw) {

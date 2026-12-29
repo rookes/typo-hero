@@ -10,6 +10,7 @@ import {
   matchParticles,
   parseSubtitles,
   prepareTrack,
+  respellLine,
   standardRules,
 } from "@typo-hero/core";
 import cantonese, { cantoCaptions } from "@typo-hero/pack-cantonese";
@@ -39,7 +40,8 @@ describe("the Cantonese samples in Last Word", () => {
     const chart = (await standardRules(cantoCaptions)).particles!;
     const breaks = cantonese.language.clauseBreaks!;
     for (const file of readdirSync(folder).filter((f) => f.endsWith(".srt"))) {
-      const cues = await parseSubtitles(readFileSync(new URL(file, folder), "utf8"), "srt");
+      const read = await parseSubtitles(readFileSync(new URL(file, folder), "utf8"), "srt");
+      const cues = read.map((c) => ({ ...c, text: respellLine(c.text, chart, breaks) }));
       const endings = cues.flatMap((c) => findEndings(c.text, chart, breaks));
       expect(new Set(endings.map((e) => e.text)).size, file).toBeGreaterThanOrEqual(12);
       for (const { text, particles } of endings) {

@@ -51,6 +51,7 @@ import {
   isHan,
   longestMatch,
   parseSubtitles,
+  respellLine,
   type ParticleChart,
 } from "@typo-hero/core";
 import { parse as parseCsv } from "csv-parse/sync";
@@ -469,8 +470,9 @@ const MIN_ENDING_COUNT = 2;
 /** How often each ending closes a clause, commonest first. */
 function countEndings(lines: readonly string[], chart: ParticleChart): Record<string, number> {
   const counts = new Map<string, number>();
+  const breaks = cantoneseLanguage.clauseBreaks;
   for (const line of lines)
-    for (const { text } of findEndings(line, chart, cantoneseLanguage.clauseBreaks))
+    for (const { text } of findEndings(respellLine(line, chart, breaks), chart, breaks))
       counts.set(text, (counts.get(text) ?? 0) + 1);
   return Object.fromEntries(
     [...counts].filter(([, n]) => n >= MIN_ENDING_COUNT).sort((a, b) => b[1] - a[1]),
