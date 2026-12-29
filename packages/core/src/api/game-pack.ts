@@ -432,6 +432,13 @@ export interface Segments {
    * nothing in it is ever wrong. Default 0.2.
    */
   nameShare?: number;
+  /** The most that speech which is hard to make out adds (see `Track.hardToHear`). Default 0.8. */
+  mostHearing?: number;
+  /**
+   * How much shorter segments are where speech is hardest to make out, and how many fewer typos
+   * they get for their length, as shares from 0 to 1. Default 0.2 for both.
+   */
+  relief?: number;
 }
 
 /** What counts as easy and hard text, as ranges from easy to hard. See `GamePack.material`. */

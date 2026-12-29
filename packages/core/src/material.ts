@@ -159,10 +159,11 @@ export type PlacedTypo = Pick<Edit, "start" | "end" | "difficulty">;
 export function rateSegment(
   setup: PackSetup,
   lines: readonly (SaidLine & { typos: readonly PlacedTypo[] })[],
+  hardToHear = 0,
 ): number {
   const { typos: range, mostTypos } = segmentsOf(setup.pack);
   const typos = lines.flatMap((line) => rateTogether(setup, line.typos));
-  const total = rateReading(setup, lines) + mostTypos * share(mean(typos), range);
+  const total = rateReading(setup, lines, hardToHear) + mostTypos * share(mean(typos), range);
   return tenths(clamp(total, 1, 5));
 }
 
@@ -182,8 +183,11 @@ export function rateTogether(setup: PackSetup, typos: readonly PlacedTypo[]): nu
   return ratings;
 }
 
-/** The part of a segment's rating that its lines give it, before any typos. */
-export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): number {
+/**
+ * The part of a segment's rating that its lines give it, before any typos. `hardToHear` is their
+ * track's own (see `Track.hardToHear`).
+ */
+export function rateReading(setup: PackSetup, lines: readonly SaidLine[], hardToHear = 0): number {
   const holds = segmentsOf(setup.pack);
   const { easy, hard } = setup.pack.reading ?? LETTERS_A_SECOND;
   const count = toCheck(setup, lines, (text) => countOf(setup, [text]));
@@ -198,6 +202,7 @@ export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): numbe
   const range = { ...MATERIAL, ...setup.pack.material }.rarity;
   return (
     holds.start +
+    holds.mostHearing * clamp(hardToHear, 0, 1) +
     // A few quick words can be held in mind, so it takes much text for speed to count in full.
     holds.mostSpeed * speed * length +
     holds.mostOverlap * overlapOf(setup, lines) +

@@ -191,7 +191,9 @@ export function defineGamePack(pack: GamePack): GamePack {
         fail(`"segments.${key}" must be a number, 0 or more.`);
     for (const key of ["aim", "mostTypos"] as const)
       if (numbers[key] === 0) fail(`"segments.${key}" must be a number above 0.`);
-    if ((numbers.nameShare ?? 0) > 1) fail(`"segments.nameShare" must be a share from 0 to 1.`);
+    for (const key of ["nameShare", "relief"] as const)
+      if ((numbers[key] ?? 0) > 1) fail(`"segments.${key}" must be a share from 0 to 1.`);
+    if (numbers.relief === 1) fail(`"segments.relief" must be below 1, or nothing would be left.`);
   }
   if (pack.adjust != null) {
     const problem = Array.isArray(pack.adjust) ? partsProblem(pack.adjust) : "must be a list.";

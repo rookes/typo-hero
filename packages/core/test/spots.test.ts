@@ -124,7 +124,7 @@ describe("spots inside a stretch", () => {
 
 describe("the answers to a typo", () => {
   it("are its new characters, and no more", () => {
-    expect(answers("their hat", edit(3, 5, "re"))).toEqual([["the[r][e] hat"]]);
+    expect(answers("then hat", edit(3, 4, "m"))).toEqual([["the[m] hat"]]);
     expect(answers("我係學生", edit(1, 2, "系"))).toEqual([["我[系]學生"]]);
     // What is the same before and after is not wrong.
     expect(answers("abcde", edit(1, 4, "dcb"))).toEqual([["a[d]c[b]e"]]);
@@ -153,6 +153,20 @@ describe("the answers to a typo", () => {
     ]);
   });
 
+  it("are also what is missing and what is extra, around characters it shares", () => {
+    // 朝早 as 早上: both are wrong, or 朝 is missing before 早, and 上 is extra after it.
+    expect(answers("你朝早去", edit(1, 3, "早上"))).toEqual([["你[早][上]去", "你^早[上]去"]]);
+    expect(answers("their hat", edit(3, 5, "re"))).toEqual([["the[r][e] hat", "the^r[e] hat"]]);
+    // Two characters the wrong way round: either one is out of place.
+    expect(answers("我鍾意你", edit(1, 3, "意鍾"))).toEqual([
+      ["我[意][鍾]你", "我[意]鍾^你", "我^意[鍾]你"],
+    ]);
+    // Nothing shared, so there is one way.
+    expect(answers("我冇去", edit(1, 2, "沒有"))).toEqual([["我[沒][有]去"]]);
+    // A way that takes more marks is not one: b kept would leave d, c and a gap to mark.
+    expect(answers("abcde", edit(1, 4, "dcb"))[0]).toHaveLength(1);
+  });
+
   it("stay clear of other typos", () => {
     // The second l is a typo of its own, so the missing one can only be before the first.
     expect(answers("hello", edit(2, 3, ""), edit(4, 5, "i"))).toEqual([
@@ -177,6 +191,11 @@ describe("telling typos apart", () => {
     // A word's gap is the space, so the letters on both its sides must be right.
     expect(canTellApart("on the back", [edit(3, 7, ""), edit(7, 8, "p")])).toBe(false);
     expect(canTellApart("on the back", [edit(3, 7, ""), edit(8, 9, "e")])).toBe(true);
+  });
+
+  it("allows a typo beside one that may be missing a character", () => {
+    // 食 as 蝕 and then 朝早 as 早上: the gap between them goes with the 上.
+    expect(canTellApart("食朝早", [edit(0, 1, "蝕"), edit(1, 3, "早上")])).toBe(true);
   });
 
   it("allows no two typos with an answer in common", () => {
@@ -220,6 +239,23 @@ describe("judging marks by the character", () => {
       went: ["caught", "caught"],
       perfect: true,
     });
+  });
+
+  it("takes the missing character and the extra one, as much as the two wrong ones", () => {
+    const morning = [edit(1, 3, "早上")];
+    for (const drawing of ["你[早上]去", "你^早[上]去"])
+      expect(judge("你朝早去", morning, drawing)).toMatchObject({
+        ...{ went: ["caught"], mistakes: 0, perfect: true },
+        grade: { total: 2, caught: 2 },
+      });
+    // Half of either is half.
+    for (const drawing of ["你早[上]去", "你^早上去", "你[早]上去"])
+      expect(judge("你朝早去", morning, drawing)).toMatchObject({
+        ...{ went: ["found"], mistakes: 0, perfect: false },
+        grade: { total: 2, caught: 1 },
+      });
+    // Both at once is one mark too many, which touches the typo.
+    expect(judge("你朝早去", morning, "你^[早上]去")).toMatchObject({ near: 1, perfect: false });
   });
 
   it("counts each other character marked as a mistake", () => {

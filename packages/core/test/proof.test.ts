@@ -375,10 +375,47 @@ describe("planning segments", () => {
     [{ typos: [2, 2] }, /"segments.typos" must end above/],
     [{ length: [2, 2] }, /"segments.length" must end above/],
     [{ nameShare: 2 }, /"segments.nameShare" must be a share/],
+    [{ relief: 2 }, /"segments.relief" must be a share/],
+    [{ relief: 1 }, /"segments.relief" must be below 1/],
     [{ beside: -1 }, /"segments.beside" must be a number/],
     [{ aim: 0 }, /"segments.aim" must be a number above 0/],
   ] as [Segments, RegExp][])("rejects segments that cannot work: %j", (segments, problem) => {
     expect(() => defineGamePack({ ...generic, segments })).toThrow(problem);
+  });
+
+  it("asks less of the player where the speech is hard to hear", async () => {
+    const total = { segments: 0, letters: 0, typos: 0, typoRating: 0, rating: 0 };
+    const over = async (hardToHear?: number) => {
+      const sum = { ...total };
+      for (let seed = 1; seed <= 8; seed++) {
+        const track = { id: "t", cues, ...(hardToHear !== undefined && { hardToHear }) };
+        for (const { lines, rating } of (
+          await createPlanter([track], generic, { seed })
+        ).segments()) {
+          const typos = lines.flatMap((l) => l.typos);
+          sum.segments++;
+          sum.letters += lines.reduce((n, l) => n + l.original.length, 0);
+          sum.typos += typos.length;
+          sum.typoRating += typos.reduce((n, t) => n + t.difficulty, 0);
+          sum.rating += rating;
+        }
+      }
+      return {
+        letters: sum.letters / sum.segments,
+        typos: sum.typos / sum.segments,
+        perLetter: sum.typos / sum.letters,
+        typoRating: sum.typoRating / sum.typos,
+        rating: sum.rating / sum.segments,
+      };
+    };
+    const [clear, hard] = [await over(0), await over(1)];
+    expect(await over()).toEqual(clear);
+    expect(hard.letters).toBeLessThan(clear.letters);
+    expect(hard.typos).toBeLessThan(clear.typos);
+    expect(hard.perLetter).toBeLessThan(clear.perLetter);
+    expect(hard.typoRating).toBeLessThanOrEqual(clear.typoRating);
+    // So its fruit stays about what it would be, but for being harder to hear.
+    expect(hard.rating - clear.rating).toBeLessThan(SEGMENTS.mostHearing);
   });
 
   it("says where each line's names are, and plants nothing in them", async () => {

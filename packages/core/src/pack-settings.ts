@@ -213,6 +213,21 @@ export const packSettings = {
         value: SEGMENTS.nameShare,
         ...SHARE,
       },
+      mostHearing: {
+        about: "The most that speech which is hard to make out adds.",
+        value: SEGMENTS.mostHearing,
+        min: 0,
+        max: 3,
+        step: 0.1,
+      },
+      relief: {
+        about:
+          "How much shorter segments are where speech is hardest to make out, and how many fewer typos they get for their length.",
+        value: SEGMENTS.relief,
+        min: 0,
+        max: 0.8,
+        step: 0.05,
+      },
     },
   },
   reading: {
