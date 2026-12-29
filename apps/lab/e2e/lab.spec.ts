@@ -149,7 +149,7 @@ for (const pack of ["English", "Bulgarian", "Cantonese"])
     const add = panel.getByRole("button", { name: "Add a kind mix" });
     if (await add.isVisible()) await add.click();
     await expect(
-      panel.getByLabel(pack === "English" ? / at Watermelon$/ : / at Durian$/).first(),
+      panel.getByLabel(pack === "Cantonese" ? / at Durian$/ : / at Watermelon$/).first(),
     ).toBeAttached();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);

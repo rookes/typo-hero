@@ -14,8 +14,14 @@ interface Film {
   /** Who made the film, and its licence. */
   by: string;
   licence: string;
-  /** Its subtitles: the film's file on Wikimedia Commons, and the version of its subtitle page. */
-  subtitles: { file: string; revision: number; by: string; licence: string };
+  /**
+   * Its subtitles: the film's file on Wikimedia Commons and the version of its subtitle page, or
+   * the film's own captions, as a YouTube transcript in captions/.
+   */
+  subtitles: { by: string; licence: string } & (
+    | { file: string; revision: number; transcript?: undefined }
+    | { transcript: string; file?: undefined }
+  );
   /** The people and places in the subtitles, which the game never changes. */
   names: string[];
   /** How scripts/clean.ts tidies the subtitles. */

@@ -1,6 +1,132 @@
 {
-  "about": "The films in this library and where they come from. scripts/build.ts reads this file to build media/; src/index.ts reads it for titles and credits. A film plays from YouTube (`youtube`), or its `video` is stored in media/. Its subtitles come from Wikimedia Commons, always the same `revision`. `until` is where the closing credits start, in seconds; `skip` lists other captions nobody speaks, and `corrections` the mistakes we fixed.",
+  "about": "The films in this library and where they come from. scripts/build.ts reads this file to build media/; src/index.ts reads it for titles and credits. A film plays from YouTube (`youtube`), or its `video` is stored in media/. Its subtitles come from Wikimedia Commons (`file`), always the same `revision`, or from a YouTube `transcript` stored in captions/. `until` is where the closing credits start, in seconds; `skip` lists other captions to leave out, such as titles on screen, and `corrections` the mistakes we fixed.",
   "films": [
+    {
+      "id": "excuse-me",
+      "title": "Извинявайте",
+      "byline": "NO BLINK",
+      "seconds": 633,
+      "youtube": "gb0AgngusXM",
+      "by": "NO BLINK",
+      "licence": "CC BY",
+      "subtitles": {
+        "transcript": "excuse-me.txt",
+        "by": "NO BLINK",
+        "licence": "CC BY"
+      },
+      "names": ["Попов", "Бакалов", "Жени", "Страхиле"],
+      "skip": ["Шшт! Започва."],
+      "corrections": [
+        {
+          "wrong": "A не мога",
+          "right": "А не мога"
+        },
+        {
+          "wrong": "Кaк си",
+          "right": "Как си"
+        },
+        {
+          "wrong": "Кой е тоя човек.",
+          "right": "Кой е тоя човек?"
+        },
+        {
+          "wrong": "през цялото време.",
+          "right": "през цялото време?"
+        },
+        {
+          "wrong": "оттук докато",
+          "right": "оттук, докато"
+        },
+        {
+          "wrong": "Кихнах без да искам точно",
+          "right": "Кихнах, без да искам, точно"
+        }
+      ]
+    },
+    {
+      "id": "decisions",
+      "title": "Решения",
+      "byline": "NO BLINK",
+      "seconds": 445,
+      "youtube": "TpXklpT0GFU",
+      "by": "NO BLINK",
+      "licence": "CC BY",
+      "subtitles": {
+        "transcript": "decisions.txt",
+        "by": "NO BLINK",
+        "licence": "CC BY"
+      },
+      "names": [],
+      "skip": ["Шшт! Започва!", "РЕШЕНИЯ"],
+      "corrections": [
+        {
+          "wrong": "Слаба е.",
+          "right": "Слаба е"
+        },
+        {
+          "wrong": "26 или 27",
+          "right": "26 или 27."
+        },
+        {
+          "wrong": "гърба й",
+          "right": "гърба ѝ"
+        },
+        {
+          "wrong": "съм й",
+          "right": "съм ѝ"
+        },
+        {
+          "wrong": "сама без детето",
+          "right": "сама, без детето"
+        },
+        {
+          "wrong": "Той да си",
+          "right": "той да си"
+        }
+      ]
+    },
+    {
+      "id": "happiness",
+      "title": "Щастие",
+      "byline": "NO BLINK",
+      "seconds": 372,
+      "youtube": "_v0TK25rDbw",
+      "by": "NO BLINK",
+      "licence": "CC BY",
+      "subtitles": {
+        "transcript": "happiness.txt",
+        "by": "NO BLINK",
+        "licence": "CC BY"
+      },
+      "names": ["Еди", "Морис"],
+      "skip": ["Шшт! Започва!"],
+      "corrections": [
+        {
+          "wrong": "Kогато",
+          "right": "Когато"
+        },
+        {
+          "wrong": "A в тази",
+          "right": "А в тази"
+        },
+        {
+          "wrong": "нищо не искам\"",
+          "right": "нищо не искам.\""
+        },
+        {
+          "wrong": "така безотказно",
+          "right": "така безотказно,"
+        },
+        {
+          "wrong": "Започна се когато",
+          "right": "Започна се, когато"
+        },
+        {
+          "wrong": "Всъщност, посредствен",
+          "right": "Всъщност посредствен"
+        }
+      ]
+    },
     {
       "id": "elephants-dream",
       "title": "Elephants Dream",

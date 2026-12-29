@@ -1,7 +1,7 @@
 {
   "name": "@typo-hero/library-bulgarian-samples",
   "version": "0.1.0",
-  "description": "Sample tracks for Typo Hero in Bulgarian: openly licensed films with Bulgarian subtitles written by people, mostly played from YouTube.",
+  "description": "Sample tracks for Typo Hero in Bulgarian: openly licensed films in Bulgarian and English, with Bulgarian subtitles written by people, mostly played from YouTube.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

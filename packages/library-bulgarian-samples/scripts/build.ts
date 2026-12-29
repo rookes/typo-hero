@@ -4,16 +4,18 @@
  *
  * Subtitles for people who cannot hear say more than is spoken. This leaves out sound
  * descriptions, speakers' names and credits, and applies the corrections samples.json lists.
- * Times are kept as they are.
+ * Times are kept as they are, except that a transcript's are filled in (see transcript.ts).
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSubtitles } from "@typo-hero/core";
+import { parseSubtitles, type Cue } from "@typo-hero/core";
 import { films } from "../src/films";
 import { spokenCues, toSrt } from "./clean";
+import { breakLong, parseTranscript } from "./transcript";
 
-const out = join(dirname(fileURLToPath(import.meta.url)), "../media");
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, "../media");
 mkdirSync(out, { recursive: true });
 
 async function download(url: string): Promise<Response> {
@@ -24,10 +26,17 @@ async function download(url: string): Promise<Response> {
   return response;
 }
 
+async function captionsOf({ subtitles }: (typeof films)[number]): Promise<Cue[]> {
+  if (subtitles.transcript !== undefined)
+    return parseTranscript(readFileSync(join(here, "../captions", subtitles.transcript), "utf8"));
+  const page = `https://commons.wikimedia.org/w/index.php?oldid=${subtitles.revision}`;
+  return parseSubtitles(await (await download(`${page}&action=raw`)).text(), "srt");
+}
+
 for (const film of films) {
-  const page = `https://commons.wikimedia.org/w/index.php?oldid=${film.subtitles.revision}`;
-  const text = await (await download(`${page}&action=raw`)).text();
-  const cues = spokenCues(await parseSubtitles(text, "srt"), film);
+  let cues = spokenCues(await captionsOf(film), film);
+  if (film.subtitles.transcript !== undefined)
+    cues = cues.map((cue) => ({ ...cue, text: breakLong(cue.text) }));
   writeFileSync(join(out, `${film.id}.srt`), toSrt(cues));
   if (film.video) {
     const video = await (await download(film.video)).arrayBuffer();

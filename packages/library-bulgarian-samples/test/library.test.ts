@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parseSubtitles } from "@typo-hero/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spokenCues, toSrt } from "../scripts/clean";
+import { breakLong, parseTranscript } from "../scripts/transcript";
 import { films } from "../src/films";
 import bulgarianSamples from "../src/index";
 
@@ -42,6 +43,10 @@ describe("the Bulgarian sample library", () => {
       cues.forEach((cue, k) => {
         expect(cue.text, track.id).not.toMatch(/[[\]()]|https?:/);
         expect(cue.text, track.id).toMatch(/\p{Script=Cyrillic}/u);
+        // Some captions have a Latin letter that looks like a Cyrillic one: "Кaк".
+        expect(cue.text, track.id).not.toMatch(
+          /\p{Script=Cyrillic}\p{Script=Latin}|\p{Script=Latin}\p{Script=Cyrillic}|\bA\b/u,
+        );
         expect(cue.end, cue.text).toBeGreaterThan(cue.start);
         expect(cue.end, cue.text).toBeLessThanOrEqual(films[i]!.seconds);
         if (k) expect(cue.start, cue.text).toBeGreaterThanOrEqual(cues[k - 1]!.start);
@@ -49,6 +54,35 @@ describe("the Bulgarian sample library", () => {
       for (const name of track.names ?? [])
         expect(cues.map((c) => c.text).join("\n"), track.id).toContain(name);
     }
+  });
+});
+
+describe("reading a YouTube transcript", () => {
+  it("fills in the times a transcript leaves out", () => {
+    const cues = parseTranscript("[0:03] Ало?\n\n[0:04] [звънец]\n\n[1:02:10] Довиждане.\n");
+    expect(cues).toEqual([
+      { start: 3.5, end: 4.5, text: "Ало?" },
+      { start: 4.5, end: 6.5, text: "[звънец]" },
+      { start: 3730.5, end: 3732.5, text: "Довиждане." },
+    ]);
+  });
+
+  it("gives each of two speakers a line", () => {
+    const text = (t: string) => spokenCues(parseTranscript(`[0:01] ${t}`), {})[0]?.text;
+    expect(text("Нали така? - [Жени] Точно така, да.")).toBe("- Нали така?\n- Точно така, да.");
+    expect(text("[Попов] Окей ли сме? [всички] Да.")).toBe("- Окей ли сме?\n- Да.");
+    expect(text("[будилник] - Изглежда млада")).toBe("Изглежда млада");
+    expect(text("[скърцане] - [не се чува говор]")).toBeUndefined();
+  });
+
+  it("breaks a long caption near its middle, after punctuation if it can", () => {
+    expect(breakLong("Да не си шушукаме.")).toBe("Да не си шушукаме.");
+    expect(breakLong("никога с мъж, или с майка си, или с баща си...")).toBe(
+      "никога с мъж, или с майка си,\nили с баща си...",
+    );
+    expect(breakLong("Един Господ знае какви последствия можеше да има")).toBe(
+      "Един Господ знае какви\nпоследствия можеше да има",
+    );
   });
 });
 

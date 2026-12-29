@@ -52,17 +52,17 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 A library is a set of tracks to play. The app ships with samples for each language and also plays the player's own files. The title screen's language choice picks the libraries shown.
 
-**Sample library.** The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the text against the recording with stable-ts, groups the words into lines, trims the introduction, and checks a sample by transcribing it. The audio (7 MB for both) and subtitles are stored in the library package. While a story plays, its title card shows behind the subtitles.
+**Sample library.** The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A script (`tools/build_sample.py`) times the text against the recording with stable-ts, groups the words into lines and checks a sample by transcribing it. The audio (7 MB) and subtitles are stored in the package. A story's title card shows behind its subtitles.
 
-**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; only the subtitles are stored.
+**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each video at its title cards and drops the theme song; only the subtitles are stored.
 
-**Bulgarian samples.** Openly licensed films with subtitles written by people, from Wikimedia Commons. Most play from YouTube; one short film is stored, to play offline. A script drops what nobody says from the subtitles and applies our corrections.
+**Bulgarian samples.** Openly licensed, with subtitles written by people: three in Bulgarian, by the studio NO BLINK, then five in English, with subtitles from Wikimedia Commons. All but one play from YouTube. A script drops what nobody says and corrects mistakes. NO BLINK's transcripts give only start times, in whole seconds, so it works out the ends.
 
 **Tracks made of scenes.** One track may be cut from several shows. It lists its **scenes**: where each starts, and its own title. Clips, pages and runs stay inside scenes long enough for them, and the screens and reports name its show.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. A subtitle with no media plays on a timer. They are read in the language chosen on the title screen.
+**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. Without media, subtitles play on a timer. They are read in the title screen's language.
 
-**Later:** remembering the player's files between visits, and pairing many files at once by name.
+**Later:** remembering the player's files, and pairing many at once by name.
 
 ## Session builder
 

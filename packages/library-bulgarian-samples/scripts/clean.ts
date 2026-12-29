@@ -5,7 +5,7 @@ import type { Cue } from "@typo-hero/core";
 export interface Cleaning {
   /** Where the closing credits start, in seconds: captions from there on are left out. */
   until?: number;
-  /** Whole lines that nobody speaks, such as place names on screen. */
+  /** Whole captions to leave out, such as place names on screen or a studio's opening. */
   skip?: readonly string[];
   /** Mistakes in the captions, each with what it should say. */
   corrections?: readonly { wrong: string; right: string }[];
@@ -23,7 +23,7 @@ const tidy = (text: string) =>
     .join("\n");
 
 /** The longest line of a subtitle, by most guides. */
-const LINE_LENGTH = 42;
+export const LINE_LENGTH = 42;
 
 /**
  * Break a caption in two even lines where it was cut badly: into three or more, or with one

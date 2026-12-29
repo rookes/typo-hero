@@ -40,6 +40,11 @@ test("setup offers the Bulgarian samples and house style, and reads own files as
     "https://youtu.be/ePVe9FzuFfQ",
   );
   await expect(page.getByText("CC BY 2.5")).toBeVisible();
+  await page.getByRole("radio", { name: /Извинявайте/ }).check({ force: true });
+  await expect(page.getByRole("link", { name: /NO BLINK/ }).first()).toHaveAttribute(
+    "href",
+    "https://youtu.be/gb0AgngusXM",
+  );
   await expectAccessible(page);
   // It has no chart of sentence endings, which Last Word needs.
   await expect(page.getByRole("radio", { name: "Last Word", exact: true })).toHaveCount(0);
@@ -50,6 +55,7 @@ test("setup offers the Bulgarian samples and house style, and reads own files as
 });
 
 for (const [title, player] of [
+  ["Извинявайте", "iframe[data-fake-youtube]"],
   ["Elephants Dream", "iframe[data-fake-youtube]"],
   ["Уики обича Земята", "video"],
 ] as const)
