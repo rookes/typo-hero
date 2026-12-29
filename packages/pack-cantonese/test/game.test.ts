@@ -401,12 +401,13 @@ describe("the CantoCaptions standard", () => {
     expect(shown("咁好", "other-character", cantoCaptions)).toEqual([]);
   });
 
-  it("shows 嘅呢, 㗎啫 and 㗎唧 one way, in the lines and in their typos", () => {
+  it("shows 嘅呢, 㗎啫, 㗎唧 and 㗎喎 one way, in the lines and in their typos", () => {
     const cue = (text: string) => ({ text, start: 0, end: 3 });
     const pairs = [
       ["㗎呢", "嘅呢"],
       ["嘅啫", "㗎啫"],
       ["嘅唧", "㗎唧"],
+      ["嘅喎", "㗎喎"],
     ] as const;
     for (const [other, ours] of pairs) {
       const [was, now] = [`我係想幫佢${other}！`, `我係想幫佢${ours}！`];

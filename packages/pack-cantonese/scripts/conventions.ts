@@ -68,6 +68,7 @@ const EITHER_WAY = [
   ["㗎呢", "嘅呢"],
   ["㗎啫", "嘅啫"],
   ["㗎唧", "嘅唧"],
+  ["㗎喎", "嘅喎"],
 ];
 
 /** How the pitch of each Jyutping tone moves, in Chao's tone numbers: 5 is high, 1 is low. */
