@@ -21,6 +21,7 @@
   import {
     chars,
     matchParticles,
+    respellEnding,
     type Blank,
     type LastWordResult,
     type ParticleClue,
@@ -213,7 +214,8 @@
 
   function pick(particles: readonly string[]) {
     if (view.done || !picks[active]) return;
-    picks[active]!.push(...particles);
+    // 嘅 then 啫 from the chart is the same ending as 㗎啫, and is written one way.
+    picks[active] = respellEnding([...picks[active]!, ...particles], chart);
     typed = "";
     cursor = 0;
     settled(particles);

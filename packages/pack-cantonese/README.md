@@ -14,7 +14,7 @@ It has three layers.
 - **Simplified writing**, converted with OpenCC, with the dictionary choosing Cantonese forms (系 → 係).
 - **A glossary** for players to look words up in: what 28,000 words mean in English, from words.hk, and how each is read in its line (行 in 行街 and 銀行), from to-jyutping. It loads when first used.
 
-**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters, its chosen spellings (而家, not 宜家; 畀, not 俾) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. The project also chooses Hong Kong forms of characters (揾, 説). Those map one to one to their other forms (搵, 說), so find and replace fixes them: either is accepted, and neither is planted. Lines in Simplified play converted to Traditional.
+**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters, its chosen spellings (而家, not 宜家; 畀, not 俾) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. It writes 嘅呢, 㗎啫, 㗎唧 and 㗎喎 one way each, whatever the subtitles say, as 㗎 and 嘅 sound the same there. The project also chooses Hong Kong forms of characters (揾, 説). Those map one to one to their other forms (搵, 說), so find and replace fixes them: either is accepted, and neither is planted. Lines in Simplified play converted to Traditional.
 
 **Game pack** (the main entry), the typos:
 

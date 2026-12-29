@@ -270,4 +270,19 @@ describe("the CantoCaptions particle chart", () => {
     expect(typed("gaa3laa3")).toEqual(["㗎喇"]);
     expect(typed("ga3 ne1")).toContain("嘅呢");
   });
+
+  it("offers only the CantoCaptions spelling of an ending written two ways", () => {
+    const both = ["㗎呢", "嘅啫", "嘅唧", "嘅喎"];
+    expect(Object.entries(chart.respell!).sort()).toEqual(
+      both.map((from, i) => [from, ["嘅呢", "㗎啫", "㗎唧", "㗎喎"][i]]).sort(),
+    );
+    for (const text of ["ga3 ne1", "gaa3 le1", "ge3 le1"]) {
+      expect(typed(text)).toContain("嘅呢");
+      expect(typed(text)).not.toContain("㗎呢");
+    }
+    expect(typed("ge3 ze1")).toEqual(["㗎啫"]);
+    expect(typed("ga3 zek1")).toEqual(["㗎唧"]);
+    expect(typed("ge3 wo3")).toEqual(["㗎喎"]);
+    for (const text of both) expect(chart.compounds).not.toContain(text);
+  });
 });

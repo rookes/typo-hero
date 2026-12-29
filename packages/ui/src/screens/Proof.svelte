@@ -769,10 +769,6 @@
 
   <div class="controls">
     <span class="side start">
-      <!-- Its place is there from the start, so nothing moves when it comes. -->
-      <span class={["flag", score && "ready"]} style:--at="{revealed}ms">
-        <Button variant="quiet" icon={Flag} label={m.proof_report()} onclick={() => report(true)} />
-      </span>
       <span class="again">
         <Button
           variant="secondary"
@@ -840,6 +836,10 @@
         </span>
       {/if}
       <span class="keys" aria-hidden="true"><kbd>Enter</kbd></span>
+      <!-- Its place is there from the start, so nothing moves when it comes. -->
+      <span class={["flag", score && "ready"]} style:--at="{revealed}ms">
+        <Button variant="quiet" icon={Flag} label={m.proof_report()} onclick={() => report(true)} />
+      </span>
     </span>
   </div>
   <p class="sr-only" aria-live="polite" aria-atomic="true">{said}</p>

@@ -6,6 +6,7 @@ import {
   chars,
   checkRule,
   createRandom,
+  fitScript,
   levelOf,
   loadPack,
   prepareTrack,
@@ -398,6 +399,29 @@ describe("the CantoCaptions standard", () => {
     expect(shown("係噉樣", "other-character")).toEqual([]);
     // Where the line has 咁 (so), the style never offers to change it to 噉.
     expect(shown("咁好", "other-character", cantoCaptions)).toEqual([]);
+  });
+
+  it("shows 嘅呢, 㗎啫, 㗎唧 and 㗎喎 one way, in the lines and in their typos", () => {
+    const cue = (text: string) => ({ text, start: 0, end: 3 });
+    const pairs = [
+      ["㗎呢", "嘅呢"],
+      ["嘅啫", "㗎啫"],
+      ["嘅唧", "㗎唧"],
+      ["嘅喎", "㗎喎"],
+    ] as const;
+    for (const [other, ours] of pairs) {
+      const [was, now] = [`我係想幫佢${other}！`, `我係想幫佢${ours}！`];
+      expect(fitScript(styled, [cue(was)])[0]!.text).toBe(now);
+      expect(view().same(was, now)).toBe(true);
+      // Nor does a typo write it so, by swapping a character or adding one.
+      for (const text of [now, `我係想幫佢${ours[1]}！`, `我係想幫佢${ours[0]}！`]) {
+        const typos = shown(text, undefined, cantoCaptions);
+        expect(typos.length).toBeGreaterThan(0);
+        for (const typo of typos) expect(typo).not.toContain(other);
+      }
+    }
+    // Where no clause ends, they are two words.
+    expect(fitScript(styled, [cue("我嘅呢一份感動")])[0]!.text).toBe("我嘅呢一份感動");
   });
 
   it("rates a slip between forms readers see all the time among the hardest", () => {

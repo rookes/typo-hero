@@ -249,6 +249,8 @@ export {
   matchParticles,
   particlesProblem,
   readEnding,
+  respellEnding,
+  respellLine,
   type Ending,
   type EndingClues,
   type ParticleClue,

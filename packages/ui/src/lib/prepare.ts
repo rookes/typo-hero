@@ -22,6 +22,7 @@ import {
   newSeed,
   parseSubtitles,
   rateMaterial,
+  respellLine,
   sceneAt,
   sectionsOf,
   standardRules,
@@ -302,9 +303,10 @@ export const chartOf = async (standard: Standard | null): Promise<ParticleChart 
 /** The particles a source's lines end in, each once, in the chart's order. */
 export async function particlesIn(source: Source, chart: ParticleChart): Promise<string[]> {
   const { pack, cues } = await open(source, null);
+  const breaks = pack.language.clauseBreaks;
   const found = new Set(
     cues.flatMap((cue) =>
-      findEndings(cue.text, chart, pack.language.clauseBreaks).flatMap((e) => e.particles),
+      findEndings(respellLine(cue.text, chart, breaks), chart, breaks).flatMap((e) => e.particles),
     ),
   );
   return chart.particles.map((p) => p.text).filter((text) => found.has(text));

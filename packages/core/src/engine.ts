@@ -47,9 +47,17 @@ const allText = (cues: readonly Pick<Cue, "text">[]) => cues.map((c) => c.text).
 
 /**
  * A track's lines as they will play. When the standard does not accept the script they are
- * written in, but does accept the dictionary's, they are rewritten in the dictionary's.
+ * written in, but does accept the dictionary's, they are rewritten in the dictionary's. Their
+ * endings are spelled the standard's way.
  */
 export function fitScript<C extends Cue>(setup: PackSetup, cues: readonly C[]): readonly C[] {
+  return inOneScript(setup, cues).map((cue) => {
+    const text = setup.standard.respell(cue.text);
+    return text === cue.text ? cue : { ...cue, text };
+  });
+}
+
+function inOneScript<C extends Cue>(setup: PackSetup, cues: readonly C[]): readonly C[] {
   const accepted = setup.standard.scripts;
   if (!accepted || !accepted.includes(setup.language.script ?? "")) return cues;
   const script = scriptOf(allText(cues), setup.scripts);
@@ -208,10 +216,13 @@ const asEdit = (change: Change & Partial<RawEdit>): RawEdit => ({
  * Why a change is no typo: the standard counts both lines as the same, it corrects a spelling
  * the standard rejects, or it changes a name.
  */
-export type NoTypo = "same" | "correction" | "name";
+export type NoTypo = "same" | "correction" | "name" | "spelling";
 
 function noTypo(edit: RawEdit, line: LineView, ctx: TrackContext): NoTypo | null {
-  if (ctx.standard.same(line.text, applyEdit(line.text, edit))) return "same";
+  const now = applyEdit(line.text, edit);
+  if (ctx.standard.same(line.text, now)) return "same";
+  // An ending in a spelling the standard does not use never shows, even within a typo.
+  if (ctx.standard.respell(now) !== now) return "spelling";
   if (correctsTheLine(edit, line, ctx)) return "correction";
   return touchesName(edit, line, ctx) ? "name" : null;
 }

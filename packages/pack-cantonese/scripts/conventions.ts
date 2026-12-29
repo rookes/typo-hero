@@ -60,6 +60,17 @@ const WORDS_TOO: Record<string, Pick<Particle, "alwaysLast" | "asks" | "notAfter
   咩: { alwaysLast: true, asks: true, notAfter: ["做", "啲", "有"] },
 };
 
+/**
+ * Compounds whose first particle may be written 㗎 or 嘅. They sound the same (ga3) and mean the
+ * same, so nobody has to tell them apart. The README's table says which one to write.
+ */
+const EITHER_WAY = [
+  ["㗎呢", "嘅呢"],
+  ["㗎啫", "嘅啫"],
+  ["㗎唧", "嘅唧"],
+  ["㗎喎", "嘅喎"],
+];
+
 /** How the pitch of each Jyutping tone moves, in Chao's tone numbers: 5 is high, 1 is low. */
 const CONTOURS = {
   "1": [5, 5],
@@ -110,7 +121,17 @@ function readChart(readme: string): ParticleChart {
       ...WORDS_TOO[text],
     };
   });
-  return { particles, compounds: compounds.map((c) => c.text), contours: CONTOURS };
+  const respell = EITHER_WAY.flatMap((forms) => {
+    const ours = forms.filter((form) => compounds.some((c) => c.text === form));
+    if (ours.length !== 1) throw new Error(`The README should list one of ${forms.join(", ")}.`);
+    return forms.filter((form) => form !== ours[0]).map((form) => [form, ours[0]!]);
+  });
+  return {
+    particles,
+    compounds: compounds.map((c) => c.text),
+    contours: CONTOURS,
+    respell: Object.fromEntries(respell),
+  };
 }
 
 export function readConventions(readmeFile: string, rulesFile: string): Conventions {
@@ -161,10 +182,17 @@ export function readConventions(readmeFile: string, rulesFile: string): Conventi
   for (const { standard, nonstandard, confidence } of rules.variants ?? [])
     if (confidence !== "heuristic") choose(standard, [nonstandard]);
 
+  // Two forms that count as the same are never each other's mistake.
+  const chart = readChart(readme);
+  for (const [form, ours] of Object.entries(chart.respell ?? {})) {
+    choices.get(ours)?.delete(form);
+    choices.get(form)?.delete(ours);
+  }
+
   // A form one convention selects is never another's mistake.
   for (const [selected, others] of choices) {
     for (const other of others) if (choices.has(other)) others.delete(other);
     if (!others.size) choices.delete(selected);
   }
-  return { particles, chart: readChart(readme), choices, hongKong };
+  return { particles, chart, choices, hongKong };
 }

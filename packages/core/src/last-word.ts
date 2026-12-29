@@ -13,6 +13,7 @@ import {
   contextStart,
   findEndings,
   hasLeadUp,
+  respellEnding,
   type Ending,
   type EndingClues,
 } from "./particles";
@@ -244,8 +245,9 @@ export function createLastWord(
     },
 
     /** Guess every open blank: one list of particles for each blank, in order. */
-    guess(guesses: readonly (readonly string[])[]): LastWordGuess {
+    guess(picks: readonly (readonly string[])[]): LastWordGuess {
       if (over || done()) return { result: "ignored", done: done() };
+      const guesses = picks.map((particles) => respellEnding(particles, chart));
       const open = blanks.flatMap((blank, i) => (blank.result ? [] : [{ blank, i }]));
       if (open.some(({ i }) => !guesses[i]?.length)) return { result: "incomplete", done: false };
       const same = ({ blank, i }: (typeof open)[number]) =>

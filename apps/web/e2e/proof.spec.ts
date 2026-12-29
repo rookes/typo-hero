@@ -560,6 +560,11 @@ test("a segment's lines can be reported once it is put right, down to a characte
   await page.locator(".lock").click();
   await page.clock.runFor(1500);
   await expect(flag).toBeVisible();
+  // It is at the right, past the main button and the magnifying glass.
+  const leftOf = async (part: Locator) => (await part.boundingBox())!.x;
+  const look = page.getByRole("button", { name: "Look up a word" });
+  expect(await leftOf(flag)).toBeGreaterThan(await leftOf(look));
+  expect(await leftOf(look)).toBeGreaterThan(await leftOf(page.locator(".lock")));
   // Nothing moved to make room for it.
   expect(await again.boundingBox()).toEqual(before);
   await expectNoSidewaysScroll(page);

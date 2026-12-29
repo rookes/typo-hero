@@ -65,6 +65,7 @@ describe("which control sounds", () => {
       <button id="start" data-press="start">Play</button>
       <button id="key" data-press="key">a</button>
       <button id="erase" data-press="erase">Erase</button>
+      <button id="fruit" data-press="none">Kumquat</button>
       <button id="off" disabled>Off</button>
       <label><input type="radio" id="radio" name="r" />One</label>
       <input type="text" id="text" />
@@ -83,6 +84,11 @@ describe("which control sounds", () => {
     page.querySelector("span")!.click();
     for (const id of ["start", "key", "erase"]) click(id);
     expect(played).toEqual(["press", "start", "key", "erase"]);
+  });
+
+  it("a button that says so is silent, as a fruit has a note of its own", () => {
+    click("fruit");
+    expect(played).toEqual([]);
   });
 
   it("a choice ticks once, and words, text boxes and switched-off buttons are silent", () => {

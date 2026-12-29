@@ -7,8 +7,12 @@
  */
 import { soundsFor, type SoundName } from "./sounds";
 
-/** What a button marked with `data-press` sounds like. */
-const PRESS: Record<string, SoundName> = { start: "start", key: "key", erase: "erase" };
+/** What a button marked with `data-press` sounds like. Null is silence. */
+const PRESS: Record<string, SoundName | null> = {
+  ...{ start: "start", key: "key", erase: "erase" },
+  // The fruits on the title screen play a note as they are touched.
+  none: null,
+};
 
 /** Give the controls inside `host` their sounds. Returns a function that stops them. */
 export function attachControls(host: HTMLElement): () => void {
@@ -22,7 +26,8 @@ export function attachControls(host: HTMLElement): () => void {
   const pressed = (event: Event): SoundName | null => {
     const control = (event.target as Element | null)?.closest?.<HTMLElement>("button, a, summary");
     if (!control || !host.contains(control)) return null;
-    return PRESS[control.dataset.press ?? ""] ?? "press";
+    const how = PRESS[control.dataset.press ?? ""];
+    return how === undefined ? "press" : how;
   };
 
   // The window hears a click first on its way down to the button. Starting something can keep
