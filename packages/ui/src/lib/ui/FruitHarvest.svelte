@@ -62,7 +62,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: min(100%, 64px);
+    width: min(100%, 56px);
     aspect-ratio: 1;
   }
   .none .room {

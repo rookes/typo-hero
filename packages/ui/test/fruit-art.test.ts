@@ -1,7 +1,7 @@
 import { FRUITS } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
 import { blob, brush, inside, oval } from "../src/lib/brush";
-import { FRUIT_ART } from "../src/lib/fruit-art";
+import { FINE, fruitArt, OUTLINE, type Paint } from "../src/lib/fruit-art";
 
 /** The numbers of a path that has no arcs, as points. */
 const pointsOf = (d: string) => {
@@ -56,19 +56,52 @@ describe("an outline", () => {
   });
 });
 
+// The style that docs/draw-a-fruit.md sets out.
 describe("the drawings", () => {
-  it.each(FRUITS)("has a whole %s, in its box", (fruit) => {
-    const art = FRUIT_ART[fruit];
-    const paints = art.map(({ paint }) => paint);
-    expect(paints).toContain("ink");
-    expect(paints.indexOf("ink")).toBeLessThan(paints.indexOf("skin"));
-    for (const { d } of art) expect(d).toMatch(/^M[-\d.\sMCQAZL]+Z$/);
-    const skin = art
-      .filter(({ paint, on }) => paint === "ink" && !on)
-      .flatMap(({ d }) => pointsOf(d));
-    for (const place of skin.flat()) {
-      expect(place).toBeGreaterThan(-1.5);
-      expect(place).toBeLessThan(49.5);
+  it.each(FRUITS)("give a %s the same outline as the others", (fruit) => {
+    const art = fruitArt(fruit);
+    const lines = art.filter(({ paint }) => paint === "ink" || paint === "leaf-ink");
+    expect(art.findIndex((l) => l.paint === "ink")).toBeLessThan(
+      art.findIndex((l) => l.paint === "skin"),
+    );
+    for (const { paint, line } of lines) {
+      // The little star on an orange is ink through and through.
+      if (paint === "leaf-ink" && !line) continue;
+      const { thin, thick } = paint === "ink" ? OUTLINE : FINE;
+      expect(line!.width).toBeCloseTo(thin + thick);
+      expect(Math.hypot(line!.x, line!.y)).toBeCloseTo((thick - thin) / 2);
     }
+  });
+
+  it.each(FRUITS)("light a %s as they do the others", (fruit) => {
+    const art = fruitArt(fruit);
+    const bodies = art.filter(({ paint }) => paint === "ink").length;
+    const of = (paint: Paint) => art.filter((l) => l.paint === paint);
+    expect(of("shadow")).toHaveLength(bodies);
+    // A window with its spot, on each.
+    expect(of("shine")).toHaveLength(bodies);
+    for (const { d } of of("shine")) expect(d.match(/M/g)).toHaveLength(2);
+    // The light comes last on the skin, so nothing dulls it.
+    expect(art.findLastIndex((l) => l.paint === "shine")).toBeGreaterThan(
+      art.findLastIndex((l) => l.paint === "shadow"),
+    );
+    // What is painted on the skin stops at its edge.
+    for (const { on } of of("shadow")) expect(on).toBe(true);
+  });
+
+  it.each(FRUITS)("keep a %s in its box, and fill it", (fruit) => {
+    const edges = fruitArt(fruit).flatMap(({ d, line }) =>
+      line
+        ? pointsOf(d.replace(/A\S+ \S+ 0 0 1 /g, " ")).map(([x, y]) => ({
+            low: [x + line.x - line.width / 2, y + line.y - line.width / 2],
+            high: [x + line.x + line.width / 2, y + line.y + line.width / 2],
+          }))
+        : [],
+    );
+    const [left, top] = [0, 1].map((k) => Math.min(...edges.map(({ low }) => low[k]!)));
+    const [right, bottom] = [0, 1].map((k) => Math.max(...edges.map(({ high }) => high[k]!)));
+    for (const low of [left!, top!]) expect(low).toBeGreaterThan(-1.5);
+    for (const high of [right!, bottom!]) expect(high).toBeLessThan(49.5);
+    expect(Math.max(right! - left!, bottom! - top!)).toBeGreaterThan(42);
   });
 });

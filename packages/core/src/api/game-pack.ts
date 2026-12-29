@@ -318,7 +318,7 @@ export interface GamePack {
   segments?: Segments;
   /**
    * The fruit for each level of difficulty, easiest first, such as ones known where the language is
-   * spoken. Each is drawn larger than the one before. Default: `DEFAULT_FRUITS`.
+   * spoken. The last two are drawn larger. Default: `DEFAULT_FRUITS`.
    */
   fruits?: FruitSet;
 }

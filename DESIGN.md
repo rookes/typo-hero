@@ -232,9 +232,9 @@ A pack may add its own with `defineFactor`. A factor's `formula` writes it out f
 
 ## Fruit
 
-Players see the five levels of difficulty as five fruits. **Size says which is harder**, since it needs no learning: each is drawn larger than the one before it. Colors only have to be far apart, so they come in any order.
+Players see the five levels of difficulty as five fruits. **The two hardest are larger**, so they stand out, and the first three are about the same size. Colors only have to be far apart, so they come in any order. Where all five show, they stand easiest first.
 
-**A pack picks its fruits** (`fruits`), ones known where its language is spoken, which grow in life, and roughly in price, too:
+**A pack picks its fruits** (`fruits`), ones known where its language is spoken, which grow dearer, roughly, and end with large ones:
 
 |           | 1       | 2      | 3          | 4      | 5          |
 | --------- | ------- | ------ | ---------- | ------ | ---------- |
@@ -243,7 +243,7 @@ Players see the five levels of difficulty as five fruits. **Size says which is h
 
 The screens hold a drawing of every fruit, and a theme a color for each. The app points the page's level colors at the five in use (`useFruits`).
 
-**The drawings** (`fruit-art.ts`) are lit from the upper left, and every line swells and tapers, as a brush's does: a stroke is a filled shape around its line (`brush.ts`), and an outline is thicker in the shade. Paints are mixed from the theme's color. A mangosteen's skin is far darker than its color on the page, which has to carry dark text.
+**The drawings** (`fruit-art.ts`) share one style, which [docs/draw-a-fruit.md](docs/draw-a-fruit.md) sets out: a thick outline that swells in the shade, one light from the upper left, and a shadow on every fruit. Paints are mixed from the theme's color. A mangosteen's skin is far darker than its color on the page, which has to carry dark text.
 
 **Collecting.** A perfect segment of Proof gives the player its fruit, however often they listened or looked words up. A daily's practice gives none, since its answers are known. Only a game that reaches its results counts.
 

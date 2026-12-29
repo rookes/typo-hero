@@ -1,18 +1,20 @@
 <!--
   The fruit for a level, drawn in the theme's color for it. Which fruit that is depends on the pack
-  being played (see ../fruits), and ../fruit-art holds the drawings. The harder the level, the
-  larger the fruit, and this is what tells levels apart first: `size` is the room the largest takes,
-  and the others take less of it. Decorative: the fruit's name is always written beside it.
+  being played (see ../fruits), and ../fruit-art holds the drawings. `size` is the room
+  the largest takes, and the others take less of it. Decorative: the fruit's name is always written beside it.
 -->
 <script lang="ts" module>
   import type { Level } from "@typo-hero/core";
 
-  /** How large each level's fruit is drawn, as a share of the largest. */
-  const SCALE: Record<Level, number> = { 1: 0.56, 2: 0.67, 3: 0.78, 4: 0.89, 5: 1 };
+  /**
+   * How large each level's fruit is drawn, as a share of the largest. The first three are about the
+   * same, and the two hardest stand out.
+   */
+  const SCALE: Record<Level, number> = { 1: 0.7, 2: 0.72, 3: 0.74, 4: 0.86, 5: 1 };
 </script>
 
 <script lang="ts">
-  import { FRUIT_ART, type Paint } from "../fruit-art";
+  import { fruitArt, type Paint } from "../fruit-art";
   import { fruitAt } from "../fruits";
 
   interface Props {
@@ -23,9 +25,9 @@
   let { level, size = 48 }: Props = $props();
   const id = $props.id();
   /** The paints that change across the fruit. */
-  const GRADED: readonly Paint[] = ["skin", "blush", "dusk"];
+  const GRADED: readonly Paint[] = ["skin", "blush"];
   const fruit = $derived(fruitAt(level));
-  const art = $derived(FRUIT_ART[fruit]);
+  const art = $derived(fruitArt(fruit));
   const skin = $derived(
     art
       .filter(({ paint, on }) => paint === "skin" && !on)
@@ -53,18 +55,16 @@
       <stop class="red" offset="0" />
       <stop class="red clear" offset="1" />
     </radialGradient>
-    <radialGradient id="{id}-dusk" cx="0.36" cy="0.3" r="0.72">
-      <stop class="night clear" offset="0.35" />
-      <stop class="night" offset="1" />
-    </radialGradient>
     <clipPath id="{id}-edge"><path d={skin} /></clipPath>
   </defs>
-  {#each art as { paint, d, on }, i (i)}
+  {#each art as { paint, d, on, line }, i (i)}
     <path
       class={paint}
       {d}
       fill={GRADED.includes(paint) ? `url(#${id}-${paint})` : undefined}
       clip-path={on && `url(#${id}-edge)`}
+      stroke-width={line?.width}
+      transform={line && `translate(${line.x} ${line.y})`}
     />
   {/each}
 </svg>
@@ -75,39 +75,48 @@
     --skin: var(--fruit);
     --near: color-mix(in oklab, var(--skin) 66%, #fff6dc);
     --far: color-mix(in oklab, var(--skin) 38%, var(--dark));
-    --ink: color-mix(in oklab, var(--dark) 52%, #160c14);
+    --ink: oklch(0.27 0.07 var(--hue));
     --leaf: var(--th-leaf);
-    --leaf-ink: color-mix(in oklab, var(--leaf) 34%, #0b1a12);
+    --leaf-ink: oklch(0.27 0.05 155);
     display: block;
     overflow: visible;
   }
   .cherry {
+    --hue: 12;
     --dark: #8c0030;
   }
   .plum {
+    --hue: 295;
     --dark: #45188c;
   }
   .lemon {
+    --hue: 70;
     --dark: #cf7d00;
   }
   .orange,
   .kumquat {
+    --hue: 38;
     --dark: #c93a00;
   }
   .watermelon {
+    --hue: 160;
     --dark: #06512f;
   }
   .lychee {
+    --hue: 2;
     --dark: #94083f;
   }
   .mango {
+    --hue: 50;
     --dark: #dc6200;
   }
   .durian {
+    --hue: 112;
     --dark: #4c5306;
   }
   /* Its skin is far darker than its color on the page, which has to carry dark text. */
   .mangosteen {
+    --ink: oklch(0.17 0.05 330);
     --dark: #240724;
     --skin: color-mix(in oklab, var(--fruit) 24%, #571440);
     --near: color-mix(in oklab, var(--skin) 62%, var(--fruit));
@@ -125,15 +134,19 @@
     stop-color: #ff4a2e;
     stop-opacity: 0.7;
   }
-  .night {
-    stop-color: var(--dark);
-    stop-opacity: 0.6;
-  }
   .clear {
     stop-opacity: 0;
   }
   .ink {
     fill: var(--ink);
+    stroke: var(--ink);
+    stroke-linejoin: round;
+  }
+  /* All of a shape but what the light reaches. */
+  .shadow {
+    fill: var(--dark);
+    fill-rule: evenodd;
+    opacity: 0.42;
   }
   .shade {
     fill: var(--dark);
@@ -153,6 +166,8 @@
   }
   .leaf-ink {
     fill: var(--leaf-ink);
+    stroke: var(--leaf-ink);
+    stroke-linejoin: round;
   }
   .leaf {
     fill: var(--leaf);

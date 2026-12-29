@@ -9,7 +9,7 @@
   import Fruit from "./Fruit.svelte";
 
   /** `size` is the room the largest fruit takes, in pixels. */
-  let { counts, size = 56 }: { counts: FruitCounts; size?: number } = $props();
+  let { counts, size = 50 }: { counts: FruitCounts; size?: number } = $props();
 
   /** How long a tapped fruit's number stays, in milliseconds. */
   const STAY = 2600;

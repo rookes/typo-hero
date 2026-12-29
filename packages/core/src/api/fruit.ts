@@ -19,8 +19,8 @@ export const FRUITS = [
 export type FruitId = (typeof FRUITS)[number];
 
 /**
- * A fruit for each level, easiest first. The screens draw each larger than the one before it, so
- * choose fruits that grow in life too, and whose colors are far apart.
+ * A fruit for each level, easiest first. The screens draw the first three about the same size and
+ * the last two larger, so end with fruits that are large in life. Keep the colors far apart.
  */
 export type FruitSet = readonly [FruitId, FruitId, FruitId, FruitId, FruitId];
 

@@ -110,12 +110,24 @@ export function brush(few: readonly Dab[]): string {
   );
 }
 
-/** Half of a stroke: what lies to the right of its line as it is drawn. */
+/** Half of a stroke: what lies to the right of its line as it is drawn, with its half of the ends. */
 export function half(few: readonly Dab[]): string {
   const dabs = smooth(few);
   const line = dabs.map(([x, y]): Point => [x, y]);
   const side = edge(dabs, -1).reverse();
-  return `M${at(line[0]!)}${curve(line)}L${at(side[0]!)}${curve(side)}Z`;
+  const ways = across(dabs);
+  /** The middle of an end's round cap, `on` past the line or before it. */
+  const cap = (i: number, on: 1 | -1): Point => {
+    const [[x, y], [wayX, wayY]] = [line.at(i)!, ways.at(i)!];
+    const reach = (on * few.at(i)![2]) / 2;
+    return [x - wayY * reach, y + wayX * reach];
+  };
+  const round = (width: number, to: Point) =>
+    width > 0 ? `A${width / 2} ${width / 2} 0 0 1 ${at(to)}` : "";
+  return (
+    `M${at(line[0]!)}${curve(line)}L${at(cap(-1, 1))}${round(few.at(-1)![2], side[0]!)}` +
+    `${curve(side)}${round(few[0]![2], cap(0, -1))}Z`
+  );
 }
 
 /** A stroke along part of an oval, widest in the middle. Degrees go clockwise from the right. */
