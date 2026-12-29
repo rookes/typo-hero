@@ -72,10 +72,15 @@ const EITHER_WAY = [
 ];
 
 /**
- * Particles that differ only by a clipped end (laa3 and laak3), which nobody can be sure to hear
- * when nothing follows. The README's table writes both, so a line keeps the one it has.
+ * Particles that differ only by a clipped end, which nobody can be sure to hear when nothing
+ * follows: laa3 and laak3, gaa3 and gaak3, aa3 and aak3. The README's table writes them all, so a
+ * line keeps the one it has. No others belong here: a tone, or 啫 and 唧, can be told apart.
  */
-const ALIKE_AT_END = [["喇", "嘞"]];
+const ALIKE_AT_END = [
+  ["喇", "嘞"],
+  ["㗎", "𠺝"],
+  ["啊", "𡅅"],
+];
 
 /** How the pitch of each Jyutping tone moves, in Chao's tone numbers: 5 is high, 1 is low. */
 const CONTOURS = {

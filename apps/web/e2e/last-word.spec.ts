@@ -11,6 +11,7 @@ const read = (path: string) => readFileSync(new URL(path, packages), "utf8");
 const fakeYouTube = read("player-youtube/test/fake-youtube.js");
 const chart = JSON.parse(read("pack-cantonese/data/particles.json")) as {
   particles: { text: string; syllable: string; tone: string }[];
+  alikeAtEnd: string[][];
 };
 const media = new URL("library-cantocaptions-samples/media/", packages);
 const said = readdirSync(media)
@@ -179,10 +180,13 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await expect(line(page).locator(".blank").first()).toHaveText(first[0]!);
   await expectAccessible(page);
 
-  // The rest: one shown, the others named at once. A closing 喇 and 嘞 can be given for each
+  // The rest: one shown, the others named at once. A closing 喇 and 嘞, and the like, can be given for each
   // other, and the line then shows the one that was said.
-  const twin = (ending: string) =>
-    ending.replace(/[喇嘞]$/u, (last) => (last === "喇" ? "嘞" : "喇"));
+  const twin = (ending: string) => {
+    const last = Array.from(ending).at(-1)!;
+    const other = chart.alikeAtEnd.find((g) => g.includes(last))?.find((p) => p !== last);
+    return other ? ending.slice(0, -last.length) + other : ending;
+  };
   let swapped = 0;
   for (let n = 1; n < 10; n++) {
     await page.getByRole("button", { name: "Next line" }).click();

@@ -286,7 +286,17 @@ describe("the CantoCaptions particle chart", () => {
     for (const text of both) expect(chart.compounds).not.toContain(text);
   });
 
-  it("does not ask anyone to tell a closing 喇 from 嘞", () => {
-    expect(chart.alikeAtEnd).toEqual([["喇", "嘞"]]);
+  it("does not ask anyone to hear a clipped end, and keeps every other particle apart", () => {
+    const readings = chart.alikeAtEnd!.map((group) =>
+      group.map((text) => {
+        const { syllable, tone } = chart.particles.find((p) => p.text === text)!;
+        return syllable + tone;
+      }),
+    );
+    expect(readings).toEqual([
+      ["laa3", "laak3"],
+      ["gaa3", "gaak3"],
+      ["aa3", "aak3"],
+    ]);
   });
 });
