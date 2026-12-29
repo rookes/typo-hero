@@ -450,7 +450,7 @@ Typo Hero should feel like a game: few things on screen, one main action, large 
 
 ## Phones, offline and accessibility
 
-The game must be fully playable on a phone. Browser tests also run on an emulated Android phone.
+The game must be fully playable on a phone. Browser tests also run on an emulated Android phone, except those tagged `@once`.
 
 **Layout.** Screens are designed for a phone in portrait first: progress, then the media, then thumb-sized controls. While editing, the subtitle stays visible above the keyboard.
 

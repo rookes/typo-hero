@@ -35,8 +35,9 @@ export const bulgarianLanguage = defineLanguage({
   loadLexicon: async () => (await loadBulgarianFacts()).lexicon,
   async loadMeasures(lexicon) {
     const { stressOf } = await loadBulgarianFacts();
-    const words = () =>
-      [...lexicon.frequencies()].filter(([, count]) => count >= COMMON).map(([word]) => word);
+    const words = [...lexicon.frequencies()]
+      .filter(([, count]) => count >= COMMON)
+      .map(([word]) => word);
     return [
       createSoundMeasure({ stressOf, words }),
       sightMeasure,

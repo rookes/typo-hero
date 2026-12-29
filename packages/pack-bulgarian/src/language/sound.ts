@@ -119,32 +119,28 @@ export interface SoundOptions {
   /** The number of a word's stressed vowel, from 0, or null when unknown. */
   stressOf?: (word: string) => number | null;
   /** The words a lookup may find. Common ones are enough, and keep it quick. */
-  words?: () => Iterable<string>;
+  words?: Iterable<string>;
 }
 
 export function createSoundMeasure({
   stressOf = () => null,
-  words = () => [],
+  words = [],
 }: SoundOptions = {}): Measure<string[]> {
   const encode = (text: string): string[] | null => {
     const list = text.toLowerCase().match(/[а-яѝ]+/g);
     return list && list.flatMap((word) => wordSounds(word, stressOf(word)));
   };
-  // Words by their outline, gathered the first time a word is looked up.
-  let groups: Map<string, string[]> | null = null;
-  const grouped = () => {
-    if (groups) return groups;
-    groups = new Map();
-    for (const word of words()) {
-      const form = encode(word);
-      if (!form) continue;
-      const key = outline(form);
-      const list = groups.get(key);
-      if (list) list.push(word);
-      else groups.set(key, [word]);
-    }
-    return groups;
-  };
+  // Words by their outline. They are gathered now, while the pack loads, so the first game
+  // after loading builds quickly.
+  const groups = new Map<string, string[]>();
+  for (const word of words) {
+    const form = encode(word);
+    if (!form) continue;
+    const key = outline(form);
+    const list = groups.get(key);
+    if (list) list.push(word);
+    else groups.set(key, [word]);
+  }
   return defineMeasure<string[]>({
     id: "bulgarian-sound",
     role: "sound",
@@ -153,6 +149,6 @@ export function createSoundMeasure({
     encode,
     compare: (a, b) => Math.min(1, editDistance(a, b, costs) / Math.max(a.length, b.length, 1)),
     /** Words that differ only by sounds that blur, double or fall silent. */
-    near: (form) => grouped().get(outline(form)) ?? [],
+    near: (form) => groups.get(outline(form)) ?? [],
   });
 }

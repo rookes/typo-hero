@@ -409,7 +409,7 @@ const NOT_SLIPS = new Set(readFileSync(join(here, "not-misspellings.txt"), "utf8
 
 const sound = createSoundMeasure({
   stressOf,
-  words: () => [...known].filter((w) => !isName(w) && countOf(w) >= RIGHT_AT_LEAST),
+  words: [...known].filter((w) => !isName(w) && countOf(w) >= RIGHT_AT_LEAST),
 });
 const everyWord = new Set([...hunspell, ...wiktionary, ...names]);
 const slips: [right: string, wrong: string, count: number][] = [];

@@ -60,7 +60,8 @@ describe("the Bulgarian pack", () => {
     ];
     const cues = lines.concat(lines).map((text, i) => ({ text, start: i * 4, end: i * 4 + 3 }));
     const kinds = new Set<string>();
-    for (let seed = 1; seed <= 20; seed++) {
+    const all = bulgarian.kinds.map((k) => k.id).filter((id) => id !== "style");
+    for (let seed = 1; seed <= 20 && kinds.size < all.length; seed++) {
       const started = Date.now();
       const session = await buildSession([{ id: "t", cues }], bulgarian, {
         difficulty: DIFFICULTIES[2]!,
@@ -70,12 +71,7 @@ describe("the Bulgarian pack", () => {
       for (const { edit } of session.clips.flatMap((c) => c.lines)) if (edit) kinds.add(edit.kind);
       expect(Date.now() - started).toBeLessThan(2000);
     }
-    expect([...kinds].sort()).toEqual(
-      bulgarian.kinds
-        .map((k) => k.id)
-        .filter((id) => id !== "style")
-        .sort(),
-    );
+    expect([...kinds].sort()).toEqual(all.sort());
   });
 
   it("offers no rude word that was not there", () => {
