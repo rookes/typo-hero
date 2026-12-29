@@ -508,10 +508,9 @@ test("words of the text put right can be looked up, for nothing, until the next 
   await look.click();
   await expect(look).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(isMobile ? "Tap a word" : "Point at a word")).toBeVisible();
-  // A ring says it is in use, and not just its color.
-  const ring = page.locator(".look");
-  const edge = () => ring.evaluate((e) => getComputedStyle(e, "::before").borderTopWidth);
-  expect(await edge()).toBe("3px");
+  // While it is in use its edge is gold, and it sparkles.
+  await expect(look).toHaveCSS("border-top-color", "rgb(255, 213, 46)");
+  await expect(page.locator(".sparkles i")).toHaveCount(3);
 
   // The word is the right one, not the typo that was there.
   const box = (await right.boundingBox())!;
@@ -531,7 +530,8 @@ test("words of the text put right can be looked up, for nothing, until the next 
   await page.locator(".lock").click();
   await expect(look).toHaveAttribute("aria-pressed", "false");
   await expect(word).toHaveCount(0);
-  expect(await edge()).not.toBe("3px");
+  await expect(look).not.toHaveCSS("border-top-color", "rgb(255, 213, 46)");
+  await expect(page.locator(".sparkles")).toHaveCount(0);
 });
 
 test("a segment's lines can be reported once it is put right, down to a character", async ({

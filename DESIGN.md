@@ -100,7 +100,7 @@ A few lines play and stop. The player marks **every wrong character**, and locks
 
 **Hearing it again.** One button replays it all, others a line each. Either gives up the ear.
 
-**Looking a word up.** With a glossary, a magnifying glass, ringed while in use, shows how the word pointed at reads and what it means. The first gives up the eye. After locking in it is free.
+**Looking a word up.** With a glossary, a magnifying glass, which glows gold while in use, shows how the word pointed at reads and what it means. The first gives up the eye. After locking in it is free.
 
 **Names,** lightly tinted, are not checked: a mark on one is hollow and counts for nothing.
 
