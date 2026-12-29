@@ -92,21 +92,21 @@ Each mode is a core state machine with its own screen.
 
 ## Proof
 
-A few lines play and stop. The player marks **every wrong character** at leisure, and locks in.
+A few lines play and stop. The player marks **every wrong character**, and locks in.
 
-**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by. `cutScene` weighs text against silence.
+**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by.
 
 **One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on.
 
-**Hearing it again.** One button replays it all, and one beside each line just that line. Either gives up the ear.
+**Hearing it again.** One button replays it all, others a line each. Either gives up the ear.
 
-**Looking a word up.** With a glossary, a magnifying glass shows the reading and meaning of the word pointed at or tapped. The first gives up the eye.
+**Looking a word up.** With a glossary, a magnifying glass, ringed while in use, shows how the word pointed at reads and what it means. The first gives up the eye. After locking in it is free.
 
 **Names,** lightly tinted, are not checked: a mark on one is hollow and counts for nothing.
 
-**Judging** goes by words in a language written with spaces, and by characters in others. Where several answers explain a typo ("the the"), any counts.
+**Judging** goes by words in languages written with spaces, else by characters. Where several answers explain a typo ("the the"), any counts.
 
-**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again. Whatever the marks, hearing it once (the ear) earns a fifth more, and looking nothing up (the eye) a ninth more: at most 200. Time earns nothing.
+**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again. Hearing it once (the ear) earns a fifth more, and looking nothing up (the eye) a ninth more: at most 200. Time earns nothing.
 
 **A fruit is a whole segment.** Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
 
@@ -114,7 +114,7 @@ A few lines play and stop. The player marks **every wrong character** at leisure
 
 **Later:** players keep perfect fruit.
 
-**The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Mistakes get a scribble, missed typos a dashed outline.
+**The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Mistakes get a scribble, missed typos a dashed outline. Then a flag reports the lines.
 
 ## Last Word
 
@@ -396,15 +396,15 @@ Every event is logged with its typo's kind, difficulty, rule and the reaction ti
 
 ## Results
 
-Every mode ends on the same results screen. It leads with the headline (typos caught, pages cleared, or Proof's score) and a verdict in words, colored by the hardest fruit caught.
+Every mode ends on the same results screen. It leads with the headline (typos caught, pages cleared, or Proof's score) and a verdict, colored by the hardest fruit caught.
 
-**Report.** Subtitles can be reported as wrong, here and during Last Word. A pop-up offers the lines around the one chosen (in Proof, all that were heard), to pick whole or by the word, and to hear again. It says what confirming does: the source, times, text and links are copied for the player to paste. An app may send them somewhere instead, with a note of its own.
+**Report.** Subtitles can be reported here, during Last Word and after each segment of Proof. A pop-up offers the lines around the one chosen (in Proof, all that were heard), to hear again and pick whole or in part. A tap picks a word, or a character where those are counted; a drag, just what it passes. Confirming copies the source, times, text and links for the player to paste, as it says first. An app may send them elsewhere, with a note of its own.
 
-**Highlights.** Cards show the quickest catch, the hardest, and the easiest typo that got away. Bars compare the kinds of typo.
+**Highlights.** Cards show the quickest and hardest catch, and the easiest typo that got away. Bars compare the kinds.
 
-**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo (in Proof, one per segment): full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, a card per typo shows the line as it should read, with what the player saw small and gray above. Opened, it adds the typo's kind and what they typed. Proof's cards show a segment's start and typos, and open to its text, a row to a line, that scrolls when long, over its points, a star if perfect, the ear and the eye.
+**The typos.** A row of juice splotches per clip (Clips) or fruit (Rush, Hunt), one per typo (in Proof, one per segment): full of its fruit's color when caught, half full when found but not fixed, a dry dashed outline when missed. Under them, a card per typo shows the line as it should read, with what the player saw small and gray above. Opened, it adds the typo's kind and their answer. Proof's cards show a segment's start and typos, and open to its text, which scrolls when long, over its points, a star if perfect, the ear and the eye.
 
-**Share.** A small image: the mode, the headline on a big splotch, the verdict and counts, the rows of splotches, the difficulty and mistakes, and the app's address. Phones open the share sheet; elsewhere it is copied. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
+**Share.** A small image: the mode, the headline on a big splotch, the verdict, counts, rows of splotches, difficulty and mistakes, and the app's address. Phones share it; elsewhere it is copied. **Copy as text** gives the same rows as plain marks (● ◐ ○); it is also the image's description.
 
 Clips also shows wrong spots, stops with no edit and correct fixes under Details, with the seed and **Export JSON** for the full log.
 
