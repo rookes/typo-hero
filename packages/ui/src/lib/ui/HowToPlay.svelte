@@ -28,6 +28,13 @@
       fix: "bakery",
       after: " at nine.",
     },
+    bulgarian: {
+      lang: "bg",
+      before: "Не мога да ",
+      typo: "повервам",
+      fix: "повярвам",
+      after: ".",
+    },
     cantonese: { lang: "yue", before: "我哋聽日去", typo: "海難", fix: "海灘", after: "。" },
   };
   const example = $derived(EXAMPLES[language] ?? EXAMPLES.english!);

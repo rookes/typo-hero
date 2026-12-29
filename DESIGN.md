@@ -2,7 +2,7 @@
 
 This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
-**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Six modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
+**Where things stand.** The first release is live at [rookes.github.io/typo-hero](https://rookes.github.io/typo-hero/): English, two sample stories, the player's own files, and offline play. Six modes are built (see Modes). Cantonese, the real test of the language interfaces, is in the app too: its pack, the CantoCaptions standard, and samples played from YouTube. So is Bulgarian, the first language in Cyrillic. Sections marked **Later** describe planned work. The earlier prototype ([snap-sub-trainer](https://github.com/rookes/snap-sub-trainer)) tested the game itself; its lessons are written in here.
 
 ## Overview
 
@@ -52,15 +52,17 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 A library is a set of tracks to play. The app ships with samples for each language and also plays the player's own files. The title screen's language choice picks the libraries shown.
 
-**Sample library.** New players can play at once: setup opens with sample cards, and one tap starts a short game. The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A one-off script (`tools/build_sample.py`) times the known text against the recording with stable-ts, groups the words into lines of at most 42 characters and 6 seconds, trims the spoken LibriVox introduction, and checks the timing by transcribing a sample of lines. The audio (mono MP3, 48 kbps, 7 MB for both) and subtitles are stored in the library package. While a story plays, its title card shows behind the subtitles.
+**Sample library.** The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A script (`tools/build_sample.py`) times the text against the recording with stable-ts, groups the words into lines and checks a sample by transcribing it. The audio (7 MB) and subtitles are stored in the package. A story's title card shows behind its subtitles.
 
-**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each two-story video at its title cards and drops the theme song; only the subtitles are stored.
+**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each video at its title cards and drops the theme song; only the subtitles are stored.
+
+**Bulgarian samples.** Openly licensed, with subtitles written by people: three in Bulgarian, by the studio NO BLINK, then five in English, with subtitles from Wikimedia Commons. All but one play from YouTube. A script drops what nobody says and corrects mistakes. NO BLINK's transcripts give only start times, in whole seconds, so it works out the ends.
 
 **Tracks made of scenes.** One track may be cut from several shows. It lists its **scenes**: where each starts, and its own title. Clips, pages and runs stay inside scenes long enough for them, and the screens and reports name its show.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. A subtitle with no media plays on a timer. They are read in the language chosen on the title screen.
+**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. Without media, subtitles play on a timer. They are read in the title screen's language.
 
-**Later:** remembering the player's files between visits, and pairing many files at once by name.
+**Later:** remembering the player's files, and pairing many at once by name.
 
 ## Session builder
 
@@ -68,7 +70,7 @@ A session is a run of clips picked at random from a track, each of whole lines w
 
 **Pacing.** A line's pause follows the player's difficulty. At Normal, a line that goes by faster than their reading speed gets the time it is short of, from 1 to 6 seconds; one short of under half a second is left alone. At Easy a pause lasts until the player goes on. Pacing never changes which typos are planted. Media runs on a little after it is told to pause, so each pause is measured and the next asked for that much sooner; meanwhile the line stays on screen. During the pause it goes back to 0.2 seconds before the next line, so no line starts midway. In Rush it also plays 0.2 seconds past a line, where there is room.
 
-**Settings.** Setup offers the mode (Proof to start), what to play (a sample or own files, each with its clip rating), the difficulty, Normal's reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
+**Settings.** Setup offers the mode (Proof to start), what to play (a sample, with its credits, or own files, each with its clip rating), the difficulty, Normal's reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
 **Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
@@ -175,16 +177,16 @@ A rule describes one mistake in plain terms, so anyone can add one. Each rule is
 - **when:** optional extra conditions, such as "never split a dictionary word".
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
 - **weight:** how often it is chosen.
-- **difficulty** (optional): a rating of its own, replacing its kind's (see Typo ratings).
+- **difficulty** (optional): a rating of its own, not its kind's.
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
-A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings and words that go together. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
+A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings, misspellings people really make, and words that go together. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
 **Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps come from its segmenter. Commas are tied to words by hand.
 
 **Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one. A typo keeps its line's style, unless its rule plants the other form (`asWritten`), as house-style typos do.
 
-**Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped. A script may list characters' forms, for rules that plant one from the wrong script.
+**Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped.
 
 The syllable sound search is hand-written: no library takes pack-defined costs.
 
@@ -313,20 +315,42 @@ Its 127,000 words are from SCOWL, whose size levels stand in for frequency; soun
 
 Every level holds every kind. Far rarer characters (禁 for 噉) are never planted, and a sentence's last particle stays. The CantoCaptions standard prefers 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇). Characters that map one to one (揾, 搵) may be either.
 
+## Bulgarian pack
+
+The Bulgarian pack was the first in another alphabet. Its mistakes are the ones Bulgarians make most: the language is spelled almost as it sounds, except where unstressed vowels blur and final consonants harden.
+
+**Data.** Words come from the Hunspell dictionary (bgOffice), kept when OpenSubtitles has them five times or more. FrequencyWords has the counts, which also show real misspellings: незнам 6,958 times. Stress and meanings are Wiktionary's. Each source has a file of its own, since their licenses differ.
+
+**Kinds:**
+
+- **Grammar slips:** the full article for the short one and back (учителят, учителя), в for във, с for със, кой for кого, и for ѝ, and правиме for правим.
+- **Sound-alikes:** unstressed vowels, voiced and voiceless pairs (град, грат), single and double letters, words often confused, and misspellings people really make.
+- **Joined and split words:** незнам, по добре.
+- **Commas:** left out before че, който and но, or added inside въпреки че.
+- **Capital letters:** a name's dropped, or a day given one.
+- **House style:** a form the standard does not use.
+- **Spelling slips, dropped and repeated words:** as in English, with keys from both Bulgarian layouts.
+
+**Article.** Which form is right depends on whether the word is the subject, which the pack cannot tell. It takes the line as correct, so any swap is a mistake. The short form is left alone after a number, where it is a count (два стола). The dictionary says which words are articles, so the verb правят is never taken for one.
+
+**Left out:** Latin letters that look the same as Cyrillic ones, which no player could see.
+
+**Standard.** Short titles, after Netflix's Bulgarian guide: г-н, г-жа and д-р, not the full words. Numbers with two forms (единайсет, единадесет) always count as the same.
+
 ## Measures
 
-A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns each text into its own form, such as phonemes, then compares the two.
+A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike). It turns each text into its own form, such as phonemes, then compares the two. The core supplies two:
 
-Every measure is optional; the core always supplies two:
+- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written: `fastest-levenshtein` ignores swaps, and `damerau-levenshtein` gives up past four differences.
+- **Rarity:** from 0 (the commonest word) to 1 (unknown). A longer text averages its words. By default it goes by rank, which suits English's rough size levels. Languages with real counts go by `count`, on a log scale, which tells everyday words apart.
 
-- **Spelling:** edit distance, where swapping two neighbours counts as one change. It is hand-written: `fastest-levenshtein` ignores swaps and miscounts rarer characters; `damerau-levenshtein` gives up past four differences.
-- **Rarity:** from 0 (the commonest word) to 1 (unknown). A longer text averages its words. By default it goes by rank, which suits English's rough size levels. Cantonese has real counts, so it goes by `count`, on a log scale, which tells everyday characters apart.
+A language may replace either or add its own.
 
-A language may replace either or add its own. `editDistance` takes optional costs.
+For alphabets, the core has a **sight** measure, `sightMeasure`, where lookalike letters, doubles and swaps cost less. A language gives it the lookalikes.
 
-English adds a **sight** measure (lookalike letters, doubles and swaps cost less) and a **sound key** (Double Metaphone plus a vowel count), which reads made-up words.
+English adds a **sound key** (Double Metaphone plus a vowel count), which reads made-up words. Bulgarian adds a **sound** measure that turns any spelling into sounds by rule; unstressed vowels that blur (а and ъ, о and у) count as close.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l, tones 3 and 6), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼; 啊 holds 阿), from cjk-decomp's table of how characters are built, with parts counted by strokes. Close pairs sharing none (貴 and 責) come from drawing characters in Chiron Hei HK and comparing their ink; Simplified forms are drawn too, and blurred first, as a glance sees them. All are hand-written, since no library does them.
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, blurred for Simplified forms. All are hand-written, since no library does them.
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in, with a warning.
 
@@ -431,15 +455,15 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 ## Look and feel
 
-Typo Hero should feel like a game: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
+Typo Hero should feel like a game: few things on screen, one main action, large type. Controls rise under the pointer and sink like keys.
 
 **Title screen.** The title plays its own typo: "Tyop" swaps its letters. Tapping a fruit plays a soft note, tints the page for a while and shows how many the player has.
 
 **The way home.** A Home button sits at the top left of every game and its results. In a game it opens a menu, as Esc does: resume, end and see the results, or go home without saving. Before anything has played, it leads straight home.
 
-**Plain** is the first theme (see Plug-in interfaces), with bright fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a solid dark plate that hides any text in the picture, over a stage lit by a fruit: the segment's in Proof, the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
+**Plain** is the first theme (see Plug-in interfaces), with bright fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text, Sofia Sans for Cyrillic and Chiron Hei HK for Chinese. Subtitles are bold, on a solid dark plate that hides any text in the picture, over a stage lit by a fruit: the segment's in Proof, the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
 
-**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a warm chord for a perfect segment. Marking a character is a soft drop, barely heard. Controls make small taps, unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
+**Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a warm chord for a perfect segment. Marking a character is a soft drop. Controls make small taps. A speaker button turns sound off (`data-sound="off"`).
 
 **Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second, and only a gained fruit takes longer). Reduced motion keeps the colors and drops the movement.
 
@@ -453,11 +477,11 @@ The game must be fully playable on a phone. Browser tests also run on an emulate
 
 **Held sideways,** a game fills the screen exactly. The picture takes the full height, and the controls stand beside it, under the thumbs. Rush's two lines sit at the picture's foot. Last Word has the picture and lines on one side and the keys on the other; Hunt and Proof have the picture beside the text, and Proof its buttons under the picture.
 
-**Touch.** In Clips, tapping the subtitle stops play and selects that character. Hand-written: once Chrome on Android misses the end of a touch, it sends no pointer events, so touch events and clicks stand in.
+**Touch.** In Clips, tapping the subtitle stops play and selects that character. This is hand-written: once Chrome on Android misses the end of a touch, it sends no pointer events, so touch events and clicks stand in.
 
-**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) and glossary (1 MB) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts.
+**Offline.** The app is a progressive web app (vite-plugin-pwa), so it installs and plays with no connection. The first visit saves the app, pack data and sample subtitles. Sample audio is saved once a game with it ends, and the Chinese font (2 MB) and the glossaries (about 1 MB each) when first used; YouTube videos and the player's own files are never saved. Fonts load before a game starts.
 
-Saving audio is hand-written, because a media element asks for a file in pieces. The app fetches the whole file once; later plays cut pieces from that copy.
+Saving audio is hand-written, because a media element asks for a file in pieces: the app fetches it whole once, and cuts pieces from that copy.
 
 **Updates.** A new version downloads in the background; the title screen then offers an Update button, so no game is reloaded halfway.
 

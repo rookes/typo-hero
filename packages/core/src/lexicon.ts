@@ -35,6 +35,12 @@ export interface LexiconOptions {
    * as a function, which is only called when a rule first asks.
    */
   collocations?: () => Iterable<readonly [first: string, next: string, strength: number]>;
+  /**
+   * Mistakes people really make, from counts of real text: [right, wrong, count]. The right
+   * form may be several words ("не знам" written as "незнам"). Rules plant them with
+   * `R.misspelled`. Default: none.
+   */
+  misspellings?: Iterable<readonly [right: string, wrong: string, count: number]>;
   /** Words with each tag. A string lists single characters; an array lists words. */
   tags?: Readonly<Record<string, string | readonly string[]>>;
   /** How easily two syllables are confused, from 0 (the same) to 1 (nothing alike). */
@@ -74,6 +80,12 @@ export interface Collocate {
   strength: number;
 }
 
+/** A way people really misspell a text, with how often it was counted. */
+export interface Misspelling {
+  text: string;
+  count: number;
+}
+
 export interface Lexicon {
   /** True when the dictionary knows this word. */
   has(term: string): boolean;
@@ -104,6 +116,8 @@ export interface Lexicon {
   collocation(first: string, next: string): number;
   /** The words that often come right before or right after a word, commonest first. */
   collocates(word: string, side: "before" | "after"): readonly Collocate[];
+  /** The ways people really misspell a text, commonest first; none for most. */
+  misspellingsOf(text: string): readonly Misspelling[];
   /**
    * Words that sound like a run of syllables, closest first. `options` lists the possible
    * readings of each syllable, e.g. [["lou6"], ["zou6", "zou2"]].
@@ -181,6 +195,14 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
       else groupsByForm.set(form, [group]);
     }
   }
+
+  const misspellings = new Map<string, Misspelling[]>();
+  for (const [right, wrong, count] of options.misspellings ?? []) {
+    const list = misspellings.get(fold(right));
+    if (list) list.push({ text: wrong, count });
+    else misspellings.set(fold(right), [{ text: wrong, count }]);
+  }
+  for (const list of misspellings.values()) list.sort((a, b) => b.count - a.count);
 
   const tagsByTerm = new Map<string, Set<string>>();
   const termsByTag = new Map<string, Set<string>>();
@@ -382,6 +404,8 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
       }
       return list;
     },
+
+    misspellingsOf: (text) => misspellings.get(fold(text)) ?? [],
 
     soundsLike(query, { maxDistance = 0.25, exclude = null } = {}) {
       const { soundCost, soundIndex } = options;

@@ -11,7 +11,7 @@ The game works with any language. Everything specific to one language, such as w
 [![Latest release](https://img.shields.io/github/v/release/rookes/typo-hero?label=release)](https://github.com/rookes/typo-hero/releases)
 ![CantoCaptions dailies](https://img.shields.io/endpoint?url=https%3A%2F%2Fcantocaptions-daily-app.cantocaptions.workers.dev%2Fbadge.json)
 
-The first release is live, with four ways to play, in English and in Cantonese (written in the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) style, with Doraemon samples played from YouTube). [DESIGN.md](DESIGN.md) describes how the app works and what is planned, and [docs/](docs/architecture.md) explains how to extend it.
+The first release is live, with four ways to play, in three languages: English, Bulgarian (with short films in Bulgarian and English, mostly from YouTube) and Cantonese (written in the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) style, with Doraemon samples, also from YouTube). [DESIGN.md](DESIGN.md) describes how the app works and what is planned, and [docs/](docs/architecture.md) explains how to extend it.
 
 The second badge is an app built on this one, the CantoCaptions dailies. It turns orange when that app is behind the latest release.
 
@@ -48,4 +48,4 @@ Other commands:
 
 ## Licence
 
-The code is under the MIT licence (see [LICENSE](LICENSE)). Content in the sample libraries, the Cantonese pack's data and the Chinese font has its own credits and licence notes in each package's folder.
+The code is under the MIT licence (see [LICENSE](LICENSE)). Content in the sample libraries, the language packs' data and the fonts has its own credits and licence notes in each package's folder.

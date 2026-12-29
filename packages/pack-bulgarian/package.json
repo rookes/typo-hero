@@ -1,0 +1,21 @@
+{
+  "name": "@typo-hero/pack-bulgarian",
+  "version": "0.1.0",
+  "description": "The Bulgarian language pack for Typo Hero (language, standards and game layers).",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./language": "./src/language/index.ts",
+    "./standards": "./src/standards/index.ts",
+    "./game": "./src/game/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build:data": "tsx scripts/build-data.ts"
+  },
+  "dependencies": {
+    "@typo-hero/core": "*"
+  }
+}

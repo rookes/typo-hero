@@ -1,11 +1,13 @@
 /**
  * Plain, Typo Hero's first theme: warm fruit colors on a dotted backdrop, chunky buttons
  * that press like keys, and quick bursts of feedback. It follows the device's light or dark
- * setting, and its fonts ship with it, so it works offline. Chinese is drawn in Chiron Hei HK.
+ * setting, and its fonts ship with it, so it works offline. Chinese is drawn in Chiron Hei HK, and
+ * Cyrillic in Sofia Sans.
  */
 import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./chinese.css";
+import "./cyrillic.css";
 import { API_VERSION, defineTheme } from "@typo-hero/core";
 import { attachControls } from "./controls";
 import { attachEffects } from "./effects";

@@ -25,7 +25,15 @@ const INITIALS = ["gw", "kw", "ng", "b", "p", "m", "f", "d", "t", "n", "l", "g",
 // Sound searches compare the same few thousand syllables again and again, so each
 // syllable's parts and each pair of finals' cost are worked out once.
 const parts = new Map<string, Syllable | null>();
-const finals = new Map<string, number>();
+
+/** Costs by the first of a pair, then the second: quicker than joining the two into a key. */
+type PairCosts = Map<string, Map<string, number>>;
+const costOf = (costs: PairCosts, a: string, b: string) => costs.get(a)?.get(b);
+function setCost(costs: PairCosts, a: string, b: string, cost: number) {
+  const row = costs.get(a);
+  if (row) row.set(b, cost);
+  else costs.set(a, new Map([[b, cost]]));
+}
 
 /** A syllable's parts, or null when it is not Jyutping. */
 export function splitSyllable(syllable: string): Syllable | null {
@@ -85,13 +93,13 @@ export const FINAL_FALLBACK = {
 
 /** Each pair's cost within one part, from its sets: the cheapest set that holds both. */
 function pairCosts(sets: readonly (readonly [string, number])[]) {
-  const costs = new Map<string, number>();
+  const costs: PairCosts = new Map();
   for (const [list, cost] of sets) {
     // A set is written with spaces between its members; a trailing space is "no initial".
     const members = list.split(" ");
     for (const a of members)
       for (const b of members)
-        if (a !== b) costs.set(a + "|" + b, Math.min(cost, costs.get(a + "|" + b) ?? 1));
+        if (a !== b) setCost(costs, a, b, Math.min(cost, costOf(costs, a, b) ?? 1));
   }
   return costs;
 }
@@ -102,9 +110,8 @@ const toneCosts = pairCosts(CONFUSIONS.tone);
 const VOWEL = /^(aa|a|eo|oe|e|i|o|u|yu)/;
 function finalCost(a: string, b: string): number {
   if (a === b) return 0;
-  const key = a + "|" + b;
-  let cost = finalCosts.get(key) ?? finals.get(key);
-  if (cost === undefined) finals.set(key, (cost = unlistedFinalCost(a, b)));
+  let cost = costOf(finalCosts, a, b);
+  if (cost === undefined) setCost(finalCosts, a, b, (cost = unlistedFinalCost(a, b)));
   return cost;
 }
 
@@ -122,8 +129,7 @@ function unlistedFinalCost(a: string, b: string): number {
   return FINAL_FALLBACK.sameVowel;
 }
 
-const part = (costs: Map<string, number>, a: string, b: string) =>
-  a === b ? 0 : (costs.get(a + "|" + b) ?? 1);
+const part = (costs: PairCosts, a: string, b: string) => (a === b ? 0 : (costOf(costs, a, b) ?? 1));
 
 /** How easily two syllables are confused, from 0 (the same) to 1 (nothing alike). */
 export function syllableCost(a: string, b: string): number {

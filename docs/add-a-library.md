@@ -35,11 +35,11 @@ A scene lasts until the next one starts. `start` is in seconds of the track; `ti
 
 A library ships its media inside its own package. The English samples keep theirs in `media/` and find them with the standard `new URL("../media/open-window.mp3", import.meta.url)`. The app's build copies files found this way and gives them their final addresses, so the library needs no settings of its own.
 
-Large or private media do not belong in the repository. A library may instead list addresses on the web, as long as the files may be shared and played from another site, or videos on a site such as YouTube. The Cantonese samples (`packages/library-cantocaptions-samples`) ship only subtitles, timed to the CantoCaptions project's YouTube uploads.
+Large or private media do not belong in the repository. A library may instead list addresses on the web, as long as the files may be shared and played from another site, or videos on a site such as YouTube. Check that a browser can skip to the middle of a file on the web: Chrome cannot with those on Wikimedia Commons. The Cantonese samples (`packages/library-cantocaptions-samples`) ship only subtitles, timed to the CantoCaptions project's YouTube uploads. The Bulgarian ones (`packages/library-bulgarian-samples`) show how to clean subtitles and list the corrections.
 
 ## Credits and licences
 
-Every track must say where it came from and under what terms. Use only material you may share: your own, public domain, or under an open licence that allows copying. Put each source's notice in the library's folder, and list the credits in the tracks, so the app can show them.
+Every track must say where it came from and under what terms. Use only material you may share: your own, public domain, or under an open licence that allows copying. Put each source's notice in the library's folder, and list the credits in the tracks, so the app can show them: setup lists the chosen track's credits.
 
 The English samples are public domain. The recordings are by LibriVox volunteers, and the texts come from Project Gutenberg.
 

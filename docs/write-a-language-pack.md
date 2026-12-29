@@ -47,6 +47,8 @@ English loads about 127,000 words from SCOWL, using SCOWL's size levels as a rou
 
 English takes its groups from SCOWL, and the build asks its sound measure whether each sounds the same. Where the measure does not know a word, the core's `classifySpeech` learns from the groups it does know: colour and color sound the same, and so do many other pairs that differ by a "u", so a "u" like that is taken as silent. When nothing can tell, the forms are kept apart, which is the safe choice.
 
+**Real misspellings.** If you know which mistakes people really make, give `createLexicon` a list of `misspellings`, each `[right, wrong, count]`. `R.misspelled()` plants them, the commonest most often. The right form may be several words, so `R.misspelled({ words: 2 })` writes "a lot" as "alot". The Bulgarian pack finds its list in word counts from subtitles, as unlisted words that sound like common ones.
+
 ### Languages written in characters
 
 A few optional fields, and some parts of the rule kit, are there for languages such as Cantonese. The Cantonese pack's language layer (`packages/pack-cantonese/src/language`) uses each of them.
@@ -68,13 +70,15 @@ Positions always count characters, never UTF-16 units, so rare characters such a
 
 A measure says how alike two texts are, from 0 (the same) to 1 (nothing alike): `encode` turns a text into the measure's own form, such as its phonemes, and `compare` compares two forms. The core always supplies **spelling** (edit distance) and **rarity** (how uncommon a word is in the dictionary). A language adds its own with `loadMeasures`, made with `defineMeasure`, each with a role such as `"sound"` or `"sight"` so game packs can ask for any measure of that kind. One with the same role as a built-in measure replaces it.
 
-**How rarity is counted.** Rarity runs from 0, the commonest word, to 1, a word not listed. It goes by rank unless you say otherwise, which suits rough frequencies like English's size levels. If your dictionary holds real counts, return `rarityMeasure(lexicon, segment, { by: "count" })` from `loadMeasures`, as Cantonese does. Each time a word is ten times rarer then adds the same, so everyday words are told apart. Count them in text like the subtitles people will play, as well written as you can find.
+**How rarity is counted.** Rarity runs from 0, the commonest word, to 1, a word not listed. It goes by rank unless you say otherwise, which suits rough frequencies like English's size levels. If your dictionary holds real counts, return `rarityMeasure(lexicon, segment, { by: "count" })` from `loadMeasures`, as Cantonese and Bulgarian do. Each time a word is ten times rarer then adds the same, so everyday words are told apart. Count them in text like the subtitles people will play, as well written as you can find.
 
 English adds three measures:
 
 - **Sound** (`cmu-phonemes`, in `src/language/sound.ts`). Its data groups words by pronunciation, from the CMU dictionary. Two words are as far apart as their closest pronunciations: "their" and "there" are 0 apart, "then" and "than" a third.
-- **Sight** (`src/language/sight.ts`): how alike two spellings look. It is an edit distance where a lookalike letter ("e" for "c"), a letter of the same height, a doubled letter and a swap cost less than other changes. The core's `editDistance` takes these costs as an optional argument.
+- **Sight** (`src/language/sight.ts`): how alike two spellings look. It is an edit distance where a lookalike letter ("e" for "c"), a letter of the same height, a doubled letter and a swap cost less than other changes. It is the core's `sightMeasure`, given English's lookalikes and tall and low letters, so a language in any alphabet can have one.
 - **Sound key** (`src/language/sound-key.ts`): how alike any two spellings would sound, made-up words included, which the CMU dictionary cannot read. It uses the `double-metaphone` library for consonant sounds and counts vowel sounds, so "buut" sounds like "but" and "bdt" does not.
+
+Bulgarian spelling follows its sounds, so its sound measure (`packages/pack-bulgarian/src/language/sound.ts`) works by rule, with no list of pronunciations. It reads any spelling, so the pack needs no sound key.
 
 **Looking words up in reverse.** `ctx.measures.similar("there", { sound: 0 })` finds the dictionary words within a distance under each measure named. To answer quickly, a measure may offer `near(form, maxDistance)`, which lists candidates. The core builds two common kinds: `exactIndex` finds equal forms, and `oneEditIndex` finds forms one change away. Without `near`, every word is checked.
 
@@ -158,6 +162,8 @@ Each field answers one question.
 The rule says nothing about how hard its typos are to spot: its kind rates them (see below).
 
 `R` is the rule kit: small helpers for common cases. Any field can be your own function instead. Some helpers use the language's measures: the same-sound rule in `src/game/rules/sound-alike.ts` is `R.similarWords({ by: { sound: 0 }, maxRarity: 0.1 })`, which offers common words that sound the same. The pack lists no homophones; its choice is only which ones make fair typos.
+
+**Keyboard slips.** `keyNeighbours(rows)` gives the keys next to each letter from a layout's rows, for a rule that hits the wrong key. Where people use more than one layout, join their neighbours, as Bulgarian does.
 
 **Keep it believable.** A rule that looks words up can find ones nobody would write by mistake. Wrap its change in `R.believable(change, { maxGap: 0.33 })` to drop any that are much rarer than the commonest word they replace, on the rarity measure. Cantonese does this, so the everyday 噉 is never written as the uncommon 禁.
 

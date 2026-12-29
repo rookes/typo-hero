@@ -57,6 +57,9 @@ export default defineConfig({
         // The Chinese font is large, and only pages with Chinese load it: it is saved then.
         // So is the dictionary players look words up in, which many never open.
         globIgnores: ["**/chiron-hei-hk-*.woff2", "**/glossary-*.js"],
+        // This counts files unpacked. Compressed, as they are sent, language data keeps to the
+        // budgets in tools/data-size.test.ts.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // The lab is a page of its own in the game's folder (see apps/lab), and needs a connection.
         navigateFallbackDenylist: [/\/lab(\/|$)/],
         cleanupOutdatedCaches: true,
@@ -73,8 +76,8 @@ export default defineConfig({
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && /\/glossary-[^/]*\.js$/.test(url.pathname),
             handler: "CacheFirst",
-            // Only the newest is kept.
-            options: { cacheName: "typo-hero-glossary", expiration: { maxEntries: 1 } },
+            // One for each language that has one; older ones go.
+            options: { cacheName: "typo-hero-glossary", expiration: { maxEntries: 2 } },
           },
           {
             // Media saved by the app (src/lib/offline.svelte.ts), served in the pieces a

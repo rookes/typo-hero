@@ -1,6 +1,6 @@
 {
   "name": "@typo-hero/web",
-  "version": "0.17.1",
+  "version": "0.18.1",
   "private": true,
   "description": "The Typo Hero web app.",
   "license": "MIT",
@@ -18,8 +18,10 @@
     "@inlang/paraglide-js": "^3.5.1",
     "@lucide/svelte": "^1.94.0",
     "@typo-hero/core": "*",
+    "@typo-hero/library-bulgarian-samples": "*",
     "@typo-hero/library-cantocaptions-samples": "*",
     "@typo-hero/library-english-samples": "*",
+    "@typo-hero/pack-bulgarian": "*",
     "@typo-hero/pack-cantonese": "*",
     "@typo-hero/pack-english": "*",
     "@typo-hero/player-media": "*",
