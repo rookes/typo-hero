@@ -42,12 +42,15 @@ export const PROOF_SCORE = {
   missed: 0.5,
   /** Taken off for a mistake: at least this, and enough that marking everything earns nothing. */
   mistake: 0.35,
-  /** Every typo marked whole and nothing else: this many times as much. */
-  perfect: 1.5,
+  /**
+   * Every typo marked whole and nothing else: this many times as much. With both bonuses below, a
+   * segment earns an even 200.
+   */
+  perfect: 2 / 1.2 ** 2,
   /** Locked in after hearing the lines just once, whatever the marks: this many times as much. */
   first: 1.2,
   /** Locked in without looking up a word, whatever the marks: this many times as much. */
-  unaided: 10 / 9,
+  unaided: 1.2,
 } as const;
 
 /** How a player went about a segment, which can earn them more. */

@@ -29,6 +29,7 @@
     type GameEventMap,
     isGap,
     loadGlossary,
+    PROOF_SCORE,
     revealStep,
     type ProofLine as Line,
     type ProofResult,
@@ -54,6 +55,7 @@
   import FruitFlight from "../lib/ui/FruitFlight.svelte";
   import GameMenu from "../lib/ui/GameMenu.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
+  import Multiplier from "../lib/ui/Multiplier.svelte";
   import ProofLine, { type LineMark } from "../lib/ui/ProofLine.svelte";
   import ReportDialog from "../lib/ui/ReportDialog.svelte";
   import SoundToggle from "../lib/ui/SoundToggle.svelte";
@@ -117,7 +119,7 @@
   let flight: FruitFlight;
   /** The segments whose fruit has reached its place in the row, by number. */
   let landed = $state.raw<readonly number[]>([]);
-  /** The first bubbles rise this long after the last typo is shown, in milliseconds. */
+  /** The first juice sprays this long after the last typo is shown, in milliseconds. */
   const RISE = 160;
 
   /** Show the fruit of a perfect segment come out of its typos. */
@@ -612,6 +614,8 @@
     found = null;
     play?.hold(on);
   }
+  /** The bonuses are applied one after another, this far apart, in milliseconds. */
+  const COMBO = 220;
   /** How long putting the text right takes, in milliseconds. The flag waits for that. */
   const revealed = $derived.by(() => {
     const count = score ? score.typos.length + score.wrong.length : 0;
@@ -787,6 +791,9 @@
         >
           <Ear size={17} strokeWidth={2.6} />
         </span>
+        {#if score?.points && score.first}
+          <span class="times"><Multiplier times={PROOF_SCORE.first} /></span>
+        {/if}
       </span>
     </span>
     <Button
@@ -797,6 +804,11 @@
       disabled={!view?.heard}
       onclick={() => play?.goOn()}
     />
+    {#if score?.perfect}
+      <span class="times perfect">
+        <Multiplier times={PROOF_SCORE.perfect} label={m.proof_perfect()} after={2 * COMBO} />
+      </span>
+    {/if}
     <span class="side">
       {#if hasWords}
         <span class="look">
@@ -821,6 +833,9 @@
           >
             <Eye size={17} strokeWidth={2.6} />
           </span>
+          {#if score?.points && score.unaided}
+            <span class="times"><Multiplier times={PROOF_SCORE.unaided} after={COMBO} /></span>
+          {/if}
           <span class="tip" role="status">{inspectNote}</span>
         </span>
       {/if}
@@ -1151,6 +1166,7 @@
   }
 
   .controls {
+    position: relative;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
@@ -1291,6 +1307,27 @@
   }
   .bonus.ready {
     opacity: 1;
+  }
+  /* What a bonus is worth pops out above it. */
+  .times {
+    position: absolute;
+    right: 0.4rem;
+    bottom: calc(100% + 0.9rem);
+    z-index: 4;
+    translate: 50% 0;
+    pointer-events: none;
+  }
+  /* The ear's goes the other way, so there is room between them for the one of a perfect segment. */
+  .again .times {
+    right: auto;
+    left: 0.6rem;
+    translate: -50% 0;
+  }
+  /* This one comes from the main button, whose place in the grid it is laid out by. */
+  .times.perfect {
+    grid-area: 1 / 2 / 2 / 3;
+    right: 50%;
+    bottom: calc(100% + 0.6rem);
   }
   .bonus.won {
     animation: won 520ms var(--th-ease);
@@ -1433,6 +1470,10 @@
       height: 64px;
       padding-inline: 0.25em;
       font-size: 1.5rem;
+    }
+    /* It goes above the other two, over the film. */
+    .times.perfect {
+      bottom: calc(100% + 3rem);
     }
     .controls :global(.round.lg) {
       width: 52px;

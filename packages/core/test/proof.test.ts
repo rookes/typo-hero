@@ -195,10 +195,10 @@ describe("a game of Proof", () => {
   it("makes every segment worth 100, shared between its typos", () => {
     // Each miss takes back half of what a typo is worth.
     const five = chinese(16, 5);
-    expect(points(five, at(0, 2, 4, 6, 8))).toBe(150);
+    expect(points(five, at(0, 2, 4, 6, 8))).toBe(139);
     expect(points(five, at(0, 2, 4, 6))).toBe(70); // 80, less half of 20
     const three = chinese(16, 3);
-    expect(points(three, at(0, 2, 4))).toBe(150);
+    expect(points(three, at(0, 2, 4))).toBe(139);
     expect(points(three, at(0, 2))).toBe(50);
     // Two misses undo a catch.
     expect(points(three, at(0))).toBe(0);
@@ -209,7 +209,7 @@ describe("a game of Proof", () => {
       edit(10, 13, "hut"),
     ];
     expect(points(words, [charSpot(3), charSpot(11)], "word")).toBe(75);
-    expect(points(words, at(0, 1, 2, 3, 4, 10, 11, 12), "word")).toBe(150);
+    expect(points(words, at(0, 1, 2, 3, 4, 10, 11, 12), "word")).toBe(139);
   });
 
   it("takes a third of a typo's worth for a mistake, and more in a short line", () => {
@@ -236,16 +236,16 @@ describe("a game of Proof", () => {
     expect(proof.lock(1000)).toMatchObject({ whole: true, perfect: false, mistakes: 0, wrong: [] });
   });
 
-  it("adds a fifth for hearing it once and a ninth for no help, so the most is an even 200", () => {
+  it("adds a fifth each for hearing it once and for no help, so the most is an even 200", () => {
     const one = chinese(16, 1);
     const both = { first: true, unaided: true };
-    expect(points(one, at(0), "character", { first: true })).toBe(180);
+    expect(points(one, at(0), "character", { first: true })).toBe(167);
     expect(points(one, at(0), "character", { unaided: true })).toBe(167);
     expect(points(one, at(0), "character", both)).toBe(200);
     // Both count whatever the marks are.
     expect(points(one, at(0, 1), "character", { first: true })).toBe(120);
-    expect(points(one, at(0, 1), "character", { unaided: true })).toBe(111);
-    expect(points(chinese(16, 3), at(0, 2), "character", both)).toBe(67);
+    expect(points(one, at(0, 1), "character", { unaided: true })).toBe(120);
+    expect(points(chinese(16, 3), at(0, 2), "character", both)).toBe(72);
   });
 
   it("takes no notice of the time", () => {

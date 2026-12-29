@@ -37,7 +37,7 @@ export const fruits = {
   watermelon: "#58bd6a",
   kumquat: "#ff9433",
   lychee: "#ff6683",
-  mangosteen: "#b184ff",
+  mangosteen: "#9b69e9",
   mango: "#ffcb3d",
   durian: "#a3b341",
 } satisfies Record<FruitId, string>;

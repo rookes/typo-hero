@@ -193,13 +193,15 @@ export function rateReading(setup: PackSetup, lines: readonly SaidLine[]): numbe
   const half = (hard - easy) / 2;
   const speed = share(seconds > 0 ? count / seconds : 0, [easy + half, hard + half]);
   const perTypo = setup.pack.density?.lettersPerTypo ?? DENSITY.lettersPerTypo;
+  const length = share(toCheck(setup, lines, lettersIn) / perTypo, holds.length);
   const rarity = rarityOf(setup, lines);
   const range = { ...MATERIAL, ...setup.pack.material }.rarity;
   return (
     holds.start +
-    holds.mostSpeed * speed +
+    // A few quick words can be held in mind, so it takes much text for speed to count in full.
+    holds.mostSpeed * speed * length +
     holds.mostOverlap * overlapOf(setup, lines) +
-    holds.mostLength * share(toCheck(setup, lines, lettersIn) / perTypo, holds.length) +
+    holds.mostLength * length +
     // Where nobody knows which words are rare, how fast they come stands in for them.
     holds.mostRarity * (rarity === null ? speed : share(rarity, range))
   );

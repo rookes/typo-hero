@@ -403,6 +403,7 @@
   "proof_say_missed": "Missed: {changes}.",
   "proof_headline": "points",
   "proof_perfect": "Perfect",
+  "proof_times": "×{times}",
   "proof_heading": "Round by round",
   "proof_mark_whole": "All caught",
   "proof_mark_part": "Partly right",

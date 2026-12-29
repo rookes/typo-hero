@@ -352,6 +352,11 @@ test("a perfect segment's fruit gathers from its typos, and is kept", async ({ p
   await expect(page.locator(".flight .fruit")).toBeAttached();
   await expect(page.locator(".flight")).toHaveCSS("pointer-events", "none");
   await expect(kept).toBeHidden();
+  // Each bonus shows what it multiplies by: the ear, and a perfect segment. English has no
+  // dictionary, so there is no eye.
+  await expect(page.locator('.again [data-part="multiplier"]')).toHaveText("×1.2");
+  await expect(page.locator('.perfect [data-part="multiplier"]')).toHaveText(/^Perfect\s*×1\.4$/);
+  await expect(page.locator('.look [data-part="multiplier"]')).toHaveCount(0);
   await expect(said(page)).toHaveText(/^Perfect! \d+ points\. Fruit collected: \w+\.$/);
   await expect(kept).toBeVisible();
   await expect(page.locator(".flight")).toHaveCount(0);
@@ -418,14 +423,20 @@ test("a line can be played again by itself, for the same bonus as all of them", 
   await expect(speaking).toHaveCount(0);
   await expectAccessible(page);
 
-  // Locked in, a line plays again for free.
+  // Locked in, a line plays again for free. The points come without the bonus given up.
+  const multiplier = page.locator('.again [data-part="multiplier"]');
+  await markWhatDiffers(page);
   await page.locator(".lock").click();
+  await expect(page.locator(".points b")).not.toHaveText("0");
+  await expect(multiplier).toHaveCount(0);
   await page.clock.runFor(1000);
   await page.locator(".lock").click();
   await playUntil(page, heard(page));
   await page.locator(".lock").click();
   await replay(page, 0).click();
   await expect(page.locator(".bonus.won")).toHaveCount(1);
+  // With nothing found, there is nothing for it to multiply.
+  await expect(multiplier).toHaveCount(0);
 });
 
 test("a word can be looked up, which gives up a bonus once it shows", async ({
