@@ -759,6 +759,9 @@
             disabled={!view?.heard}
             onclick={() => inspect(!inspecting)}
           />
+          {#if inspecting}
+            <span class="sparkles" aria-hidden="true"><i></i><i></i><i></i></span>
+          {/if}
           <!-- A bonus for looking nothing up. The first word that shows gives it up. -->
           <span
             class={["bonus", view?.looked && "lost", score?.unaided && "won"]}
@@ -1110,25 +1113,73 @@
     align-items: center;
     gap: 1rem;
   }
+  /* In use, its dark edge turns to gold and glows, and sparkles come and go around it. */
+  .look {
+    --gold: #ffd52e;
+  }
   .look :global(.btn.on) {
     --face: var(--level);
     --ink: var(--on-level);
-    --edge: color-mix(in oklab, var(--level) 58%, black);
+    --edge: var(--gold);
   }
-  /* In use, it has a ring around it too, so it does not rest on color alone. */
-  .look:has(:global(.btn.on))::before {
+  /* The glow is part of the button, so it rises and sinks with it. Mixing its color in oklab
+     leaves stray cyan dots at its faint edge in Chrome. */
+  .look :global(.btn.on)::before {
     content: "";
     position: absolute;
-    inset: -5px -5px calc(var(--th-depth) * -1 - 5px);
-    border: 3px solid var(--th-text);
-    border-radius: 999px;
+    inset: calc(-1 * var(--th-border));
+    bottom: calc(-1 * var(--th-border) - var(--th-depth));
+    border-radius: inherit;
+    box-shadow:
+      0 0 5px 1px var(--gold),
+      0 0 16px 5px rgb(from var(--gold) r g b / 0.75);
     pointer-events: none;
-    animation: ring 200ms var(--th-ease);
+    animation: glow 1.8s ease-in-out infinite alternate;
   }
-  @keyframes ring {
+  @keyframes glow {
     from {
-      opacity: 0;
-      transform: scale(1.25);
+      opacity: 0.55;
+    }
+  }
+  .sparkles i {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
+    background: var(--gold);
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    pointer-events: none;
+    animation: sparkle 2.4s var(--at) ease-in-out infinite backwards;
+  }
+  /* Clear of the eye, which is at the top right. */
+  .sparkles i:nth-child(1) {
+    --x: 8%;
+    --y: 10%;
+    --size: 24px;
+    --at: 0s;
+  }
+  .sparkles i:nth-child(2) {
+    --x: 98%;
+    --y: 78%;
+    --size: 21px;
+    --at: 0.8s;
+  }
+  .sparkles i:nth-child(3) {
+    --x: 6%;
+    --y: 92%;
+    --size: 18px;
+    --at: 1.6s;
+  }
+  @keyframes sparkle {
+    0%,
+    60%,
+    100% {
+      transform: scale(0);
+    }
+    30% {
+      transform: scale(1) rotate(90deg);
     }
   }
   /* It lies over the foot of the text for a moment, and is gone once a word is looked up. */
@@ -1362,7 +1413,8 @@
     .now,
     .bonus,
     .flag.ready,
-    .look:has(:global(.btn.on))::before,
+    .look :global(.btn.on)::before,
+    .sparkles i,
     .points b {
       animation: none;
     }
