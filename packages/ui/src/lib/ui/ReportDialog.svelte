@@ -1,12 +1,12 @@
 <!--
-  Reporting subtitles that look wrong. The player picks whole lines, or just the wrong words in
+  Reporting subtitles that look wrong. The player picks whole lines, or just the wrong text in
   them, may hear each line again to be sure, and reads what will happen before anything is sent.
   Draw it to open it; it calls `onclose` once it is done with.
 -->
 <script lang="ts">
   import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Flag from "@lucide/svelte/icons/flag";
-  import { chars, type Range, type WordFinder } from "@typo-hero/core";
+  import { chars, type Language, markUnitOf, type Range, type WordFinder } from "@typo-hero/core";
   import { onMount } from "svelte";
   import { m } from "../../paraglide/messages.js";
   import { app } from "../app";
@@ -26,10 +26,11 @@
     /** The line to start on, already picked, or null for none. */
     picked: number | null;
     words: WordFinder;
-    lang: string;
+    language: Language;
     onclose: () => void;
   }
-  let { source, lines, picked, words, lang, onclose }: Props = $props();
+  let { source, lines, picked, words, language, onclose }: Props = $props();
+  const lang = $derived(language.code);
 
   /** What each line's pick is: null for none, or the characters picked, where none means all. */
   let picks = $state.raw<(ReadonlySet<number> | null)[]>([]);
@@ -77,7 +78,7 @@
     hearing = null;
   }
 
-  // ---- Picking words ----------------------------------------------------------------------
+  // ---- Picking text -----------------------------------------------------------------------
 
   interface Drag {
     from: number;
@@ -88,7 +89,15 @@
     moved: boolean;
   }
 
-  /** A tap picks a word or lets it go. A drag does so for just what it passes. */
+  /** What a tap on a character is about: its word, or just itself where characters are counted. */
+  function tapped(line: number, i: number): Range {
+    const word =
+      markUnitOf(language) === "word" &&
+      words(lines[line]!.text).find(({ from, to }) => from <= i && i < to);
+    return word || { from: i, to: i + 1 };
+  }
+
+  /** A tap picks a word or a character, or lets it go. A drag does so for just what it passes. */
   function picking(line: number) {
     let drag: Drag | null = null;
     const set = ({ from, to }: Range) => {
@@ -124,13 +133,7 @@
         if (!drag) return;
         const { from } = drag;
         if (canceled) pick(line, drag.before);
-        else if (!drag.moved)
-          set(
-            words(lines[line]!.text).find((word) => word.from <= from && from < word.to) ?? {
-              from,
-              to: from + 1,
-            },
-          );
+        else if (!drag.moved) set(tapped(line, from));
         drag = null;
       },
     });

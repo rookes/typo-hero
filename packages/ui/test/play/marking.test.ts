@@ -1,7 +1,14 @@
 // Finding the character or gap a point means, and drawing marks around them.
 import { charSpot, gapSpot } from "@typo-hero/core";
 import { describe, expect, it } from "vitest";
-import { charAt, gapPlaces, piecesOf, rowsOf, spotAt } from "../../src/lib/play/marking";
+import {
+  boxesRight,
+  charAt,
+  gapPlaces,
+  piecesOf,
+  rowsOf,
+  spotAt,
+} from "../../src/lib/play/marking";
 import { blob, gapBox, juice, scribble, stroke, wedge } from "../../src/lib/play/shapes";
 
 /** "ab cd" on one row and "ef" on the next. Characters are 10 wide, 2 apart and 20 high. */
@@ -74,5 +81,44 @@ describe("where marks are drawn", () => {
       expect(shape).not.toMatch(/NaN|Infinity/);
     }
     expect(juice(box)).toBe(juice({ ...box }));
+  });
+});
+
+describe("where the characters are once a line is put right", () => {
+  const place = { left: 100, right: 130, top: 0, bottom: 20 };
+
+  it("shares a swap's place between the right characters", () => {
+    // "b" gives way to three, one of them a space.
+    const right = boxesRight(boxes, [{ from: 1, to: 2, now: "x y" }], [place]);
+    expect(right).toHaveLength(boxes.length + 2);
+    expect(right[0]).toEqual(boxes[0]);
+    expect(right.slice(1, 4)).toEqual([
+      { ...place, right: 110, space: false },
+      { ...place, left: 110, right: 120, space: true },
+      { ...place, left: 120, space: false },
+    ]);
+    expect(right.slice(4)).toEqual(boxes.slice(2));
+  });
+
+  it("gives text that was dropped a place, and takes that of text that was added", () => {
+    const right = boxesRight(
+      boxes,
+      [
+        { from: 1, to: 1, now: "x" },
+        { from: 3, to: 5, now: "" },
+      ],
+      [place, { ...place, right: place.left }],
+    );
+    expect(right).toEqual([
+      boxes[0],
+      { ...place, space: false },
+      boxes[1],
+      boxes[2],
+      ...boxes.slice(5),
+    ]);
+  });
+
+  it("changes nothing on a line that was right", () => {
+    expect(boxesRight(boxes, [], [])).toEqual(boxes);
   });
 });

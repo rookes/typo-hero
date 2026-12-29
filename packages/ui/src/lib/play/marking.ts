@@ -3,7 +3,7 @@
  * where to draw marks. Written by hand, since the browser finds carets only on the text itself,
  * and never says whether a character or the place beside it was meant.
  */
-import { charSpot, gapSpot, type Range, type Spot } from "@typo-hero/core";
+import { chars, charSpot, gapSpot, isSpace, type Range, type Spot } from "@typo-hero/core";
 
 /** A character's box on screen, in its line's own coordinates. */
 export interface CharBox {
@@ -94,6 +94,34 @@ export function piecesOf(boxes: readonly CharBox[], { from, to }: Range): Box[] 
     if (first > last) return [];
     return [{ ...edges(row), left: boxes[first]!.left, right: boxes[last]!.right }];
   });
+}
+
+/**
+ * Where the characters of a line are once it is put right: the ones that stayed, and in between
+ * the right ones, which share the place of their swap. `places` has that of each swap.
+ */
+export function boxesRight(
+  boxes: readonly CharBox[],
+  swaps: readonly (Range & { now: string })[],
+  places: readonly Box[],
+): CharBox[] {
+  const right: CharBox[] = [];
+  let at = 0;
+  swaps.forEach(({ from, to, now }, k) => {
+    right.push(...boxes.slice(at, from), ...sharing(places[k]!, chars(now)));
+    at = to;
+  });
+  return [...right, ...boxes.slice(at)];
+}
+
+/** Boxes for some characters that share one place between them. */
+export function sharing(place: Box, letters: readonly string[]): CharBox[] {
+  const each = (place.right - place.left) / letters.length;
+  return letters.map((ch, i) => ({
+    ...place,
+    ...{ left: place.left + i * each, right: place.left + (i + 1) * each },
+    space: isSpace(ch),
+  }));
 }
 
 /** Where a gap is: a place on a row, and how wide the space there is, which may be nothing. */

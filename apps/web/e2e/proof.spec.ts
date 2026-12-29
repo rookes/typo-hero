@@ -479,8 +479,107 @@ test("a word can be looked up, which gives up a bonus once it shows", async ({
   await press(page, lines(page).first(), 0);
   await expect(marks(page)).toHaveCount(1);
   await expect(page.locator(".again .bonus.lost")).toHaveCount(0);
+});
+
+/** Play until a segment is locked in that puts some text right, and wait for that. */
+async function playToSwap(page: Page): Promise<Locator> {
+  const right = page.locator(".swap .now:not([data-empty])");
+  for (let i = 0; i < 8; i++) {
+    await playUntil(page, heard(page));
+    await page.locator(".lock").click();
+    await page.clock.runFor(1500);
+    if (await right.count()) return right.first();
+    await page.locator(".lock").click();
+  }
+  throw new Error("No segment was put right.");
+}
+
+test("words of the text put right can be looked up, for nothing, until the next lines", async ({
+  page,
+  isMobile,
+}) => {
+  await startProof(page, "Cantonese");
+  const look = page.getByRole("button", { name: "Look up a word" });
+  const word = page.locator('[data-part="word"]');
+  const right = await playToSwap(page);
+  await settle(page);
+  const points = await page.locator(".points b").textContent();
+  await expect(look).toHaveAttribute("aria-pressed", "false");
+  await look.click();
+  await expect(look).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(isMobile ? "Tap a word" : "Point at a word")).toBeVisible();
+  // A ring says it is in use, and not just its color.
+  const ring = page.locator(".look");
+  const edge = () => ring.evaluate((e) => getComputedStyle(e, "::before").borderTopWidth);
+  expect(await edge()).toBe("3px");
+
+  // The word is the right one, not the typo that was there.
+  const box = (await right.boundingBox())!;
+  const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  if (isMobile) await page.touchscreen.tap(...middle);
+  else await page.mouse.move(...middle);
+  await expect(word).toBeVisible();
+  const now = (await right.textContent())!.trim();
+  const shown = (await word.locator("b").first().textContent())!;
+  expect([...now].some((ch) => shown.includes(ch))).toBe(true);
+  await expect(marks(page, "looked")).toHaveCount(1);
+  await expect(page.locator(".look .bonus.lost")).toHaveCount(0);
+  await expect(page.locator(".points b")).toHaveText(points!);
+  await expectAccessible(page);
+
+  // It is off again for the next lines, where a word costs a bonus.
   await page.locator(".lock").click();
-  await expect(look).toBeDisabled();
+  await expect(look).toHaveAttribute("aria-pressed", "false");
+  await expect(word).toHaveCount(0);
+  expect(await edge()).not.toBe("3px");
+});
+
+test("a segment's lines can be reported once it is put right, down to a character", async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await startProof(page, "Cantonese");
+  const flag = page.getByRole("button", { name: "Report these lines" });
+  await playUntil(page, heard(page));
+  await expect(flag).toHaveCount(0);
+  const again = page.getByRole("button", { name: "Play it again", exact: true });
+  const before = await again.boundingBox();
+  await page.locator(".lock").click();
+  await page.clock.runFor(1500);
+  await expect(flag).toBeVisible();
+  // Nothing moved to make room for it.
+  expect(await again.boundingBox()).toEqual(before);
+  await expectNoSidewaysScroll(page);
+  await settle(page);
+  await expectAccessible(page);
+
+  await flag.click();
+  await page.mouse.move(0, 0);
+  const dialog = page.getByRole("dialog", { name: "Report the subtitles" });
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(dialog.getByText("Select each line that is wrong.")).toBeVisible();
+  const letters = dialog.locator("[data-report='0'] span");
+  const copy = dialog.getByRole("button", { name: "Copy the report" });
+  // A tap is about one character, though it is part of a word.
+  await settle(page);
+  const { x, y, width, height } = (await letters.nth(1).boundingBox())!;
+  if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2);
+  else await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(dialog.locator("[data-report='0'] .on")).toHaveCount(1);
+  const picked = await letters.nth(1).textContent();
+  await copy.click();
+  await expect(dialog.getByText(/^Copied\. Paste it/)).toBeVisible();
+  const report = await page.evaluate(() => navigator.clipboard.readText());
+  expect(report.match(/^Wrong part: .*$/gm)).toEqual([`Wrong part: ${picked}`]);
+
+  // The game goes on where it was, with no menu in the way.
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator(".lock").click();
+  await expect(flag).toHaveCount(0);
+  await playUntil(page, heard(page));
 });
 
 test("words can be looked up with the keyboard", { tag: "@once" }, async ({ page }) => {
@@ -495,6 +594,21 @@ test("words can be looked up with the keyboard", { tag: "@once" }, async ({ page
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-part="word"]')).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Once locked in, the arrow keys go from word to word of the text put right.
+  await page.getByRole("button", { name: "Look up a word" }).click();
+  await page.locator(".lock").click();
+  await expect(said(page)).not.toHaveText(/^\S+, [a-z]+[1-6]/);
+  const word = page.locator('[data-part="word"] .head b');
+  await page.keyboard.press("ArrowRight");
+  const first = await word.textContent();
+  await expect(said(page)).toHaveText(new RegExp(`^${first}, `));
+  await page.keyboard.press("ArrowRight");
+  await expect(word).not.toHaveText(first!);
+  await page.keyboard.press("ArrowLeft");
+  await expect(word).toHaveText(first!);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[data-line="1"] [data-mark="looked"]')).toHaveCount(1);
 });
 
 test.describe("with no connection to the dictionary", () => {
@@ -539,6 +653,26 @@ test("Proof fits a phone held sideways", { tag: "@once" }, async ({ page }) => {
     const box = (await line.boundingBox())!;
     expect(box.x).toBeGreaterThan(media.x + media.width);
     expect(box.y + box.height).toBeLessThanOrEqual(360);
+  }
+
+  // With the flag, the buttons still fit under the picture, on the smallest phones too.
+  await page.locator(".lock").click();
+  await page.clock.runFor(1500);
+  for (const size of [
+    { width: 740, height: 360 },
+    { width: 568, height: 300 },
+  ]) {
+    await page.setViewportSize(size);
+    await settle(page);
+    await expectFitsSideways(page, page.locator(".media"), page.locator("main button"));
+    const [first, last] = [
+      (await page.locator(".flag button").boundingBox())!,
+      (await page.locator(".controls button").last().boundingBox())!,
+    ];
+    expect(first.x).toBeGreaterThanOrEqual(0);
+    expect(last.x + last.width).toBeLessThanOrEqual(
+      (await page.locator(".sheet").boundingBox())!.x,
+    );
   }
 });
 

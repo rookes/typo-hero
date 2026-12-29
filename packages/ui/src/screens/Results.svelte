@@ -435,7 +435,7 @@
     source={prepared.source}
     words={prepared.words}
     {...reporting}
-    {lang}
+    language={prepared.pack.language}
     onclose={() => (reporting = null)}
   />
 {/if}

@@ -693,7 +693,7 @@
     lines={reportable}
     picked={reportable.length - 1}
     words={prepared.words}
-    {lang}
+    language={prepared.pack.language}
     onclose={() => report(false)}
   />
 {/if}

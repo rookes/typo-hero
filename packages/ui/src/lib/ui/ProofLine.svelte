@@ -8,10 +8,12 @@
   import { chars, isSpace, type Range, type Spot, type WordFinder } from "@typo-hero/core";
   import { onMount, tick, untrack } from "svelte";
   import {
+    boxesRight,
     charAt,
     gapPlaces,
     piecesOf,
     rowsOf,
+    sharing,
     spotAt,
     type Box,
     type CharBox,
@@ -63,6 +65,8 @@
   let boxes = $state.raw<CharBox[]>([]);
   /** Where each swap is now. */
   let swapped = $state.raw<Box[]>([]);
+  /** Where the characters of the text as it reads now are: once judged, the right ones. */
+  let reads = $state.raw<CharBox[]>([]);
   const letters = $derived(chars(text));
 
   /** Find where the characters are now. */
@@ -93,14 +97,11 @@
       const half = (tall || (box.bottom - box.top) * 0.68) / 2;
       Object.assign(box, { top: middle - half, bottom: middle + half });
       // The characters that gave way share the place between them.
-      const each = (box.right - box.left) / Math.max(1, to - from);
-      for (let i = from; i < to; i++) {
-        const left = box.left + (i - from) * each;
-        found[i] = { ...box, left, right: left + each, space: isSpace(letters[i]) };
-      }
+      sharing(box, letters.slice(from, to)).forEach((each, i) => (found[from + i] = each));
       return box;
     });
     boxes = found;
+    reads = swaps ? boxesRight(found, swaps, swapped) : found;
   }
   onMount(() => {
     const observer = new ResizeObserver(measure);
@@ -138,7 +139,7 @@
   };
   /** The spot nearest a point on the page, or null when it is not near this line's text. */
   export const spotNear = (event: { clientX: number; clientY: number }): Spot | null =>
-    spotAt(boxes, ...inside(event));
+    spotAt(reads, ...inside(event));
   /**
    * How many rows it takes, whether it wraps where it was not written to, and whether that leaves
    * next to nothing on the last row.
@@ -153,13 +154,13 @@
       stray: wraps && widths.at(-1)! < STRAY * Math.max(...widths),
     };
   }
-  /** The character nearest a point on the page. */
+  /** The character nearest a point on the page, in the text as it reads now. */
   export const charNear = (event: { clientX: number; clientY: number }): number | null =>
-    charAt(boxes, ...inside(event));
+    charAt(reads, ...inside(event));
 
-  /** Where some of its characters are on the page, by the first row they are on. */
+  /** Where some characters of the text as it reads now are on the page: the first row of them. */
   export function placeOf(range: Range): Box | null {
-    const [box] = piecesOf(boxes, range);
+    const [box] = piecesOf(reads, range);
     if (!box) return null;
     const own = line.getBoundingClientRect();
     return {
@@ -170,6 +171,8 @@
 
   /** A mark's shapes: a gap may show in two places, and a stretch on several rows. */
   function drawn({ from, to, look, free }: LineMark): string[] {
+    // Only a word looked up goes by the text put right. The rest tell how the old one was marked.
+    if (look === "looked") return piecesOf(reads, { from, to }).map(plate);
     const isEmpty = !letters.slice(from, to).some((ch) => !isSpace(ch));
     const seed = from * 31 + number;
     if (isEmpty) {
@@ -183,7 +186,7 @@
       return gapPlaces(boxes, { from, to }).map((p) => wedge(p));
     }
     return piecesOf(boxes, { from, to }).map((box, i) => {
-      if (free || look === "looked") return plate(box);
+      if (free) return plate(box);
       if (look === "caught") return juice(box, seed + i);
       return to - from === 1 ? blob(box, seed) : stroke(box);
     });
