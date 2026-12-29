@@ -11,10 +11,10 @@ test("choosing a fruit recolors the main buttons", { tag: "@once" }, async ({ pa
   await page.goto("./#/gallery");
   const play = page.getByRole("button", { name: "Play", exact: true });
   const face = () => play.evaluate((b) => getComputedStyle(b).backgroundColor);
-  await page.getByRole("radio", { name: "Mango" }).check({ force: true });
+  await page.getByRole("radio", { name: "Cherry" }).check({ force: true });
   await settle(page);
   const mango = await face();
-  await page.getByRole("radio", { name: "Plum" }).check({ force: true });
+  await page.getByRole("radio", { name: "Watermelon" }).check({ force: true });
   await settle(page);
   expect(await face()).not.toBe(mango);
   await expect(page.locator("html")).toHaveAttribute("data-level", "5");

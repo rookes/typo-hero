@@ -17,13 +17,13 @@
     chosenPack,
     dayOf,
     dayTitle,
-    Fruit,
+    FruitBasket,
     hasParticleDaily,
     HowToPlay,
     languagePacks,
     LAST_WORD_SCENE,
-    LEVELS,
     loadDays,
+    loadFruit,
     Segmented,
     SoundToggle,
     theme,
@@ -115,13 +115,7 @@
         options={languages.map((p) => ({ value: p.language.id, label: p.language.name }))}
       />
     {/if}
-    <div class="fruits" aria-hidden="true">
-      {#each LEVELS as level, i (level)}
-        <span class="fruit" data-part="title-fruit" data-level={level} style:--i={i}>
-          <Fruit {level} size={40} />
-        </span>
-      {/each}
-    </div>
+    <div class="fruits"><FruitBasket counts={loadFruit(language)} /></div>
     <div class="actions">
       <Button size="xl" icon={Play} data-press="start" onclick={onplay}>{m.title_play()}</Button>
       <div class="dailies">
@@ -211,22 +205,10 @@
     font-size: clamp(1.125rem, 4vw, 1.375rem);
     line-height: 1.35;
   }
+  /* They wait for the title to have put itself right. */
   .fruits {
-    display: flex;
-    gap: 0.6rem;
+    --basket-wait: 1.4s;
     margin: 0.25rem 0 0.75rem;
-  }
-  /* The fruits arrive one after another, then hop when the pointer finds them. */
-  .fruit {
-    cursor: pointer;
-    animation: drop 520ms var(--th-ease) backwards;
-    animation-delay: calc(1.4s + var(--i) * 90ms);
-    transition: transform var(--th-motion) var(--th-ease);
-  }
-  @media (hover: hover) {
-    .fruit:hover {
-      transform: translateY(-10px) rotate(-12deg) scale(1.15);
-    }
   }
   @keyframes drop {
     from {
@@ -287,7 +269,6 @@
     color: var(--th-text);
   }
   @media (prefers-reduced-motion: reduce) {
-    .fruit,
     .update {
       animation: none;
     }

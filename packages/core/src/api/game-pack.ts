@@ -7,6 +7,7 @@ import type { Change } from "../edits";
 import type { Lexicon } from "../lexicon";
 import type { Rng } from "../random";
 import type { Cue } from "../subtitles";
+import type { FruitSet } from "./fruit";
 import type { Language, Script } from "./language";
 import type { Measures } from "./measure";
 import type { StandardView } from "./standard";
@@ -315,6 +316,11 @@ export interface GamePack {
    * what makes one easy or hard. Each field has a default, which suits English and Chinese.
    */
   segments?: Segments;
+  /**
+   * The fruit for each level of difficulty, easiest first, such as ones known where the language is
+   * spoken. The last two are drawn larger. Default: `DEFAULT_FRUITS`.
+   */
+  fruits?: FruitSet;
 }
 
 /**

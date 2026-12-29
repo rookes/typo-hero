@@ -7,6 +7,7 @@ import {
   findEndings,
   gapSpot,
   type Edit,
+  type FruitCounts,
   type GamePack,
   type ParticleChart,
   type Session,
@@ -159,8 +160,8 @@ describe("rushReport and huntReport", () => {
     expect(report.share.split("\n")).toEqual([
       "Typo Hero · Rush",
       "Getting your eye in · 2 of 3 caught",
-      "●○ Mango",
-      "● Cherry",
+      "●○ Cherry",
+      "● Orange",
       "Moderate clip · Hard",
       "1 false alarm",
     ]);
@@ -199,7 +200,7 @@ describe("rushReport and huntReport", () => {
       pack,
       setting,
     );
-    expect(report.share).toContain("●◐ Mango");
+    expect(report.share).toContain("●◐ Cherry");
     expect(report.rows[0]!.cards[1]!.typed).toBe("I wnt home.");
   });
 });
@@ -256,6 +257,19 @@ describe("proofReport", () => {
     // The color of the hardest fruit that was whole.
     expect(report.level).toBe(3);
     expect(report.kinds).toHaveLength(1);
+  });
+
+  it("adds the fruit of each perfect segment to what the player had, but not in practice", () => {
+    const fruit = (day: Parameters<typeof proofReport>[2], kept?: FruitCounts) =>
+      proofReport(played(), pack, day, kept).fruit;
+    expect(fruit(day, [1, 0, 4, 0, 0])).toEqual({
+      gained: [0, 0, 1, 0, 0],
+      total: [1, 0, 5, 0, 0],
+    });
+    expect(fruit(null, [0, 0, 0, 0, 0])?.total).toEqual([0, 0, 1, 0, 0]);
+    expect(fruit({ ...day, practice: true }, [1, 0, 4, 0, 0])).toBeUndefined();
+    // An app that keeps none says nothing of them.
+    expect(fruit(day)).toBeUndefined();
   });
 
   it("counts a segment whole, but not perfect, when its only stray marks are forgiven", () => {

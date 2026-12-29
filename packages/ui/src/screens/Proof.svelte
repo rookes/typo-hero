@@ -6,7 +6,8 @@
   until it is pressed again the text shows what each word means and takes no marks. It still works
   once the marks are locked in, when a flag that reports the lines comes too. One big button
   locks the marks in, and then goes on. Each segment has a fruit, whose
-  color the page and the marks take, and leaves its splotch in the row at the top. A short line
+  color the page and the marks take, and leaves its splotch in the row at the top. A perfect one
+  leaves the fruit itself, which the player keeps, unless this is practice. A short line
   that is in no segment shows by itself as it plays by.
 -->
 <script lang="ts">
@@ -25,6 +26,7 @@
     gapSpot,
     type Gloss,
     type Glossary,
+    type GameEventMap,
     isGap,
     loadGlossary,
     revealStep,
@@ -47,7 +49,9 @@
   import { wrongText } from "../lib/results";
   import { theme } from "../lib/theme";
   import Button from "../lib/ui/Button.svelte";
+  import CollectedFruit from "../lib/ui/CollectedFruit.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import FruitFlight from "../lib/ui/FruitFlight.svelte";
   import GameMenu from "../lib/ui/GameMenu.svelte";
   import MediaCover from "../lib/ui/MediaCover.svelte";
   import ProofLine, { type LineMark } from "../lib/ui/ProofLine.svelte";
@@ -93,6 +97,7 @@
     });
     play = controller;
     const detachTheme = theme().attach(controller.proof.events, stage);
+    controller.proof.events.on("answer", collect);
     void controller.start();
     return () => {
       detachTheme();
@@ -103,6 +108,44 @@
   // The page takes the segment's fruit color. The app takes it off again.
   $effect(() => {
     if (segment) document.documentElement.dataset.level = String(segment.level);
+  });
+
+  // ---- Collecting fruit -------------------------------------------------------------------
+
+  /** Perfect segments give the player their fruit, but not when they know the answers already. */
+  const collects = $derived(!prepared.daily?.practice);
+  let flight: FruitFlight;
+  /** The segments whose fruit has reached its place in the row, by number. */
+  let landed = $state.raw<readonly number[]>([]);
+  /** The first bubbles rise this long after the last typo is shown, in milliseconds. */
+  const RISE = 160;
+
+  /** Show the fruit of a perfect segment come out of its typos. */
+  async function collect({ level, typos, perfect }: GameEventMap["answer"]) {
+    const number = segment?.number;
+    if (!perfect || !collects || number === undefined) return;
+    // Where the typos are now, as putting them right moves the text.
+    for (const line of lineViews) line?.measure();
+    const places = typos.map(({ line, range }) => {
+      const view = lineViews[line];
+      // Dropped text has no place of its own, so it is what stands beside the gap.
+      const near = { from: Math.max(0, range.from - 1), to: range.to + 1 };
+      return view?.placeOf(range) ?? view?.placeOf(near);
+    });
+    const from = places.filter((box) => !!box);
+    await tick();
+    await flight.gather({
+      level,
+      from: from.length ? from : [lineBox.getBoundingClientRect()],
+      after: typos.length * revealStep(typos.length) + RISE,
+      place: () => stage.parentElement?.querySelector(`[data-place="${number}"] .fruit`),
+    });
+    landed = [...landed, number];
+    play?.proof.events.emit("fruit", { level });
+  }
+  // The player went on, so it comes home sooner.
+  $effect(() => {
+    if (segment) flight.hurry();
   });
 
   // ---- The size of the type ---------------------------------------------------------------
@@ -497,8 +540,12 @@
     said = "";
     void tick().then(() => (said = text));
   }
-  function verdict({ typos, mistakes, perfect, points }: ProofScore): string {
-    if (perfect) return m.proof_say_perfect({ points });
+  function verdict({ level, typos, mistakes, perfect, points }: ProofScore): string {
+    if (perfect)
+      return [
+        m.proof_say_perfect({ points }),
+        ...(collects ? [m.proof_say_fruit({ fruit: levelName(level) })] : []),
+      ].join(" ");
     const caught = typos.filter((t) => t.outcome === "caught").length;
     const missed = typos.filter((t) => t.outcome !== "caught");
     return [
@@ -608,11 +655,15 @@
     <div class="tray" data-part="progress" aria-hidden="true">
       {#each { length: view?.total ?? prepared.proof.segments.length } as _, i (i)}
         {@const done = view?.done[i]}
-        <span class={["place", done?.mark, i === segment?.number && "now"]}>
-          {#if done}
+        <span class={["place", done?.mark, i === segment?.number && "now"]} data-place={i}>
+          {#if done?.perfect && collects}
+            <span class={["kept", landed.includes(i) && "landed"]}>
+              <CollectedFruit level={done.level} {i} />
+            </span>
+          {:else if done}
             <Splotch seed={i} level={done.level} mark={done.mark} />
           {:else if i === segment?.number}
-            <Fruit level={segment.level} size={24} />
+            <Fruit level={segment.level} size={30} />
           {/if}
         </span>
       {/each}
@@ -779,6 +830,8 @@
   <p class="sr-only" aria-live="polite" aria-atomic="true">{said}</p>
 </main>
 
+<FruitFlight bind:this={flight} />
+
 {#if loupe && seen}
   <div class="loupe" aria-hidden="true" {lang} style:left="{loupe.x}px" style:top="{loupe.y}px">
     <span class="before">{seen.before}</span><b
@@ -863,6 +916,27 @@
     height: 7px;
     border-radius: 50%;
     background: color-mix(in oklab, var(--th-text) 26%, transparent);
+  }
+  /* Its place is kept until the fruit gets there. */
+  .kept {
+    /* Where the row is crowded, it may lie over its neighbors a little. */
+    --width: max(100%, 25px);
+    width: var(--width);
+    margin-inline: calc((100% - var(--width)) / 2);
+    visibility: hidden;
+  }
+  .place:has(.kept) {
+    flex-basis: 36px;
+    height: 36px;
+  }
+  .kept.landed {
+    visibility: visible;
+    animation: arrive 420ms var(--th-ease);
+  }
+  @keyframes arrive {
+    35% {
+      transform: scale(1.5);
+    }
   }
   .now {
     flex-shrink: 0;
@@ -1411,6 +1485,7 @@
   @media (prefers-reduced-motion: reduce) {
     .place :global(.splotch),
     .now,
+    .kept.landed,
     .bonus,
     .flag.ready,
     .look :global(.btn.on)::before,

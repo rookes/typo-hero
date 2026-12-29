@@ -57,16 +57,16 @@ describe("shareLayout", () => {
   });
 
   it("keeps the splotch when nothing was caught in the other modes", () => {
-    const layout = lay({ ...report([["Mango", 1, ["missed"]]]), level: null });
+    const layout = lay({ ...report([["Cherry", 1, ["missed"]]]), level: null });
     expect(layout.badge.tone).toBeUndefined();
   });
 
   it("puts one splotch per typo, in order, inside the card and clear of the labels", () => {
     const layout = lay(
       report([
-        ["Mango", 1, ["caught", "missed"]],
-        ["Persimmon", 2, ["found"]],
-        ["Cherry", 4, ["caught", "caught", "caught"]],
+        ["Cherry", 1, ["caught", "missed"]],
+        ["Plum", 2, ["found"]],
+        ["Orange", 4, ["caught", "caught", "caught"]],
       ]),
     );
     expect(layout.marks.map((m) => [m.seed, m.level, m.mark])).toEqual([
@@ -77,7 +77,7 @@ describe("shareLayout", () => {
       [4, 4, "caught"],
       [5, 4, "caught"],
     ]);
-    const labelEnd = 24 + measure("Persimmon", "700 15px H");
+    const labelEnd = 24 + measure("Plum", "700 15px H");
     for (const m of layout.marks) {
       expect(m.x).toBeGreaterThan(labelEnd);
       expect(m.x + m.size).toBeLessThanOrEqual(WIDTH - 24);
@@ -100,8 +100,8 @@ describe("shareLayout", () => {
   });
 
   it("wraps a long row and grows to fit", () => {
-    const short = lay(report([["Mango", 1, Array<Mark>(3).fill("caught")]]));
-    const long = lay(report([["Mango", 1, Array<Mark>(30).fill("caught")]]));
+    const short = lay(report([["Cherry", 1, Array<Mark>(3).fill("caught")]]));
+    const long = lay(report([["Cherry", 1, Array<Mark>(30).fill("caught")]]));
     const rows = new Set(long.marks.map((m) => m.y));
     expect(rows.size).toBeGreaterThan(1);
     expect(long.height - short.height).toBe((rows.size - 1) * 34);
@@ -109,7 +109,7 @@ describe("shareLayout", () => {
   });
 
   it("shrinks a long headline to fit its splotch and shortens a long title", () => {
-    const r = report([["Mango", 1, ["caught"]]]);
+    const r = report([["Cherry", 1, ["caught"]]]);
     const layout = lay({ ...r, headline: "100%", title: "A".repeat(80) });
     const headline = layout.texts.find((t) => t.text === "100%")!;
     expect(measure("100%", headline.font)).toBeLessThanOrEqual(104 * 0.5);

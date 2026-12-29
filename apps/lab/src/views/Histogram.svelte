@@ -66,7 +66,7 @@
           style:grid-column="span {bars.filter((bar) => levelOf(bar.from) === level).length}"
           title={levelName(level)}
         >
-          <Fruit {level} size={20} />
+          <Fruit {level} size={28} />
           <span>{level}</span>
         </span>
       {/each}

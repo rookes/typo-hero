@@ -1,6 +1,6 @@
 <!-- The lab: what is open along the top, a view on the left, and the settings on the right. -->
 <script lang="ts">
-  import type { Prepared } from "@typo-hero/ui";
+  import { useFruits, type Prepared } from "@typo-hero/ui";
   import { openLab } from "./lib/lab.svelte";
   import Settings from "./settings/Settings.svelte";
   import Game from "./views/Game.svelte";
@@ -27,6 +27,7 @@
   let game = $state.raw<Prepared | null>(null);
 
   $effect(() => lab.keep());
+  $effect.pre(() => useFruits(lab.pack));
 
   function show(id: View) {
     view = id;

@@ -97,11 +97,11 @@ test("lines show how many typos there are and how likely each is", async ({ page
   await expect(all).toContainText("100%");
   await expect(spread.getByRole("columnheader")).toHaveText([
     "Kind",
-    /Mango/,
-    /Persimmon/,
-    /Lychee/,
     /Cherry/,
     /Plum/,
+    /Lemon/,
+    /Orange/,
+    /Watermelon/,
     "All",
   ]);
   await expectNoSidewaysScroll(page);
@@ -148,7 +148,9 @@ for (const pack of ["English", "Cantonese"])
     // A pack without a mix can be given one.
     const add = panel.getByRole("button", { name: "Add a kind mix" });
     if (await add.isVisible()) await add.click();
-    await expect(panel.getByLabel(/ at Plum$/).first()).toBeAttached();
+    await expect(
+      panel.getByLabel(pack === "English" ? / at Watermelon$/ : / at Durian$/).first(),
+    ).toBeAttached();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
     await view(page, "Story").click();

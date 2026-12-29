@@ -28,6 +28,7 @@
   import Button from "../lib/ui/Button.svelte";
   import FixChip from "../lib/ui/FixChip.svelte";
   import Fruit from "../lib/ui/Fruit.svelte";
+  import FruitHarvest from "../lib/ui/FruitHarvest.svelte";
   import Highlights from "../lib/ui/Highlights.svelte";
   import ParticleResults from "../lib/ui/ParticleResults.svelte";
   import ReportDialog from "../lib/ui/ReportDialog.svelte";
@@ -194,7 +195,7 @@
   <span class="about">
     {#if card.level && card.rating !== null}
       <span title={m.results_rated({ rating: card.rating.toFixed(1) })}>
-        <Fruit level={card.level} size={18} />
+        <Fruit level={card.level} size={26} />
       </span>
       {card.kind}
     {/if}
@@ -218,7 +219,7 @@
     <p class="kicker">{report.kicker}</p>
     <div class="badge">
       {#if report.level}
-        <span class="fruit"><Fruit level={report.level} size={64} /></span>
+        <span class="fruit"><Fruit level={report.level} size={80} /></span>
       {/if}
       <span class="share" class:small={report.headline.length > 5}>{report.headline}</span>
       <span class="share-label">{report.headlineLabel}</span>
@@ -235,6 +236,8 @@
       </div>
     {/each}
   </dl>
+
+  {#if report.fruit}<div><FruitHarvest {...report.fruit} /></div>{/if}
 
   <div>
     <Highlights

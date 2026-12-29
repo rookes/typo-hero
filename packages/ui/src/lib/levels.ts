@@ -1,13 +1,10 @@
-/** The five levels of a typo's rating, and of a run's stages, and their fruit names. */
+/** The five levels of a typo's rating, and of a run's stages. Their fruits are in ./fruits. */
 import { levelOf, type Level } from "@typo-hero/core";
-import { m } from "../paraglide/messages.js";
+
+export { levelName } from "./fruits";
 
 export const LEVELS: readonly Level[] = [1, 2, 3, 4, 5];
 
-const names = [m.level_1_name, m.level_2_name, m.level_3_name, m.level_4_name, m.level_5_name];
-
-export const levelName = (level: Level): string => names[level - 1]!();
-
-/** The fruit of a run's stage, number `stage` (from 1) of `of`: Mango first and Plum last. */
+/** The fruit of a run's stage, number `stage` (from 1) of `of`: the easiest first. */
 export const stageLevel = (stage: number, of: number): Level =>
   levelOf(of > 1 ? 1 + (4 * (stage - 1)) / (of - 1) : 1);

@@ -22,6 +22,8 @@ export const cantonese = defineGamePack({
   id: "cantonese",
   name: "Cantonese",
   language: cantoneseLanguage,
+  // Fruit of Hong Kong's markets, from the smallest and cheapest to the king of them all.
+  fruits: ["kumquat", "lychee", "mangosteen", "mango", "durian"],
   // The groups players see and can turn off, each rated from 1 (obvious) to 5 (subtle).
   kinds: [
     { id: "same-sound", label: "Same-sound characters", difficulty: sameSoundDifficulty },

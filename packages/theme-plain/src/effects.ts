@@ -846,6 +846,10 @@ export function attachEffects(events: GameEvents, host: HTMLElement): () => void
         );
     },
 
+    fruit({ level }) {
+      sounds.play("bloop", level - 1);
+    },
+
     "page-clear"() {
       sounds.play("clear");
       if (!still())

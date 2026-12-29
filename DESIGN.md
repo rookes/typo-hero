@@ -78,7 +78,7 @@ Each mode is a core state machine with its own screen.
 
 - **Clips:** the stop-and-edit game described under Editing.
 - **Proof:** mark everything that is wrong, with no hurry (see Proof).
-- **Rush:** five stages of a story play in order, and nobody can fail. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, Mango to Plum.
+- **Rush:** five stages of a story play in order, and nobody can fail. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, easiest to hardest (see Fruit).
 - **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes earn time; wrong edits cost it.
 - **Daily climb:** a longer Proof (scenes of 24 lines and 16) on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
@@ -108,11 +108,11 @@ A few lines play and stop. The player marks **every wrong character**, and locks
 
 **Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again. Hearing it once (the ear) earns a fifth more, and looking nothing up (the eye) a ninth more: at most 200. Time earns nothing.
 
-**A fruit is a whole segment.** Harder lines get subtler typos, so games have several fruits, and half of daily climbs a Plum.
+**A fruit is a whole segment.** Harder lines get subtler typos, so games have several fruits, and half of daily climbs the hardest.
 
 **Type** shrinks to give each line a row.
 
-**Later:** players keep perfect fruit.
+A perfect one is the player's to keep (see Fruit).
 
 **The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Mistakes get a scribble, missed typos a dashed outline. Then a flag reports the lines.
 
@@ -214,7 +214,7 @@ No game plays faster than speech. The typos are nearly the same at each. A diffi
 
 ## Typo ratings
 
-Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own) and the pack's `adjust` list, then its reading. Players see a rating as a fruit: Mango, Persimmon, Lychee, Cherry and Plum, easiest first. A Rush's stages and Proof's segments are fruits too; the player's difficulty never is.
+Every typo is rated from 1 (obvious) to 5 (subtle) by adding up **parts**: its kind's (or its rule's own) and the pack's `adjust` list, then its reading. Players see a rating as a fruit (see Fruit). A Rush's stages and Proof's segments are fruits too; the player's difficulty never is.
 
 A part is a number (the start), a function, or a **factor**: a named reason a typo is easier or harder to spot. It **reads** a number from the typo (a distance, a length), then **rates** it by its **settings**. The core's work in any language:
 
@@ -229,6 +229,27 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 A pack may add its own with `defineFactor`. A factor's `formula` writes it out for the lab to show; a test checks it.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
+
+## Fruit
+
+Players see the five levels of difficulty as five fruits. **The two hardest are larger**, so they stand out, and the first three are about the same size. Colors only have to be far apart, so they come in any order. Where all five show, they stand easiest first.
+
+**A pack picks its fruits** (`fruits`), ones known where its language is spoken, which grow dearer, roughly, and end with large ones:
+
+|           | 1       | 2      | 3          | 4      | 5          |
+| --------- | ------- | ------ | ---------- | ------ | ---------- |
+| Default   | Cherry  | Plum   | Lemon      | Orange | Watermelon |
+| Cantonese | Kumquat | Lychee | Mangosteen | Mango  | Durian     |
+
+The screens hold a drawing of every fruit, and a theme a color for each. The app points the page's level colors at the five in use (`useFruits`).
+
+**The drawings** (`fruit-art.ts`) share one style, which [docs/draw-a-fruit.md](docs/draw-a-fruit.md) sets out: a thick outline that swells in the shade, one light from the upper left, and a shadow on every fruit. Paints are mixed from the theme's color. A mangosteen's skin is far darker than its color on the page, which has to carry dark text.
+
+**Collecting.** A perfect segment of Proof gives the player its fruit, however often they listened or looked words up. A daily's practice gives none, since its answers are known. Only a game that reaches its results counts.
+
+**Gaining one is the best moment in the game,** so it may take two seconds. Bubbles rise from the segment's typos and gather in the middle of the screen, where they become the fruit, which shrinks into its place in the row at the top. It takes no taps and holds nothing up: going on only makes it hurry. Collected fruits sway there on a glowing disc. With reduced motion the fruit is just there.
+
+**Counts** are kept for each language, on the device (`loadFruit`), or wherever another app likes: it hands `proofReport` what the player had. The results show them all, with what is new, and the title screen shows one when its fruit is pointed at or tapped.
 
 ## Lab
 
@@ -412,15 +433,15 @@ Clips also shows wrong spots, stops with no edit and correct fixes under Details
 
 Typo Hero should feel like a game: uncluttered screens, one main action, large type. Controls rise under the pointer and sink like keys.
 
-**Title screen.** The title plays its own typo: "Tyop" swaps its letters. Tapping a fruit plays a soft note and tints the page for a while.
+**Title screen.** The title plays its own typo: "Tyop" swaps its letters. Tapping a fruit plays a soft note, tints the page for a while and shows how many the player has.
 
 **The way home.** A Home button sits at the top left of every game and its results. In a game it opens a menu, as Esc does: resume, end and see the results, or go home without saving. Before anything has played, it leads straight home.
 
-**Plain** is the first theme (see Plug-in interfaces), with warm fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a solid dark plate that hides any text in the picture, over a stage lit by a fruit: the segment's in Proof, the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
+**Plain** is the first theme (see Plug-in interfaces), with bright fruit colors, Bricolage Grotesque for titles, Atkinson Hyperlegible Next for text and Chiron Hei HK, as CantoCaptions recommends, for Chinese. Subtitles are bold, on a solid dark plate that hides any text in the picture, over a stage lit by a fruit: the segment's in Proof, the stage's in Rush, else the last caught. A catch splats juice on the typo's words, which hop. Mistakes are cold slate, never fruit: a scribble, a head-shake, a grey sag. Last Word has a look of its own (see Neon). `#/gallery` shows every control and effect.
 
 **Sound.** The theme makes short sounds with Web Audio, with no files: a pop for a catch (climbing with a streak), a buzz for a mistake, a falling note for a miss, an arpeggio for a new stage, a rumble for a frenzy, a warm chord for a perfect segment. Marking a character is a soft drop, barely heard. Controls make small taps, unless the action makes a sound itself. A speaker button turns sound off (`data-sound="off"`).
 
-**Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second). Reduced motion keeps the colors and drops the movement.
+**Motion.** Feedback never blocks input and ends within 400 ms (a splash fades within a second, and only a gained fruit takes longer). Reduced motion keeps the colors and drops the movement.
 
 **Later:** an **Ink** theme with brush strokes.
 

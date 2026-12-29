@@ -1,111 +1,185 @@
 <!--
-  The fruit for a level, Mango (1) to Plum (5), drawn in the theme's colors for that level.
-  Decorative: the fruit's name is always written beside it.
+  The fruit for a level, drawn in the theme's color for it. Which fruit that is depends on the pack
+  being played (see ../fruits), and ../fruit-art holds the drawings. `size` is the room
+  the largest takes, and the others take less of it. Decorative: the fruit's name is always written beside it.
 -->
-<script lang="ts">
+<script lang="ts" module>
   import type { Level } from "@typo-hero/core";
 
-  let { level, size = 48 }: { level: Level; size?: number } = $props();
+  /**
+   * How large each level's fruit is drawn, as a share of the largest. The first three are about the
+   * same, and the two hardest stand out.
+   */
+  const SCALE: Record<Level, number> = { 1: 0.7, 2: 0.72, 3: 0.74, 4: 0.86, 5: 1 };
+</script>
+
+<script lang="ts">
+  import { fruitArt, type Paint } from "../fruit-art";
+  import { fruitAt } from "../fruits";
+
+  interface Props {
+    level: Level;
+    /** In pixels, or "fill" for all the width there is. */
+    size?: number | "fill";
+  }
+  let { level, size = 48 }: Props = $props();
+  const id = $props.id();
+  /** The paints that change across the fruit. */
+  const GRADED: readonly Paint[] = ["skin", "blush"];
+  const fruit = $derived(fruitAt(level));
+  const art = $derived(fruitArt(fruit));
+  const skin = $derived(
+    art
+      .filter(({ paint, on }) => paint === "skin" && !on)
+      .map(({ d }) => d)
+      .join(""),
+  );
+  const width = $derived(size === "fill" ? `${SCALE[level] * 100}%` : size * SCALE[level]);
 </script>
 
 <svg
-  class="fruit"
+  class={["fruit", fruit]}
   viewBox="0 0 48 48"
-  width={size}
-  height={size}
+  {width}
+  height={size === "fill" ? undefined : width}
   aria-hidden="true"
   style:--fruit="var(--th-level-{level})"
 >
-  {#if level === 1}
-    <!-- Mango: a leaning kidney shape with one long leaf. -->
-    <path class="body" d="M11 31c-4-10 4-21 15-22 10-1 15 7 13 15-2 11-12 18-20 17-4-1-7-5-8-10z" />
-    <path class="leaf" d="M25 10c3-6 9-8 15-6-2 6-8 8-15 6z" />
-    <ellipse class="shine" cx="19" cy="20" rx="4" ry="2.6" transform="rotate(-35 19 20)" />
-  {:else if level === 2}
-    <!-- Persimmon: round and a little flat, with a four-leaf cap. -->
-    <ellipse class="body" cx="24" cy="28" rx="18" ry="15" />
+  <defs>
+    <radialGradient id="{id}-skin" cx="0.36" cy="0.3" r="0.78">
+      <stop class="near" offset="0" />
+      <stop class="mid" offset="0.45" />
+      <stop class="far" offset="1" />
+    </radialGradient>
+    <radialGradient id="{id}-blush" cx="0.98" cy="0.22" r="0.62">
+      <stop class="red" offset="0" />
+      <stop class="red clear" offset="1" />
+    </radialGradient>
+    <clipPath id="{id}-edge"><path d={skin} /></clipPath>
+  </defs>
+  {#each art as { paint, d, on, line }, i (i)}
     <path
-      class="leaf"
-      d="M24 15c-3-4-9-4-12-2 3 3 8 4 12 2zm0 0c3-4 9-4 12-2-3 3-8 4-12 2zm0 0c-2 2-3 6-1 8 2-2 2-6 1-8z"
+      class={paint}
+      {d}
+      fill={GRADED.includes(paint) ? `url(#${id}-${paint})` : undefined}
+      clip-path={on && `url(#${id}-edge)`}
+      stroke-width={line?.width}
+      transform={line && `translate(${line.x} ${line.y})`}
     />
-    <path class="stem" d="M24 15v-5" />
-    <ellipse class="shine" cx="15" cy="24" rx="4" ry="2.6" transform="rotate(-30 15 24)" />
-  {:else if level === 3}
-    <!-- Lychee: round, with a bumpy skin and a short stem. -->
-    <circle class="body" cx="24" cy="27" r="16" />
-    <g class="bumps">
-      <circle cx="17" cy="22" r="2" /><circle cx="25" cy="19" r="2" /><circle
-        cx="32"
-        cy="24"
-        r="2"
-      />
-      <circle cx="20" cy="30" r="2" /><circle cx="28" cy="29" r="2" /><circle
-        cx="34"
-        cy="32"
-        r="2"
-      />
-      <circle cx="16" cy="36" r="2" /><circle cx="24" cy="37" r="2" /><circle
-        cx="31"
-        cy="38"
-        r="2"
-      />
-    </g>
-    <path class="stem" d="M24 11c0-3 1-5 3-7" />
-    <path class="leaf" d="M27 6c4-3 9-2 11 1-4 2-8 2-11-1z" />
-  {:else if level === 4}
-    <!-- Cherry: a pair on joined stems, with a leaf. -->
-    <path class="stem" d="M15 30C17 20 22 11 29 6M33 28C32 19 31 11 29 6" />
-    <path class="leaf" d="M29 6c4-4 11-3 13 1-5 3-10 3-13-1z" />
-    <circle class="body" cx="14" cy="34" r="9" />
-    <circle class="body" cx="33" cy="32" r="9" />
-    <ellipse class="shine" cx="10.5" cy="31" rx="2.6" ry="1.8" transform="rotate(-35 10.5 31)" />
-    <ellipse class="shine" cx="29.5" cy="29" rx="2.6" ry="1.8" transform="rotate(-35 29.5 29)" />
-  {:else}
-    <!-- Plum: a tall oval with a crease down one side. -->
-    <ellipse class="body" cx="24" cy="27" rx="15" ry="17" />
-    <path class="crease" d="M27 11c-5 8-6 20-1 32" />
-    <path class="stem" d="M26 11c0-3 1-5 2-7" />
-    <path class="leaf" d="M27 8c-4-4-10-3-12 0 4 3 9 3 12 0z" />
-    <ellipse class="shine" cx="16" cy="21" rx="3" ry="4.5" transform="rotate(20 16 21)" />
-  {/if}
+  {/each}
 </svg>
 
 <style>
+  /* Each fruit darkens toward a color of its own, as real ones do, rather than toward gray. */
   .fruit {
+    --skin: var(--fruit);
+    --near: color-mix(in oklab, var(--skin) 66%, #fff6dc);
+    --far: color-mix(in oklab, var(--skin) 38%, var(--dark));
+    --ink: oklch(0.27 0.07 var(--hue));
+    --leaf: var(--th-leaf);
+    --leaf-ink: oklch(0.27 0.05 155);
     display: block;
     overflow: visible;
   }
-  .body {
-    fill: var(--fruit);
-    stroke: color-mix(in oklab, var(--fruit) 55%, black);
-    stroke-width: 2;
+  .cherry {
+    --hue: 12;
+    --dark: #8c0030;
   }
-  .leaf {
-    fill: var(--th-leaf);
-    stroke: color-mix(in oklab, var(--th-leaf) 60%, black);
-    stroke-width: 1.5;
+  .plum {
+    --hue: 295;
+    --dark: #45188c;
+  }
+  .lemon {
+    --hue: 70;
+    --dark: #cf7d00;
+  }
+  .orange,
+  .kumquat {
+    --hue: 38;
+    --dark: #c93a00;
+  }
+  .watermelon {
+    --hue: 160;
+    --dark: #06512f;
+  }
+  .lychee {
+    --hue: 2;
+    --dark: #94083f;
+  }
+  .mango {
+    --hue: 50;
+    --dark: #dc6200;
+  }
+  .durian {
+    --hue: 112;
+    --dark: #4c5306;
+  }
+  /* Its skin is far darker than its color on the page, which has to carry dark text. */
+  .mangosteen {
+    --ink: oklch(0.17 0.05 330);
+    --dark: #240724;
+    --skin: color-mix(in oklab, var(--fruit) 24%, #571440);
+    --near: color-mix(in oklab, var(--skin) 62%, var(--fruit));
+  }
+  .near {
+    stop-color: var(--near);
+  }
+  .mid {
+    stop-color: var(--skin);
+  }
+  .far {
+    stop-color: var(--far);
+  }
+  .red {
+    stop-color: #ff4a2e;
+    stop-opacity: 0.7;
+  }
+  .clear {
+    stop-opacity: 0;
+  }
+  .ink {
+    fill: var(--ink);
+    stroke: var(--ink);
     stroke-linejoin: round;
   }
-  .stem,
-  .crease {
-    fill: none;
-    stroke-width: 2.4;
-    stroke-linecap: round;
+  /* All of a shape but what the light reaches. */
+  .shadow {
+    fill: var(--dark);
+    fill-rule: evenodd;
+    opacity: 0.42;
   }
-  .stem {
-    stroke: color-mix(in oklab, var(--th-leaf) 50%, black);
+  .shade {
+    fill: var(--dark);
+    opacity: 0.32;
   }
-  .crease {
-    stroke: color-mix(in oklab, var(--fruit) 70%, black);
-    stroke-width: 1.8;
+  .deep {
+    fill: color-mix(in oklab, var(--dark) 86%, black);
+    opacity: 0.82;
+  }
+  .glow {
+    fill: var(--near);
     opacity: 0.6;
-  }
-  .bumps {
-    fill: color-mix(in oklab, var(--fruit) 72%, black);
-    opacity: 0.55;
   }
   .shine {
     fill: white;
-    opacity: 0.45;
+    opacity: 0.82;
+  }
+  .leaf-ink {
+    fill: var(--leaf-ink);
+    stroke: var(--leaf-ink);
+    stroke-linejoin: round;
+  }
+  .leaf {
+    fill: var(--leaf);
+  }
+  .leaf-shade {
+    fill: var(--leaf-ink);
+    opacity: 0.36;
+  }
+  .vein {
+    fill: color-mix(in oklab, var(--leaf) 55%, #f4ffd0);
+  }
+  .bark {
+    fill: color-mix(in oklab, var(--leaf) 55%, #7a5230);
   }
 </style>
