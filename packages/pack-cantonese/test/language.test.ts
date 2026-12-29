@@ -285,4 +285,8 @@ describe("the CantoCaptions particle chart", () => {
     expect(typed("ge3 wo3")).toEqual(["㗎喎"]);
     for (const text of both) expect(chart.compounds).not.toContain(text);
   });
+
+  it("does not ask anyone to tell a closing 喇 from 嘞", () => {
+    expect(chart.alikeAtEnd).toEqual([["喇", "嘞"]]);
+  });
 });

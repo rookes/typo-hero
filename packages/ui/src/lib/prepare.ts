@@ -72,6 +72,8 @@ export interface Source {
   names?: readonly string[];
   /** How hard its speech is to make out (see the core's `Track`). */
   hardToHear?: number;
+  /** The lines Last Word may ask about, by when each starts (see the core's `Track`). */
+  askAt?: readonly number[];
   /** The pack to play it with. Left out, the app's own for its language. */
   pack?: GamePack;
 }
@@ -113,6 +115,7 @@ export const trackSource = (library: ContentLibrary, track: Track): Source => ({
   ...(track.scenes && { scenes: track.scenes }),
   ...(track.names && { names: track.names }),
   ...(track.hardToHear && { hardToHear: track.hardToHear }),
+  ...(track.askAt && { askAt: track.askAt }),
 });
 
 /**
@@ -391,6 +394,7 @@ async function lastWordRound(
     ...(!daily && { history }),
     ...(breaks && { breaks }),
     ...(source.scenes && { scenes: source.scenes }),
+    ...(source.askAt && { askAt: source.askAt }),
   });
   if (!planned.length) throw new Error(m.error_no_endings());
   const round = createLastWord(planned, chart, { history });

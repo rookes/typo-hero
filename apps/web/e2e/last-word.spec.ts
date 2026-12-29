@@ -179,13 +179,24 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   await expect(line(page).locator(".blank").first()).toHaveText(first[0]!);
   await expectAccessible(page);
 
-  // The rest: one shown, the others named at once.
+  // The rest: one shown, the others named at once. A closing 喇 and 嘞 can be given for each
+  // other, and the line then shows the one that was said.
+  const twin = (ending: string) =>
+    ending.replace(/[喇嘞]$/u, (last) => (last === "喇" ? "嘞" : "喇"));
+  let swapped = 0;
   for (let n = 1; n < 10; n++) {
     await page.getByRole("button", { name: "Next line" }).click();
     await expect(line(page)).toHaveAttribute("data-line", String(n));
     if (n === 1) await page.getByRole("button", { name: "Show me" }).click();
-    else await answer(page, await answers(page));
+    else {
+      const endings = await answers(page);
+      await answer(page, endings.map(twin));
+      await expect(heardAloud(page)).toContainText("Right!");
+      await expect(line(page).locator(".blank")).toHaveText(endings);
+      swapped += endings.filter((ending) => twin(ending) !== ending).length;
+    }
   }
+  expect(swapped).toBeGreaterThan(0);
   expect(await fits()).toBe(true);
   await page.getByRole("button", { name: "See results" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeAttached();

@@ -13,6 +13,7 @@ import {
   contextStart,
   findEndings,
   hasLeadUp,
+  hearAlike,
   respellEnding,
   type Ending,
   type EndingClues,
@@ -69,6 +70,8 @@ export interface LastWordRoundOptions {
   history?: ParticleHistory;
   /** Where the track's scenes start, if it lists them (see `Track.scenes`). */
   scenes?: readonly { start: number }[];
+  /** The only lines to choose from, by when each starts, if the track says (see `Track.askAt`). */
+  askAt?: readonly number[];
   /** Lines in the round. Default 10. */
   lines?: number;
 }
@@ -78,7 +81,8 @@ export interface LastWordRoundOptions {
  * crowd out the rest, and the round is then put in the order of the story. It is shorter
  * when the subtitles have too few lines that end in a particle. A short line with nothing
  * before it is hard to follow, so it is left for when there is nothing else. A track that lists its scenes
- * gives the last such line of each scene first.
+ * gives the last such line of each scene first. One that says which lines to ask about gives
+ * those alone.
  */
 export function buildLastWord(
   cues: readonly Cue[],
@@ -87,8 +91,10 @@ export function buildLastWord(
 ): LastWordLine[] {
   const { rng, history = {}, lines: wanted = LAST_WORD.lines } = options;
   const { unnamed, missed, named } = LAST_WORD.weights;
+  const asked = options.askAt && new Set(options.askAt.map((time) => nearest(cues, time)));
   const left = new Map(
     cues.flatMap((cue, index) => {
+      if (asked && !asked.has(index)) return [];
       const endings = findEndings(cue.text, chart, options.breaks);
       return endings.length ? [[index, endings] as const] : [];
     }),
@@ -148,6 +154,13 @@ export function buildLastWord(
       endings,
     }));
 }
+
+/** The position of the line that starts nearest to a time, in seconds. */
+const nearest = (cues: readonly Cue[], time: number): number =>
+  cues.reduce(
+    (best, cue, i) => (Math.abs(cue.start - time) < Math.abs(cues[best]!.start - time) ? i : best),
+    0,
+  );
 
 /** One ending the player fills in. */
 export interface Blank {
@@ -247,7 +260,9 @@ export function createLastWord(
     /** Guess every open blank: one list of particles for each blank, in order. */
     guess(picks: readonly (readonly string[])[]): LastWordGuess {
       if (over || done()) return { result: "ignored", done: done() };
-      const guesses = picks.map((particles) => respellEnding(particles, chart));
+      const guesses = blanks.map(({ ending }, i) =>
+        hearAlike(respellEnding(picks[i] ?? [], chart), ending.particles, chart),
+      );
       const open = blanks.flatMap((blank, i) => (blank.result ? [] : [{ blank, i }]));
       if (open.some(({ i }) => !guesses[i]?.length)) return { result: "incomplete", done: false };
       const same = ({ blank, i }: (typeof open)[number]) =>

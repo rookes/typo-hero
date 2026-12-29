@@ -71,6 +71,12 @@ const EITHER_WAY = [
   ["㗎喎", "嘅喎"],
 ];
 
+/**
+ * Particles that differ only by a clipped end (laa3 and laak3), which nobody can be sure to hear
+ * when nothing follows. The README's table writes both, so a line keeps the one it has.
+ */
+const ALIKE_AT_END = [["喇", "嘞"]];
+
 /** How the pitch of each Jyutping tone moves, in Chao's tone numbers: 5 is high, 1 is low. */
 const CONTOURS = {
   "1": [5, 5],
@@ -131,6 +137,7 @@ function readChart(readme: string): ParticleChart {
     compounds: compounds.map((c) => c.text),
     contours: CONTOURS,
     respell: Object.fromEntries(respell),
+    alikeAtEnd: ALIKE_AT_END,
   };
 }
 

@@ -118,19 +118,19 @@ A perfect one is the player's to keep (see Fruit).
 
 ## Last Word
 
-Last Word trains the ear for sentence-final particles. It has no typos, clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards).
+Last Word trains the ear for sentence-final particles, with no typos, clock or difficulty. It needs a standard with a particle chart (see Standards).
 
-**A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it or reach further back. Lines just played show again, their endings lit, but only what is new plays by itself. A very short line gets a lead-in.
+**A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it or reach further back.
 
-**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Two spellings that sound the same (㗎呢 and 嘅呢) are one ending, in the lines and in guesses. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
+**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Two spellings that sound the same (㗎呢 and 嘅呢) are one ending. 喇 and 嘞 are too alike to tell apart when last, so either is right, and turns into the one that was said. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
 
 **Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦. A chart does it by tapping. A wrong guess, of three, gives clues: right syllable, right tone, one more or fewer.
 
-**On a phone** the game docks its own keyboard, so the line stays in view, with only the keys that lead somewhere. Typing shows in the blank. A key swaps the pad for the chart.
+**On a phone** the game docks its own keyboard, so the line stays in view, with only the keys that lead somewhere. A key swaps it for the chart.
 
-**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain, and a short line with nothing before it waits until last. A track made of scenes gives the last ending of each scene first.
+**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time, and no ending comes up a third time while others remain. A track made of scenes gives the last ending of each first, and a track can name the lines to ask.
 
-**The final particle daily** is one round a day. The stories take turns and the date picks the lines. Practice does not fill the chart.
+**The final particle daily** is one round a day. The date picks the story and its lines.
 
 **The chart** is the collection: a sign lights once its particle is named on a first guess. The results show which particles were heard as others.
 
@@ -374,7 +374,7 @@ With no standard, written-only forms count as the same, spoken ones as different
 - add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same;
-- give a **particle chart**, for Last Word: each particle's syllable and tone, the tones' pitch, and how common endings are. It can `respell` endings that sound the same (嘅啫 as 㗎啫): every mode then shows only the standard's.
+- give a **particle chart**, for Last Word: each particle's syllable and tone, the tones' pitch, and how common endings are. It can `respell` endings that sound the same (嘅啫 as 㗎啫): every mode then shows only the standard's. `alikeAtEnd` takes either of two.
 
 A game pack can plant the forms a standard rejects (`formsOf`).
 

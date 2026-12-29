@@ -64,6 +64,12 @@ export interface Track {
    */
   hardToHear?: number;
   /**
+   * The lines Last Word may ask about, by when each starts, in seconds. A round is made of these
+   * alone, so give at least ten for a whole one. Leave it out to let the app choose from all that
+   * end in a particle.
+   */
+  askAt?: readonly number[];
+  /**
    * A web address that shows the line starting at `seconds` in the subtitle file it came from,
    * for pointing someone to a mistake. It is called once the subtitles have loaded. Leave it
    * out when the file is not on the web.

@@ -234,6 +234,27 @@ describe("getting a game ready", () => {
     expect(await Promise.all(turns)).toEqual(["a", "b", "c", "d", "a", "d"]);
   });
 
+  it("asks about the lines a track names, from the library to the game", async () => {
+    const at = (s: number) => `00:0${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")},000`;
+    const text = Array.from(
+      { length: 20 },
+      (_, i) => `${i + 1}\n${at(i * 3)} --> ${at(i * 3 + 2)}\n佢第${i + 1}次返屋企啦\n`,
+    ).join("\n");
+    const { format, language: _, ...track } = source;
+    const library = { language: "yue-Hant-HK" } as Parameters<typeof trackSource>[0];
+    const own: Parameters<typeof trackSource>[1] = {
+      ...track,
+      media: { kind: "hosted", site: "youtube", id: "a" },
+      subtitles: async () => text,
+      subtitleFormat: format!,
+    };
+    expect(trackSource(library, own)).not.toHaveProperty("askAt");
+    const asked = trackSource(library, { ...own, askAt: [9, 15, 48] });
+    const game = await prepareParticleDaily([asked], { ...day, daily: "particles", number: 1 });
+    if (game.mode !== "last-word") throw new Error("not a round of Last Word");
+    expect(game.round.lines.map((l) => l.index)).toEqual([3, 5, 16]);
+  });
+
   it("takes a track's names from the library to the game", async () => {
     const { format, language: _, ...track } = source;
     const library = { language: "yue" } as Parameters<typeof trackSource>[0];

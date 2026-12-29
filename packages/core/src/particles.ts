@@ -46,6 +46,12 @@ export function particlesProblem(chart: ParticleChart | undefined): string | nul
   for (const [from, to] of Object.entries(chart.respell ?? {}))
     if (!readEnding(from, chart) || !readEnding(to, chart))
       return `respells "${from}" as "${to}", which are not both made of its particles.`;
+  const alike = chart.alikeAtEnd ?? [];
+  if (!Array.isArray(alike) || alike.some((group) => !Array.isArray(group) || group.length < 2))
+    return `needs two or more particles in each group of "alikeAtEnd", such as [["喇", "嘞"]].`;
+  for (const text of alike.flat())
+    if (!seen.has(text))
+      return `lists "${text}" in "alikeAtEnd", which is not a particle of its own.`;
   for (const [tone, pitch] of Object.entries(chart.contours ?? {}))
     if (!Array.isArray(pitch) || pitch.length < 2 || pitch.some((p) => !(p >= 1 && p <= 5)))
       return `gives tone "${tone}" a pitch that is not two or more numbers from 1 to 5.`;
@@ -76,6 +82,20 @@ export function respellEnding(particles: readonly string[], chart: ParticleChart
   let text = particles.join("");
   for (const [from, to] of Object.entries(chart.respell ?? {})) text = text.replaceAll(from, to);
   return readEnding(text, chart) ?? [...particles];
+}
+
+/**
+ * A guess as the ending that was said, where the chart says their last particles cannot be told
+ * apart: 㗎喇 for 㗎嘞. Only the last one changes, so 喇喎 never becomes 嘞喎.
+ */
+export function hearAlike(
+  guess: readonly string[],
+  said: readonly string[],
+  chart: ParticleChart,
+): string[] {
+  const [last, real] = [guess.at(-1), said.at(-1)];
+  const alike = chart.alikeAtEnd?.some((g) => g.includes(last!) && g.includes(real!));
+  return alike ? [...guess.slice(0, -1), real!] : [...guess];
 }
 
 /**

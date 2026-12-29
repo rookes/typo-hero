@@ -304,6 +304,17 @@ describe("building a round", () => {
     });
   });
 
+  it("asks only about the lines a track names, by when each starts", () => {
+    const named = [30, 32, 33, 34];
+    const askAt = named.map((i) => story[i]!.start + 0.01);
+    for (const seed of [1, 2, 3]) expect(build(seed, { askAt }).map((l) => l.index)).toEqual(named);
+    // With more than a round holds, it chooses among them. A line with no ending is passed over.
+    const some = build(1, { askAt, lines: 2 }).map((l) => l.index);
+    expect(some).toHaveLength(2);
+    expect(named).toEqual(expect.arrayContaining(some));
+    expect(build(1, { askAt: [story[36]!.start] })).toEqual([]);
+  });
+
   it("is empty when no line ends in a particle", () => {
     expect(buildLastWord(cuesOf(["唔知"]), chart, { rng: createRandom(1) })).toEqual([]);
   });
@@ -407,6 +418,47 @@ describe("an ending with two spellings", () => {
   });
 });
 
+describe("particles nobody can be sure to tell apart at the end", () => {
+  const alike = { ...chart, alikeAtEnd: [["喇", "嘞"]] };
+  const play = (text: string) => {
+    const lines = buildLastWord([{ start: 0, end: 4, text }], alike, { rng: createRandom(1) });
+    return createLastWord(lines, alike);
+  };
+
+  it("takes either, and keeps the one that was said", () => {
+    for (const [text, guess, said] of [
+      ["我走嘞", ["喇"], ["嘞"]],
+      ["我走喇", ["嘞"], ["喇"]],
+      ["唔得㗎喇", ["㗎", "嘞"], ["㗎", "喇"]],
+      ["唔得㗎嘞", ["㗎", "喇"], ["㗎", "嘞"]],
+    ] as const) {
+      const game = play(text);
+      expect(game.guess([guess])).toEqual({ result: "right", done: true });
+      expect(game.blanks[0]!.guesses[0]!.particles).toEqual(said);
+      const { heardAs, history } = game.finish();
+      expect(heardAs).toEqual([]);
+      expect(history[said.at(-1)!]).toEqual({ named: 1, missed: false });
+    }
+  });
+
+  it("tells them apart before another particle", () => {
+    const game = play("你走喇咩");
+    expect(game.guess([["嘞", "咩"]]).result).toBe("wrong");
+    expect(game.guess([["喇", "咩"]]).result).toBe("right");
+  });
+
+  it("still gives clues for the rest of a guess, and knows it when it is repeated", () => {
+    const game = play("唔得㗎嘞");
+    expect(game.guess([["啊", "喇"]]).result).toBe("wrong");
+    expect(game.blanks[0]!.guesses[0]!.clues.particles.map((c) => c.clue)).toEqual([
+      "tone",
+      "right",
+    ]);
+    expect(game.guess([["啊", "嘞"]]).result).toBe("repeated");
+    expect(play("我走嘞").guess([["啦"]]).result).toBe("wrong");
+  });
+});
+
 describe("a standard's particle chart", () => {
   const base = {
     apiVersion: API_VERSION,
@@ -433,5 +485,8 @@ describe("a standard's particle chart", () => {
     expect(define({ ...chart, contours: { "1": [7, 5] } })).toThrow(/tone "1" a pitch/);
     expect(define({ ...chart, respell: { 嘅啫: "㗎" } })).toThrow(/respells "嘅啫" as "㗎"/);
     expect(define({ ...chart, contours: { "1": [5, 5] } })).not.toThrow();
+    expect(define({ ...chart, alikeAtEnd: [["喇"]] })).toThrow(/two or more particles/);
+    expect(define({ ...chart, alikeAtEnd: [["喇", "定"]] })).toThrow(/"定" in "alikeAtEnd"/);
+    expect(define({ ...chart, alikeAtEnd: [["喇", "嘞"]] })).not.toThrow();
   });
 });

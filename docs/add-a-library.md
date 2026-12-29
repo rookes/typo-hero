@@ -15,6 +15,7 @@ Each track has:
 - an optional `scenes` list, for a track cut from several shows (see below);
 - an optional `names` list: the people and places in the subtitles, written as they are there. The game changes nothing in them, since no one could tell which spelling is right, and Proof tints them;
 - an optional `hardToHear`, from 0 for clear speech (the default) to 1 for the hardest there is, such as an old recording of people talking over each other. Proof and the daily climb then ask less at a time: shorter segments, with fewer and easier typos;
+- an optional `askAt`, for a track whose endings were picked by hand: when each line Last Word may ask about starts, in seconds. Give at least ten for a whole round;
 - `credits`: who made it, with a link and a licence where there is one.
 
 A library imports only `@typo-hero/core`. A check in CI enforces this.
