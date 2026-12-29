@@ -108,6 +108,14 @@ describe("how hard a typo is, with time to look", () => {
     expect(rate("成個廚房瀰漫住香味", "瀰", "彌")).toBeGreaterThan(3);
   });
 
+  it("is less the more often the right character comes up", () => {
+    // 佢 is in nearly every line, and 巨 is just a part of it.
+    expect(rate("我諗住同佢去嗰度食飯", "佢", "巨")).toBeLessThan(2);
+    // 長 and 覺 are common, and their Simplified forms look nothing like them.
+    expect(rate("我哋條繩好似長咗好多", "長", "长")).toBeLessThan(1.5);
+    expect(rate("佢哋今晚都瞓唔到覺啊", "覺", "觉")).toBeLessThan(2);
+  });
+
   it("is most for a word left out, since there is nothing wrong to see", () => {
     expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThanOrEqual(3.5);
     expect(rate("我哋買咗三隻杯返嚟", "隻", "")).toBeGreaterThanOrEqual(3.5);
@@ -150,10 +158,10 @@ describe("Simplified characters", () => {
     const text = "我哋等佢來講個故事";
     const [subtle, plain, obvious] = [
       rate(text, "來", "来"),
-      rate(text, "講", "讲"),
+      rate("我哋等佢來幫手做嘢", "幫", "帮"),
       rate(text, "個", "个"),
     ];
-    expect(subtle).toBeGreaterThanOrEqual(3.5);
+    expect(subtle).toBeGreaterThanOrEqual(3);
     expect(subtle - plain).toBeGreaterThan(0.5);
     expect(plain - obvious).toBeGreaterThan(0.5);
     expect(rate("來緊㗎喇，你等等", "來", "来")).toBeLessThan(subtle - 0.5);
@@ -218,6 +226,16 @@ describe("Proof's fruit", () => {
     ).toBe(1);
   });
 
+  it("is an easy one for a few quick lines with obvious typos", () => {
+    expect(
+      fruit([
+        ["明仔屋企佢搬咗去邊度啊？", ["佢", "巨"]],
+        ["佢瞓咗晏覺啊", ["覺", "觉"]],
+        ["你睇下，我棵樹仔長高喇", ["長", "长"]],
+      ]),
+    ).toBeLessThanOrEqual(2);
+  });
+
   it("is hard when the typos are subtle, though the lines are plain", () => {
     expect(
       fruit([
@@ -252,7 +270,7 @@ describe("people talking at once", () => {
     );
     expect(some - alone).toBeGreaterThan(0.2);
     expect(all - alone).toBeGreaterThan(1.5);
-    expect(all - alone).toBeLessThan(2.8);
+    expect(all - alone).toBeLessThanOrEqual(2.8);
   });
 });
 

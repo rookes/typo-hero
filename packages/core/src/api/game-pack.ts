@@ -369,7 +369,7 @@ export interface Segments {
    */
   sizes?: readonly number[];
   /**
-   * The ratings a game's segments are spread over, so it holds most fruits. Default [1, 4.6]: the
+   * The ratings a game's segments are spread over, so it holds most fruits. Default [1, 4.7]: the
    * top is just inside the hardest fruit, so that about half of daily climbs have one.
    */
   ratings?: readonly [easy: number, hard: number];
@@ -393,7 +393,7 @@ export interface Segments {
   near?: number;
   /**
    * What a segment's rating starts from, before its parts are added. It is below 1 since nearly
-   * every segment has something hard in it. Default 0.5.
+   * every segment has something hard in it. Default 0.3.
    */
   start?: number;
   /**
@@ -412,7 +412,8 @@ export interface Segments {
   besideNear?: number;
   /**
    * The most that fast speech adds. It counts from halfway between `reading`'s speeds, up to as
-   * far past the hard one. Default 1.2.
+   * far past the hard one, and in full only where the text adds all of `mostLength`: a few quick
+   * words can be held in mind. Default 1.4.
    */
   mostSpeed?: number;
   /** What it adds that everything is said while someone else speaks. Default 1. */
@@ -422,7 +423,7 @@ export interface Segments {
    * `density.lettersPerTypo`. Default [0.8, 2].
    */
   length?: readonly [easy: number, hard: number];
-  /** The most that having much text adds. Default 0.5. */
+  /** The most that having much text adds. Default 0.7. */
   mostLength?: number;
   /** The most that rare words add (see `Material.rarity`). Default 0.5. */
   mostRarity?: number;

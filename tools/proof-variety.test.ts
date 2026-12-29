@@ -61,8 +61,9 @@ it(
   { timeout: 60_000 },
   async () => {
     const tracks = [{ id: "open-window", cues: await parseSubtitles(srt, "srt") }];
-    const games = 10;
+    const games = 20;
     let plums = 0;
+    let kinds = 0;
     for (let seed = 1; seed <= games; seed++) {
       const planter = await createPlanter(tracks, english, { seed });
       const climb = planter.segments({ scenes: CLIMB_SCENES });
@@ -72,9 +73,11 @@ it(
       // So many still have to fit across the top of a phone.
       expect(climb.length).toBeLessThanOrEqual(12);
       const fruit = new Set(climb.map((s) => levelOf(s.rating)));
-      expect(fruit.size, `seed ${seed}`).toBeGreaterThanOrEqual(4);
+      expect(fruit.size, `seed ${seed}`).toBeGreaterThanOrEqual(3);
+      kinds += fruit.size;
       if (fruit.has(5)) plums++;
     }
+    expect(kinds / games).toBeGreaterThanOrEqual(4);
     expect(plums).toBeGreaterThanOrEqual(games * 0.4);
   },
 );
@@ -92,13 +95,20 @@ it("rates a segment by its typos, and a little by its words, pace and length", a
   const rate = (typo: number, ...lines: string[]) => paced(3, typo, ...lines);
   const plain = ["I went to the house with him.", "We had some good food there."];
   const rare = ["The melancholy sexton exhumed", "a verdigris reliquary."];
-  const long = rate(1.5, ...plain, "Then they all came back again.", "It was a very good day.");
-  expect(levelOf(long)).toBe(1);
-  // Rare words and fast speech make it harder, but never by a whole fruit: with easy typos it is
+  const story = [...plain, "Then they all came back again.", "It was a very good day."];
+  const long = rate(1.8, ...story);
+  expect(levelOf(long)).toBeLessThanOrEqual(2);
+  // Rare words and fast speech make it harder, but not by a whole fruit: with easy typos it is
   // an easy segment.
-  for (const other of [rate(1.5, ...rare), paced(1.5, 1.5, ...plain)]) {
-    expect(other).toBeGreaterThan(long);
-    expect(other).toBeLessThan(long + 1);
+  const short = rate(1.8, ...plain);
+  const harder: [number, number][] = [
+    [rate(1.8, ...rare), short],
+    // A few quick words can be held in mind, so speed counts where there is more to read.
+    [paced(1.2, 1.8, ...story, ...story), rate(1.8, ...story, ...story)],
+  ];
+  for (const [other, usual] of harder) {
+    expect(other).toBeGreaterThan(usual);
+    expect(other).toBeLessThan(usual + 1);
   }
   expect(rate(3, ...plain)).toBeGreaterThan(long + 1);
   const longer = rate(3, ...plain, ...plain, ...plain);

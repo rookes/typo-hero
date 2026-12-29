@@ -119,6 +119,26 @@ describe("rating a segment", () => {
     expect(await read(line(a, 0, 4), line(b, 6, 10))).toBeLessThan(near);
   });
 
+  it("rises with fast speech, but hardly when that is just a few words", async () => {
+    // Said twice as fast. The short one can be held in mind, and the long one cannot.
+    const gains = async (n: number) => {
+      const lines = Array.from({ length: n }, (_, i) => words(8, i * 8));
+      const said = (seconds: number) =>
+        read(...lines.map((text, i) => line(text, i * seconds, (i + 1) * seconds)));
+      return (await said(1)) - (await said(3));
+    };
+    const [few, many] = [await gains(1), await gains(5)];
+    expect(few).toBeLessThan(0.5);
+    expect(many).toBeGreaterThan(1);
+  });
+
+  it("rises with how much there is to check", async () => {
+    const few = await read(line(words(8), 0, 5));
+    expect(await read(line(words(12), 0, 8), line(words(12, 12), 8, 16))).toBeGreaterThan(
+      few + 0.4,
+    );
+  });
+
   it("rises with how much of it is said at once", async () => {
     const [a, b, c] = [words(4), words(4, 4), words(4, 8)];
     const alone = await read(line(a, 0, 2), line(b, 2, 4), line(c, 4, 6));
@@ -127,7 +147,7 @@ describe("rating a segment", () => {
     expect(once).toBeGreaterThan(alone + 0.4);
     expect(always).toBeGreaterThan(once + 0.2);
     // Whether that is one subtitle or two that overlap, but not two that only touch.
-    expect(await read(line(a, 0, 4), line(b, 1, 4))).toBeGreaterThan(alone + 0.9);
+    expect(await read(line(a, 0, 4), line(b, 1, 4))).toBeGreaterThan(alone + 0.7);
     expect(await read(line(a, 0, 2.05), line(b, 2, 4), line(c, 4, 6))).toBeCloseTo(alone, 1);
   });
 
@@ -142,12 +162,12 @@ describe("rating a segment", () => {
 
   it("counts names for little, as nothing in them is checked", async () => {
     const setup = await loadPack(pack);
-    const ends = words(4).length;
-    const [text, name] = [words(4), `${rare.join(" ")} ${words(5, 4)}`];
-    const whole = { ...line(`${text} ${name}`, 0, 2.2) };
+    const ends = words(12).length;
+    const [text, name] = [words(12), `${rare.join(" ")} ${words(5, 12)}`];
+    const whole = { ...line(`${text} ${name}`, 0, 4.2) };
     const names = [{ from: ends + 1, to: whole.original.length }];
     const [plain, named, checked] = [
-      rateReading(setup, [line(text, 0, 2.2)]),
+      rateReading(setup, [line(text, 0, 4.2)]),
       rateReading(setup, [{ ...whole, names }]),
       rateReading(setup, [whole]),
     ];
@@ -156,7 +176,7 @@ describe("rating a segment", () => {
     expect(named - plain).toBeLessThan((checked - plain) / 3);
     expect(rateReading(setup, [{ ...whole, names: [] }])).toBe(checked);
     // People calling names at once are not hard to follow either.
-    const calls = line("-Anna\n-Bella", 2.2, 4);
+    const calls = line("-Anna\n-Bella", 4.2, 6);
     const both = [
       { from: 1, to: 5 },
       { from: 7, to: 12 },

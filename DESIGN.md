@@ -106,7 +106,7 @@ A few lines play and stop. The player marks **every wrong character**, and locks
 
 **Judging** goes by words in languages written with spaces, else by characters. Where several answers explain a typo ("the the"), any counts.
 
-**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. A perfect segment earns half as much again. Hearing it once (the ear) earns a fifth more, and looking nothing up (the eye) a ninth more: at most 200. Time earns nothing.
+**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. Hearing it once (the ear) and looking nothing up (the eye) each earn a fifth more, and a perfect segment ×1.4, which makes 200 at most. Each shows its multiplier as it is applied. Time earns nothing.
 
 **A fruit is a whole segment.** Harder lines get subtler typos, so games have several fruits, and half of daily climbs the hardest.
 
@@ -247,7 +247,7 @@ The screens hold a drawing of every fruit, and a theme a color for each. The app
 
 **Collecting.** A perfect segment of Proof gives the player its fruit, however often they listened or looked words up. A daily's practice gives none, since its answers are known. Only a game that reaches its results counts.
 
-**Gaining one is the best moment in the game,** so it may take two seconds. Bubbles rise from the segment's typos and gather in the middle of the screen, where they become the fruit, which shrinks into its place in the row at the top. It takes no taps and holds nothing up: going on only makes it hurry. Collected fruits sway there on a glowing disc. With reduced motion the fruit is just there.
+**Gaining one is the best moment in the game,** so it may take two seconds. Juice sprays from the segment's typos as fine specks and swirls into the middle of the screen, where the fruit bursts out, then shrinks into its place in the row at the top. It takes no taps and holds nothing up: going on only makes it hurry. Collected fruits sway there on a glowing disc. With reduced motion the fruit is just there.
 
 **Counts** are kept for each language, on the device (`loadFruit`), or wherever another app likes: it hands `proofReport` what the player had. The results show them all, with what is new, and the title screen shows one when its fruit is pointed at or tapped.
 
@@ -276,9 +276,9 @@ A segment of Proof is rated from 1 to 5, and that is its fruit. No clock hurries
 
 What is said adds the rest:
 
-- **Speed**, up to 1.2: the text over the time in which someone is **speaking**. Silences do not count, nor the 0.2 seconds a subtitle lingers when no line follows (the mean of 9,000 lines). Ordinary speech adds nothing.
+- **Speed**, up to 1.4, and in full only where there is much text, since a few quick words can be held in mind: the text over the time in which someone is **speaking**. Silences do not count, nor the 0.2 seconds a subtitle lingers when no line follows (the mean of 9,000 lines). Ordinary speech adds nothing.
 - **Talking at once**, up to 1: the share of the text said while someone else speaks, whether in one subtitle, with a dash for each voice, or in two that overlap. Such lines are fast as well, so a segment of nothing else is about two fruits harder.
-- **Length**, up to 0.5: how much text there is to take in.
+- **Length**, up to 0.7: how much text there is to check.
 - **Rare words**, up to 0.5.
 
 **Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
@@ -307,7 +307,7 @@ Its 127,000 words are from SCOWL, whose size levels stand in for frequency; soun
 **Cantonese pack.** It reads written Cantonese and standard Chinese, in either script, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified. Frequencies are counted in CantoCaptions subtitles. For looking words up, it has words.hk's English meanings, and to-jyutping reads each word by its whole line. Its kinds: same-sound characters (係 as 系), mishearings, lookalikes, dropped words, English slips, and:
 
 - **Added words:** mostly one that goes with a neighbor (淨 before 係), harder to spot where it fits both sides (因 in 係因為佢).
-- **Simplified characters:** 来 for 來, the harder the more alike they look.
+- **Simplified characters:** 来 for 來, the harder the more alike they look. Most stand out in a Traditional line, so they start low.
 - **Written Chinese:** the formal word for the one spoken (一齊 as 一起).
 - **Standardization:** a form the standard rejects (噉 as 咁).
 

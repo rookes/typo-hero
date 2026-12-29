@@ -280,7 +280,7 @@ describe("proofReport", () => {
     proof.mark([charSpot(2), charSpot(3)], true);
     proof.lock(1000);
     const report = proofReport(proof.finish(), pack, null);
-    expect(report.headline).toBe("133");
+    expect(report.headline).toBe("144");
     expect(report.rows[0]!.cards[0]!.mark).toBe("caught");
     expect(report.stats[1]).toMatchObject({ label: "Perfect", value: "0/1" });
     // With no mistakes there is nothing to say.
