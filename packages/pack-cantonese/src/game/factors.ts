@@ -2,8 +2,11 @@
 import { chars, defineFactor } from "@typo-hero/core";
 import { PARTICLES } from "./data";
 
-/** How much easier a slip is in a word that everyone knows (see `factors.everydayWord`). */
-export const EVERYDAY = { amount: -1.3, knownTo: 0.45, fadesAt: 0.65 };
+/**
+ * How much easier a slip is in a word that everyone knows (see `factors.everydayWord`): the most in
+ * those of nearly every line, such as 佢.
+ */
+export const EVERYDAY = { amount: -1.9, knownTo: 0.1, fadesAt: 0.8 };
 
 /** Everyday text swapped for something rarer stands out, the more so the rarer it is. */
 export const RARER = { amount: -1.5, noGap: 0.1, fullGap: 0.4 };

@@ -65,6 +65,11 @@ export type GameEventMap = {
     perfect: boolean;
     points: number;
   };
+  /**
+   * Proof: the fruit of a perfect segment reached its place among those the player has collected.
+   * The screen says so once it has shown it getting there.
+   */
+  fruit: { level: Level };
   /** Hunt's page has no typos left; `page` counts the pages cleared so far. */
   "page-clear": { page: number };
   /**

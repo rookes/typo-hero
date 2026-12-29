@@ -172,7 +172,7 @@ export const packSettings = {
       },
       mostSpeed: {
         about:
-          "The most that fast speech adds. It counts from halfway between reading.easy and reading.hard.",
+          "The most that fast speech adds, where there is enough text to add all of mostLength, and less the less there is. It counts from halfway between reading.easy and reading.hard.",
         value: SEGMENTS.mostSpeed,
         min: 0,
         max: 3,

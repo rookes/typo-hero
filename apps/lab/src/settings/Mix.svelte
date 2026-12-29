@@ -47,7 +47,7 @@
               <th>Kind</th>
               {#each LEVELS as level (level)}
                 <th scope="col" title={levelName(level)}>
-                  <Fruit {level} size={20} /><span class="sr-only">{levelName(level)}</span>
+                  <Fruit {level} size={28} /><span class="sr-only">{levelName(level)}</span>
                 </th>
               {/each}
             </tr>

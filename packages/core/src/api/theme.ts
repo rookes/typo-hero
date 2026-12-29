@@ -9,8 +9,8 @@
  *
  * - `data-part="screen"`: each whole screen, for a backdrop
  * - `data-part="title"`: the title on the title screen
- * - `data-part="title-fruit"`: each of the five fruits on the title screen; `data-level`
- *   (1 to 5) says which
+ * - `data-part="title-fruit"`: each of the five fruits on the title screen, inside a button
+ *   that shows how many the player has; `data-level` (1 to 5) says which
  * - `data-part="stage"`: the play area, the host that `attach` is given
  * - `data-part="media"`: the area showing the video or title card
  * - `data-part="subtitle"`: the subtitle line; each character is a `data-i` span. The
@@ -40,6 +40,12 @@
  * `start` for one that starts a game or its media, `key` and `erase` for a keypad's.
  */
 import type { GameEvents } from "./events";
+import { FRUITS } from "./fruit";
+
+/** A color for each fruit, and for the text on it. */
+const fruitTokens = FRUITS.flatMap(
+  (fruit) => [`--th-fruit-${fruit}`, `--th-on-fruit-${fruit}`] as const,
+);
 
 /**
  * The design tokens every theme must set, on `:root`.
@@ -52,8 +58,11 @@ import type { GameEvents } from "./events";
  * - `accent` fills the main button until a fruit is caught; `on-accent` is text on it.
  * - `good` and `bad` mark right and wrong, as text on `bg`.
  * - `leaf` colors the leaves and stems of the fruit icons.
- * - `level-1` to `level-5` are the fruit colors, Mango to Plum. They are fills; text on
- *   them uses the matching `on-level` color.
+ * - `fruit-cherry` and the rest color each fruit in `FRUITS`. They are fills; text on them uses
+ *   the matching `on-fruit` color.
+ *
+ * A theme reads five more but never sets them: `level-1` to `level-5`, each with its `on-level`,
+ * which the app points at the fruits of the pack being played, easiest first.
  *
  * The rest:
  *
@@ -77,16 +86,7 @@ export const THEME_TOKENS = [
   "--th-good",
   "--th-bad",
   "--th-leaf",
-  "--th-level-1",
-  "--th-level-2",
-  "--th-level-3",
-  "--th-level-4",
-  "--th-level-5",
-  "--th-on-level-1",
-  "--th-on-level-2",
-  "--th-on-level-3",
-  "--th-on-level-4",
-  "--th-on-level-5",
+  ...fruitTokens,
   "--th-font",
   "--th-font-heading",
   "--th-font-subtitle",

@@ -26,13 +26,13 @@ export const formLooksAlike = likeness({
   about: "How alike the character and its Simplified form look, by the language's sight measure.",
   alike: "looks alike",
   different: "looks different",
-  maxAmount: 1.4,
-  neutralDistance: 0.35,
+  maxAmount: 1.9,
+  neutralDistance: 0.25,
 });
 
 /**
- * How hard a Simplified character is to spot: all in the look. 来 passes for 來, while 个 for
- * 個 stands out, though both are everyday characters. Where it sits in the line counts too, as
+ * How hard a Simplified character is to spot: all in the look. It starts low, since most stand out
+ * in a Traditional line, such as 长 for 長. A few, such as 来 for 來, still pass. Where it sits in the line counts too, as
  * for every typo (see the pack's `adjust`).
  */
-export const simplifiedDifficulty: DifficultyPart[] = [2.6, R.use(formLooksAlike)];
+export const simplifiedDifficulty: DifficultyPart[] = [1.7, R.use(formLooksAlike)];

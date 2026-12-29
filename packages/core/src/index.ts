@@ -14,6 +14,7 @@ export type * from "./api/game-pack";
 export type * from "./api/library";
 export type * from "./api/player";
 export type * from "./api/session";
+export { DEFAULT_FRUITS, FRUITS, type FruitId, type FruitSet } from "./api/fruit";
 export {
   THEME_TOKENS,
   TONE_TOKENS,
@@ -35,6 +36,7 @@ export { defineLibrary, definePlayer, defineTheme } from "./plugins";
 export { defineRule, DefinitionError, RULE_FIELDS } from "./rules";
 export { defineFactor, factors, likeness } from "./factors";
 export { packSettings } from "./pack-settings";
+export { addFruit, countFruit, fruitOf, NO_FRUIT, type FruitCounts } from "./harvest";
 export * as R from "./rulekit";
 export {
   createLexicon,

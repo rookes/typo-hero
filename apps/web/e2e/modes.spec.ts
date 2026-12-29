@@ -132,12 +132,12 @@ test("Rush climbs through the fruits, a stage at a time", { tag: "@once" }, asyn
   await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await startOwn(page, "Rush");
   const tier = page.locator(".tier");
-  await expect(tier).toHaveText("Mango");
+  await expect(tier).toHaveText("Cherry");
   await expect(page.locator("html")).toHaveAttribute("data-level", "1");
   await expect(page.locator(".track > span")).toHaveCount(5);
   // The news goes once it has been read, so it is looked for first.
-  await playUntil(page, page.locator(".banner").filter({ hasText: "Persimmon" }));
-  await expect(tier).toHaveText("Persimmon");
+  await playUntil(page, page.locator(".banner").filter({ hasText: "Plum" }));
+  await expect(tier).toHaveText("Plum");
   await expect(page.locator("html")).toHaveAttribute("data-level", "2");
 });
 
@@ -231,7 +231,7 @@ test("a stage's news stays clear of the lines, the frenzy's included", async ({ 
   await page.getByRole("radio", { name: "Rush", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: "Hard", exact: true }).check({ force: true });
   await startOwn(page, "Rush");
-  for (const news of ["Persimmon", "Lychee", "Cherry frenzy!", "Plum"]) {
+  for (const news of ["Plum", "Lemon", "Orange frenzy!", "Watermelon"]) {
     const banner = page.locator(".banner").filter({ hasText: news });
     await playUntil(page, banner);
     // Measured where the news stands, not part-way through landing.

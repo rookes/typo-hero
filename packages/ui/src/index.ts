@@ -18,10 +18,12 @@ export type { LineTimes, Mark, ResultCard, SourceLine, TypoCard } from "./lib/ca
 export * from "./lib/prepare";
 export * from "./lib/daily";
 export { difficultyOf, withPace } from "./lib/difficulty";
+export { fruitAt, useFruits } from "./lib/fruits";
 export { LEVELS, levelName } from "./lib/levels";
 
 // What is kept on the device.
 export * from "./lib/settings";
+export { loadFruit, saveFruit } from "./lib/fruit-kept";
 export { isNamed, loadParticles, saveParticles } from "./lib/particles";
 
 // How the page looks and sounds.
@@ -57,6 +59,7 @@ export { default as DifficultyPicker } from "./lib/ui/DifficultyPicker.svelte";
 export { default as DifficultySettings } from "./lib/ui/DifficultySettings.svelte";
 export { default as Field } from "./lib/ui/Field.svelte";
 export { default as Fruit } from "./lib/ui/Fruit.svelte";
+export { default as FruitBasket } from "./lib/ui/FruitBasket.svelte";
 export { default as GameMenu } from "./lib/ui/GameMenu.svelte";
 export { default as HowToPlay } from "./lib/ui/HowToPlay.svelte";
 export { default as LineText } from "./lib/ui/LineText.svelte";
