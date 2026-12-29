@@ -30,6 +30,7 @@ const planterFor = ({ bench, cues, source, standard }: Story, tuning: Tuning, se
     ...(source.scenes && { scenes: source.scenes }),
     ...(source.names && { names: source.names }),
     ...(source.hardToHear && { hardToHear: source.hardToHear }),
+    ...(source.playWhole && { playWhole: source.playWhole }),
   };
   return createPlanter([track], bench.tuned(tuning), { standard, seed });
 };

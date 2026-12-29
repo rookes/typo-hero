@@ -281,6 +281,8 @@ describe("getting a game ready", () => {
     const library = { language: "yue" } as Parameters<typeof trackSource>[0];
     expect(trackSource(library, track)).not.toHaveProperty("hardToHear");
     expect(trackSource(library, { ...track, hardToHear: 0.5 }).hardToHear).toBe(0.5);
+    // A track cut to size goes the same way.
+    expect(trackSource(library, { ...track, playWhole: true }).playWhole).toBe(true);
     const ratings = async (hardToHear: number) => {
       const game = await prepareDaily([{ ...source, hardToHear }], day);
       if (game.mode !== "proof") throw new Error("not a Proof");

@@ -7,6 +7,7 @@ import {
   createProof,
   charSpot,
   type Cue,
+  type TrackCues,
   cutScene,
   defineGamePack,
   type Edit,
@@ -381,6 +382,28 @@ describe("planning segments", () => {
     [{ aim: 0 }, /"segments.aim" must be a number above 0/],
   ] as [Segments, RegExp][])("rejects segments that cannot work: %j", (segments, problem) => {
     expect(() => defineGamePack({ ...generic, segments })).toThrow(problem);
+  });
+
+  it("plays every line of a track cut to size, in as many scenes as it has", async () => {
+    // Three scenes of 14, 9 and 21 lines: neither the lengths nor the total a game would choose.
+    const own = cues.slice(0, 44);
+    const scenes = [0, 14, 23].map((i) => ({ start: own[i]!.start }));
+    const game = async (seed: number, more: object, others: TrackCues[] = []) => {
+      const track = { id: "t", cues: own, scenes, ...more };
+      const planter = await createPlanter([track, ...others], generic, { seed });
+      return planter
+        .segments({ scenes: [24, 16] })
+        .flatMap(({ passed = [], lines }) => [...passed, ...lines]);
+    };
+    for (const seed of [1, 2, 3]) {
+      const all = await game(seed, { playWhole: true });
+      expect(all.map((l) => l.index)).toEqual(own.map((_, i) => i));
+      expect(all.map((l) => l.scene)).toEqual(own.map((_, i) => (i < 14 ? 0 : i < 23 ? 1 : 2)));
+      expect((await game(seed, {})).length).toBeLessThan(own.length);
+    }
+    // With other tracks to choose from, it is one of them.
+    const other = { id: "u", cues };
+    expect((await game(1, { playWhole: true }, [other])).length).toBeLessThan(own.length);
   });
 
   it("asks less of the player where the speech is hard to hear", async () => {

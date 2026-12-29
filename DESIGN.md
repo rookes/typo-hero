@@ -82,7 +82,7 @@ Each mode is a core state machine with its own screen.
 - **Proof:** mark everything that is wrong, with no hurry (see Proof).
 - **Rush:** five stages of a story play in order, and nobody can fail. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, easiest to hardest (see Fruit).
 - **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes earn time; wrong edits cost it.
-- **Daily climb:** a longer Proof (scenes of 24 lines and 16) on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
+- **Daily climb:** a longer Proof (scenes of 24 lines and 16, or all of a track cut to size) on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
 - **Last Word:** name the particles that end a line, by ear.
 

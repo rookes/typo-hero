@@ -64,6 +64,11 @@ export interface Track {
    */
   hardToHear?: number;
   /**
+   * True for a track cut to the length of one game. Proof and the daily climb then play every line
+   * of it, in as many scenes as it has, and not a stretch of their own choosing. Default false.
+   */
+  playWhole?: boolean;
+  /**
    * The lines Last Word may ask about, by when each starts, in seconds. A round is made of these
    * alone, so give at least ten for a whole one. Leave it out to let the app choose from all that
    * end in a particle.
