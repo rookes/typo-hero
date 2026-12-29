@@ -11,7 +11,7 @@ import { createSoundMeasure, type SoundData } from "./sound";
 import { soundKeyMeasure } from "./sound-key";
 
 export { NEIGHBOURS } from "./keyboard";
-export { SIGHT_COSTS, sightMeasure } from "./sight";
+export { sightMeasure } from "./sight";
 export { createSoundMeasure, PHONEME_LETTERS, type SoundData } from "./sound";
 export { soundKeyMeasure, type SoundKey } from "./sound-key";
 

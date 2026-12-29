@@ -41,6 +41,7 @@ export {
   type Lexicon,
   type LexiconOptions,
   type Collocate,
+  type Misspelling,
   type SoundIndex,
   type SoundMatch,
   type VariantGroup,
@@ -73,6 +74,8 @@ export {
   type EditCosts,
   type Warn,
 } from "./measures";
+export { SIGHT_COSTS, sightMeasure, type SightCosts, type SightOptions } from "./sight";
+export { keyNeighbours } from "./keyboard";
 export { scriptOf, standardRules, standardView } from "./standards";
 
 // Text, subtitles and edits.
