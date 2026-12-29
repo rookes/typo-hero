@@ -10,6 +10,7 @@ import {
   type LastWordLine,
   type LastWordResult,
   PADDING,
+  SCENE,
   type PlayerPlugin,
 } from "@typo-hero/core";
 import { m } from "../../paraglide/messages.js";
@@ -173,15 +174,22 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     return Math.max(from, (round.finished.at(-1)?.line.index ?? -1) + 1);
   }
 
-  /** Where to play from: a little before the first line, and sooner if there is little to hear. */
-  const startAt = (index: number, line: LastWordLine) =>
-    Math.max(line.earliest, Math.min(cues[index]!.start - PADDING, line.end - LEAST));
+  /**
+   * Where to play from: a little before the first line, and sooner if there is little to hear. A
+   * line by itself starts at once, but what leads up to one takes in the silence before it.
+   */
+  function startAt(index: number, line: LastWordLine, what: Heard): number {
+    const { start } = cues[index]!;
+    const silence = start - Math.max(line.earliest, cues[index - 1]?.end ?? 0);
+    const lead = what === "line" || what === "slow" ? PADDING : Math.min(silence, SCENE.lead);
+    return Math.max(line.earliest, Math.min(start - Math.max(PADDING, lead), line.end - LEAST));
+  }
 
   async function hear(what: Heard) {
     const line = round.line;
     if (!line || over || closed || loading) return;
     first = firstOf(what, line);
-    const start = startAt(first, line);
+    const start = startAt(first, line, what);
     asked = what;
     starting = true;
     needsTap = false;
@@ -213,7 +221,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     async start() {
       changed();
       try {
-        await player.load(media, round.line ? startAt(from, round.line) : 0);
+        await player.load(media, round.line ? startAt(from, round.line, "scene") : 0);
       } catch (problem) {
         if (closed) return;
         error = problem instanceof Error ? problem.message : String(problem);

@@ -18,6 +18,7 @@ import {
   type PlannedSegment,
   PROOF_SCORE,
   type ProofCare,
+  SCENE,
   SEGMENTS,
   type Segments,
 } from "../src/index";
@@ -92,11 +93,12 @@ describe("a game of Proof", () => {
       [0, 0, "go hame now"],
       [1, 12, "and sty there"],
     ]);
-    // It stops just short of a line that follows at once, and a new scene has a lead-in.
-    expect(first!.play.from).toBeCloseTo(0.2);
-    expect(first!.play.to).toBeCloseTo(5.2);
+    // A scene has room before its first line and after its last.
+    const [opens, closes] = [first!.lines[0]!, first!.lines.at(-1)!];
+    expect(first!.play.from).toBeCloseTo(Math.max(0, opens.start - SCENE.lead));
+    expect(first!.play.to).toBeCloseTo(closes.end + SCENE.tail);
     expect(last).toMatchObject({ level: 5, jump: true });
-    expect(last!.play.from).toBeCloseTo(104.2);
+    expect(last!.play.from).toBeCloseTo(last!.lines[0]!.start - SCENE.lead);
   });
 
   it("plays the lines passed over on the way the first time only", () => {

@@ -282,6 +282,23 @@ describe("playing Last Word", () => {
     play.destroy();
   });
 
+  it("takes in some of the silence before what it plays, but not when a line plays alone", async () => {
+    // The line before the scene ends at 5, and the scene starts at 6.
+    cues[2]!.end = 5;
+    try {
+      const { play, heard } = begin();
+      begun(play);
+      await wait(10);
+      expect(heard[0]!.from).toBeCloseTo(5);
+      void play.hear("line");
+      await wait(10);
+      expect(heard[1]!.from).toBeCloseTo(cues[5]!.start - 0.2, 1);
+      play.destroy();
+    } finally {
+      cues[2]!.end = 6;
+    }
+  });
+
   it("gives a very short line a lead-in, as far as its scene goes back", async () => {
     const short = { ...lines[0]!, start: 11.2, context: 5, scene: 5 };
     for (const [earliest, from] of [
