@@ -26,6 +26,8 @@ export const SEGMENTS = {
   mostLength: 0.7,
   mostRarity: 0.5,
   nameShare: 0.2,
+  mostHearing: 0.8,
+  relief: 0.2,
 } as const satisfies Required<Segments>;
 
 /** A pack's `segments`, with the defaults for what it leaves out. */

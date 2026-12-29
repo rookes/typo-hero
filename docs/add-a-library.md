@@ -14,6 +14,7 @@ Each track has:
 - an optional `subtitleLink(seconds)`, the web address of a line in the subtitle file it came from, which a player's report of a wrong line includes (the Cantonese samples point to GitHub);
 - an optional `scenes` list, for a track cut from several shows (see below);
 - an optional `names` list: the people and places in the subtitles, written as they are there. The game changes nothing in them, since no one could tell which spelling is right, and Proof tints them;
+- an optional `hardToHear`, from 0 for clear speech (the default) to 1 for the hardest there is, such as an old recording of people talking over each other. Proof and the daily climb then ask less at a time: shorter segments, with fewer and easier typos;
 - `credits`: who made it, with a link and a licence where there is one.
 
 A library imports only `@typo-hero/core`. A check in CI enforces this.

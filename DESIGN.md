@@ -96,27 +96,25 @@ Each mode is a core state machine with its own screen.
 
 A few lines play and stop. The player marks **every wrong character**, and locks in.
 
-**Segments.** A scene of twelve lines makes about three, each with several typos. A short line alone plays by.
+**Segments.** Twelve lines make about three, each with several typos. A short line alone plays by.
 
-**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks or clears a stretch. A lens shows what a finger is on.
+**One gesture marks everything.** A tap marks a character, or the gap between two, and a second clears it. A space and its sides are one gap. Dragging marks a stretch, and a lens shows what a finger is on.
 
-**Hearing it again.** One button replays it all, others a line each. Either gives up the ear.
+**Hearing it again.** Replaying it all, or one line, gives up the ear.
 
-**Looking a word up.** With a glossary, a magnifying glass, which glows gold while in use, shows how the word pointed at reads and what it means. The first gives up the eye. After locking in it is free.
+**Looking a word up.** With a glossary, a magnifying glass shows how a word reads and what it means. The first gives up the eye. After locking in it is free.
 
 **Names,** lightly tinted, are not checked: a mark on one is hollow and counts for nothing.
 
-**Judging** goes by words in languages written with spaces, else by characters. Where several answers explain a typo ("the the"), any counts.
+**Judging** goes by words in languages written with spaces, else by characters. Where several answers explain a typo ("the the"), any counts: 早上 for 朝早 is two wrong characters, or a gap before 早 and an extra 上.
 
-**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. Hearing it once (the ear) and looking nothing up (the eye) each earn a fifth more, and a perfect segment ×1.4, which makes 200 at most. Each shows its multiplier as it is applied. Time earns nothing.
+**Score.** Every segment is worth 100, shared between its typos, or in Chinese its wrong characters. One marked in part earns half. A miss costs half a share and a mistake 0.35, or enough that marking everything earns nothing. Mistakes that touch a typo are forgiven. Hearing it once (the ear) and looking nothing up (the eye) each earn a fifth more, and a perfect segment ×1.4, which makes 200 at most. Time earns nothing.
 
-**A fruit is a whole segment.** Harder lines get subtler typos, so games have several fruits, and half of daily climbs the hardest.
-
-**Type** shrinks to give each line a row.
+**A fruit is a whole segment.** Harder lines get subtler typos, so games have several fruits.
 
 A perfect one is the player's to keep (see Fruit).
 
-**The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Mistakes get a scribble, missed typos a dashed outline. Then a flag, at the right, reports the lines.
+**The reveal** puts the text right: right characters pop in, and wrong ones shrink away above, in gray. Mistakes get a scribble, missed typos a dashed outline. A flag then reports lines.
 
 ## Last Word
 
@@ -278,10 +276,11 @@ A segment of Proof is rated from 1 to 5, and that is its fruit. No clock hurries
 
 What is said adds the rest:
 
-- **Speed**, up to 1.4, and in full only where there is much text, since a few quick words can be held in mind: the text over the time in which someone is **speaking**. Silences do not count, nor the 0.2 seconds a subtitle lingers when no line follows (the mean of 9,000 lines). Ordinary speech adds nothing.
-- **Talking at once**, up to 1: the share of the text said while someone else speaks, whether in one subtitle, with a dash for each voice, or in two that overlap. Such lines are fast as well, so a segment of nothing else is about two fruits harder.
+- **Speed**, up to 1.4, and in full only where there is much text, since a few quick words can be held in mind: the text over the time in which someone is **speaking**. Silences do not count, nor the 0.2 seconds a subtitle lingers before one. Ordinary speech adds nothing.
+- **Talking at once**, up to 1: the share of the text said while someone else speaks, whether in one subtitle, with a dash for each voice, or in two that overlap. Such lines are fast as well, so nothing else is about two fruits harder.
 - **Length**, up to 0.7: how much text there is to check.
 - **Rare words**, up to 0.5.
+- **Hearing**, up to 0.8, where a track says how hard its speech is to make out (`hardToHear`). Such lines take longer, so segments there are also up to a fifth shorter, with up to a fifth fewer typos for their length.
 
 **Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
 

@@ -449,12 +449,16 @@ export async function createPlanter(
      * by itself (see `canTellApart`).
      *
      * A game's segments are spread over the ratings, so there is a variety of fruit in each: the
-     * lines that are hardest to read get the subtlest typos, and the easiest the plainest.
+     * lines that are hardest to read get the subtlest typos, and the easiest the plainest. Where a
+     * track says its speech is hard to hear, segments are shorter and hold fewer, easier typos.
      */
     segments({ scenes: wanted = PROOF_SCENES }: SegmentOptions = {}): PlannedSegment[] {
       const chosen = scenesFor(wanted, wanted.length);
       if (!chosen) return [];
       const { track, at } = chosen;
+      const hardToHear = clamp(track.hardToHear ?? 0, 0, 1);
+      /** What is left of a segment's length, and of its typos for that, where it is hard to hear. */
+      const eased = 1 - holds.relief * hardToHear;
       // Play stops between segments anyway, so a long silence is skipped as a new scene is.
       const scenes: number[][] = [];
       at.forEach(({ k, scene }, i) => {
@@ -468,7 +472,7 @@ export async function createPlanter(
         const cues = own.map((k) => track.cues[k]!);
         const cuts = cutScene(
           cues.map((c) => ({ ...c, size: sizeOf(c.text) })),
-          shuffle([...holds.sizes], rng),
+          shuffle([...holds.sizes], rng).map((size) => size * eased),
         );
         return cuts.map(({ from, to }, i) => {
           const before = cuts[i - 1];
@@ -490,7 +494,7 @@ export async function createPlanter(
         const lines = group.lines.map(line);
         const texts = lines.map(({ original }) => original);
         const passed = group.passed.map(line);
-        return { lines, passed, texts, reading: rateReading(setup, lines) };
+        return { lines, passed, texts, reading: rateReading(setup, lines, hardToHear) };
       });
       const byReading = [...segments].sort((a, b) => a.reading - b.reading);
       return segments.map((segment) => {
@@ -500,14 +504,14 @@ export async function createPlanter(
         const wanted = typosToReach(setup, at(holds.ratings), reading);
         const count = Math.max(
           holds.fewest,
-          Math.floor(sizeOf(texts.join("\n")) * at(holds.crowd) + rng()),
+          Math.floor(sizeOf(texts.join("\n")) * at(holds.crowd) * eased + rng()),
         );
         for (let k = 0; k < count; k++) {
           // Each makes up for how far the ones before it were off.
           const have = sum(lines.flatMap((l) => rateTogether(setup, l.typos)));
           if (!addTo(lines, track, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
         }
-        const rating = rateSegment(setup, lines);
+        const rating = rateSegment(setup, lines, hardToHear);
         return { lines, passed, rating };
       });
     },

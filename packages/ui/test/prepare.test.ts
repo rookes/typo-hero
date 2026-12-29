@@ -255,6 +255,19 @@ describe("getting a game ready", () => {
     expect(await typosWith(["大雄"])).toBe(0);
   });
 
+  it("takes how hard a track is to hear from the library to the game", async () => {
+    const { format: _format, language: _, ...track } = source;
+    const library = { language: "yue" } as Parameters<typeof trackSource>[0];
+    expect(trackSource(library, track)).not.toHaveProperty("hardToHear");
+    expect(trackSource(library, { ...track, hardToHear: 0.5 }).hardToHear).toBe(0.5);
+    const ratings = async (hardToHear: number) => {
+      const game = await prepareDaily([{ ...source, hardToHear }], day);
+      if (game.mode !== "proof") throw new Error("not a Proof");
+      return game.proof.segments.map((s) => s.rating);
+    };
+    expect(await ratings(1)).not.toEqual(await ratings(0));
+  });
+
   it("keeps to a track's scenes in every mode, from the library to the game", async () => {
     // Six scenes of ten lines.
     const scenes = Array.from({ length: 6 }, (_, i) => ({ start: i * 40, title: `Show ${i}` }));

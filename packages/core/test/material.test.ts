@@ -160,6 +160,20 @@ describe("rating a segment", () => {
     expect(overlapOf(setup, [])).toBe(0);
   });
 
+  it("rises with how hard the speech is to make out", async () => {
+    const setup = await loadPack(pack);
+    const lines = [line(words(12), 0, 4)];
+    const clear = rateReading(setup, lines);
+    expect(rateReading(setup, lines, 0)).toBe(clear);
+    expect(rateReading(setup, lines, 0.5)).toBeCloseTo(clear + SEGMENTS.mostHearing / 2);
+    expect(rateReading(setup, lines, 1)).toBeCloseTo(clear + SEGMENTS.mostHearing);
+    expect(rateReading(setup, lines, 9)).toBe(rateReading(setup, lines, 1));
+    // The same typos make a harder segment there.
+    const typos = [{ start: 0, end: 1, difficulty: 2 }];
+    const rated = (hardToHear: number) => rateSegment(setup, [{ ...lines[0]!, typos }], hardToHear);
+    expect(rated(1)).toBeGreaterThan(rated(0) + 0.5);
+  });
+
   it("counts names for little, as nothing in them is checked", async () => {
     const setup = await loadPack(pack);
     const ends = words(12).length;

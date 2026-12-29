@@ -111,7 +111,9 @@ export interface MarkedTypo {
  *
  * Often one line has several smallest explanations: in "the the", either copy may be the extra
  * one, and "baloon" lacks an l on either side of the l it has. An added or dropped text can
- * slide along for as long as the characters it passes match it, and each place is an answer.
+ * slide along for as long as the characters it passes match it, and each place is an answer. Text
+ * replaced by text that shares characters with it can also be put right around those: 早上 for 朝早
+ * is two wrong characters, or a 朝 missing before 早 and a 上 too many after it.
  */
 export function markTypos(
   original: string,
@@ -170,7 +172,7 @@ export function markTypos(
     const steps = (removed.length ? [0] : slides(added, at, end)).filter(
       (n) => solidText(shown.slice(at + n, end + n)) === whole,
     );
-    return steps.map((n) => {
+    const replaced = steps.map((n) => {
       const need: Spot[] = [];
       const free: Spot[] = [];
       for (let i = at + n; i < end + n; i++) {
@@ -183,7 +185,36 @@ export function markTypos(
         for (let i = at; i <= end; i++) free.push(spots.at(gapSpot(i)));
       return { at: { from: at + n, to: end + n }, need, free };
     });
+    // One that takes more marks explains no better, and is not what anyone would mean.
+    const most = replaced[0]!.need.length;
+    return [
+      ...replaced,
+      ...aroundKept(at, added, removed).filter(({ need }) => need.length <= most),
+    ];
   };
+
+  /** The answers that leave the characters a replacement shares with what it replaced alone. */
+  const aroundKept = (at: number, added: readonly string[], removed: readonly string[]): Answer[] =>
+    longestShared(removed, added).map((kept) => {
+      const need: Spot[] = [];
+      const free: Spot[] = [];
+      let [was, now] = [0, 0];
+      for (const [i, j] of [...kept, [removed.length, added.length] as const]) {
+        const extra = added.slice(now, j);
+        const missing = solidText(removed.slice(was, i));
+        extra.forEach((ch, k) =>
+          (isSpace(ch) ? free : need).push(spots.at(charSpot(at + now + k))),
+        );
+        // Text of another length may leave something missing beside it, as above.
+        if (!solidText(extra)) {
+          if (missing) need.push(spots.at(gapSpot(at + now)));
+        } else if (extra.length !== i - was)
+          for (let k = now; k <= j; k++) free.push(spots.at(gapSpot(at + k)));
+        [was, now] = [i + 1, j + 1];
+      }
+      need.sort((a, b) => a - b);
+      return { at: { from: at, to: at + added.length }, need, free };
+    });
 
   const oneWord = (i: number) =>
     i > 0 && i < was.length && !isSpace(was[i - 1]) && !isSpace(was[i]);
@@ -200,6 +231,37 @@ export function markTypos(
 const solidText = (list: readonly string[]) => list.filter((ch) => !isSpace(ch)).join("");
 
 const mod = (n: number, size: number) => ((n % size) + size) % size;
+
+/** The most ways to share characters that are looked at: a player tells no more apart. */
+const MOST_SHARED = 8;
+
+/**
+ * Every way for two texts to share as many characters as they can, in order: the places of each
+ * in the one and the other. None when they share nothing but spaces.
+ */
+function longestShared(a: readonly string[], b: readonly string[]): [number, number][][] {
+  const same = (i: number, j: number) => a[i] === b[j] && !isSpace(a[i]);
+  /** The most shared from these two places on. */
+  const most = Array.from({ length: a.length + 1 }, () => Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      most[i]![j] = Math.max(
+        most[i + 1]![j]!,
+        most[i]![j + 1]!,
+        same(i, j) ? most[i + 1]![j + 1]! + 1 : 0,
+      );
+  const found: [number, number][][] = [];
+  const walk = (i: number, j: number, kept: [number, number][]) => {
+    const left = most[i]![j]!;
+    if (!left) return void found.push(kept);
+    for (let x = i; x < a.length; x++)
+      for (let y = j; y < b.length; y++)
+        if (found.length < MOST_SHARED && same(x, y) && most[x + 1]![y + 1] === left - 1)
+          walk(x + 1, y + 1, [...kept, [x, y]]);
+  };
+  if (most[0]![0]) walk(0, 0, []);
+  return found;
+}
 
 /** Answers that need the same marks are one. */
 function distinct(answers: readonly Answer[]): Answer[] {
@@ -226,7 +288,8 @@ export function canTellApart(original: string, edits: readonly Edit[]): boolean 
         owner.set(spot, k);
       }
   return [...owner].every(([spot, k]) => {
-    if (!isGap(spot)) return true;
+    // A gap that goes with wrong characters is told by those.
+    if (!isGap(spot) || typos[k]!.answers[0]!.need.some((s) => !isGap(s))) return true;
     const { from, to } = spots.range(spot);
     return [from - 1, to].every((i) => (owner.get(charSpot(i)) ?? k) === k);
   });
@@ -320,8 +383,9 @@ export function gradeMarks(
 
   /** The words a typo is in: those with its letters, or that lost a letter or were split. */
   function homesOf({ range: at, joined }: MarkedTypo, { need }: Answer): Range[] {
-    if (!isGap(need[0]!))
-      return words.filter((word) => need.some((spot) => holds(word, range(spot).from)));
+    const wrong = need.filter((spot) => !isGap(spot));
+    if (wrong.length)
+      return words.filter((word) => wrong.some((spot) => holds(word, range(spot).from)));
     return words.filter(
       (word) =>
         (word.from < at.from && at.to < word.to) ||

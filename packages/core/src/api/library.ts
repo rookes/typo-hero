@@ -58,6 +58,12 @@ export interface Track {
    */
   names?: readonly string[];
   /**
+   * How hard its speech is to make out, from 0 for clear speech to 1 for the hardest there is,
+   * such as an old recording of people talking over each other. Proof counts it toward how hard a
+   * segment is, and makes the segments shorter. Default 0.
+   */
+  hardToHear?: number;
+  /**
    * A web address that shows the line starting at `seconds` in the subtitle file it came from,
    * for pointing someone to a mistake. It is called once the subtitles have loaded. Leave it
    * out when the file is not on the web.

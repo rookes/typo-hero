@@ -24,6 +24,8 @@ export interface TrackCues {
   scenes?: readonly { start: number }[];
   /** The names in it, if it lists them (see `Track.names`). */
   names?: readonly string[];
+  /** How hard its speech is to make out, from 0 to 1 (see `Track.hardToHear`). */
+  hardToHear?: number;
 }
 
 export interface SessionOptions {
