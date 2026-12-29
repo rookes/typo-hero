@@ -441,6 +441,22 @@ describe("particles nobody can be sure to tell apart at the end", () => {
     }
   });
 
+  it("can take one particle for two", () => {
+    const pairs = { ...chart, alikeAtEnd: [["哇", "啊咩"]] };
+    const guess = (text: string, picks: string[]) => {
+      const cues = [{ start: 0, end: 4, text }];
+      const lines = buildLastWord(cues, pairs, { rng: createRandom(1) });
+      const game = createLastWord(lines, pairs);
+      return [game.guess([picks]).result, game.blanks[0]!.guesses[0]!.particles.join("")];
+    };
+    expect(guess("你走啊咩", ["哇"])).toEqual(["right", "啊咩"]);
+    expect(guess("你走哇", ["啊", "咩"])).toEqual(["right", "哇"]);
+    expect(guess("你走㗎哇", ["㗎", "啊", "咩"])).toEqual(["right", "㗎哇"]);
+    // Neither half is enough, nor another particle before 咩.
+    expect(guess("你走哇", ["咩"])).toEqual(["wrong", "咩"]);
+    expect(guess("你走哇", ["喇", "咩"])).toEqual(["wrong", "喇咩"]);
+  });
+
   it("tells them apart before another particle", () => {
     const game = play("你走喇咩");
     expect(game.guess([["嘞", "咩"]]).result).toBe("wrong");
@@ -485,7 +501,7 @@ describe("a standard's particle chart", () => {
     expect(define({ ...chart, contours: { "1": [7, 5] } })).toThrow(/tone "1" a pitch/);
     expect(define({ ...chart, respell: { 嘅啫: "㗎" } })).toThrow(/respells "嘅啫" as "㗎"/);
     expect(define({ ...chart, contours: { "1": [5, 5] } })).not.toThrow();
-    expect(define({ ...chart, alikeAtEnd: [["喇"]] })).toThrow(/two or more particles/);
+    expect(define({ ...chart, alikeAtEnd: [["喇"]] })).toThrow(/two or more endings/);
     expect(define({ ...chart, alikeAtEnd: [["喇", "定"]] })).toThrow(/"定" in "alikeAtEnd"/);
     expect(define({ ...chart, alikeAtEnd: [["喇", "嘞"]] })).not.toThrow();
   });

@@ -122,7 +122,7 @@ Last Word trains the ear for sentence-final particles, with no typos, clock or d
 
 **A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it or reach further back.
 
-**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Two spellings that sound the same (㗎呢 and 嘅呢) are one ending. A clipped end (喇 and 嘞) cannot be heard when last, so either is right and turns into the one said. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
+**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Two spellings that sound the same (㗎呢 and 嘅呢) are one ending. When last, 喇 and 嘞 sound the same, as 嗄 and 啊吓 mean the same: either is right and turns into the one said. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
 
 **Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦. A chart does it by tapping. A wrong guess, of three, gives clues: right syllable, right tone, one more or fewer.
 
@@ -374,7 +374,7 @@ With no standard, written-only forms count as the same, spoken ones as different
 - add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same;
-- give a **particle chart**, for Last Word: each particle's syllable and tone, the tones' pitch, and how common endings are. It can `respell` endings that sound the same (嘅啫 as 㗎啫): every mode then shows only the standard's. `alikeAtEnd` pairs those too alike to tell apart when last.
+- give a **particle chart**, for Last Word: each particle's syllable and tone, the tones' pitch, and how common endings are. It can `respell` endings that sound the same (嘅啫 as 㗎啫): every mode then shows only the standard's. `alikeAtEnd` pairs those that count as the same when last.
 
 A game pack can plant the forms a standard rejects (`formsOf`).
 

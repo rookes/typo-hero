@@ -183,9 +183,11 @@ test("a round: type what you hear, then see the chart and the mix-ups", async ({
   // The rest: one shown, the others named at once. A closing 喇 and 嘞, and the like, can be given for each
   // other, and the line then shows the one that was said.
   const twin = (ending: string) => {
-    const last = Array.from(ending).at(-1)!;
-    const other = chart.alikeAtEnd.find((g) => g.includes(last))?.find((p) => p !== last);
-    return other ? ending.slice(0, -last.length) + other : ending;
+    for (const [a, b] of chart.alikeAtEnd as [string, string][]) {
+      if (ending.endsWith(a)) return ending.slice(0, -a.length) + b;
+      if (ending.endsWith(b)) return ending.slice(0, -b.length) + a;
+    }
+    return ending;
   };
   let swapped = 0;
   for (let n = 1; n < 10; n++) {

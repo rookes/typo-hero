@@ -57,9 +57,9 @@ export interface ParticleChart {
    */
   respell?: Readonly<Record<string, string>>;
   /**
-   * Groups of particles that nobody can be sure to tell apart when they come last, such as
-   * [["喇", "嘞"]]. A guess that ends in one counts as the one that was said, and is shown as it.
-   * Before another particle they stay apart. Default: none.
+   * Groups of particles, or runs of them, that count as the same when they come last, such as
+   * [["喇", "嘞"], ["嗄", "啊吓"]]. A guess that ends in one counts as the one that was said, and is
+   * shown as it. Before another particle they stay apart. Default: none.
    */
   alikeAtEnd?: readonly (readonly string[])[];
 }

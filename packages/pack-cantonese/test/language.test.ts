@@ -4,6 +4,7 @@ import {
   loadLanguage,
   matchParticles,
   particlesProblem,
+  readEnding,
   scriptOf,
   standardRules,
   type LoadedLanguage,
@@ -286,17 +287,19 @@ describe("the CantoCaptions particle chart", () => {
     for (const text of both) expect(chart.compounds).not.toContain(text);
   });
 
-  it("does not ask anyone to hear a clipped end, and keeps every other particle apart", () => {
+  it("does not ask anyone to hear a clipped end, and keeps nearly all others apart", () => {
+    const reading = (text: string) => {
+      const { syllable, tone } = chart.particles.find((p) => p.text === text)!;
+      return syllable + tone;
+    };
     const readings = chart.alikeAtEnd!.map((group) =>
-      group.map((text) => {
-        const { syllable, tone } = chart.particles.find((p) => p.text === text)!;
-        return syllable + tone;
-      }),
+      group.map((text) => readEnding(text, chart)!.map(reading).join(" ")),
     );
     expect(readings).toEqual([
       ["laa3", "laak3"],
       ["gaa3", "gaak3"],
       ["aa3", "aak3"],
+      ["aa2", "aa3 haa2"],
     ]);
   });
 });
