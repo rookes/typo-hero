@@ -336,6 +336,28 @@ export async function createPlanter(
     );
   }
 
+  const inARow = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
+
+  /**
+   * Lines with the scene each is in, from 0. A new one starts where the track's own does, or after
+   * a silence between two parts.
+   */
+  function numbered(track: TrackCues, parts: number[][]): { k: number; scene: number }[] {
+    const spans = sceneSpans(track.cues, track.scenes);
+    let scene = 0;
+    let before: number | null = null;
+    return parts.flatMap((part) =>
+      part.map((k, i) => {
+        if (before !== null) {
+          const silence = track.cues[k]!.start - track.cues[before]!.end;
+          if (spans[k] !== spans[before] || (i === 0 && silence > SCENE.gap)) scene++;
+        }
+        before = k;
+        return { k, scene };
+      }),
+    );
+  }
+
   /**
    * The lines for a run, by their positions in a random track, in as few scenes as asked.
    * `groups` is how many lines each section or segment holds, which a scene never splits. A track cut into scenes too short for that gives each section one of its own. `scene` says
@@ -346,32 +368,13 @@ export async function createPlanter(
     scenes: number,
   ): { track: TrackCues; at: { k: number; scene: number }[] } | null {
     const isDull = (cue: Cue) => letters(cue.text) < density.fewestToTopUp;
-    const inARow = (from: number, count: number) =>
-      Array.from({ length: count }, (_, i) => from + i);
-    const spansOf = new Map(usable.map((t) => [t, sceneSpans(t.cues, t.scenes)]));
-    /** A new scene starts where the track's own does, or after a silence between two parts. */
-    const numbered = (track: TrackCues, parts: number[][]) => {
-      const spans = spansOf.get(track)!;
-      let scene = 0;
-      let before: number | null = null;
-      return parts.flatMap((part) =>
-        part.map((k, i) => {
-          if (before !== null) {
-            const silence = track.cues[k]!.start - track.cues[before]!.end;
-            if (spans[k] !== spans[before] || (i === 0 && silence > SCENE.gap)) scene++;
-          }
-          before = k;
-          return { k, scene };
-        }),
-      );
-    };
     const total = sum(groups);
     for (const parts of [scenes, groups.length]) {
       const lengths = shareOut(groups, parts);
       for (const limits of SCENE_LIMITS) {
         const staged = usable
           .map((track) => {
-            const spans = spansOf.get(track)!;
+            const spans = sceneSpans(track.cues, track.scenes);
             return { track, runs: sceneRuns(track.cues, { lengths, isDull, spans, ...limits }) };
           })
           .filter(({ runs }) => runs.length);
@@ -453,7 +456,11 @@ export async function createPlanter(
      * track says its speech is hard to hear, segments are shorter and hold fewer, easier typos.
      */
     segments({ scenes: wanted = PROOF_SCENES }: SegmentOptions = {}): PlannedSegment[] {
-      const chosen = scenesFor(wanted, wanted.length);
+      const [first, ...others] = usable;
+      const chosen =
+        first?.playWhole && !others.length
+          ? { track: first, at: numbered(first, [inARow(0, first.cues.length)]) }
+          : scenesFor(wanted, wanted.length);
       if (!chosen) return [];
       const { track, at } = chosen;
       const hardToHear = clamp(track.hardToHear ?? 0, 0, 1);

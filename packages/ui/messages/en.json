@@ -290,6 +290,7 @@
   "last_word_progress": "Line {current} of {total}",
   "last_word_scene": "Replay",
   "last_word_stop": "Stop",
+  "last_word_from": "Play from here",
   "last_word_line": "Just this line",
   "last_word_slow": "Slower",
   "last_word_earlier": "From earlier",

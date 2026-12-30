@@ -13,6 +13,7 @@ import {
   contextStart,
   findEndings,
   hasLeadUp,
+  hearAlike,
   respellEnding,
   type Ending,
   type EndingClues,
@@ -53,6 +54,8 @@ export interface LastWordLine {
   context: number;
   /** The first line of its scene: as far back as the player can reach. */
   scene: number;
+  /** The last line to play once it is finished: itself, or where its scene ends. */
+  until: number;
   /** The soonest its media may play from, in seconds: where its scene is cut in, or 0. */
   earliest: number;
   start: number;
@@ -69,6 +72,13 @@ export interface LastWordRoundOptions {
   history?: ParticleHistory;
   /** Where the track's scenes start, if it lists them (see `Track.scenes`). */
   scenes?: readonly { start: number }[];
+  /** The only lines to choose from, by when each starts, if the track says (see `Track.askAt`). */
+  askAt?: readonly number[];
+  /**
+   * True to leave no line of a scene unheard: each line of the round then starts from the one
+   * before it, and the last in a scene plays on to its end (see `Track.playWhole`). Default false.
+   */
+  playWhole?: boolean;
   /** Lines in the round. Default 10. */
   lines?: number;
 }
@@ -78,7 +88,8 @@ export interface LastWordRoundOptions {
  * crowd out the rest, and the round is then put in the order of the story. It is shorter
  * when the subtitles have too few lines that end in a particle. A short line with nothing
  * before it is hard to follow, so it is left for when there is nothing else. A track that lists its scenes
- * gives the last such line of each scene first.
+ * gives the last such line of each scene first. One that says which lines to ask about gives
+ * those alone.
  */
 export function buildLastWord(
   cues: readonly Cue[],
@@ -87,8 +98,10 @@ export function buildLastWord(
 ): LastWordLine[] {
   const { rng, history = {}, lines: wanted = LAST_WORD.lines } = options;
   const { unnamed, missed, named } = LAST_WORD.weights;
+  const asked = options.askAt && new Set(options.askAt.map((time) => nearest(cues, time)));
   const left = new Map(
     cues.flatMap((cue, index) => {
+      if (asked && !asked.has(index)) return [];
       const endings = findEndings(cue.text, chart, options.breaks);
       return endings.length ? [[index, endings] as const] : [];
     }),
@@ -136,18 +149,32 @@ export function buildLastWord(
 
   return chosen
     .sort(([a], [b]) => a - b)
-    .map(([index, endings], number) => ({
-      number,
-      index,
-      context: contextStart(cues, index, spans[index]!.first),
-      scene: spans[index]!.first,
-      earliest: sceneAt(options.scenes, cues[index]!.start)?.start ?? 0,
-      start: cues[index]!.start,
-      end: cues[index]!.end,
-      original: cues[index]!.text,
-      endings,
-    }));
+    .map(([index, endings], number, round) => {
+      const { first, last } = spans[index]!;
+      const lead = contextStart(cues, index, first);
+      const before = round[number - 1]?.[0] ?? -1;
+      const closes = (round[number + 1]?.[0] ?? Infinity) > last;
+      return {
+        number,
+        index,
+        context: options.playWhole ? Math.min(lead, Math.max(first, before + 1)) : lead,
+        scene: first,
+        until: options.playWhole && closes ? last : index,
+        earliest: sceneAt(options.scenes, cues[index]!.start)?.start ?? 0,
+        start: cues[index]!.start,
+        end: cues[index]!.end,
+        original: cues[index]!.text,
+        endings,
+      };
+    });
 }
+
+/** The position of the line that starts nearest to a time, in seconds. */
+const nearest = (cues: readonly Cue[], time: number): number =>
+  cues.reduce(
+    (best, cue, i) => (Math.abs(cue.start - time) < Math.abs(cues[best]!.start - time) ? i : best),
+    0,
+  );
 
 /** One ending the player fills in. */
 export interface Blank {
@@ -247,7 +274,9 @@ export function createLastWord(
     /** Guess every open blank: one list of particles for each blank, in order. */
     guess(picks: readonly (readonly string[])[]): LastWordGuess {
       if (over || done()) return { result: "ignored", done: done() };
-      const guesses = picks.map((particles) => respellEnding(particles, chart));
+      const guesses = blanks.map(({ ending }, i) =>
+        hearAlike(respellEnding(picks[i] ?? [], chart), ending.particles, chart),
+      );
       const open = blanks.flatMap((blank, i) => (blank.result ? [] : [{ blank, i }]));
       if (open.some(({ i }) => !guesses[i]?.length)) return { result: "incomplete", done: false };
       const same = ({ blank, i }: (typeof open)[number]) =>

@@ -249,6 +249,7 @@ export {
   matchParticles,
   particlesProblem,
   readEnding,
+  hearAlike,
   respellEnding,
   respellLine,
   type Ending,

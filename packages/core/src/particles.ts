@@ -46,6 +46,12 @@ export function particlesProblem(chart: ParticleChart | undefined): string | nul
   for (const [from, to] of Object.entries(chart.respell ?? {}))
     if (!readEnding(from, chart) || !readEnding(to, chart))
       return `respells "${from}" as "${to}", which are not both made of its particles.`;
+  const alike = chart.alikeAtEnd ?? [];
+  if (!Array.isArray(alike) || alike.some((group) => !Array.isArray(group) || group.length < 2))
+    return `needs two or more endings in each group of "alikeAtEnd", such as [["喇", "嘞"]].`;
+  for (const text of alike.flat())
+    if (!readEnding(text, chart))
+      return `lists "${text}" in "alikeAtEnd", which is not made of its particles.`;
   for (const [tone, pitch] of Object.entries(chart.contours ?? {}))
     if (!Array.isArray(pitch) || pitch.length < 2 || pitch.some((p) => !(p >= 1 && p <= 5)))
       return `gives tone "${tone}" a pitch that is not two or more numbers from 1 to 5.`;
@@ -76,6 +82,26 @@ export function respellEnding(particles: readonly string[], chart: ParticleChart
   let text = particles.join("");
   for (const [from, to] of Object.entries(chart.respell ?? {})) text = text.replaceAll(from, to);
   return readEnding(text, chart) ?? [...particles];
+}
+
+/**
+ * A guess as the ending that was said, where the chart counts how they close as the same: 㗎喇 for
+ * 㗎嘞, or 嗄 for 啊吓. Only what comes last changes, so 喇喎 never becomes 嘞喎.
+ */
+export function hearAlike(
+  guess: readonly string[],
+  said: readonly string[],
+  chart: ParticleChart,
+): string[] {
+  const closes = (ending: readonly string[]) => (run: readonly string[]) =>
+    run.length <= ending.length &&
+    run.every((p, i) => p === ending[ending.length - run.length + i]);
+  for (const group of chart.alikeAtEnd ?? []) {
+    const runs = group.map((text) => readEnding(text, chart)!);
+    const [heard, real] = [runs.find(closes(guess)), runs.find(closes(said))];
+    if (heard && real) return [...guess.slice(0, guess.length - heard.length), ...real];
+  }
+  return [...guess];
 }
 
 /**
