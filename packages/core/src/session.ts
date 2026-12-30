@@ -26,6 +26,8 @@ export interface TrackCues {
   names?: readonly string[];
   /** How hard its speech is to make out, from 0 to 1 (see `Track.hardToHear`). */
   hardToHear?: number;
+  /** True to play every line of it in a game of Proof (see `Track.playWhole`). */
+  playWhole?: boolean;
 }
 
 export interface SessionOptions {

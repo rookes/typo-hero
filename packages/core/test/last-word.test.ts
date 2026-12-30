@@ -297,11 +297,43 @@ describe("building a round", () => {
       expect(new Set(whole.map((l) => l.earliest))).toEqual(new Set([0]));
     });
 
+    it("leaves no line unheard on a track cut to size", () => {
+      // Two scenes of twelve lines, with two lines to ask about in each.
+      const lines = cuesOf(
+        Array.from({ length: 24 }, (_, i) => ([5, 8, 14, 21].includes(i) ? `第${i}句啊` : "唔知")),
+      );
+      const scenes = [{ start: 0 }, { start: lines[12]!.start }];
+      const askAt = [5, 8, 14, 21].map((i) => lines[i]!.start);
+      const build = (playWhole: boolean) =>
+        buildLastWord(lines, chart, { rng: createRandom(1), scenes, askAt, playWhole });
+      // Each starts from the line before it in the round, or its scene's first, and shows what
+      // leads up to it all the same. The last in a scene goes on to its end.
+      const heard = build(true).map((l) => [Math.min(l.context, l.index), l.until]);
+      expect(heard.map(([from]) => from)).toEqual([0, contextStart(lines, 8), 12, 15]);
+      expect(heard.map(([, until]) => until)).toEqual([5, 11, 14, 23]);
+      const usual = build(false);
+      expect(usual.map((l) => l.until)).toEqual([5, 8, 14, 21]);
+      expect(usual.map((l) => l.context)).toEqual(
+        usual.map((l) => contextStart(lines, l.index, l.scene)),
+      );
+    });
+
     it("turns to the other endings once it has used those", () => {
       const at = round(12).map((l) => l.index);
       expect(at.filter((i) => i % 4 === 3)).toHaveLength(10);
       expect(at).toHaveLength(12);
     });
+  });
+
+  it("asks only about the lines a track names, by when each starts", () => {
+    const named = [30, 32, 33, 34];
+    const askAt = named.map((i) => story[i]!.start + 0.01);
+    for (const seed of [1, 2, 3]) expect(build(seed, { askAt }).map((l) => l.index)).toEqual(named);
+    // With more than a round holds, it chooses among them. A line with no ending is passed over.
+    const some = build(1, { askAt, lines: 2 }).map((l) => l.index);
+    expect(some).toHaveLength(2);
+    expect(named).toEqual(expect.arrayContaining(some));
+    expect(build(1, { askAt: [story[36]!.start] })).toEqual([]);
   });
 
   it("is empty when no line ends in a particle", () => {
@@ -315,6 +347,7 @@ describe("playing a round", () => {
     index: number,
     context: number,
     scene: 0,
+    until: number,
     earliest: 0,
     start: number,
     end: number + 1,
@@ -407,6 +440,63 @@ describe("an ending with two spellings", () => {
   });
 });
 
+describe("particles nobody can be sure to tell apart at the end", () => {
+  const alike = { ...chart, alikeAtEnd: [["喇", "嘞"]] };
+  const play = (text: string) => {
+    const lines = buildLastWord([{ start: 0, end: 4, text }], alike, { rng: createRandom(1) });
+    return createLastWord(lines, alike);
+  };
+
+  it("takes either, and keeps the one that was said", () => {
+    for (const [text, guess, said] of [
+      ["我走嘞", ["喇"], ["嘞"]],
+      ["我走喇", ["嘞"], ["喇"]],
+      ["唔得㗎喇", ["㗎", "嘞"], ["㗎", "喇"]],
+      ["唔得㗎嘞", ["㗎", "喇"], ["㗎", "嘞"]],
+    ] as const) {
+      const game = play(text);
+      expect(game.guess([guess])).toEqual({ result: "right", done: true });
+      expect(game.blanks[0]!.guesses[0]!.particles).toEqual(said);
+      const { heardAs, history } = game.finish();
+      expect(heardAs).toEqual([]);
+      expect(history[said.at(-1)!]).toEqual({ named: 1, missed: false });
+    }
+  });
+
+  it("can take one particle for two", () => {
+    const pairs = { ...chart, alikeAtEnd: [["哇", "啊咩"]] };
+    const guess = (text: string, picks: string[]) => {
+      const cues = [{ start: 0, end: 4, text }];
+      const lines = buildLastWord(cues, pairs, { rng: createRandom(1) });
+      const game = createLastWord(lines, pairs);
+      return [game.guess([picks]).result, game.blanks[0]!.guesses[0]!.particles.join("")];
+    };
+    expect(guess("你走啊咩", ["哇"])).toEqual(["right", "啊咩"]);
+    expect(guess("你走哇", ["啊", "咩"])).toEqual(["right", "哇"]);
+    expect(guess("你走㗎哇", ["㗎", "啊", "咩"])).toEqual(["right", "㗎哇"]);
+    // Neither half is enough, nor another particle before 咩.
+    expect(guess("你走哇", ["咩"])).toEqual(["wrong", "咩"]);
+    expect(guess("你走哇", ["喇", "咩"])).toEqual(["wrong", "喇咩"]);
+  });
+
+  it("tells them apart before another particle", () => {
+    const game = play("你走喇咩");
+    expect(game.guess([["嘞", "咩"]]).result).toBe("wrong");
+    expect(game.guess([["喇", "咩"]]).result).toBe("right");
+  });
+
+  it("still gives clues for the rest of a guess, and knows it when it is repeated", () => {
+    const game = play("唔得㗎嘞");
+    expect(game.guess([["啊", "喇"]]).result).toBe("wrong");
+    expect(game.blanks[0]!.guesses[0]!.clues.particles.map((c) => c.clue)).toEqual([
+      "tone",
+      "right",
+    ]);
+    expect(game.guess([["啊", "嘞"]]).result).toBe("repeated");
+    expect(play("我走嘞").guess([["啦"]]).result).toBe("wrong");
+  });
+});
+
 describe("a standard's particle chart", () => {
   const base = {
     apiVersion: API_VERSION,
@@ -433,5 +523,8 @@ describe("a standard's particle chart", () => {
     expect(define({ ...chart, contours: { "1": [7, 5] } })).toThrow(/tone "1" a pitch/);
     expect(define({ ...chart, respell: { 嘅啫: "㗎" } })).toThrow(/respells "嘅啫" as "㗎"/);
     expect(define({ ...chart, contours: { "1": [5, 5] } })).not.toThrow();
+    expect(define({ ...chart, alikeAtEnd: [["喇"]] })).toThrow(/two or more endings/);
+    expect(define({ ...chart, alikeAtEnd: [["喇", "定"]] })).toThrow(/"定" in "alikeAtEnd"/);
+    expect(define({ ...chart, alikeAtEnd: [["喇", "嘞"]] })).not.toThrow();
   });
 });

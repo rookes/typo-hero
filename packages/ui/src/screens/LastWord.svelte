@@ -1,7 +1,8 @@
 <!--
   The Last Word screen: the scene that leads up to a line, then the line with a blank for each
   of its endings. The player hears it as often as they like, types a reading (or uses the
-  chart) to fill each blank, and checks. Wrong guesses leave clues. There is no clock.
+  chart) to fill each blank, and checks. Wrong guesses leave clues. There is no clock. Pressing a
+  line plays from it, and pressing it or the picture again stops.
   A touch screen gets a keypad of its own, docked at the bottom, so the line stays in view.
 -->
 <script lang="ts">
@@ -76,6 +77,7 @@
     done: false,
     context: [],
     more: false,
+    after: [],
     speaking: null,
     playing: false,
     held: false,
@@ -103,14 +105,21 @@
   const read = (particles: readonly string[]) => particles.map((p) => readings.get(p)).join(" ");
   const ready = $derived(view.blanks.every((b, i) => b.result || picks[i]?.length));
 
-  /** The lines before scroll on a phone: keep the one being heard in view, or else the last. */
+  /** The lines before and after may scroll: keep the one being heard in view, or the nearest. */
   let before = $state<HTMLElement>();
-  $effect(() => {
-    if (!before) return;
-    const at = view.context.findIndex((line) => line.index === view.speaking);
-    const line = before.children[at < 0 ? view.context.length - 1 : at] as HTMLElement | undefined;
-    if (line) before.scrollTo({ top: line.offsetTop - 2 });
-  });
+  let after = $state<HTMLElement>();
+  function follow(
+    list: HTMLElement | undefined,
+    lines: readonly { index: number }[],
+    rest: number,
+  ) {
+    if (!list) return;
+    const at = lines.findIndex((line) => line.index === view.speaking);
+    const line = list.children[at < 0 ? rest : at] as HTMLElement | undefined;
+    if (line) list.scrollTo({ top: line.offsetTop - 2 });
+  }
+  $effect(() => follow(before, view.context, view.context.length - 1));
+  $effect(() => follow(after, view.after, 0));
 
   /** On a very short screen, the line and its clues matter more than the top of the picture. */
   let plate = $state<HTMLElement>();
@@ -137,6 +146,18 @@
     if (tone) document.documentElement.dataset.tone = String(tone);
   });
 
+  /** Play from a line, or stop it. The box keeps the focus, so the player can go on typing. */
+  function hearFrom(index: number) {
+    void play?.hearFrom(index);
+    if (!touch) field?.focus({ preventScroll: true });
+  }
+  /** A press on the line itself, but not on a blank in it, plays that line alone. */
+  function hearLine(event: MouseEvent) {
+    if (!view.line || (event.target as HTMLElement).closest("button")) return;
+    if (view.speaking === view.line.index) play?.toggle();
+    else void play?.hear("line");
+  }
+
   /** The line in pieces: its text, and its blanks in their places. */
   const pieces = $derived.by(() => {
     if (!view.line) return [];
@@ -151,7 +172,7 @@
   });
 
   /** An earlier line in pieces, with the endings that were played in it lit as they went. */
-  function lit({ text, endings }: LastWordState["context"][number]) {
+  function lit({ text, endings = [] }: { text: string; endings?: PastEnding[] }) {
     const c = chars(text);
     const out: { text: string; ending?: PastEnding }[] = [];
     let at = 0;
@@ -297,17 +318,15 @@
 
   /** The lines on screen, which the player may report. Blanks still open stay blank. */
   const reportable = $derived.by(() => {
-    const { line, context, blanks } = view;
+    const { line, context, blanks, after } = view;
     if (!line) return [];
+    const whole = ({ index }: { index: number }) => {
+      const { text, start, end } = prepared.cues[index]!;
+      return { text, at: { start, end } };
+    };
     const { original: text, start, end } = line;
     const hidden = blanks.filter((blank) => !blank.result).map((blank) => blank.ending);
-    return [
-      ...context.map(({ index }) => {
-        const cue = prepared.cues[index]!;
-        return { text: cue.text, at: { start: cue.start, end: cue.end } };
-      }),
-      { text, at: { start, end }, hidden },
-    ];
+    return [...context.map(whole), { text, at: { start, end }, hidden }, ...after.map(whole)];
   });
   function report(on: boolean) {
     reporting = on;
@@ -414,34 +433,51 @@
       {/if}
     {/snippet}
 
+    <!-- A line that shows, which plays from there when it is pressed. -->
+    {#snippet shown(line: { index: number; text: string; endings?: PastEnding[] })}
+      {@const speaking = view.speaking === line.index}
+      <li class:speaking>
+        <button
+          type="button"
+          title={speaking ? m.last_word_stop() : m.last_word_from()}
+          disabled={view.loading}
+          onclick={() => hearFrom(line.index)}
+        >
+          {#each lit(line) as { text, ending }, i (i)}{#if ending}<b
+                class={ending.mark}
+                data-tone={ending.mark === "missed" ? undefined : lastTone(chart, ending.particles)}
+              >
+                {text}
+              </b>{:else}{text}{/if}{/each}
+        </button>
+      </li>
+    {/snippet}
+
     <div class="stage" data-part="stage" bind:this={stage}>
       <!-- Audio plays unseen; a video shows, as video sites require. -->
       <div class="frame" class:picture class:site={prepared.source.media.kind !== "url"}>
-        <div class="host" data-part="media" bind:this={mediaHost}></div>
+        <!-- The button below the lines does the same, for keys and screen readers. -->
+        <div
+          class="host"
+          data-part="media"
+          bind:this={mediaHost}
+          role="presentation"
+          onclick={() => play?.toggle()}
+        ></div>
         {#if picture}{@render cover()}{/if}
       </div>
 
       {#if view.line}
-        <!-- It may scroll, so it takes the focus for the arrow keys. -->
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <ol class="context" {lang} tabindex={touch ? 0 : undefined} bind:this={before}>
-          {#each view.context as before (before.index)}
-            <li class:speaking={view.speaking === before.index}>
-              {#each lit(before) as { text, ending }, i (i)}{#if ending}<b
-                    class={ending.mark}
-                    data-tone={ending.mark === "missed"
-                      ? undefined
-                      : lastTone(chart, ending.particles)}
-                  >
-                    {text}
-                  </b>{:else}{text}{/if}{/each}
-            </li>
-          {/each}
+        <ol class="context" {lang} bind:this={before}>
+          {#each view.context as line (line.index)}{@render shown(line)}{/each}
         </ol>
         {#key view.line.number}<div class="plate" bind:this={plate}>
+            <!-- "Just this line" does the same, for keys and screen readers. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <p
               class="line"
               class:speaking={view.speaking === view.line.index}
+              onclick={hearLine}
               data-part="subtitle"
               data-line={view.line.number}
               {lang}
@@ -483,6 +519,11 @@
               <Flag size={18} aria-hidden="true" />
             </button>
           </div>{/key}
+        {#if view.after.length}
+          <ol class="context after" {lang} bind:this={after}>
+            {#each view.after as line (line.index)}{@render shown(line)}{/each}
+          </ol>
+        {/if}
       {/if}
 
       {#if view.error}
@@ -693,7 +734,7 @@
   <ReportDialog
     source={prepared.source}
     lines={reportable}
-    picked={reportable.length - 1}
+    picked={view.context.length}
     words={prepared.words}
     language={prepared.pack.language}
     onclose={() => report(false)}
@@ -839,20 +880,48 @@
     width: 100%;
     height: 100%;
   }
+  /* A scene may have many lines, so only a few show at once, and the rest scroll. */
   .context {
+    --row: 1.6em;
     position: relative;
     display: grid;
-    gap: 0.15rem;
+    max-height: calc(3 * var(--row));
+    overflow-y: auto;
+    scrollbar-width: thin;
     margin: 0;
     padding: 0;
     color: var(--th-muted);
-    font: 600 1.125rem/1.4 var(--th-font-subtitle);
+    font: 600 1.125rem / var(--row) var(--th-font-subtitle);
     list-style: none;
     text-align: center;
     white-space: pre-line;
   }
-  .context li {
+  @media (min-height: 50rem) {
+    .context {
+      max-height: calc(6 * var(--row));
+    }
+  }
+  .context.after {
+    max-height: calc(2 * var(--row));
+  }
+  .context button {
+    padding: 0 0.6em;
+    border: 0;
+    border-radius: 0.35em;
+    background: none;
+    color: inherit;
+    font: inherit;
+    white-space: inherit;
+    cursor: pointer;
     transition: color var(--th-motion);
+  }
+  .context button:active {
+    background: color-mix(in oklab, var(--th-text) 16%, transparent);
+  }
+  @media (hover: hover) {
+    .context button:hover {
+      background: color-mix(in oklab, var(--th-text) 10%, transparent);
+    }
   }
   /* A new scene settles in from the top down. */
   .context li,
@@ -1173,8 +1242,8 @@
   .touch .view {
     display: grid;
     flex: 1;
-    /* The picture, the lines before, the line, its report, the replays, the clues. */
-    grid-template-rows: auto minmax(1.5rem, max-content) auto auto auto auto;
+    /* The picture, the lines before, the line, the lines after, the replays, the clues. */
+    grid-template-rows: auto minmax(1.65rem, max-content) auto auto auto auto;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 0.3rem;
@@ -1191,14 +1260,14 @@
   }
   .touch .context {
     align-content: start;
-    gap: 0;
     /* Whole lines only, so none is cut through the middle. The pixel is for rows a hair short. */
-    height: round(down, 100% + 1px, 1.35em);
-    overflow-y: auto;
+    height: round(down, 100% + 1px, var(--row));
     overscroll-behavior: contain;
     scrollbar-width: none;
     font-size: 1rem;
-    line-height: 1.35;
+  }
+  .touch .context.after {
+    height: auto;
   }
   .touch .progress {
     min-height: 0;
@@ -1330,7 +1399,7 @@
     }
     .touch .stage {
       grid-area: 1 / 1 / 4 / 2;
-      grid-template-rows: minmax(var(--least), 1fr) minmax(1.35rem, max-content) auto auto;
+      grid-template-rows: minmax(var(--least), 1fr) minmax(1.6rem, max-content) auto auto;
       gap: 0.3rem;
       min-height: 0;
     }

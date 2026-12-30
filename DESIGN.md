@@ -52,17 +52,17 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 A library is a set of tracks to play. The app ships with samples for each language and also plays the player's own files. The title screen's language choice picks the libraries shown.
 
-**Sample library.** The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A script (`tools/build_sample.py`) times the text against the recording with stable-ts, groups the words into lines and checks a sample by transcribing it. The audio (7 MB) and subtitles are stored in the package. A story's title card shows behind its subtitles.
+**Sample library.** The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A script (`tools/build_sample.py`) times the text against the recording with stable-ts, groups the words into lines and checks a sample by transcribing it. The audio (7 MB) and subtitles are stored. A story's title card shows behind its subtitles.
 
-**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each video at its title cards and drops the theme song; only the subtitles are stored.
+**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each video at its title cards; only the subtitles are stored.
 
-**Bulgarian samples.** Openly licensed, with subtitles written by people: three in Bulgarian, by the studio NO BLINK, then five in English, with subtitles from Wikimedia Commons. NO BLINK's play from YouTube; small copies of the others (27 MB) are stored, so they have no ads. A script drops what nobody says and corrects mistakes. NO BLINK's transcripts give only start times, in whole seconds, so the script works out the ends.
+**Bulgarian samples.** Openly licensed, with subtitles written by people: three in Bulgarian, by the studio NO BLINK, then five in English, from Wikimedia Commons. NO BLINK's play from YouTube; small copies of the others (27 MB) are stored, so they have no ads. A script drops what nobody says and corrects mistakes. NO BLINK's transcripts give only start times, in whole seconds, so the script works out the ends.
 
 **Tracks made of scenes.** One track may be cut from several shows. It lists its **scenes**: where each starts, and its own title. Clips, pages and runs stay inside scenes long enough for them, and the screens and reports name its show.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. Without media, subtitles play on a timer. They are read in the title screen's language.
+**Own files.** The player can load subtitles (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. Without media, subtitles play on a timer. They are read in the title screen's language.
 
-**Later:** remembering the player's files, and pairing many at once by name.
+**Later:** remembering the player's files, and pairing many by name.
 
 ## Session builder
 
@@ -82,7 +82,7 @@ Each mode is a core state machine with its own screen.
 - **Proof:** mark everything that is wrong, with no hurry (see Proof).
 - **Rush:** five stages of a story play in order, and nobody can fail. The player taps a typo, or the gap where a word is missing, before its line leaves. A miss or a wrong tap ends the streak. Each stage is harder than the last and has a fruit's color, easiest to hardest (see Fruit).
 - **Hunt:** a page of seven lines with three to four typos, one a line, against a clock. The narration loops; a click on a line edits it, and on its time plays from there. Fixes earn time; wrong edits cost it.
-- **Daily climb:** a longer Proof (scenes of 24 lines and 16) on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
+- **Daily climb:** a longer Proof (scenes of 24 lines and 16, or all of a track cut to size) on the chosen language's samples, the same for everyone: its seed hashes the date (FNV-1a, hand-written). Each language's first play counts; later ones are practice.
 - **Trial:** a short Rush that suggests a difficulty.
 - **Last Word:** name the particles that end a line, by ear.
 
@@ -118,21 +118,21 @@ A perfect one is the player's to keep (see Fruit).
 
 ## Last Word
 
-Last Word trains the ear for sentence-final particles. It has no typos, clock, difficulty or reading speed. It needs a standard with a particle chart (see Standards).
+Last Word trains the ear for sentence-final particles, with no typos, clock or difficulty. It needs a standard with a particle chart (see Standards).
 
-**A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it or reach further back. Lines just played show again, their endings lit, but only what is new plays by itself. A very short line gets a lead-in.
+**A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it, reach further back, or press any line to hear it from there. The same line, the picture or a button stops it. A track cut to size plays its scenes through.
 
-**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Two spellings that sound the same (㗎呢 and 嘅呢) are one ending, in the lines and in guesses. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
+**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Spellings that sound the same (㗎呢 and 嘅呢) are one. When last, 喇 and 嘞 sound the same, as 嗄 and 啊吓 mean the same: either is right and turns into the one said. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
 
-**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦. A chart does it by tapping. A wrong guess, of three, gives clues: right syllable, right tone, one more or fewer.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦. A chart does it by tapping. Each wrong guess, of three, gives clues.
 
-**On a phone** the game docks its own keyboard, so the line stays in view, with only the keys that lead somewhere. Typing shows in the blank. A key swaps the pad for the chart.
+**On a phone** the game docks its own keyboard, so the line stays in view, with only the keys that lead somewhere. A key swaps it for the chart.
 
-**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time; no ending comes up a third time while others remain, and a short line with nothing before it waits until last. A track made of scenes gives the last ending of each scene first.
+**A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time, and no ending comes up a third time while others remain. A track made of scenes gives the last ending of each first, and a track can name the lines to ask.
 
-**The final particle daily** is one round a day. The stories take turns and the date picks the lines. Practice does not fill the chart.
+**The final particle daily** is one round a day, picked by the date.
 
-**The chart** is the collection: a sign lights once its particle is named on a first guess. The results show which particles were heard as others.
+**The chart** is the collection: a sign lights once its particle is named on a first guess. The results show the mix-ups.
 
 ## Neon
 
@@ -374,7 +374,7 @@ With no standard, written-only forms count as the same, spoken ones as different
 - add **variants** the dictionary does not group, for `prefer` to choose among (而家 over 宜家);
 - accept only some **scripts**: lines in another play converted to the dictionary's;
 - **normalize** text it treats as the same;
-- give a **particle chart**, for Last Word: each particle's syllable and tone, the tones' pitch, and how common endings are. It can `respell` endings that sound the same (嘅啫 as 㗎啫): every mode then shows only the standard's.
+- give a **particle chart**, for Last Word: each particle's syllable and tone, the tones' pitch, and how common endings are. It can `respell` endings that sound the same (嘅啫 as 㗎啫): every mode then shows only the standard's. `alikeAtEnd` pairs those that count as the same when last.
 
 A game pack can plant the forms a standard rejects (`formsOf`).
 
@@ -384,9 +384,9 @@ A game pack can plant the forms a standard rejects (`formsOf`).
 
 ## Player
 
-The app draws the subtitles itself, so it can edit them. Each player says whether it can play a track:
+The app draws the subtitles, so it can edit them. Each player says which tracks it can play:
 
-- **Media** plays audio and video from a URL, including the player's own files. A track's clips share one loaded file, so moving to the next clip only seeks.
+- **Media** plays audio and video from a URL, including the player's own files. A track's clips share one loaded file.
 - **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's captions stay off. Playing the video muted for a moment loads it, so it starts at once later. YouTube may show ads, which the app must not block and is not told about. So when a video asked to play stands still, its picture comes to the front and takes taps, so Skip works. The game waits until the video moves.
 - **Timer** plays subtitles with no media.
 
@@ -396,13 +396,13 @@ The app draws the subtitles itself, so it can edit them. Each player says whethe
 
 **Clips.** A clip stops at its end and shows a Next button. It can be skipped.
 
-**Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
+**Lines.** The player can jump between lines. A typo counts as missed once playback has passed its line by a second.
 
-**Going on.** When a line waits for the player (Easy), or a scene ends, a button under the picture goes on. So does Enter.
+**Going on.** When a line waits for the player (Easy), or a scene ends, a button or Enter goes on.
 
 **Speed.** A player may offer `setRate`, for Last Word's slow replays.
 
-**Later:** audio-track choice for videos with several tracks, automatic advance, and a fullscreen layout.
+**Later:** a choice of audio tracks, automatic advance, and a fullscreen layout.
 
 ## Editing
 

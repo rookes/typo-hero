@@ -56,6 +56,12 @@ export interface ParticleChart {
    * standard's, and so does a guess. Default: none.
    */
   respell?: Readonly<Record<string, string>>;
+  /**
+   * Groups of particles, or runs of them, that count as the same when they come last, such as
+   * [["喇", "嘞"], ["嗄", "啊吓"]]. A guess that ends in one counts as the one that was said, and is
+   * shown as it. Before another particle they stay apart. Default: none.
+   */
+  alikeAtEnd?: readonly (readonly string[])[];
 }
 
 /** What a standard says about forms. Every field is optional. */

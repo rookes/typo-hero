@@ -64,6 +64,18 @@ export interface Track {
    */
   hardToHear?: number;
   /**
+   * True for a track cut to the length of one game. Proof and the daily climb then play every line
+   * of it, in as many scenes as it has, and not a stretch of their own choosing. Last Word plays
+   * each scene through, and not just what leads up to its endings. Default false.
+   */
+  playWhole?: boolean;
+  /**
+   * The lines Last Word may ask about, by when each starts, in seconds. A round is made of these
+   * alone, so give at least ten for a whole one. Leave it out to let the app choose from all that
+   * end in a particle.
+   */
+  askAt?: readonly number[];
+  /**
    * A web address that shows the line starting at `seconds` in the subtitle file it came from,
    * for pointing someone to a mistake. It is called once the subtitles have loaded. Leave it
    * out when the file is not on the web.

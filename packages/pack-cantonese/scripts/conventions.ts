@@ -71,6 +71,19 @@ const EITHER_WAY = [
   ["㗎喎", "嘅喎"],
 ];
 
+/**
+ * Endings that count as the same when nothing follows. Three pairs differ only by a clipped end,
+ * which nobody can be sure to hear: laa3 and laak3, gaa3 and gaak3, aa3 and aak3. aa2 and aa3 haa2
+ * are used for each other. The README's table writes them all, so a line keeps the one it has. No
+ * others belong here: a tone, or 啫 and 唧, can be told apart.
+ */
+const ALIKE_AT_END = [
+  ["喇", "嘞"],
+  ["㗎", "𠺝"],
+  ["啊", "𡅅"],
+  ["嗄", "啊吓"],
+];
+
 /** How the pitch of each Jyutping tone moves, in Chao's tone numbers: 5 is high, 1 is low. */
 const CONTOURS = {
   "1": [5, 5],
@@ -131,6 +144,7 @@ function readChart(readme: string): ParticleChart {
     compounds: compounds.map((c) => c.text),
     contours: CONTOURS,
     respell: Object.fromEntries(respell),
+    alikeAtEnd: ALIKE_AT_END,
   };
 }
 

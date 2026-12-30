@@ -27,6 +27,7 @@ const lines = [5, 6].map((index, number) => ({
   index,
   context: index - 2,
   scene: 0,
+  until: index,
   earliest: 0,
   start: cues[index]!.start,
   end: cues[index]!.end,
@@ -42,16 +43,20 @@ function pretend(overrun: number) {
   const time = () => (since === null ? at : at + (now() - since) * rate);
   const heard: { from: number; to: number; rate: number }[] = [];
   let from = 0;
+  let turn = 0;
   const player: Player = {
     load: async (_media, start) => void (at = start),
     async play() {
+      turn++;
       from = at;
       since = now();
     },
     pause() {
       if (since === null) return;
+      const mine = turn;
       setTimeout(() => {
-        if (since === null) return;
+        // Something else plays by now, so there is nothing to stop.
+        if (since === null || mine !== turn) return;
         at = time();
         since = null;
         heard.push({ from, to: at, rate });
@@ -153,6 +158,67 @@ describe("playing Last Word", () => {
     expect(cut.state.context.map((c) => c.text)).toEqual(["三", "四", "五"]);
     expect(cut.state.more).toBe(false);
     cut.destroy();
+  });
+
+  it("plays from any line that shows, and stops when it is pressed again", async () => {
+    const { play, heard } = begin();
+    begun(play);
+    await wait(10);
+    void play.hearFrom(4);
+    await wait(1);
+    expect(play.state).toMatchObject({ playing: true, speaking: 4 });
+    await wait(9);
+    expect(heard[1]!.from).toBeCloseTo(7.8);
+    expect(heard[1]!.to).toBeCloseTo(12, 1);
+    // A replay starts there too, and pressing the line being heard stops it.
+    play.toggle();
+    await wait(1);
+    void play.hearFrom(4);
+    await wait(1);
+    expect(play.state).toMatchObject({ playing: false, speaking: null });
+    expect(heard[2]!.from).toBeCloseTo(7.8);
+    expect(heard[2]!.to).toBeLessThan(10);
+    // Another line takes the place of the one being heard.
+    void play.hearFrom(4);
+    await wait(1);
+    void play.hearFrom(3);
+    await wait(1);
+    expect(play.state.speaking).toBe(3);
+    // The menu stops it, and it goes on from the same line.
+    play.hold(true);
+    await wait(1);
+    play.hold(false);
+    await wait(10);
+    expect(heard.at(-1)!.from).toBeCloseTo(5.8);
+    play.destroy();
+  });
+
+  it("plays on to the end of a scene once its last line is finished", async () => {
+    const { play, heard, seen } = begin(0, 0, [lines[0]!, { ...lines[1]!, until: 7 }]);
+    begun(play);
+    await wait(10);
+    play.reveal();
+    expect(play.state.after).toEqual([]);
+    play.next();
+    await wait(10);
+    // Nothing of what follows shows before the answer does.
+    expect(play.state.after).toEqual([]);
+    expect(heard.at(-1)!.to).toBeCloseTo(14, 1);
+    seen.length = 0;
+    play.reveal();
+    expect(play.state.after).toEqual([{ index: 7, text: "八" }]);
+    await wait(10);
+    expect(heard.at(-1)!.from).toBeCloseTo(11.8);
+    expect(heard.at(-1)!.to).toBeCloseTo(16.8, 1);
+    expect([...new Set(seen.map((s) => s.speaking))]).toEqual([null, 6, 7]);
+    // What follows can be heard again too, and the line by itself.
+    void play.hearFrom(7);
+    await wait(10);
+    expect(heard.at(-1)!.to).toBeCloseTo(16.8, 1);
+    void play.hear("line");
+    await wait(10);
+    expect(heard.at(-1)!.to).toBeCloseTo(14, 1);
+    play.destroy();
   });
 
   it("goes on after the media stops part-way to load more, however long it takes", async () => {
@@ -280,6 +346,23 @@ describe("playing Last Word", () => {
     expect(done).toHaveBeenCalledOnce();
     expect(done.mock.calls[0]![0]).toMatchObject({ first: 1, missed: 1 });
     play.destroy();
+  });
+
+  it("takes in some of the silence before what it plays, but not when a line plays alone", async () => {
+    // The line before the scene ends at 5, and the scene starts at 6.
+    cues[2]!.end = 5;
+    try {
+      const { play, heard } = begin();
+      begun(play);
+      await wait(10);
+      expect(heard[0]!.from).toBeCloseTo(5);
+      void play.hear("line");
+      await wait(10);
+      expect(heard[1]!.from).toBeCloseTo(cues[5]!.start - 0.2, 1);
+      play.destroy();
+    } finally {
+      cues[2]!.end = 6;
+    }
   });
 
   it("gives a very short line a lead-in, as far as its scene goes back", async () => {

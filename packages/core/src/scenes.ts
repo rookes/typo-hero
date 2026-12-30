@@ -13,8 +13,8 @@ export const SCENE = {
   /** The longest silence worth sitting through. */
   gap: 5,
   /** How long the media plays on after a scene, and before the next one. */
-  tail: 0.4,
-  lead: 0.8,
+  tail: 0.8,
+  lead: 1,
 } as const;
 
 /** What a scene may hold at most: a silence, in seconds, and a share of dull lines. */

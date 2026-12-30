@@ -342,6 +342,9 @@ function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
     const first = passed[0] ?? lines[0]!;
     const before = all[last];
     last += passed.length + lines.length;
+    // Nothing follows the end of a scene, so it need not stop short.
+    const closing = lines.at(-1)!;
+    const ends = all[last + 1]?.scene !== closing.scene;
     const jump = !!before && before.scene !== first.scene;
     const lead = jump || !before ? SCENE.lead : PADDING;
     const start = Math.max(0, first.start - lead);
@@ -370,7 +373,7 @@ function prepareSegments(planned: readonly PlannedSegment[]): ProofSegment[] {
       free: spotsInside(spots, names),
       play: {
         from: passed.length ? Math.max(start, lines[0]!.start - PADDING) : start,
-        to: rests[last]!.at,
+        to: ends ? closing.end + SCENE.tail : rests[last]!.at,
       },
       passed,
       start,

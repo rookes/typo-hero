@@ -72,6 +72,10 @@ export interface Source {
   names?: readonly string[];
   /** How hard its speech is to make out (see the core's `Track`). */
   hardToHear?: number;
+  /** Cut to the length of one game, which plays all of it (see the core's `Track`). */
+  playWhole?: boolean;
+  /** The lines Last Word may ask about, by when each starts (see the core's `Track`). */
+  askAt?: readonly number[];
   /** The pack to play it with. Left out, the app's own for its language. */
   pack?: GamePack;
 }
@@ -93,12 +97,16 @@ export function namedAt(
 }
 
 /** A source's lines, as the core's builders take them. */
-const trackOf = ({ id, scenes, names, hardToHear }: Source, cues: readonly Cue[]): TrackCues => ({
+const trackOf = (
+  { id, scenes, names, hardToHear, playWhole }: Source,
+  cues: readonly Cue[],
+): TrackCues => ({
   id,
   cues,
   ...(scenes && { scenes }),
   ...(names && { names }),
   ...(hardToHear && { hardToHear }),
+  ...(playWhole && { playWhole }),
 });
 
 export const trackSource = (library: ContentLibrary, track: Track): Source => ({
@@ -113,6 +121,8 @@ export const trackSource = (library: ContentLibrary, track: Track): Source => ({
   ...(track.scenes && { scenes: track.scenes }),
   ...(track.names && { names: track.names }),
   ...(track.hardToHear && { hardToHear: track.hardToHear }),
+  ...(track.playWhole && { playWhole: track.playWhole }),
+  ...(track.askAt && { askAt: track.askAt }),
 });
 
 /**
@@ -391,6 +401,8 @@ async function lastWordRound(
     ...(!daily && { history }),
     ...(breaks && { breaks }),
     ...(source.scenes && { scenes: source.scenes }),
+    ...(source.askAt && { askAt: source.askAt }),
+    ...(source.playWhole && { playWhole: source.playWhole }),
   });
   if (!planned.length) throw new Error(m.error_no_endings());
   const round = createLastWord(planned, chart, { history });
