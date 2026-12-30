@@ -3,7 +3,8 @@
  *
  * Some lines play and stop. The player marks every wrong character, and every gap where text is
  * missing, for as long as they like, then locks the answer in and goes on. Nobody can fail. The
- * app calls `mark` and `clear` as the player marks, `lock` with how they went about it, and `next`.
+ * app calls `mark` as the player marks, `giveUp` when they hear the lines again or look up a word,
+ * `lock` and `next`. The same calls on a new game bring it to where another was left.
  */
 import { createGameEvents, type GameEvents } from "./api/events";
 import type { Level } from "./api/session";
@@ -182,6 +183,7 @@ export function createProof(
   let current = 0;
   let marks = new Set<Spot>();
   let grade: MarkGrade | null = null;
+  let care: ProofCare = { first: true, unaided: true };
   let over = false;
 
   const segment = (): ProofSegment | null => segments[current] ?? null;
@@ -210,6 +212,10 @@ export function createProof(
     get grade() {
       return grade;
     },
+    /** Which bonuses the segment can still earn or, once its marks are locked in, did earn. */
+    get care(): Readonly<ProofCare> {
+      return care;
+    },
     /** The segments answered so far, and their points together. */
     get scores(): readonly ProofScore[] {
       return scores;
@@ -235,13 +241,21 @@ export function createProof(
     },
 
     /**
-     * Lock in the marks, `seconds` after the lines ended, and say how the player went about it.
-     * Null when there is nothing to lock.
+     * Give up a bonus of this segment. False when it was given up already, or when the marks are
+     * locked in, as everything is free from then on.
      */
-    lock(seconds: number, care: Partial<ProofCare> = {}): ProofScore | null {
+    giveUp(bonus: keyof ProofCare): boolean {
+      if (!segment() || grade || over || !care[bonus]) return false;
+      care = { ...care, [bonus]: false };
+      events.emit("bonus-lost", { bonus });
+      return true;
+    },
+
+    /** Lock in the marks, `seconds` after the lines ended. Null when there is nothing to lock. */
+    lock(seconds: number): ProofScore | null {
       const now = segment();
       if (!now || grade || over) return null;
-      const { first = true, unaided = true } = care;
+      const { first, unaided } = care;
       const judged = gradeMarks(now.spots, now.typos, marks, unit, now.free);
       grade = judged;
       const wrong = markRuns(now.spots, judged.wrong);
@@ -302,6 +316,7 @@ export function createProof(
       current++;
       marks = new Set();
       grade = null;
+      care = { first: true, unaided: true };
       return segment();
     },
 

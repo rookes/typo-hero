@@ -99,8 +99,6 @@ export function createProofPlay(options: ProofPlayOptions) {
   let playing = false;
   let waiting = false;
   let heard = false;
-  let replayed = false;
-  let looked = false;
   /** The one line that plays, by its number, or null for them all. */
   let alone: number | null = null;
   let skipping = false;
@@ -167,8 +165,8 @@ export function createProofPlay(options: ProofPlayOptions) {
     aside,
     playing,
     heard,
-    replayed,
-    looked,
+    replayed: !proof.care.first,
+    looked: !proof.care.unaided,
     skipping,
     held,
     marks: proof.marks,
@@ -193,7 +191,7 @@ export function createProofPlay(options: ProofPlayOptions) {
     if (line && !heard) return;
     turn++;
     const mine = turn;
-    if (heard && !proof.grade) replayed = true;
+    if (heard) proof.giveUp("first");
     alone = line ? only : null;
     const stretch = line
       ? { from: Math.max(0, line.start - PADDING), to: line.end }
@@ -223,7 +221,7 @@ export function createProofPlay(options: ProofPlayOptions) {
     speaking = null;
     passing = segment.passed.length > 0;
     aside = null;
-    heard = replayed = looked = false;
+    heard = false;
     alone = null;
     moved = "";
     clock = { spent: 0, since: null };
@@ -273,9 +271,7 @@ export function createProofPlay(options: ProofPlayOptions) {
 
     /** The player looked a word up. */
     look() {
-      if (looked || proof.grade || over) return;
-      looked = true;
-      changed();
+      if (proof.giveUp("unaided")) changed();
     },
 
     /** Mark some spots, or clear them. */
@@ -295,7 +291,7 @@ export function createProofPlay(options: ProofPlayOptions) {
       run(false);
       lockedAt = performance.now();
       stretcher.stop();
-      proof.lock(clock.spent, { first: !replayed, unaided: !looked });
+      proof.lock(clock.spent);
       changed();
     },
 

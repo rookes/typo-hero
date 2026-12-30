@@ -231,7 +231,9 @@ describe("proofReport", () => {
     const marks = [[charSpot(3)], [gapSpot(6), charSpot(0)], []];
     for (const [i, spots] of marks.slice(0, segments).entries()) {
       proof.mark(spots, true);
-      proof.lock(3, { first: i > 0, unaided: i < 2 });
+      if (i === 0) proof.giveUp("first");
+      if (i >= 2) proof.giveUp("unaided");
+      proof.lock(3);
       proof.next();
     }
     return proof.finish();
