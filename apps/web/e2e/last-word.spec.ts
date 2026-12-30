@@ -372,9 +372,7 @@ test("the final particle daily is the same for everyone, and a second play is pr
   await expect(page.getByText(kept)).toBeVisible();
 });
 
-test("pressing a line plays from it, and pressing it again stops", async ({
-  page,
-}) => {
+test("pressing a line plays from it, and pressing it again stops", async ({ page }) => {
   await start(page);
   const replay = page.getByRole("button", { name: "Replay" });
   const stop = page.getByRole("button", { name: "Stop", exact: true });
