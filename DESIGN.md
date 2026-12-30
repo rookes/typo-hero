@@ -26,7 +26,7 @@ The code is one repository of small packages, and the dependencies flow one way.
 - `packages/ui` holds the screens any app needs: playing each mode, the trial, the results, and all the app text. It uses only the core.
 - `apps/web` is the app: the title, setup and settings screens, and offline play. It is the only place plug-ins meet: `apps/web/src/plugins.ts` lists them, and the app hands them to the shared screens as it starts.
 
-**Other apps** can use the same screens with plug-ins of their own. An app may also decide where a report goes and what the player is told of it, how results are shared, and the address a shared image shows.
+**Other apps** can use the same screens with plug-ins of their own. An app may also decide where a report goes and what the player is told of it, how results are shared, and the address a shared image shows. It may let a player leave a game and carry on later: the same moves made again on the same game bring it back, with the points and the bonuses that were left.
 
 A check (dependency-cruiser) runs on every change and fails if the core uses a plug-in, if a plug-in uses another or the screens, or if any package uses the app. Inside a language pack, the check also keeps its three layers in order (see Language packs).
 

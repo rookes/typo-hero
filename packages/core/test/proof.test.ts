@@ -186,7 +186,9 @@ describe("a game of Proof", () => {
   ) {
     const proof = createProof(plan({ lines: [text] }), { unit });
     proof.mark(marks, true);
-    return proof.lock(1000, { first, unaided })!.points;
+    if (!first) proof.giveUp("first");
+    if (!unaided) proof.giveUp("unaided");
+    return proof.lock(1000)!.points;
   }
   /** A line of Chinese with its first characters wrong, two apart, and marks on characters. */
   const chinese = (length: number, typos: number): Text => [
@@ -249,6 +251,24 @@ describe("a game of Proof", () => {
     expect(points(one, at(0, 1), "character", { first: true })).toBe(120);
     expect(points(one, at(0, 1), "character", { unaided: true })).toBe(120);
     expect(points(chinese(16, 3), at(0, 2), "character", both)).toBe(72);
+  });
+
+  it("keeps which bonuses were given up, for this segment alone", () => {
+    const { proof, seen } = begin();
+    expect(proof.care).toEqual({ first: true, unaided: true });
+    expect(proof.giveUp("unaided")).toBe(true);
+    expect(proof.giveUp("unaided")).toBe(false);
+    expect(proof.care).toEqual({ first: true, unaided: false });
+    expect(seen).toEqual([{ type: "bonus-lost", e: { bonus: "unaided" } }]);
+    expect(proof.lock(1)).toMatchObject({ first: true, unaided: false });
+    // Once the marks are locked in, everything is free.
+    expect(proof.giveUp("first")).toBe(false);
+    expect(proof.care).toEqual({ first: true, unaided: false });
+    proof.next();
+    expect(proof.care).toEqual({ first: true, unaided: true });
+    proof.lock(1);
+    proof.next();
+    expect(proof.giveUp("first")).toBe(false);
   });
 
   it("takes no notice of the time", () => {

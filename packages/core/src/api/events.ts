@@ -53,6 +53,11 @@ export type GameEventMap = {
   /** Proof: the player marked something, or took a mark away; `marks` is how many there are now. */
   mark: { on: boolean; marks: number };
   /**
+   * Proof: the player gave up a bonus of this segment, by hearing its lines again (`first`) or by
+   * looking up a word (`unaided`). It is said once for each.
+   */
+  "bonus-lost": { bonus: "first" | "unaided" };
+  /**
    * Proof: the player locked in their marks. `line` is a line's place in the segment, from 0. A
    * range is empty for dropped text, which is the place before the character it starts at.
    * `level` is the whole segment's; `perfect`: every typo was marked whole, and nothing else.

@@ -64,6 +64,8 @@ Another app can use the same screens with its own plug-ins and its own way in. `
 2. **Get a game ready** with `prepare`, or `prepareDaily`, `prepareParticleDaily` or `prepareTrial`. Each gives a `Prepared` game.
 3. **Show its screen,** such as `ProofScreen` for the daily climb, and then `ResultsScreen` with a report (`proofReport` and the like).
 
+An app can bring back a game that was left. Keep the player's moves, prepare the same game again, and make those moves on it before you show its screen. In Proof these are `mark`, `giveUp`, `lock` and `next` on `prepared.proof`, and in Last Word `guess`, `reveal` and `next` on `prepared.round`. In Proof, `care` says which bonuses a segment can still earn, and the event `bonus-lost` when one is given up.
+
 `setUpApp` also takes three optional things, for an app that does them its own way:
 
 - `report` sends reports of subtitles somewhere, instead of copying them for the player to paste: `send` gets the lines picked, each with the parts that are wrong, and `note` tells the player what will happen once they confirm;

@@ -76,7 +76,11 @@ describe("playing Proof", () => {
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
   /** With media that shows no picture, it starts by itself. */
-  function begin(media: object = { kind: "url", type: "audio" }, planned = plan()) {
+  function begin(
+    media: object = { kind: "url", type: "audio" },
+    planned = plan(),
+    proof = createProof(planned),
+  ) {
     const { player, heard } = pretend();
     const plugin = { apiVersion: 3, id: "p", canPlay: () => true, create: () => player } as const;
     const seen: ProofState[] = [];
@@ -84,7 +88,7 @@ describe("playing Proof", () => {
     const play = createProofPlay({
       prepared: {
         mode: "proof",
-        proof: createProof(planned),
+        proof,
         source: { media },
       } as unknown as Extract<Prepared, { mode: "proof" }>,
       players: [plugin as PlayerPlugin<HTMLElement>],
@@ -196,6 +200,22 @@ describe("playing Proof", () => {
     play.goOn();
     play.look();
     expect(play.state).toMatchObject({ looked: false, score: { unaided: true } });
+    play.destroy();
+  });
+
+  it("goes on with a game that was begun before, with the bonuses that were left", async () => {
+    const proof = createProof(plan());
+    proof.lock(3);
+    proof.next();
+    proof.giveUp("unaided");
+    const { play, heard } = begin(undefined, undefined, proof);
+    await begun(play);
+    expect(play.state).toMatchObject({ looked: true, replayed: false });
+    expect(play.state.done).toHaveLength(1);
+    await wait(6);
+    expect(heard[0]!.from).toBeGreaterThan(100);
+    play.goOn();
+    expect(play.state.score).toMatchObject({ first: true, unaided: false });
     play.destroy();
   });
 
