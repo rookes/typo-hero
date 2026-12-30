@@ -273,6 +273,73 @@ describe("Proof's fruit", () => {
   });
 });
 
+describe("a slip in a rare character", () => {
+  it("is hard to spot, since few readers are sure of the right one", () => {
+    const rare = rate("嗰度有一笪地方可以坐", "笪", "達");
+    expect(rare).toBeGreaterThanOrEqual(3.5);
+    // The same slip is plain where everyone knows the character.
+    expect(rare - rate("佢好鍾意你", "鍾", "鐘")).toBeGreaterThan(2);
+    // So with a lookalike.
+    expect(rate("隻烏龜瞌咗眼瞓", "瞌", "蓋")).toBeGreaterThanOrEqual(3.5);
+    expect(rate("我哋一齊坐低先", "低", "底")).toBeLessThan(3);
+  });
+
+  it("gains nothing where the character is common", () => {
+    const whyOf = (text: string, was: string) =>
+      candidates({ text, start: 0, end: 30 }, prepareTrack(styled, []), createRandom(1))
+        .filter((e) => text.slice(e.start, e.end) === was && e.kind === "misheard")
+        .flatMap((e) => e.difficultyParts.map((part) => part.why));
+    expect(whyOf("嗰度有一笪地方可以坐", "笪")).toContain("a rare character");
+    expect(whyOf("佢好鍾意你", "鍾意")).not.toContain("a rare character");
+  });
+});
+
+describe("Proof's typos", () => {
+  // Plain lines of every length, as in a cartoon.
+  const said = [
+    "大雄，你返咗嚟嗱？快啲去做功課啦",
+    "我今日唔想做功課，我想出去玩先",
+    "你再係噉樣，媽咪會好嬲㗎",
+    "你有冇啲咩法寶可以幫到我啊？",
+    "呢個係可以令時間停低嘅手錶",
+    "嘩，真係好犀利喎，借嚟玩下得唔得？",
+    "唔好周圍亂咁用，會搞出大件事㗎",
+    "我知道喇，你放心啦",
+    "佢哋喺公園等緊我哋，快啲行啦",
+    "點解個個都企定定唔郁嘅？",
+    "因為時間已經停咗，得我哋兩個郁到",
+    "噉我咪可以慢慢瞓晏覺囉",
+  ];
+  const cues = said.map((text, i) => ({ text, start: i * 2.6, end: i * 2.6 + 2.4 }));
+
+  it("are subtler than by the core's own numbers, for about as much of each fruit", async () => {
+    const play = async (pack: typeof cantonese) => {
+      const typos: number[] = [];
+      const ratings: number[] = [];
+      for (let seed = 1; seed <= 14; seed++) {
+        const planter = await createPlanter([{ id: "t", cues, playWhole: true }], pack, {
+          ...{ seed, standard: cantoCaptions },
+        });
+        for (const { lines, rating } of planter.segments()) {
+          ratings.push(rating);
+          typos.push(...lines.flatMap((l) => l.typos.map((t) => t.difficulty)));
+        }
+      }
+      const mean = (list: number[]) => list.reduce((sum, x) => sum + x, 0) / list.length;
+      return {
+        typo: mean(typos),
+        plain: typos.filter((d) => d < 1.5).length / typos.length,
+        rating: mean(ratings),
+      };
+    };
+    const { segments: _, ...untuned } = cantonese;
+    const [now, before] = [await play(cantonese), await play(untuned)];
+    expect(now.typo - before.typo).toBeGreaterThan(0.15);
+    expect(now.plain).toBeLessThan(before.plain * 0.75);
+    expect(Math.abs(now.rating - before.rating)).toBeLessThan(0.25);
+  });
+});
+
 describe("people talking at once", () => {
   const typos = [{ start: 2, end: 3, difficulty: 2 }];
   const round = (...texts: string[]) =>

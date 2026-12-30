@@ -162,11 +162,11 @@ test("short lines stay a modest size, near the picture", { tag: "@once" }, async
   await chooseCantonese(page);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("radio", { name: /Your own files/ }).check({ force: true });
-  // Each is by itself. The first two are too long for one row, and the last is not.
+  // Each is by itself. The first two are too long for one row. The last is not, typos and all.
   const lines = [
     "原來呢度係遊樂場呀，好似返到細個嗰陣時咁樣喎",
     "今日天氣咁好呀，我哋一齊去海邊玩水啦，好唔好",
-    "佢話聽日會嚟食飯，買多啲餸呀",
+    "佢話聽日嚟，買多啲餸呀",
   ];
   const srt = lines.map((text, i) => {
     const at = (s: number) => `00:00:${String(s).padStart(2, "0")},000`;

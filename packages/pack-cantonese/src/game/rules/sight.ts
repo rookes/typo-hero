@@ -4,7 +4,7 @@
  * sight measure says which characters look alike, so this needs no list.
  */
 import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
-import { EVERYDAY } from "../factors";
+import { EVERYDAY, rareCharacter } from "../factors";
 
 export const lookalike: Rule = defineRule({
   id: "lookalike",
@@ -22,11 +22,15 @@ export const lookalike: Rule = defineRule({
 
 export const sightRules = [lookalike];
 
-/** How hard a lookalike is to spot: the closer the shapes, the harder; the rarer, the easier. */
+/**
+ * How hard a lookalike is to spot: harder the closer the shapes and the rarer the right character,
+ * easier when it is the rarer one itself.
+ */
 export const lookalikeDifficulty: DifficultyPart[] = [
   2.8,
   R.use(factors.looksAlike, { maxAmount: 1.5, neutralDistance: 0.45 }),
   R.use(factors.stillAWord, { ifWord: 0.5, ifNotAWord: -0.5 }),
   R.use(factors.rarerText, { amount: -1, noGap: 0.15, fullGap: 0.5 }),
   R.use(factors.everydayWord, EVERYDAY),
+  R.use(rareCharacter),
 ];

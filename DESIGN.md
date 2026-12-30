@@ -286,7 +286,7 @@ What is said adds the rest:
 
 **Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
 
-A pack's `segments` tunes every one of these numbers.
+A pack's `segments` tunes every one of these numbers. Cantonese asks for subtler typos than the default at every fruit, and rates them to match, so the fruit is as varied but takes more care. A slip by ear, or a lookalike, also rates harder there when the right character is rare (`rareCharacter`): few readers are sure that 一達地方 should be 一笪地方.
 
 **A chorus** is one line. Where several voices say the same thing ("-Hooray!" twice), it is written once as the subtitles are read, so it is no harder to read, and a typo in it is one typo.
 
