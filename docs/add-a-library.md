@@ -36,7 +36,7 @@ A scene lasts until the next one starts. `start` is in seconds of the track; `ti
 
 A library ships its media inside its own package. The English samples keep theirs in `media/` and find them with the standard `new URL("../media/open-window.mp3", import.meta.url)`. The app's build copies files found this way and gives them their final addresses, so the library needs no settings of its own.
 
-Large or private media do not belong in the repository. A library may instead list addresses on the web, as long as the files may be shared and played from another site, or videos on a site such as YouTube. Check that a browser can skip to the middle of a file on the web: Chrome cannot with those on Wikimedia Commons. The Cantonese samples (`packages/library-cantocaptions-samples`) ship only subtitles, timed to the CantoCaptions project's YouTube uploads. The Bulgarian ones (`packages/library-bulgarian-samples`) show how to clean subtitles and list the corrections.
+Large or private media do not belong in the repository. A library may instead list addresses on the web, as long as the files may be shared and played from another site, or videos on a site such as YouTube. YouTube may show ads before and during a video, and the app cannot turn them off, so prefer a stored copy where the licence allows one. Check that a browser can skip to the middle of a file on the web: Chrome cannot, or takes many seconds, with those on Wikimedia Commons. The Cantonese samples (`packages/library-cantocaptions-samples`) ship only subtitles, timed to the CantoCaptions project's YouTube uploads. The Bulgarian ones (`packages/library-bulgarian-samples`) show how to store small copies of videos, clean subtitles and list the corrections.
 
 ## Credits and licences
 

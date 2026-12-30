@@ -417,7 +417,7 @@
     <div class="stage" data-part="stage" bind:this={stage}>
       <!-- Audio plays unseen; a video shows, as video sites require. -->
       <div class="frame" class:picture class:site={prepared.source.media.kind !== "url"}>
-        <div class="host" data-part="media" bind:this={mediaHost} aria-hidden="true"></div>
+        <div class="host" data-part="media" bind:this={mediaHost}></div>
         {#if picture}{@render cover()}{/if}
       </div>
 

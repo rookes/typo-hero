@@ -77,6 +77,8 @@ function create(host: HTMLElement): Player {
     const media = host.ownerDocument.createElement(type);
     media.preload = "auto";
     media.controls = false;
+    // The app draws the controls and the subtitles.
+    media.setAttribute("aria-hidden", "true");
     media.preservesPitch = true;
     media.playbackRate = rate;
     if (media instanceof HTMLVideoElement) {

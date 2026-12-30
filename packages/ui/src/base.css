@@ -28,6 +28,15 @@ body {
   font: 1.0625rem/1.5 var(--th-font);
 }
 
+/*
+ * A player asks to be in front while its site shows something to see and press, such as an ad:
+ * over the cover, the subtitles and the layer that takes taps, and never dimmed.
+ */
+[data-front] {
+  z-index: 10;
+  opacity: 1 !important;
+}
+
 /* The five fruits' colors, until the app says which are in use (see lib/fruits). */
 :root {
   --th-level-1: var(--th-fruit-cherry);

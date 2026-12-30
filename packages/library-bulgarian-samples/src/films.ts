@@ -9,7 +9,7 @@ interface Film {
   seconds: number;
   /** Its id on YouTube, when it plays from there. */
   youtube?: string;
-  /** Where to download its video, when it is stored in media/. */
+  /** Where its video comes from, when a small copy is stored in media/. */
   video?: string;
   /** Who made the film, and its licence. */
   by: string;

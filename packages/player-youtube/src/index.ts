@@ -11,6 +11,10 @@
  * allow without a tap, until its first moment shows, then stops it and goes back to the start.
  * Now and then YouTube sits still with the part to play already there, so the player watches
  * for that and loads the video again from the same place.
+ *
+ * YouTube may show an ad first, or part-way, and does not say so. What the player can see is
+ * that it asked for the video and the video's time stands still. It then brings the iframe to
+ * the front and lets it take taps, so an ad can be seen and skipped, until the video moves.
  */
 import { API_VERSION, definePlayer, type MediaRef, type Player } from "@typo-hero/core";
 import { LASTING, loadApi, PROBLEMS, State, type YouTubePlayer } from "./youtube";
@@ -23,14 +27,17 @@ const WAIT = {
   load: 15_000,
   /** How long a play may bring no sign of life. */
   play: 3_000,
-  /** How long a video may take to load once asked to play, which can be many seconds. */
-  buffering: 45_000,
+  /** How long a video may take once asked to play: many seconds to load, and longer for ads. */
+  buffering: 120_000,
   seek: 4_000,
   /** The same while paused, when YouTube may not say it has moved until it plays. */
   still: 400,
   /** How long to fetch a video before calling it ready anyway, to be fetched as it plays. */
-  fetch: 20_000,
+  fetch: 40_000,
 };
+
+/** When a video asked to play counts as held up, by loading or an ad, in milliseconds. */
+const HELD = { after: 1_500, check: 100 };
 
 /** When a video that stands still is stuck, and not only loading. */
 const STUCK = {
@@ -38,18 +45,23 @@ const STUCK = {
   loaded: 2,
   /** It has stood still this long since, in milliseconds. Each new try waits twice as long. */
   after: 4_000,
+  /** The same while YouTube calls it unstarted, which it may also do during an ad. */
+  unstarted: 40_000,
   check: 250,
 };
 
 /** The most the player counts on past YouTube's last report, in seconds. */
 const MOST_AHEAD = 1;
 
+/** The states of a video that plays or is about to. */
+const MOVING: readonly number[] = [State.playing, State.buffering, State.unstarted];
+
 const isYouTube = (media: MediaRef): media is Extract<MediaRef, { kind: "hosted" }> =>
   media.kind === "hosted" && media.site === SITE;
 
 function create(host: HTMLElement): Player {
   const page = host.ownerDocument.defaultView ?? window;
-  // The iframe sits in a layer that is inert: no taps, no keys, no focus.
+  // The iframe sits in a layer that is inert, unless it is in front: no taps, no keys, no focus.
   const layer = host.ownerDocument.createElement("div");
   layer.inert = true;
   Object.assign(layer.style, { position: "absolute", inset: "0", pointerEvents: "none" });
@@ -61,7 +73,7 @@ function create(host: HTMLElement): Player {
   let ready: Promise<YouTubePlayer> | null = null;
   /** The video cued or playing. */
   let video: string | null = null;
-  /** False from cueing a video until it first plays: until then, YouTube's time means nothing. */
+  /** False from cueing a video until it first moves: until then, YouTube's time means nothing. */
   let started = false;
   /** The time to start from, before the video has started. */
   let pending = 0;
@@ -79,6 +91,14 @@ function create(host: HTMLElement): Player {
   let wanted = false;
   /** Where a seek is going, until YouTube reports the new time. */
   let heading: number | null = null;
+  /** The video is being played for a moment, to fetch it. */
+  let fetching = false;
+  /** Looks at whether the video moves, while it is asked to play. */
+  let look: ReturnType<typeof setInterval> | undefined;
+  /** YouTube's time when last looked at, and when the video was last seen to move. */
+  let seen = { time: 0, at: 0 };
+  /** The video is held up, so the iframe is in front of the app and takes taps. */
+  let front = false;
   /** Looks for a video that is stuck, while it does not play. */
   let watch: ReturnType<typeof setInterval> | undefined;
   let patience = STUCK.after;
@@ -117,7 +137,7 @@ function create(host: HTMLElement): Player {
     });
   }
 
-  /** Keep YouTube's own captions and controls out of the picture. */
+  /** Keep YouTube's own captions out of the picture. */
   function quiet(player: YouTubePlayer) {
     try {
       player.unloadModule?.("captions");
@@ -125,12 +145,46 @@ function create(host: HTMLElement): Player {
     } catch {
       // Older players have no captions module to unload.
     }
+  }
+
+  /** Let the iframe take taps and keys, in front of what the app draws, or not. */
+  function bringForward(player: YouTubePlayer, on: boolean) {
+    front = on;
+    layer.inert = !on;
+    layer.style.pointerEvents = on ? "auto" : "none";
+    host.toggleAttribute("data-front", on);
     const frame = player.getIframe?.();
-    if (frame) {
-      frame.tabIndex = -1;
-      frame.style.pointerEvents = "none";
-      frame.setAttribute("aria-hidden", "true");
-    }
+    if (!frame) return;
+    // A tap on an ad leaves the focus there, and the app would hear no more keys.
+    if (!on) frame.blur();
+    frame.tabIndex = on ? 0 : -1;
+    frame.style.pointerEvents = on ? "auto" : "none";
+    frame.setAttribute("aria-hidden", String(!on));
+  }
+
+  /** From asking the video to play until it need not: see whether it moves. */
+  function follow(player: YouTubePlayer) {
+    clearInterval(look);
+    seen = { time: player.getCurrentTime(), at: performance.now() };
+    look = setInterval(() => {
+      if (closed) return clearInterval(look);
+      const now = performance.now();
+      const time = player.getCurrentTime();
+      if (state === State.playing && time !== seen.time) {
+        seen = { time, at: now };
+        begun(player);
+      }
+      // A tap on an ad may pause it. While fetching, only another tap there can go on.
+      const going = MOVING.includes(state) || (fetching && state === State.paused);
+      const held = going && now - seen.at > HELD.after;
+      if (held !== front) bringForward(player, held);
+    }, HELD.check);
+  }
+
+  /** The video need not play any more. */
+  function unfollow() {
+    clearInterval(look);
+    if (yt && front) bringForward(yt, false);
   }
 
   /** YouTube's player, made the first time it is needed. */
@@ -156,6 +210,7 @@ function create(host: HTMLElement): Player {
             events: {
               onReady: () => {
                 quiet(made);
+                bringForward(made, false);
                 resolve((yt = made));
               },
               onStateChange: (event) => {
@@ -168,15 +223,17 @@ function create(host: HTMLElement): Player {
                 }
                 heading = null;
                 patience = STUCK.after;
+                // From here its time moves, unless this is an ad.
+                seen = { time: made.getCurrentTime(), at: front ? seen.at : performance.now() };
                 // Loading a video again puts it back to normal speed.
                 made.setPlaybackRate(rate);
                 quiet(made);
-                begun(made);
               },
               onAutoplayBlocked: () => (blocked = true),
               onError: (event) => {
                 failure = failed(event.data);
                 wanted = false;
+                unfollow();
                 lasting = LASTING.includes(event.data);
                 reject(failure);
               },
@@ -189,17 +246,20 @@ function create(host: HTMLElement): Player {
   }
 
   /** Meant to play, but loading. YouTube calls a video it has just loaded again unstarted. */
-  const waiting = () =>
+  const loading = () =>
     wanted && started && (state === State.buffering || state === State.unstarted);
+
+  /** The video plays, and not an ad before it or part-way. */
+  const playing = () => !!yt && started && !front && yt.getPlayerState() === State.playing;
 
   /** While the video loads, see that it is not stuck, and load it again when it is. */
   function watchLoading(player: YouTubePlayer) {
     clearInterval(watch);
-    if (!waiting()) return;
+    if (!loading()) return;
     let last = -1;
     let moved = performance.now();
     watch = setInterval(() => {
-      if (closed || !waiting() || !video) return clearInterval(watch);
+      if (closed || !loading() || !video) return clearInterval(watch);
       const now = performance.now();
       const loaded = (player.getVideoLoadedFraction?.() ?? 0) * (player.getDuration?.() ?? 0);
       const at = heading ?? player.getCurrentTime();
@@ -207,7 +267,10 @@ function create(host: HTMLElement): Player {
       if (loaded !== last || loaded < at + STUCK.loaded) {
         last = loaded;
         moved = now;
-      } else if (now - moved > patience) {
+      } else if (
+        now - moved >
+        (state === State.unstarted ? Math.max(patience, STUCK.unstarted) : patience)
+      ) {
         moved = now;
         patience *= 2;
         heading = at;
@@ -216,7 +279,7 @@ function create(host: HTMLElement): Player {
     }, STUCK.check);
   }
 
-  /** The video plays for the first time, perhaps long after it was asked to. */
+  /** The video moves for the first time, perhaps long after it was asked to. */
   function begun(player: YouTubePlayer) {
     if (started) return;
     started = true;
@@ -244,21 +307,27 @@ function create(host: HTMLElement): Player {
    */
   async function fetchAhead(player: YouTubePlayer, start: number) {
     const mine = video;
-    const playing = () => player.getPlayerState() === State.playing;
     blocked = false;
+    fetching = true;
     player.mute();
     player.playVideo();
+    follow(player);
     try {
       await until(() => playing() || blocked || video !== mine, WAIT.fetch);
     } catch (problem) {
       if (closed || lasting) throw problem;
       failure = null;
+    } finally {
+      if (video === mine) {
+        fetching = false;
+        unfollow();
+      }
     }
     if (video !== mine) return;
     const fetched = playing();
     player.pauseVideo();
     if (!fetched) return;
-    await until(() => !playing(), WAIT.seek);
+    await until(() => player.getPlayerState() !== State.playing, WAIT.seek);
     await seek(start);
   }
 
@@ -300,36 +369,37 @@ function create(host: HTMLElement): Player {
       const player = yt;
       if (!player || !video) throw new Error("Load a video before playing or seeking it.");
       wanted = true;
-      if (player.getPlayerState() === State.playing) return;
+      if (playing()) return;
       // An error from an earlier attempt must not stop this one.
       failure = null;
       blocked = false;
       player.unMute();
       player.playVideo();
-      const playing = () => player.getPlayerState() === State.playing;
+      follow(player);
       // While it loads a video YouTube says "unstarted", not only "buffering". That looks the
       // same as a refusal by the browser, which has an event of its own.
-      const loading = [State.buffering, State.unstarted] as number[];
-      const slow = () => waiting() || loading.includes(player.getPlayerState());
+      const slow = () => loading() || MOVING.includes(player.getPlayerState());
       const problem = "YouTube did not start the video. Tap to play.";
       try {
         await until(() => playing() || blocked, WAIT.play, problem, slow);
       } catch (error) {
         // Given up on, so it must not start by itself later.
         wanted = false;
+        unfollow();
         if (!closed) player.pauseVideo();
         throw error;
       }
       if (!playing()) {
         wanted = false;
+        unfollow();
         throw new Error(problem);
       }
-      begun(player);
       player.setPlaybackRate(rate);
     },
     pause() {
       moving = false;
       wanted = false;
+      unfollow();
       yt?.pauseVideo();
     },
     seek,
@@ -343,7 +413,8 @@ function create(host: HTMLElement): Player {
         heading = null;
       }
       if (reported !== report.time) report = { time: reported, at: now };
-      if (yt.getPlayerState() !== State.playing) {
+      // YouTube may say "playing" during an ad too, while the video itself stands still.
+      if (front || yt.getPlayerState() !== State.playing) {
         moving = false;
         return (given = reported);
       }
@@ -353,8 +424,9 @@ function create(host: HTMLElement): Player {
       const ahead = Math.min(((now - report.at) / 1000) * rate, MOST_AHEAD);
       return (given = Math.max(given, report.time + ahead));
     },
-    waiting,
-    playing: () => !!yt && started && yt.getPlayerState() === State.playing,
+    // Loading, or behind an ad, after which it goes on by itself.
+    waiting: () => loading() || (wanted && started && front && state === State.playing),
+    playing,
     setRate(next: number) {
       rate = next;
       yt?.setPlaybackRate(next);
@@ -362,6 +434,8 @@ function create(host: HTMLElement): Player {
     destroy() {
       closed = true;
       clearInterval(watch);
+      clearInterval(look);
+      host.removeAttribute("data-front");
       try {
         yt?.destroy();
       } catch {

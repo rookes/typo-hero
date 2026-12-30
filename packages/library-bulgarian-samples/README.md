@@ -1,23 +1,23 @@
 # Bulgarian sample library
 
-This library holds the tracks Bulgarian players see first: openly licensed films with Bulgarian subtitles written by people. The first three are in Bulgarian, by the studio NO BLINK; the others are in English. All but one play from their makers' own YouTube uploads, so they need a connection. Уики обича Земята is only on Wikimedia Commons, so its video is stored here. Щастие is for older players: it deals with drinking and a man who arranges his own death.
+This library holds the tracks Bulgarian players see first: openly licensed films with Bulgarian subtitles written by people. The first three are in Bulgarian, by the studio NO BLINK; the others are in English. NO BLINK's films play from its own YouTube uploads, so they need a connection, and YouTube may show ads. The others are on Wikimedia Commons under licences that allow copies, so small copies are stored here: they play with no ads, and offline once played. Щастие is for older players: it deals with drinking and a man who arranges his own death.
 
 | Film                                                                                                                                           | By                    | Plays from | Length     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------- | ---------- |
 | [Извинявайте](https://youtu.be/gb0AgngusXM)                                                                                                    | NO BLINK              | YouTube    | 11 minutes |
 | [Решения](https://youtu.be/TpXklpT0GFU)                                                                                                        | NO BLINK              | YouTube    | 7 minutes  |
 | [Щастие](https://youtu.be/_v0TK25rDbw)                                                                                                         | NO BLINK              | YouTube    | 6 minutes  |
-| [Elephants Dream](https://youtu.be/ePVe9FzuFfQ)                                                                                                | Blender Foundation    | YouTube    | 11 minutes |
+| [Elephants Dream](https://commons.wikimedia.org/wiki/File:Elephants_Dream.ogv)                                                                 | Blender Foundation    | `media/`   | 11 minutes |
 | [Уики обича Земята](https://commons.wikimedia.org/wiki/File:Katherine_Maher_video_message_Wiki_Loves_Earth_Bulgaria_awards_ceremony_2016.webm) | Wikimedia Foundation  | `media/`   | 2 minutes  |
-| [Влиянието на Уикипедия](https://youtu.be/3Knv6D6Thi0)                                                                                         | Wikimedia Foundation  | YouTube    | 4 minutes  |
-| [Историята на Европейската централна банка](https://youtu.be/Aijn_4TFF_8)                                                                      | European Central Bank | YouTube    | 8 minutes  |
-| [Кратка история на геодезията](https://youtu.be/_Cj1vgmXr5M)                                                                                   | NASA Goddard          | YouTube    | 2 minutes  |
+| [Влиянието на Уикипедия](https://commons.wikimedia.org/wiki/File:The_Impact_Of_Wikipedia.webm)                                                 | Wikimedia Foundation  | `media/`   | 4 minutes  |
+| [Историята на Европейската централна банка](https://commons.wikimedia.org/wiki/File:The_History_of_the_European_Central_Bank.webm)             | European Central Bank | `media/`   | 8 minutes  |
+| [Кратка история на геодезията](https://commons.wikimedia.org/wiki/File:A_Brief_History_of_Geodesy.ogv)                                         | NASA Goddard          | `media/`   | 2 minutes  |
 
 ## Files
 
 - `samples.json` lists each film, its sources and licences, the names in it, and what we changed in its subtitles.
 - `captions/` holds the transcripts of NO BLINK's captions, as copied from YouTube.
-- `media/` holds each film's subtitles (SRT) and the stored video.
+- `media/` holds each film's subtitles (SRT) and the stored videos.
 - `src/index.ts` defines the library.
 
 ## Building the files
@@ -28,7 +28,9 @@ The English films' subtitles come from Wikimedia Commons, always the same versio
 npm run build -w @typo-hero/library-bulgarian-samples
 ```
 
-The script leaves out what nobody says: sound descriptions, speakers' names, place names on screen and closing credits. It applies the corrections in `samples.json`, and stops if one no longer fits. It also breaks a subtitle's lines again where they were cut badly. Times from Commons are kept, as each YouTube upload is as long as the copy the subtitles were timed to.
+This also makes the small copies of the videos, 240 lines high, which needs [ffmpeg](https://ffmpeg.org) and takes several minutes. Add `-- --subtitles` to skip that.
+
+The script leaves out what nobody says: sound descriptions, speakers' names, place names on screen and closing credits. It applies the corrections in `samples.json`, and stops if one no longer fits. It also breaks a subtitle's lines again where they were cut badly. Times from Commons are kept, as the videos come from there too.
 
 A YouTube transcript gives only the second each caption starts. The script adds half a second, to make up for the part cut off, and ends a caption when the next one starts or once there has been time to say it. So these subtitles can be about half a second early or late. An SRT file of the same captions would be exact.
 
@@ -45,4 +47,4 @@ A YouTube transcript gives only the second each caption starts. The script adds 
 
 NO BLINK marks its three films Creative Commons Attribution on YouTube, which [YouTube explains here](https://support.google.com/youtube/answer/2797468). We go by that mark, checked in December 2026.
 
-The subtitle files in `media/` are changed as described above, and stay under the licences in this table, not the MIT licence of the code.
+The subtitle files and videos in `media/` are changed as described above, and stay under the licences in this table, not the MIT licence of the code.

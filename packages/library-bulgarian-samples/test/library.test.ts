@@ -29,7 +29,7 @@ describe("the Bulgarian sample library", () => {
     }
   });
 
-  it("stores the video of a film that is not on YouTube", async () => {
+  it("stores the videos that may be copied, and plays the others from YouTube", async () => {
     for (const { media } of await bulgarianSamples.tracks())
       if (media.kind === "url")
         expect((await readFile(fileURLToPath(media.url))).length).toBeGreaterThan(1e6);

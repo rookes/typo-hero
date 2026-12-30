@@ -2,7 +2,7 @@
 // (fake-youtube.js), so they need no connection.
 import "./fake-youtube.js";
 import type { MediaRef, Player } from "@typo-hero/core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import youtubePlayer from "../src/index";
 
 interface FakePlayer {
@@ -12,6 +12,7 @@ interface FakePlayer {
   unloaded: string[];
   frame: HTMLIFrameElement;
   set(state: number): void;
+  showAd(): void;
 }
 const fake = (
   window as unknown as {
@@ -25,6 +26,9 @@ const fake = (
       lateSeek: boolean;
       stuck: boolean;
       loaded: number;
+      loads: number;
+      ads: number;
+      adState: number;
     };
   }
 ).fakeYouTube;
@@ -43,6 +47,9 @@ beforeEach(() => {
   fake.lateSeek = false;
   fake.stuck = false;
   fake.loaded = 20;
+  fake.loads = 0;
+  fake.ads = 0;
+  fake.adState = -1;
   host = document.createElement("div");
   Object.assign(host.style, { position: "relative", width: "320px", height: "180px" });
   document.body.append(host);
@@ -235,6 +242,77 @@ describe("the YouTube player", () => {
     await playing;
     expect(player.playing()).toBe(true);
   }, 10_000);
+
+  // YouTube does not say what an ad looks like from outside, so either state must do.
+  describe.each([
+    ["unstarted", -1],
+    ["playing", 1],
+  ])("during an ad that YouTube calls %s", (_, adState) => {
+    const yt = () => fake.players.at(-1)!;
+    const layer = () => host.firstElementChild as HTMLElement;
+    const skip = () => yt().frame.contentDocument!.querySelector("button")!;
+    beforeEach(() => (fake.adState = adState));
+
+    /** The iframe is in front and takes taps, so Skip can be pressed; or it is not. */
+    function expectFront(front: boolean) {
+      expect(host.hasAttribute("data-front")).toBe(front);
+      expect(layer().inert).toBe(!front);
+      expect(getComputedStyle(layer()).pointerEvents).toBe(front ? "auto" : "none");
+      expect(getComputedStyle(yt().frame).pointerEvents).toBe(front ? "auto" : "none");
+      expect(yt().frame.getAttribute("aria-hidden")).toBe(String(!front));
+    }
+
+    it("comes to the front while it loads, and is ready once the ad is skipped", async () => {
+      fake.ads = 1;
+      let ready = false;
+      const loading = player.load(video("abc"), 12).then(() => (ready = true));
+      await vi.waitFor(() => expectFront(true), 3_000);
+      expect(ready).toBe(false);
+      skip().click();
+      await loading;
+      expectFront(false);
+      expect(player.playing()).toBe(false);
+      expect(player.time()).toBe(12);
+    });
+
+    it("waits part-way without starting the video over, and goes on from there", async () => {
+      await player.load(video("abc"), 5);
+      await player.play();
+      await pause(400);
+      yt().showAd();
+      await vi.waitFor(() => expectFront(true), 3_000);
+      expect(player.playing()).toBe(false);
+      expect(player.waiting!()).toBe(true);
+      const held = player.time();
+      await pause(5_000);
+      expect(player.time() - held).toBeLessThan(0.1);
+      expect(fake.loads).toBe(0);
+      skip().click();
+      await vi.waitFor(() => expectFront(false), 1_000);
+      expect(player.playing()).toBe(true);
+      expect(player.waiting!()).toBe(false);
+    }, 10_000);
+
+    it("steps back when the game pauses it", async () => {
+      await player.load(video("abc"), 5);
+      await player.play();
+      yt().showAd();
+      await vi.waitFor(() => expectFront(true), 3_000);
+      player.pause();
+      expectFront(false);
+      await pause(1_800);
+      expectFront(false);
+    });
+  });
+
+  it("stays behind while a video plays", async () => {
+    await player.load(video("abc"), 5);
+    await player.play();
+    for (let i = 0; i < 20; i++) {
+      expect(host.hasAttribute("data-front")).toBe(false);
+      await pause(100);
+    }
+  });
 
   it("plays at the rate asked for, across loads", async () => {
     player.setRate!(1.25);

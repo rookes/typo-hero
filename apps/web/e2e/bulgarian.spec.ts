@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible, expectNoSidewaysScroll } from "./helpers";
 
 /**
- * Bulgarian: the language choice on the title screen, and the samples, most of which play from
+ * Bulgarian: the language choice on the title screen, and the samples, some of which play from
  * YouTube. YouTube's script is swapped for the player's stand-in, with a clock in place of a
  * video, so these tests need no connection.
  */
@@ -17,6 +17,11 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ contentType: "text/javascript", body: fakeYouTube }),
   );
 });
+
+/** What these tests use of the stand-in. */
+interface Fake {
+  players: { getPlayerState(): number; showAd(): void }[];
+}
 
 async function chooseBulgarian(page: Page) {
   await page.goto("./");
@@ -37,7 +42,7 @@ test("setup offers the Bulgarian samples and house style, and reads own files as
   await page.getByRole("radio", { name: /Elephants Dream/ }).check({ force: true });
   await expect(page.getByRole("link", { name: /Blender Foundation/ })).toHaveAttribute(
     "href",
-    "https://youtu.be/ePVe9FzuFfQ",
+    "https://commons.wikimedia.org/wiki/File:Elephants_Dream.ogv",
   );
   await expect(page.getByText("CC BY 2.5")).toBeVisible();
   await page.getByRole("radio", { name: /Извинявайте/ }).check({ force: true });
@@ -56,7 +61,7 @@ test("setup offers the Bulgarian samples and house style, and reads own files as
 
 for (const [title, player] of [
   ["Извинявайте", "iframe[data-fake-youtube]"],
-  ["Elephants Dream", "iframe[data-fake-youtube]"],
+  ["Elephants Dream", "video"],
   ["Уики обича Земята", "video"],
 ] as const)
   test(`${title} plays, with its subtitles in Sofia Sans`, async ({ page }) => {
@@ -79,4 +84,43 @@ for (const [title, player] of [
     expect(await page.evaluate(() => document.fonts.check('bold 1em "Sofia Sans"', "Жълт"))).toBe(
       true,
     );
+  });
+
+// Playwright's click checks that nothing lies over the button, as a person's tap would find.
+for (const mode of ["Clips", "Rush", "Proof", "Hunt"])
+  test(`an ad can be skipped in ${mode}, before the film and part-way`, async ({ page }) => {
+    await page.route("https://www.youtube.com/iframe_api", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `${fakeYouTube}\nwindow.fakeYouTube.ads = 1;`,
+      }),
+    );
+    await chooseBulgarian(page);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("radio", { name: mode, exact: true }).check({ force: true });
+    await page.getByRole("radio", { name: /Извинявайте/ }).check({ force: true });
+    await page.getByRole("button", { name: "Start" }).click();
+
+    const skip = page.frameLocator("iframe[data-fake-youtube]").getByText("Skip ad");
+    await skip.click({ timeout: 20_000 });
+    await expect(skip).toHaveCount(0);
+    await expect(page.locator("[data-front]")).toHaveCount(0);
+
+    const tap = page.getByRole("button", { name: /^(Tap to start|Play)$/ }).first();
+    const plays = () =>
+      page.evaluate(() => {
+        const { players } = (window as unknown as { fakeYouTube: Fake }).fakeYouTube;
+        return players.at(-1)!.getPlayerState() === 1;
+      });
+    await expect(async () => {
+      if (!(await plays()) && (await tap.isVisible())) await tap.click({ timeout: 500 });
+      expect(await plays()).toBe(true);
+    }).toPass({ timeout: 15_000 });
+
+    await page.evaluate(() =>
+      (window as unknown as { fakeYouTube: Fake }).fakeYouTube.players.at(-1)!.showAd(),
+    );
+    await skip.click({ timeout: 10_000 });
+    await expect(page.locator("[data-front]")).toHaveCount(0);
+    await expect.poll(plays).toBe(true);
   });

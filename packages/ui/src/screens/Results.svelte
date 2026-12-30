@@ -262,7 +262,6 @@
         class="player"
         class:picture={listening && showsPicture(prepared.source.media)}
         bind:this={mediaHost}
-        aria-hidden="true"
       ></div>
     {/if}
     {#if cards.length}

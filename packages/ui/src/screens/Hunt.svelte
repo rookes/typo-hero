@@ -251,12 +251,7 @@
 
   <div class="stage" data-part="stage" bind:this={stage}>
     <!-- Audio plays unseen; a video shows above the page, as video sites require. -->
-    <div
-      class="host"
-      class:picture={showsPicture(source.media)}
-      bind:this={mediaHost}
-      aria-hidden="true"
-    ></div>
+    <div class="host" class:picture={showsPicture(source.media)} bind:this={mediaHost}></div>
     <p class="page-title">
       {source.title} · {m.hunt_page({ number: view.page + 1 })}
     </p>

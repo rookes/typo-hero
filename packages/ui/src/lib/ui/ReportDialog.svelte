@@ -165,7 +165,7 @@
       <p>{m.report_pick()}</p>
       {#if audible}
         <!-- Audio plays unseen; a video shows, as video sites require. -->
-        <div class={["player", listened && picture && source.media.kind]} aria-hidden="true">
+        <div class={["player", listened && picture && source.media.kind]}>
           <div class="host" bind:this={host}></div>
         </div>
       {/if}

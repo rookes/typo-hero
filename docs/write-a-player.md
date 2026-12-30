@@ -27,6 +27,8 @@ Report problems by rejecting with an `Error` whose message the player could read
 
 The app draws every control and handles every tap and key, so a player must not show controls of its own or take the keyboard. The media player turns its element's controls off. A player built on an embedded page, such as a video site, must also keep that page from catching taps and keys, and turn off any subtitles the site would show. The YouTube player sets `pointer-events: none` on its iframe and keeps it out of the tab order, so taps and keys reach the app, and unloads YouTube's captions.
 
+A site may need the person for a moment, as when it shows an ad with a Skip button. The player then sets the attribute `data-front` on its host and lets its page take taps. The app shows the host in front of its cover, subtitles and tap layer until the player removes the attribute. Meanwhile `load` or `play` goes on waiting, or `waiting()` is true.
+
 ## Testing
 
 Test each of the running player's functions, and that `destroy` leaves the host empty. The timer is tested in Node with a clock the test moves by hand (`test/timer.test.ts`). Playback cannot be faked faithfully, so the media player is tested in Chromium: test files named `*.browser.test.ts` run there with Vitest's browser mode. Its tests play two five-second files kept in `test/fixtures/`.

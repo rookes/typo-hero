@@ -1,7 +1,8 @@
 <!--
   Covers media until it plays, so a website's own buttons and spinners never show. While it
   loads, the lines of a subtitle fill in; once it is ready there is a button to start it. It
-  fades away as the media starts. `quiet` leaves the media in view, for a wait part-way through.
+  fades away as the media starts. A player that is held up, as by an ad, comes in front of it
+  (see [data-front] in base.css). `quiet` leaves the media in view, for a wait part-way through.
 -->
 <script lang="ts">
   import Play from "@lucide/svelte/icons/play";

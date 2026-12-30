@@ -1,5 +1,5 @@
 {
-  "about": "The films in this library and where they come from. scripts/build.ts reads this file to build media/; src/index.ts reads it for titles and credits. A film plays from YouTube (`youtube`), or its `video` is stored in media/. Its subtitles come from Wikimedia Commons (`file`), always the same `revision`, or from a YouTube `transcript` stored in captions/. `until` is where the closing credits start, in seconds; `skip` lists other captions to leave out, such as titles on screen, and `corrections` the mistakes we fixed.",
+  "about": "The films in this library and where they come from. scripts/build.ts reads this file to build media/; src/index.ts reads it for titles and credits. A film plays from YouTube (`youtube`), or a small copy of its `video` is stored in media/. Its subtitles come from Wikimedia Commons (`file`), always the same `revision`, or from a YouTube `transcript` stored in captions/. `until` is where the closing credits start, in seconds; `skip` lists other captions to leave out, such as titles on screen, and `corrections` the mistakes we fixed.",
   "films": [
     {
       "id": "excuse-me",
@@ -132,7 +132,7 @@
       "title": "Elephants Dream",
       "byline": "Blender Foundation",
       "seconds": 653,
-      "youtube": "ePVe9FzuFfQ",
+      "video": "https://upload.wikimedia.org/wikipedia/commons/d/d5/Elephants_Dream.ogv",
       "by": "Blender Foundation and Netherlands Media Art Institute",
       "licence": "CC BY 2.5",
       "subtitles": {
@@ -150,7 +150,7 @@
       "title": "Уики обича Земята",
       "byline": "Катрин Мар",
       "seconds": 147,
-      "video": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cf/Katherine_Maher_video_message_Wiki_Loves_Earth_Bulgaria_awards_ceremony_2016.webm/Katherine_Maher_video_message_Wiki_Loves_Earth_Bulgaria_awards_ceremony_2016.webm.240p.vp9.webm",
+      "video": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Katherine_Maher_video_message_Wiki_Loves_Earth_Bulgaria_awards_ceremony_2016.webm",
       "by": "SLien (WMF)",
       "licence": "CC BY-SA 3.0",
       "subtitles": {
@@ -168,7 +168,7 @@
       "title": "Влиянието на Уикипедия",
       "byline": "Фондация Уикимедия",
       "seconds": 250,
-      "youtube": "3Knv6D6Thi0",
+      "video": "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/69/The_Impact_Of_Wikipedia.webm/The_Impact_Of_Wikipedia.webm.480p.vp9.webm",
       "by": "Victor Grigas, Wikimedia Foundation",
       "licence": "CC BY-SA 3.0",
       "subtitles": {
@@ -208,7 +208,7 @@
       "title": "Историята на Европейската централна банка",
       "byline": "Европейска централна банка",
       "seconds": 453,
-      "youtube": "Aijn_4TFF_8",
+      "video": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e6/The_History_of_the_European_Central_Bank.webm/The_History_of_the_European_Central_Bank.webm.480p.vp9.webm",
       "by": "European Central Bank",
       "licence": "CC BY 3.0",
       "subtitles": {
@@ -244,7 +244,7 @@
       "title": "Кратка история на геодезията",
       "byline": "НАСА",
       "seconds": 144,
-      "youtube": "_Cj1vgmXr5M",
+      "video": "https://upload.wikimedia.org/wikipedia/commons/9/9a/A_Brief_History_of_Geodesy.ogv",
       "by": "NASA/Goddard Space Flight Center",
       "licence": "Public domain",
       "subtitles": {
