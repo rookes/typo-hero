@@ -72,7 +72,7 @@ export interface Source {
   names?: readonly string[];
   /** How hard its speech is to make out (see the core's `Track`). */
   hardToHear?: number;
-  /** Cut to the length of one game, so Proof plays all of it (see the core's `Track`). */
+  /** Cut to the length of one game, which plays all of it (see the core's `Track`). */
   playWhole?: boolean;
   /** The lines Last Word may ask about, by when each starts (see the core's `Track`). */
   askAt?: readonly number[];
@@ -402,6 +402,7 @@ async function lastWordRound(
     ...(breaks && { breaks }),
     ...(source.scenes && { scenes: source.scenes }),
     ...(source.askAt && { askAt: source.askAt }),
+    ...(source.playWhole && { playWhole: source.playWhole }),
   });
   if (!planned.length) throw new Error(m.error_no_endings());
   const round = createLastWord(planned, chart, { history });

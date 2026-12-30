@@ -1,8 +1,8 @@
 /**
  * Playing Last Word: joins the round (in the core), the media player and the screen. Each
  * line's scene plays once by itself and stops where the line ends; after that it plays only
- * when the player asks. The first waits for a press, since the player has just arrived. There
- * is no clock.
+ * when the player asks, from whichever line they choose. The first waits for a press, since the
+ * player has just arrived. There is no clock.
  */
 import {
   type Blank,
@@ -27,10 +27,18 @@ const EARLIER = 3;
 const LEAST = 2;
 
 /**
- * What to hear: the scene up to the line, only what is new in it since the line before, the line
- * alone, or the line slowly.
+ * What to hear: the scene up to the line, from its start or the line last chosen; only what is
+ * new in it since the line before; the line alone, or slowly; or the line and what follows it.
  */
-export type Heard = "scene" | "new" | "line" | "slow";
+export type Heard = "scene" | "new" | "line" | "slow" | "rest";
+
+/** What to play: from one line to another, by position. A line alone needs no silence before it. */
+interface Asked {
+  first: number;
+  last: number;
+  alone?: boolean;
+  slow?: boolean;
+}
 
 /** An ending named earlier in the round, or missed, in a line that shows again. */
 export interface PastEnding {
@@ -58,6 +66,8 @@ export interface LastWordState {
   context: { index: number; text: string; endings: PastEnding[] }[];
   /** There are lines before those, in the same scene. */
   more: boolean;
+  /** Once it is finished, the lines that end its scene, if it is the last one in it. */
+  after: { index: number; text: string }[];
   /** The position of the line being heard, if any. */
   speaking: number | null;
   playing: boolean;
@@ -105,14 +115,14 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
   let closed = false;
   let over = false;
   let from = round.line?.context ?? 0;
+  /** Where a replay starts: the first line that shows, or the one the player chose. */
+  let replay = from;
   let speaking: number | null = null;
-  /** The first line of what was asked for. The lead-in may touch the one before it. */
-  let first = from;
   let playing = false;
   let waiting = false;
   let held = false;
   /** What was asked for last, and whether the menu cut it off. */
-  let asked: Heard = "scene";
+  let asked: Asked = { first: from, last: round.line?.index ?? 0 };
   let cut = false;
 
   const stretcher = createStretcher(player, () => {
@@ -121,7 +131,8 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     let now: number | null = null;
     if (stretcher.playing && line) {
       const t = player.time();
-      for (let i = first; i <= line.index; i++)
+      // Only the lines asked for, as the lead-in may touch the one before them.
+      for (let i = asked.first; i <= asked.last; i++)
         if (t >= cues[i]!.start - 0.05 && t < cues[i]!.end) now = i;
     }
     if (now === speaking && stretcher.playing === playing && stretcher.waiting === waiting) return;
@@ -152,6 +163,12 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
           }))
         : [],
       more: from > (line?.scene ?? 0),
+      after:
+        line && round.done
+          ? cues
+              .slice(line.index + 1, line.until + 1)
+              .map(({ text }, i) => ({ index: line.index + 1 + i, text }))
+          : [],
       speaking,
       playing,
       held,
@@ -167,37 +184,47 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     return blanks.map((blank) => ({ ...blank.ending, mark: markOf(blank) }));
   }
 
-  /** The first line to hear. The lines up to the last one played were heard then. */
-  function firstOf(what: Heard, line: LastWordLine): number {
-    if (what === "scene") return from;
-    if (what !== "new") return line.index;
-    return Math.max(from, (round.finished.at(-1)?.line.index ?? -1) + 1);
+  function askedOf(what: Heard, { index, until }: LastWordLine): Asked {
+    if (what === "scene") return { first: replay, last: index };
+    if (what === "rest") return { first: index, last: until, alone: true };
+    if (what !== "new") return { first: index, last: index, alone: true, slow: what === "slow" };
+    // The lines up to the last one played were heard then.
+    const heard = round.finished.at(-1)?.line.index ?? -1;
+    return { first: Math.max(from, heard + 1), last: index };
   }
 
   /**
    * Where to play from: a little before the first line, and sooner if there is little to hear. A
    * line by itself starts at once, but what leads up to one takes in the silence before it.
    */
-  function startAt(index: number, line: LastWordLine, what: Heard): number {
-    const { start } = cues[index]!;
-    const silence = start - Math.max(line.earliest, cues[index - 1]?.end ?? 0);
-    const lead = what === "line" || what === "slow" ? PADDING : Math.min(silence, SCENE.lead);
+  function startAt({ first, alone }: Asked, line: LastWordLine): number {
+    const { start } = cues[first]!;
+    const silence = start - Math.max(line.earliest, cues[first - 1]?.end ?? 0);
+    const lead = alone ? PADDING : Math.min(silence, SCENE.lead);
     return Math.max(line.earliest, Math.min(start - Math.max(PADDING, lead), line.end - LEAST));
   }
 
-  async function hear(what: Heard) {
+  /** Where to stop: as the line ends, before it gives away the next, or a little after a scene. */
+  function endAt({ last }: Asked, line: LastWordLine): number {
+    if (last === line.index) return line.end;
+    return Math.min(cues[last]!.end + SCENE.tail, cues[last + 1]?.start ?? Infinity);
+  }
+
+  const hear = async (what: Heard) => {
+    if (round.line) await run(askedOf(what, round.line));
+  };
+
+  async function run(what: Asked) {
     const line = round.line;
     if (!line || over || closed || loading) return;
-    first = firstOf(what, line);
-    const start = startAt(first, line, what);
     asked = what;
+    const [start, to] = [startAt(what, line), endAt(what, line)];
     starting = true;
     needsTap = false;
     changed();
     try {
       // False when something else was asked for meanwhile, which is then what is starting.
-      if (!(await stretcher.play({ from: start, to: line.end, rate: what === "slow" ? SLOW : 1 })))
-        return;
+      if (!(await stretcher.play({ from: start, to, rate: what.slow ? SLOW : 1 }))) return;
       begun = true;
     } catch {
       needsTap = true;
@@ -206,10 +233,10 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     if (!closed) changed();
   }
 
-  /** Show a line that was just finished, and play it whole. */
+  /** Show a line that was just finished, and play it whole, with the end of its scene if it is next. */
   function reviewed() {
     changed();
-    void hear("line");
+    void hear("rest");
   }
 
   return {
@@ -221,7 +248,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     async start() {
       changed();
       try {
-        await player.load(media, round.line ? startAt(from, round.line, "scene") : 0);
+        await player.load(media, round.line ? startAt(asked, round.line) : 0);
       } catch (problem) {
         if (closed) return;
         error = problem instanceof Error ? problem.message : String(problem);
@@ -236,6 +263,16 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
 
     hear,
 
+    /** Play from a line that shows, or stop if it is the one being heard. */
+    async hearFrom(index: number) {
+      const { line } = round;
+      if (!line) return;
+      if (stretcher.playing && speaking === index) return stretcher.stop();
+      if (index > line.index) return run({ first: index, last: line.until });
+      replay = index;
+      await hear("scene");
+    },
+
     /** Stop what is playing, or play the scene again. */
     toggle() {
       if (stretcher.playing) stretcher.stop();
@@ -244,7 +281,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
 
     /** Reach a few lines further back, and play from there. */
     earlier() {
-      from = Math.max(round.line?.scene ?? 0, from - EARLIER);
+      from = replay = Math.max(round.line?.scene ?? 0, from - EARLIER);
       changed();
       void hear("scene");
     },
@@ -269,7 +306,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
     next() {
       const line = round.next();
       if (!line) return this.quit();
-      from = line.context;
+      from = replay = line.context;
       speaking = null;
       changed();
       void hear("new");
@@ -283,7 +320,7 @@ export function createLastWordPlay(options: LastWordPlayOptions) {
         cut = starting || stretcher.playing;
         starting = false;
         stretcher.stop();
-      } else if (cut) void hear(asked);
+      } else if (cut) void run(asked);
       changed();
     },
 

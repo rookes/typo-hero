@@ -372,6 +372,38 @@ test("the final particle daily is the same for everyone, and a second play is pr
   await expect(page.getByText(kept)).toBeVisible();
 });
 
+test("pressing a line plays from it, and pressing it again stops", async ({
+  page,
+}) => {
+  await start(page);
+  const replay = page.getByRole("button", { name: "Replay" });
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  const before = page.locator(".context li button");
+  await expect(replay).toBeVisible({ timeout: 20_000 });
+  for (let n = 0; n < 9 && !(await before.count()); n++) {
+    await page.getByRole("button", { name: "Show me" }).click();
+    await page.getByRole("button", { name: "Next line" }).click();
+    await expect(replay).toBeVisible({ timeout: 20_000 });
+  }
+  const last = before.last();
+  await expect(last).toHaveAttribute("title", "Play from here");
+  await last.click();
+  await expect(page.locator(".context li.speaking")).toHaveCount(1);
+  await expect(last).toHaveAttribute("title", "Stop");
+  await last.click();
+  await expect(replay).toBeVisible();
+  await expect(page.locator(".context li.speaking")).toHaveCount(0);
+  // Someone at a computer can go straight on typing.
+  if (!(await isTouch(page))) await expect(field(page)).toBeFocused();
+  // The line itself plays when pressed beside its blanks, and stops the same way.
+  await line(page).click({ position: { x: 4, y: 4 } });
+  await expect(stop).toBeVisible();
+  await line(page).click({ position: { x: 4, y: 4 } });
+  await expect(replay).toBeVisible();
+  // It is big enough to press.
+  expect((await last.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+});
+
 test("a whole scene, a clue and Check fit on a laptop's screen", async ({ page, isMobile }) => {
   test.skip(isMobile, "a phone scrolls");
   await start(page);
@@ -466,8 +498,9 @@ for (const size of [
     test.skip(!isMobile, "a computer has a keyboard");
     await page.setViewportSize(size);
     await start(page);
+    // The lines before scroll in a list of their own, so some are out of sight.
     const controls = page.locator(
-      'main button:not(.blank, .choice, [aria-label="Report this line"])',
+      'main button:not(.blank, .choice, .context button, [aria-label="Report this line"])',
     );
     await expectFitsSideways(page, line(page), controls);
     // With choices, and then with a clue: the two tallest screens of a round.

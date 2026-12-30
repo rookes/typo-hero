@@ -297,6 +297,27 @@ describe("building a round", () => {
       expect(new Set(whole.map((l) => l.earliest))).toEqual(new Set([0]));
     });
 
+    it("leaves no line unheard on a track cut to size", () => {
+      // Two scenes of twelve lines, with two lines to ask about in each.
+      const lines = cuesOf(
+        Array.from({ length: 24 }, (_, i) => ([5, 8, 14, 21].includes(i) ? `第${i}句啊` : "唔知")),
+      );
+      const scenes = [{ start: 0 }, { start: lines[12]!.start }];
+      const askAt = [5, 8, 14, 21].map((i) => lines[i]!.start);
+      const build = (playWhole: boolean) =>
+        buildLastWord(lines, chart, { rng: createRandom(1), scenes, askAt, playWhole });
+      // Each starts from the line before it in the round, or its scene's first, and shows what
+      // leads up to it all the same. The last in a scene goes on to its end.
+      const heard = build(true).map((l) => [Math.min(l.context, l.index), l.until]);
+      expect(heard.map(([from]) => from)).toEqual([0, contextStart(lines, 8), 12, 15]);
+      expect(heard.map(([, until]) => until)).toEqual([5, 11, 14, 23]);
+      const usual = build(false);
+      expect(usual.map((l) => l.until)).toEqual([5, 8, 14, 21]);
+      expect(usual.map((l) => l.context)).toEqual(
+        usual.map((l) => contextStart(lines, l.index, l.scene)),
+      );
+    });
+
     it("turns to the other endings once it has used those", () => {
       const at = round(12).map((l) => l.index);
       expect(at.filter((i) => i % 4 === 3)).toHaveLength(10);
@@ -326,6 +347,7 @@ describe("playing a round", () => {
     index: number,
     context: number,
     scene: 0,
+    until: number,
     earliest: 0,
     start: number,
     end: number + 1,

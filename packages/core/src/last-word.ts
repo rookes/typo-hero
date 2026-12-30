@@ -54,6 +54,8 @@ export interface LastWordLine {
   context: number;
   /** The first line of its scene: as far back as the player can reach. */
   scene: number;
+  /** The last line to play once it is finished: itself, or where its scene ends. */
+  until: number;
   /** The soonest its media may play from, in seconds: where its scene is cut in, or 0. */
   earliest: number;
   start: number;
@@ -72,6 +74,11 @@ export interface LastWordRoundOptions {
   scenes?: readonly { start: number }[];
   /** The only lines to choose from, by when each starts, if the track says (see `Track.askAt`). */
   askAt?: readonly number[];
+  /**
+   * True to leave no line of a scene unheard: each line of the round then starts from the one
+   * before it, and the last in a scene plays on to its end (see `Track.playWhole`). Default false.
+   */
+  playWhole?: boolean;
   /** Lines in the round. Default 10. */
   lines?: number;
 }
@@ -142,17 +149,24 @@ export function buildLastWord(
 
   return chosen
     .sort(([a], [b]) => a - b)
-    .map(([index, endings], number) => ({
-      number,
-      index,
-      context: contextStart(cues, index, spans[index]!.first),
-      scene: spans[index]!.first,
-      earliest: sceneAt(options.scenes, cues[index]!.start)?.start ?? 0,
-      start: cues[index]!.start,
-      end: cues[index]!.end,
-      original: cues[index]!.text,
-      endings,
-    }));
+    .map(([index, endings], number, round) => {
+      const { first, last } = spans[index]!;
+      const lead = contextStart(cues, index, first);
+      const before = round[number - 1]?.[0] ?? -1;
+      const closes = (round[number + 1]?.[0] ?? Infinity) > last;
+      return {
+        number,
+        index,
+        context: options.playWhole ? Math.min(lead, Math.max(first, before + 1)) : lead,
+        scene: first,
+        until: options.playWhole && closes ? last : index,
+        earliest: sceneAt(options.scenes, cues[index]!.start)?.start ?? 0,
+        start: cues[index]!.start,
+        end: cues[index]!.end,
+        original: cues[index]!.text,
+        endings,
+      };
+    });
 }
 
 /** The position of the line that starts nearest to a time, in seconds. */

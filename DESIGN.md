@@ -120,19 +120,19 @@ A perfect one is the player's to keep (see Fruit).
 
 Last Word trains the ear for sentence-final particles, with no typos, clock or difficulty. It needs a standard with a particle chart (see Standards).
 
-**A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it or reach further back.
+**A line.** Up to three lines lead up to it, and play stops where it ends, with a blank for each ending. The player can replay it, slow it, reach further back, or press any line to hear it from there. The same line, the picture or a button stops it. A track cut to size plays its scenes through.
 
-**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Two spellings that sound the same (㗎呢 and 嘅呢) are one ending. When last, 喇 and 嘞 sound the same, as 嗄 and 啊吓 mean the same: either is right and turns into the one said. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
+**Endings.** An ending is the particles that close a clause: perhaps several (㗎喇). A clause of only particles (啊！) has none. Spellings that sound the same (㗎呢 and 嘅呢) are one. When last, 喇 and 嘞 sound the same, as 嗄 and 啊吓 mean the same: either is right and turns into the one said. The chart can say one counts only in questions, or never after some words: 做咩 ends in a noun.
 
-**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦. A chart does it by tapping. A wrong guess, of three, gives clues: right syllable, right tone, one more or fewer.
+**Answering.** Typing a reading lists the matches, commonest first: `laa` gives every tone, `laa3` gives 喇, and `gaalaa` gives 㗎喇, 㗎啦. A chart does it by tapping. Each wrong guess, of three, gives clues.
 
 **On a phone** the game docks its own keyboard, so the line stays in view, with only the keys that lead somewhere. A key swaps it for the chart.
 
 **A round** is ten lines of one story, in story order. Each is chosen by its particle, favoring those never named or missed last time, and no ending comes up a third time while others remain. A track made of scenes gives the last ending of each first, and a track can name the lines to ask.
 
-**The final particle daily** is one round a day. The date picks the story and its lines.
+**The final particle daily** is one round a day, picked by the date.
 
-**The chart** is the collection: a sign lights once its particle is named on a first guess. The results show which particles were heard as others.
+**The chart** is the collection: a sign lights once its particle is named on a first guess. The results show the mix-ups.
 
 ## Neon
 

@@ -65,7 +65,8 @@ export interface Track {
   hardToHear?: number;
   /**
    * True for a track cut to the length of one game. Proof and the daily climb then play every line
-   * of it, in as many scenes as it has, and not a stretch of their own choosing. Default false.
+   * of it, in as many scenes as it has, and not a stretch of their own choosing. Last Word plays
+   * each scene through, and not just what leads up to its endings. Default false.
    */
   playWhole?: boolean;
   /**
