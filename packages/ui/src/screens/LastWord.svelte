@@ -885,7 +885,7 @@
     --row: 1.6em;
     position: relative;
     display: grid;
-    max-height: calc(4 * var(--row));
+    max-height: calc(3 * var(--row));
     overflow-y: auto;
     scrollbar-width: thin;
     margin: 0;
@@ -895,6 +895,11 @@
     list-style: none;
     text-align: center;
     white-space: pre-line;
+  }
+  @media (min-height: 50rem) {
+    .context {
+      max-height: calc(6 * var(--row));
+    }
   }
   .context.after {
     max-height: calc(2 * var(--row));
