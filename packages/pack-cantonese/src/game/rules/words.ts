@@ -65,7 +65,10 @@ export const addedAspect: Rule = defineRule({
   where: verbs,
   when: (t) => markable(t),
   change: (t) =>
-    ASPECT.map((m) => ({ start: t.end, end: t.end, replacement: m, note: `${m} added` })),
+    ASPECT.map((m) => ({
+      ...{ start: t.end, end: t.end, replacement: m, note: `${m} added` },
+      keeps: { from: t.start, to: t.end },
+    })),
   weight: 0.3,
   examples: { 我聽日去學校: ["我聽日去咗學校"] },
   never: ["我係學生"],
@@ -79,7 +82,10 @@ export const addedAdverb: Rule = defineRule({
   when: (t, line) =>
     !!line.tokenAt(t.start - 1)?.tags.has("pronoun") && !AWKWARD_VERBS.includes(t.text),
   change: (t) =>
-    ADVERBS.map((a) => ({ start: t.start, end: t.start, replacement: a, note: `${a} added` })),
+    ADVERBS.map((a) => ({
+      ...{ start: t.start, end: t.start, replacement: a, note: `${a} added` },
+      keeps: { from: t.start, to: t.end },
+    })),
   weight: 0.3,
   examples: { 我去: ["我都去", "我就去"] },
 });

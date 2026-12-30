@@ -377,6 +377,7 @@ const wordIn = (token: Token | null) =>
  * between words. The language's dictionary says which words go together (`collocations`). Each
  * suggestion is likelier the stronger the pair, and says in its `bothSides` feature how well
  * the new word also fits on its other side, from 0 to 1: `factors.fitsBothSides` rates that.
+ * The words it goes with are kept from other typos (see `Suggestion.keeps`).
  *
  * - `minStrength`: the weakest pair to use
  * - `limit`: how many words to offer for each gap, those that fit on both sides first
@@ -396,8 +397,8 @@ export function collocates({
 } = {}): ChangeFn {
   return (t, line) => {
     const lex = line.lexicon;
-    const left = wordIn(line.tokenAt(t.start - 1));
-    const right = wordIn(line.tokenAt(t.start));
+    const [leftToken, rightToken] = [line.tokenAt(t.start - 1), line.tokenAt(t.start)];
+    const [left, right] = [wordIn(leftToken), wordIn(rightToken)];
     // An added word may join the word on one side into a new one (因 and 為 make 因為), which
     // the other side then meets whole.
     const joined = (a: string | null, b: string | null) =>
@@ -437,6 +438,10 @@ export function collocates({
         note: `${word} added`,
         weight: Math.max(onLeft, onRight),
         features: { bothSides },
+        keeps: {
+          from: onLeft || joined(left, word) ? leftToken!.start : t.start,
+          to: onRight || joined(word, right) ? rightToken!.end : t.start,
+        },
       });
     }
     return [...both, ...one].slice(0, limit);
@@ -460,7 +465,11 @@ export const drop = (): ChangeFn => (t) => [{ replacement: "", note: `${t.text} 
 
 /** Type the target twice. */
 export const double = (): ChangeFn => (t) => [
-  { replacement: t.text + t.text, note: `${t.text} doubled` },
+  {
+    replacement: t.text + t.text,
+    note: `${t.text} doubled`,
+    keeps: { from: t.start, to: t.end },
+  },
 ];
 
 /** Swap a character with the next one, when that is a different letter. */
@@ -480,7 +489,13 @@ export const dropWord = (): ChangeFn => (t, line) => {
 
 /** Type a whole word twice, with a space between: "the the". */
 export const doubleWord = (): ChangeFn => (t) => [
-  { start: t.end, end: t.end, replacement: " " + t.text, note: `${t.text} typed twice` },
+  {
+    start: t.end,
+    end: t.end,
+    replacement: " " + t.text,
+    note: `${t.text} typed twice`,
+    keeps: { from: t.start, to: t.end },
+  },
 ];
 
 /** A character with the same main sound, among the commonest ones. */

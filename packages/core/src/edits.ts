@@ -48,6 +48,19 @@ export function isHit(edit: Change, shown: string, index: number): boolean {
   return index >= zone.from && index < zone.to;
 }
 
+/** A change, with the text it relies on, if any (see `Suggestion.keeps`). */
+type Relying = Change & { keeps?: Range };
+
+/**
+ * True when neither of two changes to a line touches the text the other relies on. With 陽 added
+ * to 太, changing 太 to 大 would leave 大陽, which nobody would type.
+ */
+export function canShareLine(a: Relying, b: Relying): boolean {
+  const breaks = (change: Change, keeps?: Range) =>
+    !!keeps && change.start < keeps.to && change.end > keeps.from;
+  return !breaks(a, b.keeps) && !breaks(b, a.keeps);
+}
+
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /**

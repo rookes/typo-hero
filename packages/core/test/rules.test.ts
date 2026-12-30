@@ -297,6 +297,18 @@ describe("rule kit", () => {
       expect(added("係為佢", 1)[0]).toEqual(["因", 0.4]);
     });
 
+    it("keeps the words it goes with from other typos", () => {
+      const kept = (text: string, at: number, word: string) => {
+        const l = line(text);
+        const gap = R.gaps({ at: "word-edge" })(l, ctx).find((t) => t.start === at)!;
+        return R.collocates()(gap, l, ctx).find((s) => s.replacement === word)!.keeps;
+      };
+      expect(kept("佢係", 1, "淨")).toEqual({ from: 1, to: 2 }); // 係, and not 佢
+      expect(kept("我係", 1, "淨")).toEqual({ from: 0, to: 2 }); // both go with it
+      expect(kept("我為佢", 1, "因")).toEqual({ from: 1, to: 2 });
+      expect(kept("係為佢", 1, "因")).toEqual({ from: 0, to: 2 }); // 係 goes with 因為
+    });
+
     it("leaves out weak pairs, doubled characters and what the rule refuses", () => {
       expect(added("為佢", 1)).toEqual([]);
       expect(added("佢", 1)).toEqual([]);

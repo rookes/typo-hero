@@ -3,7 +3,7 @@
  * plant and how hard each one is, using the language's dictionary and measures.
  * See docs/write-a-language-pack.md for a guide.
  */
-import type { Change } from "../edits";
+import type { Change, Range } from "../edits";
 import type { Lexicon } from "../lexicon";
 import type { Rng } from "../random";
 import type { Cue } from "../subtitles";
@@ -120,6 +120,11 @@ export interface Suggestion {
    * A rule whose typo is the other variant itself, such as 說 for 説, sets this.
    */
   asWritten?: boolean;
+  /**
+   * The text of the line that this change relies on, such as the 太 that an added 陽 goes with.
+   * No other typo in the line changes it. Default: none.
+   */
+  keeps?: Range;
 }
 
 /** A suggested typo before it is rated. */
@@ -131,6 +136,8 @@ export interface RawEdit extends Change {
   features: Record<string, number>;
   /** From the suggestion: plant the replacement exactly as written. */
   asWritten?: boolean;
+  /** From the suggestion: the text that no other typo may change. */
+  keeps?: Range;
 }
 
 /** One reason a typo is easier or harder to spot, with how much it adds. */

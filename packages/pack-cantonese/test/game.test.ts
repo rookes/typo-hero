@@ -2,6 +2,7 @@
 import {
   applyEdit,
   buildSession,
+  createPlanter,
   candidates,
   chars,
   checkRule,
@@ -188,6 +189,31 @@ describe("added words that go with their neighbors", () => {
     expect(rate("其實係為佢做", "係為", "係因為")).toBeGreaterThan(
       rate("其實我為佢做", "我為", "我因為") + 0.7,
     );
+  });
+});
+
+describe("typos in one line", () => {
+  // 陽 added to 太, with 太 written as 大, once gave 大陽多行李.
+  const text = "太多行李喺度，太多人排隊";
+  const cues = Array.from({ length: 40 }, (_, i) => ({ text, start: i * 3, end: i * 3 + 2.5 }));
+
+  it("never change the word that an added one goes with", async () => {
+    const { lexicon } = styled;
+    let added = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const planter = await createPlanter([{ id: "t", cues }], cantonese, {
+        ...{ seed, standard: cantoCaptions },
+      });
+      for (const { typos } of planter.segments().flatMap((s) => s.lines))
+        for (const typo of typos.filter((t) => t.rule === "added-collocate")) {
+          const before = chars(text)[typo.start - 1] ?? "";
+          if (lexicon.collocation(before, typo.replacement) < 0.2) continue;
+          added++;
+          const changed = typos.filter((t) => t.start < typo.start && t.end >= typo.start);
+          expect(changed.map((t) => `${t.note}, ${typo.note}`)).toEqual([]);
+        }
+    }
+    expect(added).toBeGreaterThan(5);
   });
 });
 

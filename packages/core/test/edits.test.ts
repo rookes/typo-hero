@@ -1,6 +1,7 @@
 import { describe as group, expect, it } from "vitest";
 import {
   applyEdit,
+  canShareLine,
   changedRange,
   checkFix,
   changeOf,
@@ -18,6 +19,17 @@ group("edits", () => {
     expect(applyEdit(text, { start: 2, end: 4, replacement: "老祖" })).toBe("𠻹一老祖");
     expect(applyEdit(text, { start: 1, end: 1, replacement: "㗎" })).toBe("𠻹㗎一路做");
     expect(applyEdit(text, { start: 0, end: 1, replacement: "" })).toBe("一路做");
+  });
+
+  it("lets no typo change the text another relies on, whichever comes first", () => {
+    // 陽 added to 太 in 太多, which goes with 太.
+    const added = { start: 1, end: 1, replacement: "陽", keeps: { from: 0, to: 1 } };
+    const swap = (start: number) => ({ start, end: start + 1, replacement: "大" });
+    expect(canShareLine(swap(0), added)).toBe(false);
+    expect(canShareLine(added, swap(0))).toBe(false);
+    expect(canShareLine(swap(1), added)).toBe(true);
+    expect(canShareLine({ start: 0, end: 0, replacement: "你" }, added)).toBe(true);
+    expect(canShareLine(swap(0), { ...added, keeps: undefined })).toBe(true);
   });
 
   it("hit zones cover new characters, or both sides of a gap", () => {
