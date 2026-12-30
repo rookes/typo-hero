@@ -169,7 +169,7 @@ The **hit zone** is what counts as a correct tap: the new text, or for dropped t
 
 ## Rules
 
-A rule describes one mistake in plain terms, so anyone can add one. Each rule is a small object:
+A rule describes one mistake in plain terms, so anyone can add one. Each has:
 
 - **where:** the places it applies.
 - **when:** optional extra conditions, such as "never split a dictionary word".
@@ -182,9 +182,11 @@ A helper kit covers common cases. Rules see each line through a **parser**, whic
 
 **Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps come from its segmenter. Commas are tied to words by hand.
 
-**Character variants** only write the same thing another way, such as straight and curly apostrophes. The lexicon treats them as one. A typo keeps its line's style, unless its rule plants the other form (`asWritten`), as house-style typos do.
+**Character variants**, such as straight and curly apostrophes, are one to the lexicon. A typo keeps its line's style, unless its rule plants the other form (`asWritten`).
 
 **Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped.
+
+**Two typos in a line.** An added word `keeps` the one it goes with: beside an added 陽, 太 stays.
 
 The syllable sound search is hand-written: no library takes pack-defined costs.
 

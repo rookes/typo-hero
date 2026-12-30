@@ -8,7 +8,7 @@
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Standard } from "./api/standard";
 import type { Section, Stage } from "./difficulty";
-import type { Range } from "./edits";
+import { canShareLine, type Range } from "./edits";
 import {
   candidates,
   fitScript,
@@ -238,7 +238,7 @@ export async function createPlanter(
       rng() < extra
     ) {
       const clear = (e: Edit) =>
-        line.typos.every((t) => e.end + 1 < t.start || e.start > t.end + 1);
+        line.typos.every((t) => (e.end + 1 < t.start || e.start > t.end + 1) && canShareLine(e, t));
       const before = variety.on(cue.text);
       let list = candidates(cue, ctx, rng).filter((e) => clear(e) && !before.repeats(e));
       let added = false;
@@ -291,7 +291,10 @@ export async function createPlanter(
         [...line.typos, edit].sort((a, b) => a.start - b.start || a.end - b.end);
       const fits = (edit: Edit) =>
         line.typos.every(
-          (t) => t.start !== edit.start && (edit.end <= t.start || edit.start >= t.end),
+          (t) =>
+            t.start !== edit.start &&
+            (edit.end <= t.start || edit.start >= t.end) &&
+            canShareLine(edit, t),
         ) && !before.repeats(edit);
       // Asked only of the typo picked, since it reads the whole segment.
       const confirm = (edit: Edit) =>

@@ -185,6 +185,7 @@ export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[]
         weight: (s.weight ?? 1) * ruleWeight,
         features: s.features ?? {},
         ...(s.asWritten && { asWritten: true }),
+        ...(s.keeps && { keeps: s.keeps }),
       });
     }
   }
