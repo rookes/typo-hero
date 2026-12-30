@@ -2,8 +2,8 @@
  * The Bulgarian sample library: openly licensed films with Bulgarian subtitles written by
  * people. Films in Bulgarian, from the studio NO BLINK, come first; the others are in English.
  *
- * scripts/build.ts makes the files in media/. Most films play from YouTube, so they need a
- * connection; one is stored here. See README.md.
+ * scripts/build.ts makes the files in media/. NO BLINK's films play from YouTube, so they need a
+ * connection; small copies of the others are stored here. See README.md.
  */
 import { API_VERSION, defineLibrary, type Track } from "@typo-hero/core";
 import { films } from "./films";
@@ -59,7 +59,7 @@ export const bulgarianSamples = defineLibrary({
   name: "Bulgarian samples",
   language: "bg",
   description:
-    "Short films in Bulgarian and in English, with Bulgarian subtitles written by people. Most play from YouTube, so they need a connection.",
+    "Short films in Bulgarian and in English, with Bulgarian subtitles written by people. Those in Bulgarian play from YouTube, so they need a connection and may show ads.",
   credits: [
     { role: "Subtitles from", name: "NO BLINK", url: "https://youtu.be/gb0AgngusXM" },
     {

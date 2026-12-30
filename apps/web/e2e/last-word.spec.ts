@@ -648,3 +648,25 @@ test("Last Word shows only under a house style with a particle chart", async ({ 
   await expect(page.getByRole("radio", { name: "Proof", exact: true })).toBeChecked();
   await expect(mode).toHaveCount(0);
 });
+
+test("an ad before the story can be skipped", async ({ page }) => {
+  await page.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `${fakeYouTube}\nwindow.fakeYouTube.ads = 1;`,
+    }),
+  );
+  await openSetup(page);
+  await page.getByRole("radio", { name: "Last Word" }).check({ force: true });
+  await page.getByRole("button", { name: "Start" }).click();
+  await skipWalk(page);
+  // Playwright's click checks that nothing lies over the button.
+  await page
+    .frameLocator("iframe[data-fake-youtube]")
+    .getByText("Skip ad")
+    .click({ timeout: 20_000 });
+  await expect(page.locator("[data-front]")).toHaveCount(0);
+  const tap = page.getByRole("button", { name: "Tap to start" });
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  await expect(tap.or(stop)).toBeVisible({ timeout: 15_000 });
+});

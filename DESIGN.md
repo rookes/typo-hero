@@ -52,17 +52,17 @@ The interfaces live in `packages/core/src/api/`, and each is documented where it
 
 A library is a set of tracks to play. The app ships with samples for each language and also plays the player's own files. The title screen's language choice picks the libraries shown.
 
-**Sample library.** The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A script (`tools/build_sample.py`) times the text against the recording with stable-ts, groups the words into lines and checks a sample by transcribing it. The audio (7 MB) and subtitles are stored in the package. A story's title card shows behind its subtitles.
+**Sample library.** The English samples are public-domain short stories read aloud by LibriVox volunteers, with the text from Project Gutenberg: Saki's "The Open Window" and O. Henry's "The Gift of the Magi". A script (`tools/build_sample.py`) times the text against the recording with stable-ts, groups the words into lines and checks a sample by transcribing it. The audio (7 MB) and subtitles are stored. A story's title card shows behind its subtitles.
 
-**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each video at its title cards and drops the theme song; only the subtitles are stored.
+**Cantonese samples.** Doraemon stories dubbed in Cantonese, with the human-made subtitles of the [CantoCaptions](https://github.com/notHulK11/CantoCaptions) project (Creative Commons), played from the project's YouTube uploads. A script splits each video at its title cards; only the subtitles are stored.
 
-**Bulgarian samples.** Openly licensed, with subtitles written by people: three in Bulgarian, by the studio NO BLINK, then five in English, with subtitles from Wikimedia Commons. All but one play from YouTube. A script drops what nobody says and corrects mistakes. NO BLINK's transcripts give only start times, in whole seconds, so it works out the ends.
+**Bulgarian samples.** Openly licensed, with subtitles written by people: three in Bulgarian, by the studio NO BLINK, then five in English, from Wikimedia Commons. NO BLINK's play from YouTube; small copies of the others (27 MB) are stored, so they have no ads. A script drops what nobody says and corrects mistakes. NO BLINK's transcripts give only start times, in whole seconds, so the script works out the ends.
 
 **Tracks made of scenes.** One track may be cut from several shows. It lists its **scenes**: where each starts, and its own title. Clips, pages and runs stay inside scenes long enough for them, and the screens and reports name its show.
 
-**Own files.** The player can load a subtitle file (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. Without media, subtitles play on a timer. They are read in the title screen's language.
+**Own files.** The player can load subtitles (`.srt`, `.vtt` and others, read by the media-captions library) with an optional audio or video file. Without media, subtitles play on a timer. They are read in the title screen's language.
 
-**Later:** remembering the player's files, and pairing many at once by name.
+**Later:** remembering the player's files, and pairing many by name.
 
 ## Session builder
 
@@ -384,25 +384,25 @@ A game pack can plant the forms a standard rejects (`formsOf`).
 
 ## Player
 
-The app draws the subtitles itself, so it can edit them. Each player says whether it can play a track:
+The app draws the subtitles, so it can edit them. Each player says which tracks it can play:
 
-- **Media** plays audio and video from a URL, including the player's own files. A track's clips share one loaded file, so moving to the next clip only seeks.
-- **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's own captions stay off. It loads the video by playing it muted for a moment, so it starts at once later.
+- **Media** plays audio and video from a URL, including the player's own files. A track's clips share one loaded file.
+- **YouTube** plays a video on YouTube through its iframe API. The iframe takes no clicks or keys, and YouTube's captions stay off. Playing the video muted for a moment loads it, so it starts at once later. YouTube may show ads, which the app must not block and is not told about. So when a video asked to play stands still, its picture comes to the front and takes taps, so Skip works. The game waits until the video moves.
 - **Timer** plays subtitles with no media.
 
-**Starting.** A video can take many seconds to load, so a cover hides it, and the site's own buttons, while lines of a subtitle fill in. Once it is ready the cover offers a start button, which also gives browsers the tap they want before playing sound. Audio starts by itself, except in Last Word. When it stops part-way to load more, every mode waits with it.
+**Starting.** A video can take many seconds to load, so a cover hides it while lines of a subtitle fill in. Then the cover offers a start button, which gives browsers the tap they want before playing sound. Audio starts by itself, except in Last Word. When it stops part-way to load more, every mode waits with it.
 
-**Show, don't tell.** Every screen uses as little text as it can: a look or an icon before a label. What still needs saying waits behind a small "i". Progress is a row of dots, one per clip. Only Proof shows a number, its score.
+**Show, don't tell.** Screens use little text: a look or an icon before a label. The rest waits behind a small "i". Progress is a row of dots, one per clip. Only Proof shows a number, its score.
 
-**Clips.** A clip stops at its end and waits, showing a Next button. A clip can be skipped.
+**Clips.** A clip stops at its end and shows a Next button. It can be skipped.
 
-**Lines.** The player can jump to the previous or next line. A typo counts as missed once playback has passed its line by a second.
+**Lines.** The player can jump between lines. A typo counts as missed once playback has passed its line by a second.
 
-**Going on.** When a line waits for the player (Easy), or a scene ends, a button to go on appears under the picture. Enter does the same.
+**Going on.** When a line waits for the player (Easy), or a scene ends, a button or Enter goes on.
 
 **Speed.** A player may offer `setRate`, for Last Word's slow replays.
 
-**Later:** audio-track choice for videos with several tracks, automatic advance, and a fullscreen layout.
+**Later:** a choice of audio tracks, automatic advance, and a fullscreen layout.
 
 ## Editing
 

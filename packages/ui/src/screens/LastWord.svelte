@@ -461,7 +461,7 @@
           class="host"
           data-part="media"
           bind:this={mediaHost}
-          aria-hidden="true"
+          role="presentation"
           onclick={() => play?.toggle()}
         ></div>
         {#if picture}{@render cover()}{/if}

@@ -22,6 +22,10 @@
     stuck: false,
     /** How many seconds past the current time have loaded. */
     loaded: 20,
+    /** How many ads to show before the next videos to play. Each lasts until it is skipped. */
+    ads: 0,
+    /** The state given during an ad. YouTube does not say which to expect. */
+    adState: -1,
   });
   const LENGTH = 1000; // seconds
 
@@ -44,8 +48,26 @@
       fake.players.push(this);
       setTimeout(() => options.events?.onReady?.({ target: this }), 10);
     }
+    // An ad: a Skip button inside the iframe, while the video's time stands still. Pausing and
+    // playing act on the ad.
+    showAd() {
+      clearTimeout(this.starting);
+      this.at = this.now();
+      this.ad = document.createElement("button");
+      this.ad.textContent = "Skip ad";
+      this.ad.style.cssText = "position:fixed;right:8px;bottom:8px;padding:12px";
+      this.ad.onclick = () => this.endAd();
+      this.frame.contentDocument.body.append(this.ad);
+      this.set(fake.adState);
+    }
+    endAd() {
+      this.ad.remove();
+      this.ad = null;
+      this.state = -1;
+      this.set(1);
+    }
     now() {
-      if (this.state !== 1) return this.at;
+      if (this.state !== 1 || this.ad) return this.at;
       return this.at + ((performance.now() - this.since) / 1000) * this.rate;
     }
     set(state) {
@@ -86,6 +108,13 @@
         return;
       }
       if (fake.ignorePlay || this.state === 1) return;
+      if (this.ad) return this.set(fake.adState);
+      if (fake.ads > 0 && !fake.refusePlay) {
+        fake.ads--;
+        this.set(-1);
+        this.set(3);
+        return this.showAd();
+      }
       clearTimeout(this.starting);
       if (this.state === 2 && !fake.refusePlay) {
         this.at = this.coming ?? this.at;
@@ -129,6 +158,7 @@
     }
     // Starts the video afresh, so it is no longer stuck.
     loadVideoById({ videoId, startSeconds = 0 }) {
+      fake.loads = (fake.loads ?? 0) + 1;
       clearTimeout(this.starting);
       this.video = videoId;
       this.set(-1);
