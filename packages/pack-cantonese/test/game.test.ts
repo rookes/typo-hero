@@ -384,6 +384,13 @@ describe("買 and 賣", () => {
   });
 });
 
+describe("大 and 太", () => {
+  it("are plain to tell apart, though the line reads well and they sound close", () => {
+    expect(rate("佢受咗詛咒啊，右手有大笪疤痕嘅", "大", "太")).toBeLessThan(2.3);
+    expect(shown("佢右手有大笪疤痕", "slurred")).not.toContain("佢右手有太笪疤痕");
+  });
+});
+
 describe("隻 and 只", () => {
   it("are fairly easy to tell apart, since they sound nothing alike", () => {
     for (const rating of [

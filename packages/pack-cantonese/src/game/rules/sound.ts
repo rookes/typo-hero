@@ -138,7 +138,11 @@ const slurs: Parameters<typeof R.readsWell>[0] = (t, line, ctx) => {
   const found = R.resolve(slurredInto, ctx);
   let own = found.get(t.text);
   if (!own) {
-    own = believable(NEARLY)(t, line, ctx).filter((s) => isSlurred(s.replacement, line.lexicon));
+    // 太 for 大 is a slip of the eye, and the lookalike rule has it.
+    const looksAlike = (word: string) => (ctx.measures.distance("sight", t.text, word) ?? 1) < 1;
+    own = believable(NEARLY)(t, line, ctx).filter(
+      ({ replacement: word }) => isSlurred(word, line.lexicon) && !looksAlike(word),
+    );
     found.set(t.text, own);
   }
   return own;
