@@ -16,6 +16,7 @@ import {
   type Standard,
 } from "@typo-hero/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { digitSlips, valueOf } from "../src/game/numbers";
 import { WRITTEN } from "../src/game/written";
 import cantonese, { cantoCaptions, standards } from "../src/index";
 
@@ -175,8 +176,9 @@ describe("added words that go with their neighbors", () => {
   const added = (text: string) => shown(text, "added-collocate");
 
   it("are the ones people say there", () => {
-    expect(added("佢係學生")).toEqual(expect.arrayContaining(["佢唔係學生", "佢係咪學生"]));
-    expect(added("聽日係假期")).toContain("聽日唔係假期");
+    expect(added("佢係學生")).toContain("佢係咪學生");
+    // 唔 alone is a careless slip, with a rule of its own.
+    expect(added("佢係學生")).not.toContain("佢唔係學生");
     // Never inside a word, as a double, or as a particle where a clause ends.
     for (const text of ["我哋去學校", "佢係學生", "知道點解"])
       for (const line of added(text)) {
@@ -341,6 +343,18 @@ describe("買 and 賣", () => {
   });
 });
 
+describe("隻 and 只", () => {
+  it("are fairly easy to tell apart, since they sound nothing alike", () => {
+    for (const rating of [
+      rate("我哋都見到嗰隻狗好得意", "隻", "只"),
+      rate("我哋都話佢只係想玩下", "只", "隻"),
+    ]) {
+      expect(rating).toBeGreaterThanOrEqual(1.7);
+      expect(rating).toBeLessThanOrEqual(2.3);
+    }
+  });
+});
+
 describe("common mix-ups", () => {
   it("are harder than other slips in everyday characters", () => {
     expect(shown("唔好再喺度嘈喇")).toContain("唔好在喺度嘈喇");
@@ -358,11 +372,114 @@ describe("common mix-ups", () => {
     const everyday = [
       rate("我哋都話佢係好朋友", "係", "喺"),
       rate("唔好再喺度嘈喇", "再", "在"),
-      rate("我哋都見到嗰隻狗好得意", "隻", "只"),
       rate("我哋都見到佢返咗屋企", "返", "翻"),
     ];
     expect(Math.max(...beginner)).toBeLessThan(2);
     expect(Math.min(...everyday)).toBeGreaterThan(Math.max(...beginner));
+  });
+});
+
+describe("careless slips", () => {
+  const slips = (text: string) =>
+    candidates({ text, start: 0, end: 30 }, prepareTrack(styled, []), createRandom(1))
+      .filter((e) => e.kind === "careless")
+      .map((e) => applyEdit(text, e));
+
+  it("swap small words that are used alike, where they still fit", () => {
+    expect(slips("但係我哋都想去")).toContain("不過我哋都想去");
+    expect(slips("聽日我哋就會去")).toContain("聽日我哋都會去");
+    // Not half of a question, nor part of a longer word.
+    for (const line of slips("你會唔會去"))
+      expect(line).not.toMatch(/^你[^會]唔會去$|^你會唔[^會]去$/);
+    expect(slips("真係好").every((line) => !/^真[^係]/.test(line))).toBe(true);
+  });
+
+  it("are harder where the new word goes better with both neighbors", () => {
+    const [well, barely] = [
+      rate("你究竟想去邊度食飯", "究竟", "到底"),
+      rate("聽日我哋就會去揾佢", "就", "都"),
+    ];
+    expect(well).toBeGreaterThan(barely);
+    expect(barely).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it("turn the meaning round", () => {
+    expect(slips("我哋都冇錢買")).toContain("我哋都有錢買");
+    expect(slips("嗰度有人住")).toContain("嗰度冇人住");
+    expect(slips("佢係我朋友")).toContain("佢唔係我朋友");
+    expect(slips("我哋揾到佢喇")).toContain("我哋揾唔到佢喇");
+    expect(slips("我真係唔知點算")).toContain("我真係知點算");
+    expect(slips("我估唔到佢會嚟")).toContain("我估到佢會嚟");
+    // These are not the opposite of anything, or are no longer Cantonese.
+    for (const [text, odd] of [
+      ["唔該晒你", "該晒你"],
+      ["唔好走", "好走"],
+      ["你係唔係學生", "你係係學生"],
+      ["你有冇錢", "你有有錢"],
+      ["有啲人", "冇啲人"],
+      ["唔好意思", "好意思"],
+    ] as const)
+      expect(slips(text), text).not.toContain(odd);
+  });
+
+  it("get one digit of a number wrong", () => {
+    expect(slips("我等咗三十二年")).toEqual(
+      expect.arrayContaining(["我等咗三十四年", "我等咗二十二年"]),
+    );
+    expect(slips("第一次見佢")).toContain("第二次見佢");
+    expect(slips("我哋8點30分食飯")).toContain("我哋8點20分食飯");
+    expect(slips("我食三文治").join()).not.toContain("文治,我食四");
+  });
+});
+
+describe("numbers", () => {
+  it("are read the way they are written", () => {
+    for (const [text, value] of [
+      ...([
+        ["十", 10],
+        ["十二", 12],
+        ["二十", 20],
+        ["一百零八", 108],
+        ["廿三", 23],
+      ] as const),
+      ...([
+        ["二十五萬", 250_000],
+        ["五十五萬一千", 551_000],
+        ["1945", 1945],
+      ] as const),
+    ] as const)
+      expect(valueOf(text), text).toBe(value);
+    for (const odd of ["三四十", "七七八八", "三三兩兩", "萬一", "百", "一零", "三百百"])
+      expect(valueOf(odd), odd).toBeNull();
+  });
+
+  const made = (number: string, after = "", before = "", counts = false) =>
+    digitSlips(number, { before, after, counts }).map(({ at, digit }) =>
+      [...number].map((ch, i) => (i === at ? digit : ch)).join(""),
+    );
+
+  it("become others that fit their place", () => {
+    expect(made("三十二", "個", "", true)).toEqual(
+      expect.arrayContaining(["三十四", "二十二", "三十一"]),
+    );
+    expect(made("十二", "月")).toEqual(["十一"]);
+    expect(made("三", "", "星期")).toEqual(["一", "二", "四", "五", "六"]);
+    expect(made("23", "號")).not.toContain("53");
+    expect(made("1998", "年").every((year) => Number(year) >= 1000 && Number(year) <= 2100)).toBe(
+      true,
+    );
+    // 兩 counts things, and 二 names them.
+    expect(made("三", "個", "", true)).toContain("兩");
+    expect(made("三", "月")).toContain("二");
+    expect(made("三千")).toContain("兩千");
+    expect(made("一百")).toContain("二百");
+  });
+
+  it("are left alone where they count nothing", () => {
+    expect(made("一", "個", "", true)).toEqual([]);
+    expect(made("三")).toEqual([]);
+    expect(made("3", "D")).toEqual([]);
+    expect(made("七七八八")).toEqual([]);
   });
 });
 

@@ -46,12 +46,16 @@ export const addedCollocate: Rule = defineRule({
     "Adds a short word that often goes with the one beside it, such as 淨 before 係, or 咪 after it.",
   where: R.gaps({ at: "word-edge" }),
   change: R.collocates({
-    // Particles are left alone where a clause ends, as when words are dropped.
+    // Particles are left alone where a clause ends, as when words are dropped. 唔 has a rule of
+    // its own (see ./careless.ts).
     not: (word, t, line) =>
-      chars(word).length > 2 || endsClause(word) || (word === "嘅" && line.clauseEndsAt(t.end)),
+      word === "唔" ||
+      chars(word).length > 2 ||
+      endsClause(word) ||
+      (word === "嘅" && line.clauseEndsAt(t.end)),
   }),
   examples: {
-    佢係學生: ["佢唔係學生", "佢係咪學生"],
+    佢係學生: ["佢係咪學生"],
     我為佢做: ["我因為佢做"],
     係為佢做: ["係因為佢做"],
   },

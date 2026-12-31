@@ -313,6 +313,7 @@ Its 127,000 words are from SCOWL, whose size levels stand in for frequency; soun
 
 - **Added words:** mostly one that goes with a neighbor (淨 before 係), harder to spot where it fits both sides (因 in 係因為佢).
 - **Simplified characters:** 来 for 來, the harder the more alike they look. Most stand out in a Traditional line, so they start low.
+- **Careless slips:** a common word as another used in the same places (就 as 都), a wrong digit (三十二 as 三十四), or a meaning turned round (有 as 冇, 唔 added or left out). Only the ear can tell.
 - **Written Chinese:** the formal word for the one spoken (一齊 as 一起).
 - **Standardization:** a form the standard rejects (噉 as 咁).
 

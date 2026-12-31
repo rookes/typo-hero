@@ -449,6 +449,61 @@ export function collocates({
 }
 
 /**
+ * Swap a word for another used in the same places, such as 冇 for 有 or 不過 for 但係, where the new
+ * one goes with the words on both sides (see `Lexicon.usedLike`). At the edge of a clause, only
+ * the word on the other side counts. Each suggestion says in `bothSides` how well it goes with
+ * them, from 0 to 1, which `factors.fitsBothSides` rates, and is likelier the better it goes. The words around it are kept from other typos.
+ *
+ * - `minAlike`: how alike the two must be used, from 0 to 1, or a function that says so for a pair
+ * - `minFreq`: how common both must be
+ * - `limit`: how many words to offer, most alike first
+ * - `not`: words never to offer, or a test of one at its place
+ */
+export function usedAlike({
+  minAlike = 0.2,
+  minFreq = 0,
+  limit = 5,
+  not = () => false,
+}: {
+  minAlike?: number | ((was: string, now: string, lexicon: Lexicon) => number);
+  minFreq?: number;
+  limit?: number;
+  not?: (word: string, t: Target, line: LineView) => boolean;
+} = {}): ChangeFn {
+  return (t, line) => {
+    const lex = line.lexicon;
+    if (lex.freq(t.text) < minFreq) return [];
+    const [leftToken, rightToken] = [line.tokenAt(t.start - 1), line.tokenAt(t.end)];
+    const [left, right] = [wordIn(leftToken), wordIn(rightToken)];
+    if (left == null && right == null) return [];
+    const out: Suggestion[] = [];
+    for (const { word, strength } of lex.usedLike(t.text)) {
+      if (out.length >= limit) break;
+      if (strength < (typeof minAlike === "number" ? minAlike : minAlike(t.text, word, lex)))
+        continue;
+      if (lex.freq(word) < minFreq || word === left || word === right || not(word, t, line))
+        continue;
+      const bothSides = Math.min(
+        left == null ? 1 : lex.collocation(left, word),
+        right == null ? 1 : lex.collocation(word, right),
+      );
+      if (!bothSides) continue;
+      out.push({
+        replacement: word,
+        note: `${t.text} written as ${word}`,
+        weight: 0.1 + bothSides,
+        features: { bothSides },
+        keeps: {
+          from: left == null ? t.start : leftToken!.start,
+          to: right == null ? t.end : rightToken!.end,
+        },
+      });
+    }
+    return out;
+  };
+}
+
+/**
  * Write the target as another of the language's scripts writes it, such as 来 for 來. The
  * scripts say which characters have a form there (see `Script.forms`).
  */

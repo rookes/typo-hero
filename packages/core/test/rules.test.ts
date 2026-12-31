@@ -347,6 +347,65 @@ describe("rule kit", () => {
     });
   });
 
+  describe("usedAlike", () => {
+    const own = createLexicon({
+      words: ["我", "佢", "有", "冇", "錢", "事", "食", "好"].map((w) => [w, []] as const),
+      freq: { 有: 900, 冇: 500, 食: 20, 我: 900 },
+      collocations: () => [
+        ["我", "有", 0.4],
+        ["我", "冇", 0.3],
+        ["有", "錢", 0.5],
+        ["冇", "錢", 0.6],
+        ["有", "事", 0.2],
+        ["冇", "事", 0.4],
+        ["我", "食", 0.5],
+        ["食", "錢", 0.1],
+        ["佢", "有", 0.4],
+      ],
+    });
+    const swaps = (text: string, options = {}) => {
+      const l = readLine({ text, start: 0, end: 1 }, { ...zh, segment: longestMatch(own) }, own);
+      const t = R.tokens({ is: ["有"] })(l, ctx)[0]!;
+      return R.usedAlike(options)(t, l, ctx);
+    };
+
+    it("finds words that go with the same ones on both sides, most alike first", () => {
+      const like = own.usedLike("有");
+      expect(like.map((c) => c.word)).toEqual(["冇", "食"]);
+      expect(like[0]!.strength).toBeGreaterThan(0.7);
+      expect(like[0]!.strength).toBeLessThanOrEqual(1);
+      expect(own.usedLike("冇").find((c) => c.word === "有")!.strength).toBeCloseTo(
+        like[0]!.strength,
+      );
+      expect(own.usedLike("好")).toEqual([]);
+      expect(createLexicon().usedLike("有")).toEqual([]);
+    });
+
+    it("swaps one in where it goes with both neighbors, and says how well", () => {
+      const [first, ...rest] = swaps("我有錢", { minFreq: 100 });
+      expect(first).toMatchObject({ replacement: "冇", features: { bothSides: 0.3 } });
+      expect(first!.keeps).toEqual({ from: 0, to: 3 });
+      expect(rest).toEqual([]);
+      // 佢 and 冇 are no pair here.
+      expect(swaps("佢有錢")).toEqual([]);
+      // At the edge of a line, the other side decides.
+      expect(swaps("有事")[0]).toMatchObject({ features: { bothSides: 0.4 } });
+      expect(swaps("有")).toEqual([]);
+    });
+
+    it("leaves out rare words, those less alike and what the rule refuses", () => {
+      const words = (options = {}) => swaps("我有錢", options).map((s) => s.replacement);
+      expect(words()).toEqual(["冇", "食"]);
+      expect(words({ limit: 1 })).toEqual(["冇"]);
+      expect(words({ minAlike: 0.82 })).toEqual(["冇"]);
+      expect(words({ minAlike: (_: string, now: string) => (now === "冇" ? 1.1 : 0) })).toEqual([
+        "食",
+      ]);
+      expect(words({ not: (w: string) => w === "冇" })).toEqual(["食"]);
+      expect(words({ minFreq: 1000 })).toEqual([]);
+    });
+  });
+
   it("dropWord and doubleWord keep the spacing tidy", () => {
     const line = en("Go to the shop");
     const the = R.tokens({ is: ["the"] })(line, ctx)[0]!;

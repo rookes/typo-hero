@@ -17,7 +17,22 @@ export const simplified: Rule = defineRule({
   never: { 我哋食嘢: ["我哋食野"], 嗰度: ["𠮶度"] },
 });
 
-export const scriptRules = [simplified];
+export const oneForTwo: Rule = defineRule({
+  id: "one-for-two",
+  kind: "simplified",
+  about: "Mixes up 隻 and 只, which Simplified writes the same.",
+  where: R.eachChar({ is: ["隻", "只"] }),
+  change: R.replace([
+    ["隻", "只"],
+    ["只", "隻"],
+  ]),
+  // Both are at home in any line, so the eye may pass over one that looks nothing like the other.
+  // They sound nothing alike, though, so an ear does not.
+  difficulty: 2.1,
+  examples: { 嗰隻狗: ["嗰只狗"], 我只想去: ["我隻想去"] },
+});
+
+export const scriptRules = [oneForTwo, simplified];
 
 /**
  * How hard a Simplified character is to spot: all in the look. It starts low, since most stand out

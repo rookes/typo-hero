@@ -116,6 +116,11 @@ export interface Lexicon {
   collocation(first: string, next: string): number;
   /** The words that often come right before or right after a word, commonest first. */
   collocates(word: string, side: "before" | "after"): readonly Collocate[];
+  /**
+   * The words used in the same places as a word, most alike first, with how alike from 0 to 1:
+   * they go with the same words before them and after them, as 有 and 冇 do.
+   */
+  usedLike(word: string): readonly Collocate[];
   /** The ways people really misspell a text, commonest first; none for most. */
   misspellingsOf(text: string): readonly Misspelling[];
   /**
@@ -242,6 +247,36 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
       add(neighbors.before, fold(next), fold(first), strength);
     }
     return neighbors;
+  }
+
+  const alike = new Map<string, readonly Collocate[]>();
+  /** Words that share neighbors with this one on both sides, by how much of them they share. */
+  function usedLike(word: string): readonly Collocate[] {
+    const { before, after } = pairs();
+    const [own, others] = [
+      [before.get(word), after.get(word)],
+      [after, before],
+    ] as const;
+    if (!own[0] || !own[1]) return [];
+    // How much each other word shares on one side: the cosine of the two lists of strengths.
+    const size = (list: ReadonlyMap<string, number>) =>
+      Math.sqrt([...list.values()].reduce((sum, s) => sum + s * s, 0));
+    const shared = own.map((list, i) => {
+      const sums = new Map<string, number>();
+      for (const [neighbor, strength] of list!)
+        for (const [other, theirs] of others[i]!.get(neighbor) ?? [])
+          if (other !== word) sums.set(other, (sums.get(other) ?? 0) + strength * theirs);
+      const side = i ? after : before;
+      for (const [other, sum] of sums)
+        sums.set(other, sum / (size(list!) * size(side.get(other)!)));
+      return sums;
+    });
+    return Array.from(shared[0]!, ([other, sum]) => ({
+      word: other,
+      strength: Math.sqrt(sum * (shared[1]!.get(other) ?? 0)),
+    }))
+      .filter((c) => c.strength > 0)
+      .sort((a, b) => b.strength - a.strength);
   }
 
   // Sound search. Every syllable gets a number, and each word keeps its syllables as numbers.
@@ -402,6 +437,13 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
         list = Array.from(found, ([other, strength]) => ({ word: other, strength }));
         lists.set(key, list);
       }
+      return list;
+    },
+
+    usedLike(raw) {
+      const word = fold(raw);
+      let list = alike.get(word);
+      if (!list) alike.set(word, (list = usedLike(word)));
       return list;
     },
 
