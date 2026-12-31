@@ -532,6 +532,19 @@ const phraseStart = defineFactor({
   rate: (starts, s) => (starts ? reason("start of a phrase", s.amount!) : null),
 });
 
+/** A change of more than one character gives the eye more to notice. */
+const biggerChange = defineFactor({
+  id: "biggerChange",
+  about: "How many characters the change covers after the first, in the longer of the two texts.",
+  reads: "extra",
+  formula: "perCharacter * extra",
+  settings: {
+    perCharacter: setting(-0.4, -2, 1, 0.05, "Added for each character after the first."),
+  },
+  read: (edit) => Math.max(1, chars(edit.replacement).length, edit.end - edit.start) - 1,
+  rate: (extra, s) => (extra ? reason("bigger change", s.perCharacter! * extra) : null),
+});
+
 /** A typo is harder to find in a long line. */
 const longLine = defineFactor({
   id: "longLine",
@@ -594,6 +607,7 @@ export const factors = {
   shortPhrase,
   acrossLineBreak,
   readsNaturally,
+  biggerChange,
   longLine,
   fastLine,
 };

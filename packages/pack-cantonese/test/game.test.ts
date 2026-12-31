@@ -351,6 +351,19 @@ describe("one word in another's place", () => {
     // 空殼 is seldom said, though 空 is common.
     expect(rate("太多空殼公司，太多垃圾股", "空", "兇")).toBeGreaterThan(2);
     expect(rate("孤寒嘅人冇朋友", "孤", "狐")).toBeLessThan(4);
+    // The word makes it hard, not the character.
+    const [plain, odd] = [
+      rate("我哋今日冇空去食飯", "空", "兇"),
+      rate("呢間公司係空殼公司嚟㗎", "空", "兇"),
+    ];
+    expect(odd).toBeGreaterThan(plain);
+  });
+
+  it("is hard in a character known only from one word, unless it stands in that word", () => {
+    for (const now of ["立", "拉"])
+      expect(rate("我唔識讀呢個垃字點讀", "垃", now)).toBeGreaterThan(
+        rate("你將啲垃圾攞去掉啦", "垃", now),
+      );
   });
 });
 
@@ -388,6 +401,24 @@ describe("大 and 太", () => {
   it("are plain to tell apart, though the line reads well and they sound close", () => {
     expect(rate("佢受咗詛咒啊，右手有大笪疤痕嘅", "大", "太")).toBeLessThan(2.3);
     expect(shown("佢右手有大笪疤痕", "slurred")).not.toContain("佢右手有太笪疤痕");
+  });
+});
+
+describe("slurred words", () => {
+  const slurred = (text: string) => shown(text, "slurred");
+
+  it("pass for another used in the same places that shares a sound", () => {
+    expect(slurred("佢嘅朋友喺度")).toContain("佢個朋友喺度");
+    expect(slurred("太多垃圾股")).toContain("太過垃圾股");
+  });
+
+  it("must sound alike, however alike they are used", () => {
+    expect(slurred("我哋唔去")).not.toContain("我哋會去");
+    expect(slurred("你畀我睇")).not.toContain("你喺我睇");
+  });
+
+  it("leave a 嘅 that ends the line to the particles", () => {
+    expect(slurred("佢係我嘅")).not.toContain("佢係我個");
   });
 });
 
@@ -454,11 +485,17 @@ describe("careless slips", () => {
 
   it("are harder where the new word goes better with both neighbors", () => {
     const [well, barely] = [
-      rate("你究竟想去邊度食飯", "究竟", "到底"),
-      rate("聽日我哋就會去揾佢", "就", "都"),
+      rate("我哋聽日會去揾佢食飯", "會", "要"),
+      rate("我哋聽日會去揾佢食飯", "會", "想"),
     ];
     expect(well).toBeGreaterThan(barely);
     expect(barely).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it("are easier to see in two characters than in one, since the ear catches both", () => {
+    expect(rate("我哋先至可以走", "先至", "一定")).toBeLessThan(
+      rate("我哋聽日會去揾佢", "會", "要"),
+    );
   });
 
   it("offer a good choice in an ordinary line, and no nonsense", () => {
@@ -476,13 +513,14 @@ describe("careless slips", () => {
     expect(slips("我哋揾到佢喇")).toContain("我哋揾唔到佢喇");
     expect(slips("我真係唔知點算")).toContain("我真係知點算");
     expect(slips("我估唔到佢會嚟")).toContain("我估到佢會嚟");
+    // Speech swallows 唔, so this needs only words that people say.
+    expect(slips("我哋跌咗唔少錢")).toContain("我哋跌咗少錢");
     // These are not the opposite of anything, or are no longer Cantonese.
     for (const [text, odd] of [
       ["唔該晒你", "該晒你"],
       ["你係唔係學生", "你係係學生"],
       ["你有冇錢", "你有有錢"],
       ["有啲人", "冇啲人"],
-      ["唔好意思", "好意思"],
     ] as const)
       expect(slips(text), text).not.toContain(odd);
   });

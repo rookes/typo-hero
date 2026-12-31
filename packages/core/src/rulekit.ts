@@ -388,7 +388,7 @@ export const collocates =
     const words = [
       ...companions(line.tokenAt(t.start - 1), "after"),
       ...companions(line.tokenAt(t.start), "before"),
-    ].map((c) => c.word);
+    ];
     return added(words);
   };
 
@@ -426,8 +426,9 @@ export const longer =
 function longerWords({ lexicon }: RuleContext) {
   const out = new Map<string, { word: string; at: number; ch: string }[]>();
   for (const word of lexicon.frequencies().keys()) {
+    if (!lexicon.timesSaid(word)) continue;
     const c = chars(word);
-    if (c.length < 2 || !lexicon.timesSaid(word)) continue;
+    if (c.length < 2) continue;
     c.forEach((ch, at) => {
       const short = [...c.slice(0, at), ...c.slice(at + 1)].join("");
       const list = out.get(short);
@@ -550,12 +551,17 @@ function readingAt(start: number, end: number, line: LineView): (replacement: st
  * from 0 to 1, where 0.5 is no better than chance. Each says how well in its `reads` feature,
  * which `factors.readsNaturally` rates, and is likelier the better it reads. The words on both
  * sides are kept from other typos, since the change relies on them (see `Suggestion.keeps`).
- * `limit` keeps the ones that read best.
+ * `limit` keeps the ones that read best. Set `likely` to false for slips of the ear, which people
+ * make whether or not the line still reads well: the reading then only rates them.
  */
 export const readsWell =
   (
     change: ChangeFn,
-    { min, limit = Infinity }: { min: number | ((t: Target) => number); limit?: number },
+    {
+      min,
+      limit = Infinity,
+      likely = true,
+    }: { min: number | ((t: Target) => number); limit?: number; likely?: boolean },
   ): ChangeFn =>
   (t, line, ctx) => {
     const out: Suggestion[] = [];
@@ -568,7 +574,7 @@ export const readsWell =
       if (well < (typeof min === "number" ? min : min(t))) continue;
       out.push({
         ...s,
-        weight: (s.weight ?? 1) * well,
+        weight: (s.weight ?? 1) * (likely ? well : 1),
         features: { ...s.features, reads: Math.round(well * 1000) / 1000 },
         keeps: {
           from: line.tokenAt(start - 1)?.start ?? start,

@@ -9,13 +9,18 @@ import {
   defineRule,
   factors,
   type Lexicon,
+  type LineView,
   R,
   type Rule,
+  type RuleContext,
   type Suggestion,
+  type Target,
 } from "@typo-hero/core";
+import { splitSyllable } from "../../language/jyutping";
 import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, PARTICLES } from "../data";
-import { closeRarity, everydayCharacter, RARER, rareWord } from "../factors";
+import { sameSort } from "./careless";
+import { closeRarity, everydayCharacter, RARER, rareWord, restOfWord } from "../factors";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -128,44 +133,89 @@ export const misheardSyllable: Rule = defineRule({
 
 /** Words of one character that hold speech together, such as 嘅, 個 and 就. */
 const isSlurred = (word: string, lexicon: Lexicon) =>
-  chars(word).length === 1 && lexicon.hasTag(word, SMALL_WORD) && !PARTICLES.includes(word);
+  chars(word).length === 1 &&
+  lexicon.hasTag(word, SMALL_WORD) &&
+  // 嘅 ends a clause as particles do, but it also joins words, and there it is slurred the most.
+  (word === "嘅" || !PARTICLES.includes(word));
+
+/** How far apart two small words may sound and still pass for each other in fast speech. */
+const SLURRED = 0.3;
+/**
+ * The same for two used in the same places, such as 嘅 and 個: the ear expects either, so they may
+ * sound less alike.
+ */
+const SLURRED_ALIKE = 0.55;
+
+/** Whether two characters share their opening sound or their rhyme, as 嘅 ge3 and 個 go3 do. */
+const halfTheSame = (a: string, b: string, lexicon: Lexicon) =>
+  lexicon.readingsOf(a).some((one) => {
+    const x = splitSyllable(one);
+    return lexicon.readingsOf(b).some((other) => {
+      const y = splitSyllable(other);
+      return !!x && !!y && ((!!x.initial && x.initial === y.initial) || x.final === y.final);
+    });
+  });
 
 /** What each small word could be slurred into, found once for each. */
-const slurredInto = () => new Map<string, Suggestion[]>();
-const NEARLY = R.soundAlike({ maxDistance: 0.3, perSpan: 400, sameWithin: SAME_SOUND });
+const slurredInto = () => new Map<string, { near: Suggestion[]; alike: Suggestion[] }>();
+const NEARLY = R.soundAlike({ maxDistance: SLURRED, perSpan: 400, sameWithin: SAME_SOUND });
 
-const slurs: Parameters<typeof R.readsWell>[0] = (t, line, ctx) => {
+const slursOf = (t: Target, line: LineView, ctx: RuleContext) => {
   const found = R.resolve(slurredInto, ctx);
   let own = found.get(t.text);
-  if (!own) {
-    // 太 for 大 is a slip of the eye, and the lookalike rule has it.
-    const looksAlike = (word: string) => (ctx.measures.distance("sight", t.text, word) ?? 1) < 1;
-    own = believable(NEARLY)(t, line, ctx).filter(
-      ({ replacement: word }) => isSlurred(word, line.lexicon) && !looksAlike(word),
-    );
-    found.set(t.text, own);
+  if (own) return own;
+  const { measures } = ctx;
+  const { lexicon } = line;
+  // 太 for 大 is a slip of the eye, and the lookalike rule has it.
+  const looksAlike = (word: string) => (measures.distance("sight", t.text, word) ?? 1) < 1;
+  const isOther = (word: string) =>
+    word !== t.text && isSlurred(word, lexicon) && !looksAlike(word);
+  const alike = new Map<string, Suggestion>();
+  for (const { word } of lexicon.usedLike(t.text)) {
+    const distance = measures.distance("sound", t.text, word) ?? 1;
+    // Two of a sort (就, 都) are a slip of the mind as well, and ./careless.ts has those.
+    if (distance > SLURRED_ALIKE || !isOther(word) || sameSort(word, t.text, lexicon)) continue;
+    if (!halfTheSame(t.text, word, lexicon)) continue;
+    const note = `${t.text} heard as ${word}`;
+    alike.set(word, { replacement: word, note, features: { distance } });
   }
+  const near = believable(NEARLY)(t, line, ctx).filter(
+    ({ replacement: word }) => isOther(word) && !alike.has(word),
+  );
+  own = { near, alike: [...alike.values()] };
+  found.set(t.text, own);
   return own;
 };
+
 /**
- * Fast speech slurs the small words, so one passes for another that sounds a little like it, where
- * the line reads just as well: 又 for 就.
+ * How naturally the line must still read, from 0 to 1 (see `R.reads`). A word used in the same
+ * places is heard for the right one even where the line then reads oddly, though less often.
+ */
+const READS = { near: 0.55, alike: 0.1 };
+const slurs = (["near", "alike"] as const).map((sort) =>
+  R.readsWell((t, line, ctx) => slursOf(t, line, ctx)[sort], { min: READS[sort], limit: 6 }),
+);
+
+/**
+ * Fast speech slurs the small words, so one passes for another that sounds a little like it: 又 for
+ * 就, or 個 for 嘅.
  */
 export const slurred: Rule = defineRule({
   id: "slurred",
   kind: "misheard",
-  about: "Writes a small word as another that fast speech could turn it into, such as 又 for 就.",
+  about: "Writes a small word as another that fast speech could turn it into, such as 個 for 嘅.",
   where: R.tokens({ tag: SMALL_WORD }),
-  when: (t, line) => isSlurred(t.text, line.lexicon),
-  change: R.readsWell(slurs, { min: 0.55, limit: 6 }),
+  when: (t, line) =>
+    isSlurred(t.text, line.lexicon) && !(PARTICLES.includes(t.text) && line.clauseEndsAt(t.end)),
+  change: (t, line, ctx) => slurs.flatMap((change) => change(t, line, ctx)),
   weight: 0.4,
   // Both are everyday words, so nothing about them stands out.
   difficulty: [
     2.8,
-    R.use(factors.soundsAlike, { maxAmount: 0.7, neutralDistance: 0.2 }),
-    R.use(factors.readsNaturally, { ifOddly: -0.8, ifWell: 0.5 }),
+    R.use(factors.soundsAlike, { maxAmount: 0.4, neutralDistance: 0.3 }),
+    R.use(factors.readsNaturally, { ifOddly: -0.6, ifWell: 0.3 }),
   ],
-  examples: { 佢根本就冇錢: ["佢根本又冇錢"] },
+  examples: { 佢根本就冇錢: ["佢根本又冇錢"], 佢嘅朋友喺度: ["佢個朋友喺度"] },
 });
 
 /** Every sound rule but `mixup` and `borrowed`, whose lists come before the other kinds (see ../index.ts). */
@@ -182,6 +232,7 @@ export const sameSoundDifficulty: DifficultyPart[] = [
   R.use(factors.rarerText, RARER),
   R.use(everydayCharacter),
   R.use(rareWord),
+  R.use(restOfWord),
   R.use(closeRarity),
 ];
 

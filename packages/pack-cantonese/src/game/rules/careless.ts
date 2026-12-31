@@ -20,9 +20,13 @@ import { digitSlips, NUMBER } from "../numbers";
 
 /** How naturally the line must still read after a slip, from 0 to 1 (see `R.reads`). */
 const STILL_READS = 0.6;
-/** 唔 is easy to miss or to imagine, so the line may read less well with it, or without. */
+/** 唔 is easy to imagine, so the line may read less well with it. */
 const WITH_NOT = 0.5;
-const WITHOUT_NOT = 0.3;
+/**
+ * Speech swallows 唔, so it is left out whether or not the line still reads well, as in 有少錢 for
+ * 有唔少錢. Only what nobody ever says is no use (該晒 for 唔該晒).
+ */
+const WITHOUT_NOT = 0.02;
 
 /** The line still reads well, so only someone who listens can tell; better still, harder still. */
 const READS = R.use(factors.readsNaturally, { ifOddly: -0.6, ifWell: 0.5 });
@@ -46,7 +50,7 @@ const isCounter = (word: string) => chars(word).length === 1 && COUNTERS.include
  * A slip of the mind lands on a word of the same sort: both share a part of speech, and are as long
  * or hold one another (我, 我哋). 我 and 今日 are used alike too, but nobody mixes them up.
  */
-function sameSort(word: string, was: string, lexicon: Lexicon): boolean {
+export function sameSort(word: string, was: string, lexicon: Lexicon): boolean {
   if (endsInParticle(word) || isCounter(word)) return false;
   const [own, other] = [lexicon.tagsOf(was), lexicon.tagsOf(word)];
   const shared = PARTS_OF_SPEECH.some((tag) => own.has(tag) && other.has(tag));
@@ -73,8 +77,8 @@ export const swappedWord: Rule = defineRule({
       min: STILL_READS,
     },
   ),
-  // The ear catches it, since the two sound unlike.
-  difficulty: [2.9, READS],
+  // The ear catches it, since the two sound unlike, and two characters give the eye more to see.
+  difficulty: [2.9, READS, R.use(factors.biggerChange)],
   examples: { 但係我哋去: ["不過我哋去"], 你會去: ["你要去"] },
   never: { 你會唔會去: ["你要唔會去", "你會唔要去"] },
 });
@@ -192,13 +196,13 @@ export const negated: Rule = defineRule({
 export const unNegated: Rule = defineRule({
   id: "un-negated",
   kind: "careless",
-  about: "Leaves out 唔 where the line still reads, such as 知 for 唔知.",
+  about: "Leaves out 唔 where people still say what is left, such as 知 for 唔知.",
   where: R.eachChar({ is: ["唔"] }),
   // Not in 係唔係, a question that needs both of its halves.
   when: (t) => !!t.after && t.before !== t.after,
-  change: R.readsWell(R.drop(), { min: WITHOUT_NOT }),
+  change: R.readsWell(R.drop(), { min: WITHOUT_NOT, likely: false }),
   difficulty: NEGATION,
-  examples: { 我唔知點做: ["我知點做"], 我揾唔到你: ["我揾到你"] },
+  examples: { 我唔知點做: ["我知點做"], 我揾唔到你: ["我揾到你"], 有唔少錢: ["有少錢"] },
   never: { 唔該晒: ["該晒"], 你係唔係學生: ["你係係學生"] },
 });
 

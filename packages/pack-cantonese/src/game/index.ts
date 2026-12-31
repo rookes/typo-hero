@@ -14,6 +14,7 @@ import {
   everydayCharacter,
   particleForm,
   rareWord,
+  restOfWord,
 } from "./factors";
 import { carelessDifficulty, carelessRules, wordLengthRules } from "./rules/careless";
 import { englishDifficulty, englishRules } from "./rules/english";
@@ -119,7 +120,14 @@ export const cantonese = defineGamePack({
     },
   ],
   // The pack's own factors, offered by tools beside the core's.
-  factors: [particleForm, everydayCharacter, rareWord, closeRarity, characterLooksAlike],
+  factors: [
+    particleForm,
+    everydayCharacter,
+    rareWord,
+    restOfWord,
+    closeRarity,
+    characterLooksAlike,
+  ],
   // When two rules make the same change, the earlier one wins: 系 for 係 is a slip people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [

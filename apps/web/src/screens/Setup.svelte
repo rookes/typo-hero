@@ -120,7 +120,7 @@
 
   // Load the pack while the player chooses, so the game is ready soon after Start.
   $effect(() => {
-    if (pack) warmUp(pack, style);
+    if (pack) void warmUp(pack, style);
   });
 
   // Last Word is offered under a house style with a particle chart.

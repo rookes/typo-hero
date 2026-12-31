@@ -112,9 +112,7 @@ describe("words", () => {
     // The start and end of a phrase count as neighbors.
     expect(collocation("", "嘅")).toBeLessThan(0.2);
     expect(collocation("", "我")).toBeGreaterThan(0.4);
-    expect(collocates("係", "after").map((c) => c.word)).toEqual(
-      expect.arrayContaining(["咪", "唔係"]),
-    );
+    expect(collocates("係", "after")).toEqual(expect.arrayContaining(["咪", "唔係"]));
   });
 
   it("know which are used alike, and which are small and said all the time", () => {

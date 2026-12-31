@@ -4,6 +4,7 @@ import {
   clamp,
   defineFactor,
   likeness,
+  R,
   type LineView,
   rarityGap,
   type RawEdit,
@@ -14,8 +15,26 @@ import { PARTICLES } from "./data";
 /** How much easier a slip is in a word of nearly every line, for `factors.everydayWord`. */
 export const EVERYDAY = { amount: -1.9, knownTo: 0.1, fadesAt: 0.8 };
 
+/** How much a rare word beside a rare character counts over the character's own rarity. */
+const ODD_WORD = 0.75;
+
 /** Characters this rare are ones readers meet now and then, such as 殼. */
 const UNCOMMON = 0.6;
+
+/** Characters met mostly inside one longer word: 垃 in 垃圾. */
+function boundCharacters({ lexicon }: Pick<RuleContext, "lexicon">): Set<string> {
+  const counts = lexicon.frequencies();
+  const bound = new Set<string>();
+  for (const [word, count] of counts) {
+    const parts = chars(word);
+    if (parts.length < 2) continue;
+    for (const ch of parts) if (count >= (counts.get(ch) ?? 0) / 2) bound.add(ch);
+  }
+  return bound;
+}
+
+/** How rare a character is to readers who hardly ever meet it but inside one longer word. */
+const SELDOM_ALONE = 0.84;
 
 /**
  * How rare the changed text is to a reader, from 0 to 1. 瞓咗 is not a common word, but everyone
@@ -29,12 +48,17 @@ function rarityToReaders(edit: RawEdit, line: LineView, ctx: RuleContext): numbe
   const [first, last] = [line.tokenAt(edit.start), line.tokenAt(edit.end - 1)];
   if (!first || !last) return rarity(changed);
   const word = line.chars.slice(first.start, last.end).join("");
+  // 垃 is common only in 垃圾: by itself, few would know it.
+  const seldomSaid = word === changed && !line.lexicon.timesSaid(word);
+  if (seldomSaid && R.resolve(boundCharacters, ctx).has(word))
+    return Math.max(rarity(changed), SELDOM_ALONE);
   const others = [
     ...line.chars.slice(first.start, edit.start),
     ...line.chars.slice(edit.end, last.end),
   ];
   const whole = rarity(word);
-  return others.some((ch) => rarity(ch) >= UNCOMMON) ? whole : Math.min(whole, rarity(changed));
+  const own = Math.min(whole, rarity(changed));
+  return others.some((ch) => rarity(ch) >= UNCOMMON) ? own + ODD_WORD * (whole - own) : own;
 }
 
 /**
@@ -93,8 +117,57 @@ export const rareWord = defineFactor({
   },
 });
 
+/**
+ * A rare character may still be one that readers know from its word: 圾 calls for 垃, so 立圾 is easy
+ * to see, though 垃 by itself is as rare as can be. (How common a character is counts already, in
+ * `everydayCharacter`.)
+ */
+export const restOfWord = defineFactor({
+  id: "restOfWord",
+  about:
+    "How rare the longer word is that a rare character stands in. Where readers know the word, the characters left give the wrong one away.",
+  reads: "rarity",
+  formula: "amount * clamp((unknown - rarity) / (unknown - known), 0, 1)",
+  settings: {
+    amount: {
+      ...{ value: -0.35, min: -2, max: 1, step: 0.05 },
+      about: "Added in a word that readers know well.",
+    },
+    known: {
+      ...{ value: 0.65, min: 0, max: 0.79, step: 0.01 },
+      about: "The rarity up to which it adds all of that.",
+    },
+    unknown: {
+      ...{ value: 0.85, min: 0.8, max: 1, step: 0.01 },
+      about: "The rarity from which it adds nothing.",
+    },
+  },
+  read: (edit, line, ctx) => {
+    const token = line.tokenAt(edit.start);
+    const part = edit.end - edit.start;
+    if (!part || !edit.replacement || !token || token.end < edit.end) return null;
+    if (token.end - token.start === part || !line.lexicon.has(token.text)) return null;
+    const now = [
+      ...line.chars.slice(token.start, edit.start),
+      edit.replacement,
+      ...line.chars.slice(edit.end, token.end),
+    ];
+    const rarity = (text: string) => ctx.measures.encode("rarity", text) as number | null;
+    const changed = line.chars.slice(edit.start, edit.end).join("");
+    if ((rarity(changed) ?? 1) < UNCOMMON) return null;
+    // Another real word hides the slip instead.
+    if (line.lexicon.has(now.join(""))) return null;
+    return rarity(token.text);
+  },
+  rate: (rarity, s) => {
+    const amount =
+      s.amount! * clamp((s.unknown! - rarity) / Math.max(0.01, s.unknown! - s.known!), 0, 1);
+    return amount ? { why: "rest of the word", amount: Math.round(amount * 100) / 100 } : null;
+  },
+});
+
 /** Everyday text swapped for something rarer stands out, the more so the rarer it is. */
-export const RARER = { amount: -1.5, noGap: 0.1, fullGap: 0.4 };
+export const RARER = { amount: -1.5, noGap: 0.2, fullGap: 0.5 };
 
 /**
  * A slip is easy to believe when both characters are about as common, or the new one is a little
@@ -122,7 +195,7 @@ export const closeRarity = defineFactor({
       about: "How much commoner it must be to add nothing.",
     },
     rarer: {
-      ...{ value: 0.15, min: 0.01, max: 0.5, step: 0.01 },
+      ...{ value: 0.22, min: 0.01, max: 0.5, step: 0.01 },
       about: "How much rarer it must be to add nothing.",
     },
   },

@@ -334,6 +334,20 @@ describe("difficulty factors", () => {
     expect(rate("abcd, xyz", 0, start)).toBe(3);
   });
 
+  it("falls for a change of more than one character", () => {
+    const rate = (from: number, to: number, replacement: string) => {
+      const bigger = R.use(factors.biggerChange, { perCharacter: -0.5 });
+      const ctx = prepareTrack(setupPack(packWith([drop], [3, bigger])), []);
+      const change = { start: from, end: to, replacement, kind: "omit" };
+      return rateChange(cue("abcdefg"), change, ctx).difficulty;
+    };
+    expect(rate(1, 2, "x")).toBe(3);
+    expect(rate(1, 3, "xy")).toBe(2.5);
+    // The longer of the two texts counts.
+    expect(rate(1, 2, "xyz")).toBe(2);
+    expect(rate(1, 4, "")).toBe(2);
+  });
+
   it("can compare only what a typo changes, however long its word", () => {
     const alike = (of: "word" | "change") =>
       likeness({

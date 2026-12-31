@@ -26,6 +26,7 @@ import {
   showsPicture,
   startingStandard,
   trackSource,
+  warmUp,
 } from "../src/lib/prepare";
 import { setUpApp, type AppSetup } from "../src/lib/app";
 
@@ -35,6 +36,30 @@ setUpApp({
   libraries: [],
   players: [],
   themes: [{ id: "plain" } as AppSetup["themes"][number]],
+});
+
+describe("warming up", () => {
+  it("tries the rules on a few of their own examples, once, and never fails", async () => {
+    const lines: string[] = [];
+    const [rule] = english.rules;
+    const examples = Object.fromEntries([..."abcdefghij"].map((ch) => [`${ch} line`, []]));
+    const pack = (change: () => never[]) =>
+      defineGamePack({
+        ...english,
+        language: defineLanguage({ ...english.language, id: `warm-${lines.length}` }),
+        rules: [{ ...rule!, examples, change }],
+      });
+    const counted = pack(() => (lines.push("tried"), []));
+    await warmUp(counted, null);
+    const first = lines.length;
+    expect(first).toBeGreaterThan(0);
+    await warmUp(counted, null);
+    expect(lines).toHaveLength(first);
+    const broken = pack(() => {
+      throw new Error("no good");
+    });
+    await expect(warmUp(broken, null)).resolves.toBeUndefined();
+  });
 });
 
 const cantonese = defineGamePack({

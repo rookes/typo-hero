@@ -384,8 +384,8 @@ describe("rule kit", () => {
     });
 
     it("lists the words said beside a word, and those used like it", () => {
-      expect(own.collocates("錢", "before").map((c) => c.word)).toEqual(["有", "冇"]);
-      expect(own.collocates("我", "after").map((c) => c.word)).toEqual(["有", "冇"]);
+      expect(own.collocates("錢", "before")).toEqual(["有", "冇"]);
+      expect(own.collocates("我", "after")).toEqual(["有", "冇"]);
       expect(own.collocates("好", "after")).toEqual([]);
       expect(own.usedLike("有").map((c) => c.word)).toEqual(["冇", "食"]);
       expect(own.usedLike("好")).toEqual([]);
@@ -419,6 +419,19 @@ describe("rule kit", () => {
       expect(
         texts("我錢", R.gaps({ at: "word-edge" }), R.readsWell(R.collocates(), { min: () => 1 })),
       ).toEqual([]);
+    });
+
+    it("readsWell can rate a change without making it any less likely", () => {
+      const drop = (likely: boolean) =>
+        results(
+          "好我有錢",
+          R.tokens({ is: ["好"] }),
+          R.readsWell(R.drop(), { min: 0.4, likely }),
+        )[0]!;
+      const [slip, mishearing] = [drop(true), drop(false)];
+      expect(mishearing.features!.reads).toBe(slip.features!.reads);
+      expect(mishearing.features!.reads).toBeLessThan(1);
+      expect(mishearing.weight! / slip.weight!).toBeCloseTo(1 / slip.features!.reads!, 2);
     });
 
     it("reads a character that joins its neighbor as the word they make", () => {
