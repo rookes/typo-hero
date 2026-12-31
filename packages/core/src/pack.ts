@@ -199,6 +199,8 @@ export function defineGamePack(pack: GamePack): GamePack {
     const problem = Array.isArray(pack.adjust) ? partsProblem(pack.adjust) : "must be a list.";
     if (problem) fail(`"adjust" ${problem}`);
   }
+  if (pack.severalKinds != null && !(Number.isFinite(pack.severalKinds) && pack.severalKinds >= 0))
+    fail(`"severalKinds" must be a number, 0 or more.`);
   if (pack.factors != null) {
     if (!Array.isArray(pack.factors)) fail(`"factors" must be a list of factors.`);
     for (const factor of pack.factors) defineFactor(factor);

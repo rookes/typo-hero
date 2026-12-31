@@ -170,6 +170,12 @@ export function look(story: Story, right: string, typed: string, seconds: number
   const refused = whyNoTypo(inScript, change, ctx);
   if (refused) notes.push(REFUSED[refused]);
   else if (!made.length) notes.push("No rule in the pack makes this change.");
+  const { severalKinds } = bench.pack;
+  const makingKinds = new Set(made.map(({ edit }) => edit.kind)).size;
+  if (severalKinds && makingKinds > 1)
+    notes.push(
+      `${makingKinds} kinds make this typo, so the game takes the hardest of their ratings, or the first rule's own, and adds ${+(severalKinds * (makingKinds - 1)).toFixed(2)}.`,
+    );
   const edited = chars(was).slice(change.start, change.end).length;
   if (Math.max(edited, chars(change.replacement).length) > 8)
     notes.push("Everything between the first and last difference counts as one change.");

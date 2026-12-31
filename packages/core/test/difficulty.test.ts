@@ -82,6 +82,55 @@ describe("difficulty by kind", () => {
     expect(rated(pack).every((e) => e.difficulty === 2.5)).toBe(true);
   });
 
+  describe("a typo that rules of several kinds make", () => {
+    const dropAgain = { ...drop, id: "drop-again", kind: "slip" };
+    const third = { ...drop, id: "drop-third", kind: "omit" };
+    const packOf = (first: number, second: number, severalKinds?: number) =>
+      defineGamePack({
+        ...packWith([drop]),
+        kinds: [
+          { id: "omit", label: "Dropped letter", difficulty: first },
+          { id: "slip", label: "Slip", difficulty: second },
+        ],
+        rules: [drop, dropAgain, third],
+        ...(severalKinds != null && { severalKinds }),
+      });
+
+    it("keeps its first kind, and takes the hardest rating and a little more", () => {
+      for (const [first, second] of [
+        [2, 3],
+        [3, 2],
+      ] as const) {
+        const edits = rated(packOf(first, second, 0.4));
+        expect(edits).toHaveLength(rated(packWith([drop])).length);
+        for (const edit of edits) {
+          expect(edit).toMatchObject({ kind: "omit", rule: "drop", difficulty: 3.4 });
+          expect(edit.alsoMadeBy).toEqual([{ kind: "slip", rule: "drop-again", factorValues: {} }]);
+          expect(edit.difficultyParts).toEqual([
+            { why: "base", amount: 3 },
+            { why: "several kinds", amount: 0.4 },
+          ]);
+        }
+      }
+    });
+
+    it("keeps the first rule's own rating, and adds only the extra", () => {
+      const pack = packOf(2, 4, 0.4);
+      const own = { ...pack, rules: [{ ...drop, difficulty: 1.5 }, dropAgain, third] };
+      expect(rated(own).every((e) => e.difficulty === 1.9)).toBe(true);
+    });
+
+    it("stays on the scale, and is rated by its first kind alone by default", () => {
+      expect(rated(packOf(4.9, 2, 0.4)).every((e) => e.difficulty === 5)).toBe(true);
+      const alone = rated(packOf(2, 3));
+      expect(alone.every((e) => e.difficulty === 2 && !e.alsoMadeBy)).toBe(true);
+    });
+
+    it("rejects a setting that is no number, or below 0", () => {
+      for (const bad of [-1, Number.NaN]) expect(() => packOf(2, 3, bad)).toThrow(/severalKinds/);
+    });
+  });
+
   it("rejects a kind whose difficulty is not made of numbers, factors and functions", () => {
     expect(() => packWith([drop], ["hard"] as unknown as DifficultyPart[])).toThrow(
       /kind "omit": each "difficulty" part/,
@@ -149,12 +198,12 @@ describe("difficulty factors", () => {
   });
 
   it("rates a change with the features its rule would give it", () => {
-    const pack = packWith([drop], [2, R.use(factors.fitsBothSides, { ifOneSide: -1, ifBoth: 1 })]);
+    const pack = packWith([drop], [2, R.use(factors.readsNaturally, { ifOddly: -1, ifWell: 1 })]);
     const ctx = prepareTrack(setupPack(pack, createLexicon()), []);
     const change = { start: 1, end: 1, replacement: "x", kind: "omit" };
     expect(rateChange(cue("abcd"), change, ctx).difficulty).toBe(2);
-    const rate = (bothSides: number) =>
-      rateChange(cue("abcd"), { ...change, features: { bothSides } }, ctx).difficulty;
+    const rate = (reads: number) =>
+      rateChange(cue("abcd"), { ...change, features: { reads } }, ctx).difficulty;
     expect([rate(0), rate(1)]).toEqual([1, 3]);
   });
 
@@ -250,18 +299,53 @@ describe("difficulty factors", () => {
     expect(rate("cat", "x", 1, 1)).toBe(3);
   });
 
-  it("rates an added word harder when it goes with the words on both sides", () => {
-    const { fitsBothSides } = factors;
-    const amount = (fit: number) => {
-      const { settings } = R.use(fitsBothSides, { ifOneSide: -0.5, ifBoth: 1, fullFit: 0.4 });
-      return (fitsBothSides.rate(fit, settings) as { amount: number } | null)?.amount ?? 0;
+  it("rates a typo harder the more naturally its line still reads", () => {
+    const { readsNaturally } = factors;
+    const amount = (reads: number) => {
+      const { settings } = R.use(readsNaturally, { ifOddly: -1, ifWell: 1, oddly: 0.4, well: 0.8 });
+      return (readsNaturally.rate(reads, settings) as { amount: number } | null)?.amount ?? 0;
     };
-    expect([0, 0.2, 0.4, 0.9].map(amount)).toEqual([-0.5, 0.25, 1, 1]);
-    // It says nothing of a typo no rule gave a fit.
-    const pack = packWith([drop], [3, R.use(fitsBothSides)]);
+    expect([0, 0.4, 0.6, 0.8, 1].map((x) => Math.round(amount(x) * 100) / 100 + 0)).toEqual([
+      -1, -1, 0, 1, 1,
+    ]);
+    // It says nothing of a typo no rule measured.
+    const pack = packWith([drop], [3, R.use(readsNaturally)]);
     const ctx = prepareTrack(setupPack(pack), []);
     const change = { start: 1, end: 1, replacement: "x", kind: "omit" };
     expect(rateChange(cue("cat"), change, ctx).difficulty).toBe(3);
+  });
+
+  it("rates a typo easier in a short phrase, or where a phrase starts", () => {
+    const rate = (text: string, start: number, part: ReturnType<typeof R.use>) => {
+      const ctx = prepareTrack(setupPack(packWith([drop], [3, part])), []);
+      const change = { start, end: start + 1, replacement: "", kind: "omit" };
+      return rateChange(cue(text), change, ctx).difficulty;
+    };
+    const short = R.use(factors.shortPhrase, { amount: -2, longEnough: 5 });
+    expect(rate("ab", 0, short)).toBe(1);
+    expect(rate("abcdefg", 0, short)).toBe(3);
+    expect(rate("abcd", 0, short)).toBe(2);
+    // Only its own phrase counts, however long the line.
+    expect(rate("abcdefg, xy", 9, short)).toBe(1);
+    const start = R.use(factors.phraseStart, { amount: -1 });
+    expect(rate("abcd, xyz", 6, start)).toBe(2);
+    expect(rate("abcd, xyz", 7, start)).toBe(3);
+    // The start of a line has a factor of its own.
+    expect(rate("abcd, xyz", 0, start)).toBe(3);
+  });
+
+  it("falls for a change of more than one character", () => {
+    const rate = (from: number, to: number, replacement: string) => {
+      const bigger = R.use(factors.biggerChange, { perCharacter: -0.5 });
+      const ctx = prepareTrack(setupPack(packWith([drop], [3, bigger])), []);
+      const change = { start: from, end: to, replacement, kind: "omit" };
+      return rateChange(cue("abcdefg"), change, ctx).difficulty;
+    };
+    expect(rate(1, 2, "x")).toBe(3);
+    expect(rate(1, 3, "xy")).toBe(2.5);
+    // The longer of the two texts counts.
+    expect(rate(1, 2, "xyz")).toBe(2);
+    expect(rate(1, 4, "")).toBe(2);
   });
 
   it("can compare only what a typo changes, however long its word", () => {

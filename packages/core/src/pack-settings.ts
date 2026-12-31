@@ -92,6 +92,14 @@ export const packSettings = {
         step: 0.1,
         names: ENDS,
       },
+      lowest: {
+        about:
+          "The lowest rating a segment aims for, as this many times what reading its lines gives it.",
+        value: SEGMENTS.lowest,
+        min: 0,
+        max: 3,
+        step: 0.1,
+      },
       crowd: {
         about: "Typos planted for each one density.lettersPerTypo gives.",
         value: SEGMENTS.crowd,

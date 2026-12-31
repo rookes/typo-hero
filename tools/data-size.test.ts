@@ -15,7 +15,7 @@ const BUDGETS: Record<string, number> = {
   "pack-cantonese/data/sight.json": 150,
   "pack-cantonese/data/scripts.json": 30,
   "pack-cantonese/data/forms.json": 5,
-  "pack-cantonese/data/collocations.json": 35,
+  "pack-cantonese/data/collocations.json": 200,
   "pack-cantonese/data/standards.json": 10,
   "pack-cantonese/data/particles.json": 5,
 };

@@ -2,10 +2,16 @@
  * The Cantonese dictionary. Rules use it to ask "is this a word?", "how common is it?",
  * "how is it read?" and "is this another accepted form?". The data (data/lexicon.json,
  * built by scripts/build-data.ts) comes from words.hk and rime-cantonese, with how common
- * each word is counted from the CantoCaptions subtitles. Which words often stand side by side
- * (data/collocations.json) is counted there too. It loads only when a session is first built.
+ * each word is counted from the CantoCaptions subtitles. Which words are said side by side, and
+ * which are used alike (data/collocations.json), is counted there too. It loads only when a session is first built.
  */
-import { chars, createLexicon, type Lexicon, type VariantGroup } from "@typo-hero/core";
+import {
+  chars,
+  type Collocations,
+  createLexicon,
+  type Lexicon,
+  type VariantGroup,
+} from "@typo-hero/core";
 import { syllableCost, toneIndex } from "./jyutping";
 
 /** The longest word the dictionary holds and the segmenter looks for, in characters. */
@@ -25,23 +31,38 @@ export interface LexiconData {
   characterVariants: string[];
 }
 
-/** The words that often stand side by side, as scripts/build-data.ts writes them. */
+/** How words are used, as scripts/build-data.ts writes it. An empty word is the edge of a phrase. */
 export interface CollocationData {
-  /**
-   * One word a line, then each word that often follows it with how strongly, in tenths:
-   * "係<tab>因為4 咪5". Commonest first in both.
-   */
+  /** One word a line, with how often it is said before another word, and after one. */
+  words: string;
+  /** One word a line, then each word that follows it with how often: "係<tab>因為40 咪53". */
   pairs: string;
+  /** One word a line, then those used most like it, with how alike in hundredths. */
+  alike: string;
+  /** The small words, said over and over in nearly every show, commonest first. */
+  small: string;
 }
 
-/** The pairs in the file, as the lexicon takes them. */
-export function* readCollocations({
-  pairs,
-}: CollocationData): Iterable<readonly [string, string, number]> {
-  for (const line of pairs.split("\n")) {
-    const [first, list = ""] = line.split("\t") as [string, string?];
-    for (const item of list.split(" ")) yield [first, item.slice(0, -1), +item.slice(-1) / 10];
+/** The tag of the small words that hold speech together, such as 嘅, 就 and 佢哋. */
+export const SMALL_WORD = "small-word";
+
+/** The counts in the file, as the lexicon takes them. */
+export function readCollocations(data: CollocationData): Collocations {
+  function* lists(text: string): Iterable<[string, string, number]> {
+    for (const line of text.split("\n")) {
+      const [word, list = ""] = line.split("\t") as [string, string?];
+      for (const item of list.split(" ")) {
+        const digits = /\d+$/.exec(item)!;
+        yield [word, item.slice(0, digits.index), Number(digits[0])];
+      }
+    }
   }
+  const words = data.words.split("\n").map((line) => line.split("\t"));
+  return {
+    words: words.map(([word, first, next]) => [word!, Number(first), Number(next)] as const),
+    pairs: lists(data.pairs),
+    alike: Array.from(lists(data.alike), ([word, other, n]) => [word, other, n / 100] as const),
+  };
 }
 
 /**
@@ -82,9 +103,12 @@ export function createCantoneseLexicon(
     freqFromCharacters: true,
     variants,
     characterVariants: data.characterVariants,
-    tags: Object.fromEntries(
-      Object.entries(data.tags).map(([tag, list]) => [tag, list.split("\n")]),
-    ),
+    tags: {
+      ...Object.fromEntries(
+        Object.entries(data.tags).map(([tag, list]) => [tag, list.split("\n")]),
+      ),
+      ...(collocations && { [SMALL_WORD]: collocations.small.split(" ") }),
+    },
     // Read when a rule first asks, so the first game after loading builds quickly.
     ...(collocations && { collocations: () => readCollocations(collocations) }),
     soundCost: syllableCost,

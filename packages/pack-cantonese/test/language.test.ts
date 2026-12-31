@@ -10,6 +10,7 @@ import {
   type LoadedLanguage,
   type ParticleChart,
 } from "@typo-hero/core";
+import { SMALL_WORD } from "../src/language/lexicon";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   cantoneseLanguage,
@@ -40,7 +41,7 @@ describe("Jyutping", () => {
     expect(syllableCost("hai6", "hai6")).toBe(0);
     // n and l are often merged, and tones 3 and 6 are close.
     expect(syllableCost("nei5", "lei5")).toBeCloseTo(0.035);
-    expect(syllableCost("si3", "si6")).toBeCloseTo(0.05);
+    expect(syllableCost("si3", "si6")).toBeCloseTo(0.025);
     expect(syllableCost("si4", "si6")).toBeCloseTo(0.1);
     expect(syllableCost("am1", "aam1")).toBeCloseTo(0.12);
     expect(syllableCost("hai6", "gaa3")).toBeGreaterThan(0.7);
@@ -107,10 +108,20 @@ describe("words", () => {
     const { collocation, collocates } = loaded.lexicon;
     expect(collocation("淨", "係")).toBeGreaterThan(0.3);
     expect(collocation("係", "因為")).toBeGreaterThan(0.3);
-    expect(collocation("我", "因為")).toBe(0);
-    expect(collocates("係", "after").map((c) => c.word)).toEqual(
-      expect.arrayContaining(["咪", "唔係"]),
-    );
+    expect(collocation("該", "晒")).toBeLessThan(0.1);
+    // The start and end of a phrase count as neighbors.
+    expect(collocation("", "嘅")).toBeLessThan(0.2);
+    expect(collocation("", "我")).toBeGreaterThan(0.4);
+    expect(collocates("係", "after")).toEqual(expect.arrayContaining(["咪", "唔係"]));
+  });
+
+  it("know which are used alike, and which are small and said all the time", () => {
+    const { usedLike, hasTag, timesSaid } = loaded.lexicon;
+    expect(usedLike("我哋").map((c) => c.word)).toContain("佢哋");
+    expect(usedLike("但係").map((c) => c.word)).toContain("不過");
+    for (const word of ["嘅", "係", "就", "又"]) expect(hasTag(word, SMALL_WORD), word).toBe(true);
+    for (const word of ["空", "垃圾"]) expect(hasTag(word, SMALL_WORD), word).toBe(false);
+    expect(timesSaid("嘅")).toBeGreaterThan(timesSaid("垃圾"));
   });
 
   it("keep English words whole", () => {
@@ -153,12 +164,26 @@ describe("the measures", () => {
       ["而家", "而傢"],
     ] as const)
       expect(distance("sight", a, b), a + b).toBeLessThan(0.5);
-    // 喎 and 㖞 share only 口, which anyone who reads Chinese tells apart.
-    expect(distance("sight", "喎", "㖞")).toBe(1);
+    // 計 and 信 share 言, and 昔 is in 借 and 鵲, but on the other side.
+    for (const [a, b] of [
+      ["計", "信"],
+      ["借", "鵲"],
+    ] as const)
+      expect(distance("sight", a, b), a + b).toBe(1);
+    // The same parts the other way round are easy to mix up.
+    expect(distance("sight", "陪", "部")).toBeLessThan(0.5);
+    // 喎 and 啱 share only 口, which anyone who reads Chinese tells apart.
+    expect(distance("sight", "喎", "啱")).toBe(1);
     expect(distance("sight", "噉", "咁")).toBe(1);
     // Close pairs with no shared part, and two ways to write one character.
     expect(distance("sight", "貴", "責")).toBeLessThan(0.15);
     expect(distance("sight", "說", "説")).toBeLessThanOrEqual(0.1);
+    // Much the same shape at a glance, though many strokes differ; a pair counts both ways.
+    for (const pair of ["鍾鐘", "鳥烏", "買賣", "傳傅", "貧貪", "瞓訓"]) {
+      const [a, b] = [...pair] as [string, string];
+      expect(distance("sight", a, b), pair).toBeLessThan(0.45);
+      expect(distance("sight", b, a), pair).toBe(distance("sight", a, b));
+    }
     // Particles that share a group only by sound do not look alike.
     expect(distance("sight", "啦", "喇")).toBe(1);
   });

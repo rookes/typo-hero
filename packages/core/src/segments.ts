@@ -9,6 +9,7 @@ import type { GamePack, Segments } from "./api/game-pack";
 export const SEGMENTS = {
   sizes: [1.2, 1.5, 1.8],
   ratings: [1, 4.7],
+  lowest: 1.5,
   crowd: [2.4, 3.6],
   fewest: 2,
   mostInLine: 4,

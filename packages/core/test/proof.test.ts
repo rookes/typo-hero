@@ -476,6 +476,43 @@ describe("planning segments", () => {
     }
   });
 
+  it("never plants two typos in one word, or in words written together", async () => {
+    // Lines of one word each could hold several typos, but take one.
+    const long = "incomprehensibilities counterrevolutionaries";
+    const lines = cues.map((c) => ({ ...c, text: long }));
+    const crowded = defineGamePack({ ...generic, segments: { crowd: [9, 9], beside: 1 } });
+    let most = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const planter = await createPlanter([{ id: "t", cues: lines }], crowded, { seed });
+      for (const { typos } of planter.segments().flatMap((s) => s.lines)) {
+        const space = long.indexOf(" ");
+        const first = typos.filter((t) => t.end <= space).length;
+        expect(first).toBeLessThanOrEqual(1);
+        expect(typos.filter((t) => t.start > space).length).toBeLessThanOrEqual(1);
+        most = Math.max(most, typos.length);
+      }
+    }
+    expect(most).toBe(2);
+  });
+
+  it("aims higher in lines that are hard to read, however easy the segment should be", async () => {
+    // Every line is said twice as fast as anyone reads, and holds a good deal.
+    const fast = cues.map((c, i) => ({ start: i, end: i + 0.9, text: `${c.text} ${c.text}` }));
+    const mean = async (lowest: number) => {
+      const pack = defineGamePack({ ...generic, segments: { lowest, ratings: [1, 1] } });
+      let [sum, count] = [0, 0];
+      for (let seed = 1; seed <= 8; seed++) {
+        const planter = await createPlanter([{ id: "t", cues: fast }], pack, { seed });
+        for (const typo of planter.segments().flatMap((s) => s.lines.flatMap((l) => l.typos))) {
+          sum += typo.difficulty;
+          count++;
+        }
+      }
+      return sum / count;
+    };
+    expect(await mean(2)).toBeGreaterThan(await mean(0));
+  });
+
   it("spreads a game from easy segments to hard ones", async () => {
     // Lines from a couple of short words to a long sentence.
     const rare = "extraordinary bewildering circumstances notwithstanding melancholy".split(" ");

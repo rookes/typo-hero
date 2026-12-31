@@ -72,7 +72,7 @@ A session is a run of clips picked at random from a track, each of whole lines w
 
 **Settings.** Setup offers the mode (Proof to start), what to play (a sample, with its credits, or own files, each with its clip rating), the difficulty, Normal's reading speed, the clips (3, 5 or 10) and the house style. More options holds a seed.
 
-**Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, and the engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
+**Speed:** a 10-clip session must be ready within 2 seconds of Start on a CPU slowed four times, in every language, which a browser test checks. The pack loads during setup, which also tries its rules on a few of their own examples (`warmUp`), as rules build some lists on first use. The engine asks the standard only about the edit it picks. The builder is async, so it can move to a worker.
 
 ## Modes
 
@@ -178,7 +178,7 @@ A rule describes one mistake in plain terms, so anyone can add one. Each has:
 - **difficulty** (optional): a rating of its own, not its kind's.
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
-A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings, misspellings people really make, and words that go together. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
+A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings, misspellings people really make, and how words are used. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
 
 **Parsing.** The default parser is the browser's word segmenter; a language can supply its own, given the dictionary. Clauses end at punctuation and line breaks, sentences at `. ! ?`; a language can change either. A language written without spaces sets `wordBreaks`, so the words a player taps come from its segmenter. Commas are tied to words by hand.
 
@@ -186,9 +186,13 @@ A helper kit covers common cases. Rules see each line through a **parser**, whic
 
 **Scripts.** A language may be written in scripts other than its dictionary's, such as Simplified Chinese. Rules see the dictionary's script; each typo is converted back with its whole line, and one that disappears there (髮 and 發 are both 发) is dropped.
 
-**Two typos in a line.** An added word `keeps` the one it goes with: beside an added 陽, 太 stays.
-
 The syllable sound search is hand-written: no library takes pack-defined costs.
+
+## How naturally a line reads
+
+Most slips of words are only worth planting where the line still makes sense, so one test decides, with no lists of words that may be dropped or swapped. A pack may count how often its language's words stand side by side, or at the start or end of a phrase. `R.reads` scores a change by the weakest link between the new words and their neighbors, from 0 (nobody says it) to 1, where 0.5 is chance. A pair seldom counted is judged by words used alike: 佢哋 goes where 我哋 does. A line that read oddly before the change is compared with itself. The same score makes a typo harder to spot the better it reads. How much the words used alike count was chosen on shows left out of the counts.
+
+**Two typos in a line.** An added word `keeps` the one it goes with: beside an added 陽, 太 stays. In Proof, two never share a word, nor stand in words written together, such as 垃圾 and 股, unless each is one character: two slips in one word only show each other up.
 
 ## Difficulty
 
@@ -226,11 +230,22 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **commonWord**, **familiarForm**, **rarerText**: how common the word and the form written are; is the new text rarer than the old?
 - **everydayWord**: is the right word one that everyone knows by sight?
 - **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
+- **phraseStart**, **shortPhrase**: does it come right after punctuation, or with hardly anything around it?
+- **readsNaturally**: how well does the line still read (see How naturally a line reads)?
+- **biggerChange**: does the change cover more than one character?
 - **acrossLineBreak**, **longLine**, **fastLine**: what is its line like?
 
-A pack may add its own with `defineFactor`. A factor's `formula` writes it out for the lab to show; a test checks it.
+## A pack's own factors
+
+A pack may add its own with `defineFactor`. Cantonese has five for slips of one character as another. **everydayCharacter** is **everydayWord** for the character itself, if that is commoner than its word: 瞓 is known to all, though 瞓咗 is no common word. **rareWord** is its opposite: few readers are sure how a rare word such as 孤寒 is written, so a slip in it is hard to tell. So is a slip in a character that readers know only from one word, such as 垃, when it stands alone. **restOfWord** takes some off again where that word is there: the 圾 of 垃圾 gives 立圾 away. **closeRarity**: a slip is easiest to believe when the new character is about as common as the right one, or a little commoner, as 達 is beside 笪; a rarer one, such as 撻, looks wrong at once. **characterLooksAlike** compares the characters alone, so near twins such as 已 and 己 rate well above other slips in everyday characters. A factor's `formula` writes it out for the lab to show; a test checks it.
+
+## Several kinds, and reading
+
+**One typo, several kinds.** Rules of two kinds may make the same typo: 系 for 係 is a slip by sound and a Simplified form, and 賣 for 買 looks and sounds right. It keeps its first kind. With a pack's `severalKinds`, it takes the hardest of the kinds' ratings, and that much more for each further kind. A rule with a rating of its own keeps it, and gains only the extra.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
+
+**Later:** ratings that follow a set distribution, and tests that compare two ratings instead of holding one to a number: see [docs/rating-plan.md](docs/rating-plan.md).
 
 ## Fruit
 
@@ -286,7 +301,9 @@ What is said adds the rest:
 
 **Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
 
-A pack's `segments` tunes every one of these numbers.
+**Hard lines are never made easy.** Harder lines get subtler typos, and a segment aims for at least one and a half times what reading its lines adds. Plain typos in hard lines only look out of place, so a climb of hard lines may hold no fruit of the easiest kind.
+
+A pack's `segments` tunes every one of these numbers. Cantonese asks for subtler typos than the default at every fruit, and rates them to match, so the fruit is as varied but takes more care.
 
 **A chorus** is one line. Where several voices say the same thing ("-Hooray!" twice), it is written once as the subtitles are read, so it is no harder to read, and a typo in it is one typo.
 
@@ -309,8 +326,9 @@ Its 127,000 words are from SCOWL, whose size levels stand in for frequency; soun
 
 **Cantonese pack.** It reads written Cantonese and standard Chinese, in either script, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified. Frequencies are counted in CantoCaptions subtitles. For looking words up, it has words.hk's English meanings, and to-jyutping reads each word by its whole line. Its kinds: same-sound characters (係 as 系), mishearings, lookalikes, dropped words, English slips, and:
 
-- **Added words:** mostly one that goes with a neighbor (淨 before 係), harder to spot where it fits both sides (因 in 係因為佢).
+- **Added words:** any short word where it would naturally fall (嘅, 都, 返), harder to spot the better the line reads. Words are dropped by the same test.
 - **Simplified characters:** 来 for 來, the harder the more alike they look. Most stand out in a Traditional line, so they start low.
+- **Careless slips:** a common word as another used in the same places (就 as 都), a longer or shorter one (我哋 as 我), a wrong digit (三十二 as 三十四), or a meaning turned round (有 as 冇, 唔 added or left out). Only the ear can tell.
 - **Written Chinese:** the formal word for the one spoken (一齊 as 一起).
 - **Standardization:** a form the standard rejects (噉 as 咁).
 
@@ -351,7 +369,7 @@ For alphabets, the core has a **sight** measure, `sightMeasure`, where lookalike
 
 English adds a **sound key** (Double Metaphone plus a vowel count), which reads made-up words. Bulgarian adds a **sound** measure that turns any spelling into sounds by rule; unstressed vowels that blur (а and ъ, о and у) count as close.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, blurred for Simplified forms. All are hand-written, since no library does them.
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l; tones 3 and 6 sound the same), and a **sight** measure. Characters look alike when they share a large part in the same place (喎 and 禍 share 咼, but 言 is on different sides of 計 and 信), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, and those with the same shape at a glance (鍾 and 鐘), like Simplified forms, once blurred. All are hand-written, since no library does them.
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in, with a warning.
 

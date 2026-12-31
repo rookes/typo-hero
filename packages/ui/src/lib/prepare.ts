@@ -5,6 +5,7 @@
 import {
   buildLastWord,
   buildSession,
+  candidates,
   CLIMB_SCENES,
   createGame,
   createHunt,
@@ -21,6 +22,7 @@ import {
   loadPack,
   newSeed,
   parseSubtitles,
+  prepareTrack,
   rateMaterial,
   respellLine,
   sceneAt,
@@ -190,13 +192,33 @@ export const librariesFor = (
   libs: readonly ContentLibrary[] = app().libraries,
 ): ContentLibrary[] => libs.filter((l) => packFor(l.language, list) === pack);
 
+/** How many lines to try before the first game. More would save little more. */
+const TRIED = 6;
+/** The dictionaries whose packs have been tried. */
+const tried = new WeakSet<object>();
+
 /**
- * Start loading a pack and its standard, so a game builds quickly once the player presses
- * Start: the setup screen calls it as the player chooses. Problems show when the game builds.
+ * Load a pack and its standard, so a game builds quickly once the player presses Start: the
+ * setup screen calls it as the player chooses. Rules look some things up in the whole dictionary
+ * the first time they run, so they are tried here, on a few of the pack's own examples. Problems
+ * show when the game builds.
  */
-export function warmUp(pack: GamePack, standardId: string | null): void {
+export async function warmUp(pack: GamePack, standardId: string | null): Promise<void> {
   const standard = standardsFor(pack).find((s) => s.id === standardId) ?? null;
-  void loadPack(pack, { standard }).catch(() => undefined);
+  try {
+    const setup = await loadPack(pack, { standard });
+    if (tried.has(setup.lexicon)) return;
+    tried.add(setup.lexicon);
+    const track = prepareTrack(setup, []);
+    const examples = new Set(pack.rules.flatMap((rule) => Object.keys(rule.examples ?? {})));
+    for (const text of [...examples].slice(0, TRIED)) {
+      // One at a time, so the screen still answers the player.
+      await new Promise((resolve) => setTimeout(resolve));
+      candidates({ text, start: 0, end: 3 }, track, createRandom(1));
+    }
+  } catch {
+    // The game says what is wrong.
+  }
 }
 
 /** True when the media has pictures to show: a video, or a video site's player. */

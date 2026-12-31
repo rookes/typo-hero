@@ -230,6 +230,25 @@ describe("rule kit", () => {
     expect(R.matchCase("hello", "Bye")).toBe("Bye");
   });
 
+  it("counts syllables within sameWithin as the same sound, and leaves them to sameSound", () => {
+    const readings = { 試: ["si3"], 事: ["si6"], 時: ["si4"] };
+    const tones = createLexicon({
+      words: Object.entries(readings),
+      readings,
+      freq: { 試: 50, 事: 200, 時: 300 },
+      soundCost: (a, b) => (a === b ? 0 : /[36]$/.test(a) && /[36]$/.test(b) ? 0.02 : 0.1),
+      soundIndex: { key: (s) => String(s.length), nearby: (o) => [String(o.length)] },
+    });
+    const line = readLine({ text: "試", start: 0, end: 1 }, zh, tones);
+    const target = { start: 0, end: 1, text: "試", before: "", after: "" };
+    const offered = (change: ReturnType<typeof R.sameSound>) =>
+      Array.from(change(target, line, ctx), (s) => s.replacement);
+    expect(offered(R.sameSound())).toEqual([]);
+    expect(offered(R.sameSound({ sameWithin: 0.03 }))).toEqual(["事"]);
+    expect(offered(R.soundAlike())).toEqual(["事", "時"]);
+    expect(offered(R.soundAlike({ sameWithin: 0.03 }))).toEqual(["時"]);
+  });
+
   it("misspells words the way people really do, commoner mistakes likelier", () => {
     const lexicon = createLexicon({
       misspellings: [
@@ -264,67 +283,187 @@ describe("rule kit", () => {
     ]);
   });
 
-  describe("collocates", () => {
+  describe("how words are used", () => {
     let asked = 0;
+    // 我 and 佢 are said before 有 and 冇, which go with 錢. 食 starts phrases but never follows 我.
     const own = createLexicon({
-      words: ["我", "係", "為", "因", "因為", "佢", "淨", "喇"].map((w) => [w, []] as const),
+      words: ["我", "佢", "有", "冇", "冇有", "錢", "食", "好", "因", "為", "因為"].map(
+        (w) => [w, []] as const,
+      ),
+      freq: { 我: 900, 有: 900, 冇: 500, 冇有: 5, 因為: 90, 食: 20, 好: 100, 為: 40 },
       collocations: () => {
         asked++;
-        return [
-          ["淨", "係", 0.5],
-          ["因", "為", 0.8],
-          ["係", "因為", 0.4],
-          ["我", "淨", 0.3],
-          ["係", "喇", 0.3],
-          ["佢", "佢", 0.9],
-          ["為", "我", 0.1],
-        ];
+        return {
+          words: [
+            ["", 400, 400],
+            ["我", 200, 200],
+            ["佢", 40, 40],
+            ["有", 200, 200],
+            ["冇", 100, 100],
+            ["錢", 200, 200],
+            ["食", 50, 50],
+            ["好", 50, 50],
+            ["為", 40, 40],
+            ["因為", 60, 60],
+            ["*", 100, 100],
+          ],
+          pairs: [
+            ["", "我", 180],
+            ["我", "有", 120],
+            ["有", "錢", 110],
+            ["錢", "", 190],
+            ["我", "冇", 60],
+            ["冇", "錢", 70],
+            ["", "佢", 30],
+            ["佢", "因為", 30],
+            ["因為", "有", 25],
+            ["", "食", 40],
+            ["*", "有", 40],
+          ],
+          alike: [
+            ["有", "食", 0.4],
+            ["有", "冇", 0.9],
+            ["冇", "有", 0.9],
+            ["我", "佢", 0.8],
+            ["佢", "我", 0.8],
+          ],
+        };
       },
     });
     const line = (text: string) =>
       readLine({ text, start: 0, end: 1 }, { ...zh, segment: longestMatch(own) }, own);
-    const added = (text: string, at: number, options = {}) => {
+    const track = ctxFor(
+      packWith(generic.rules.slice(0, 1), ["swap", "omit", "double", "transpose"]),
+      own,
+    );
+    const ctx = { ...track, rng: createRandom(1) };
+    /** What a change makes of the first target it is given, as whole lines. */
+    const results = (
+      text: string,
+      where: ReturnType<typeof R.tokens>,
+      change: ReturnType<typeof R.collocates>,
+    ) => {
       const l = line(text);
-      const gap = R.gaps({ at: "word-edge" })(l, ctx).find((t) => t.start === at)!;
-      return R.collocates(options)(gap, l, ctx).map((s) => [s.replacement, s.features!.bothSides]);
+      return where(l, ctx).flatMap((t) =>
+        change(t, l, ctx).map((s) => ({
+          ...s,
+          text: applyEdit(text, {
+            start: s.start ?? t.start,
+            end: s.end ?? t.end,
+            replacement: s.replacement,
+          }),
+        })),
+      );
     };
+    const texts = (...of: Parameters<typeof results>) => results(...of).map((s) => s.text);
 
-    it("adds words that go with the one beside them, and says if they fit both sides", () => {
-      expect(added("佢係", 1)).toEqual([["淨", 0]]);
-      expect(added("我係", 1)).toEqual([["淨", 0.3]]);
-      // 因 joins 為 into 因為, which 係 goes with and 我 does not.
-      expect(added("我為佢", 1)).toContainEqual(["因", 0]);
-      expect(added("係為佢", 1)[0]).toEqual(["因", 0.4]);
-    });
-
-    it("keeps the words it goes with from other typos", () => {
-      const kept = (text: string, at: number, word: string) => {
-        const l = line(text);
-        const gap = R.gaps({ at: "word-edge" })(l, ctx).find((t) => t.start === at)!;
-        return R.collocates()(gap, l, ctx).find((s) => s.replacement === word)!.keeps;
-      };
-      expect(kept("佢係", 1, "淨")).toEqual({ from: 1, to: 2 }); // 係, and not 佢
-      expect(kept("我係", 1, "淨")).toEqual({ from: 0, to: 2 }); // both go with it
-      expect(kept("我為佢", 1, "因")).toEqual({ from: 1, to: 2 });
-      expect(kept("係為佢", 1, "因")).toEqual({ from: 0, to: 2 }); // 係 goes with 因為
-    });
-
-    it("leaves out weak pairs, doubled characters and what the rule refuses", () => {
-      expect(added("為佢", 1)).toEqual([]);
-      expect(added("佢", 1)).toEqual([]);
-      expect(added("係佢", 1)).toContainEqual(["喇", 0]);
-      expect(added("係佢", 1, { not: (w: string) => w === "喇" })).toEqual([["因為", 0]]);
-      expect(added("係佢", 1, { limit: 1 })).toHaveLength(1);
-    });
-
-    it("reads the pairs once, and only when asked", () => {
-      expect(asked).toBeLessThanOrEqual(1);
-      expect(own.collocation("淨", "係")).toBe(0.5);
-      expect(own.collocation("係", "淨")).toBe(0);
-      expect(own.collocates("係", "before")).toEqual([{ word: "淨", strength: 0.5 }]);
-      expect(own.collocates("走", "after")).toEqual([]);
+    it("counts are read once, and only when asked for", () => {
+      const before = asked;
+      expect(own.timesSaid("我")).toBe(200);
+      expect(own.timesSaid("冇有")).toBe(0);
+      own.collocation("我", "有");
+      expect(asked - before).toBeLessThanOrEqual(1);
       expect(asked).toBe(1);
-      expect(createLexicon().collocation("淨", "係")).toBe(0);
+      expect(createLexicon().collocation("我", "有")).toBe(0);
+      expect(createLexicon().timesSaid("我")).toBe(0);
+      expect(createLexicon().usedLike("有")).toEqual([]);
+    });
+
+    it("tells pairs people say from pairs they do not", () => {
+      expect(own.collocation("我", "有")).toBeGreaterThan(0.7);
+      expect(own.collocation("有", "我")).toBeLessThan(0.3);
+      // The edge of a phrase is a neighbor like any other.
+      expect(own.collocation("", "我")).toBeGreaterThan(0.6);
+      expect(own.collocation("", "錢")).toBeLessThan(0.2);
+      // 佢 was never counted before 有, but 我 was, which is used like it.
+      expect(own.collocation("佢", "有")).toBeGreaterThan(0.5);
+      expect(own.collocation("好", "有")).toBeLessThan(own.collocation("佢", "有"));
+      // A word that was not counted is taken for any rare one.
+      expect(own.collocation("叮", "有")).toBe(own.collocation("噹", "有"));
+      expect(own.collocation("叮", "有")).toBeGreaterThan(0.5);
+    });
+
+    it("lists the words said beside a word, and those used like it", () => {
+      expect(own.collocates("錢", "before")).toEqual(["有", "冇"]);
+      expect(own.collocates("我", "after")).toEqual(["有", "冇"]);
+      expect(own.collocates("好", "after")).toEqual([]);
+      expect(own.usedLike("有").map((c) => c.word)).toEqual(["冇", "食"]);
+      expect(own.usedLike("好")).toEqual([]);
+    });
+
+    it("collocates offers the companions of the words on both sides", () => {
+      const gap = R.gaps({ at: "word-edge" });
+      expect(texts("我錢", gap, R.collocates())).toEqual(
+        expect.arrayContaining(["我有錢", "我冇錢"]),
+      );
+      expect(texts("我錢", gap, R.collocates({ among: 1 }))).not.toContain("我冇錢");
+    });
+
+    it("readsWell keeps what still reads naturally, and says how well", () => {
+      const add = R.readsWell(R.collocates(), { min: 0.6 });
+      const [best] = results("我錢", R.gaps({ at: "word-edge" }), add);
+      expect(best!.features!.reads).toBeGreaterThanOrEqual(0.6);
+      // It relies on the words on both sides, so no other typo may change them.
+      expect(best!.keeps).toEqual({ from: 0, to: 2 });
+      const drop = (text: string, word: string) =>
+        texts(text, R.tokens({ is: [word] }), R.readsWell(R.drop(), { min: 0.4 }));
+      expect(drop("我有錢", "我")).toEqual([]);
+      expect(drop("好我有錢", "好")).toEqual(["我有錢"]);
+      expect(
+        texts(
+          "我錢",
+          R.gaps({ at: "word-edge" }),
+          R.readsWell(R.collocates(), { min: 0.6, limit: 1 }),
+        ),
+      ).toHaveLength(1);
+      expect(
+        texts("我錢", R.gaps({ at: "word-edge" }), R.readsWell(R.collocates(), { min: () => 1 })),
+      ).toEqual([]);
+    });
+
+    it("readsWell can rate a change without making it any less likely", () => {
+      const drop = (likely: boolean) =>
+        results(
+          "好我有錢",
+          R.tokens({ is: ["好"] }),
+          R.readsWell(R.drop(), { min: 0.4, likely }),
+        )[0]!;
+      const [slip, mishearing] = [drop(true), drop(false)];
+      expect(mishearing.features!.reads).toBe(slip.features!.reads);
+      expect(mishearing.features!.reads).toBeLessThan(1);
+      expect(mishearing.weight! / slip.weight!).toBeCloseTo(1 / slip.features!.reads!, 2);
+    });
+
+    it("reads a character that joins its neighbor as the word they make", () => {
+      const l = line("佢為有");
+      const alone = R.reads({ start: 1, end: 1, replacement: "好" }, l);
+      const joined = R.reads({ start: 1, end: 1, replacement: "因" }, l);
+      expect(joined).toBeGreaterThan(0.5);
+      expect(joined).toBeGreaterThan(alone);
+      // Letters that make no word people say read as nothing.
+      expect(R.reads({ start: 1, end: 2, replacement: "叮噹" }, l)).toBe(0);
+      expect(R.reads({ start: 1, end: 2, replacement: "，" }, l)).toBe(0);
+    });
+
+    it("usedAlike swaps a word for one used in the same places", () => {
+      const swap = (options = {}) =>
+        texts("我有錢", R.tokens({ is: ["有"] }), R.usedAlike(options));
+      expect(swap()).toEqual(["我冇錢", "我食錢"]);
+      expect(swap({ minSaid: 80 })).toEqual(["我冇錢"]);
+      expect(swap({ minSaid: 500 })).toEqual([]);
+      expect(swap({ minAlike: 0.5 })).toEqual(["我冇錢"]);
+      expect(swap({ minAlike: (_: string, now: string) => (now === "冇" ? 1.1 : 0) })).toEqual([
+        "我食錢",
+      ]);
+      expect(swap({ not: (w: string) => w === "冇" })).toEqual(["我食錢"]);
+    });
+
+    it("shorter and longer turn a word into another that people say", () => {
+      expect(texts("佢因為有", R.tokens({ is: ["因為"] }), R.shorter())).toEqual(["佢為有"]);
+      expect(texts("佢為有", R.tokens({ is: ["為"] }), R.longer())).toEqual(["佢因為有"]);
+      expect(texts("佢為有", R.tokens({ is: ["為"] }), R.longer({ minSaid: 61 }))).toEqual([]);
+      // 冇有 is in the dictionary, but nobody says it.
+      expect(texts("我冇錢", R.tokens({ is: ["冇"] }), R.longer())).toEqual([]);
     });
   });
 
@@ -476,6 +615,27 @@ describe("parser and lexicon", () => {
       ["老祖"],
     );
     expect(createLexicon().soundsLike([["a"]])).toEqual([]);
+  });
+
+  it("sound search can ask every syllable to be close, not only the whole", () => {
+    const sounds = createLexicon({
+      words: [
+        ["老祖", ["lou5 zou2"]],
+        ["路人", ["lou6 jan4"]],
+        ["鬼做", ["gwai2 zou6"]],
+      ],
+      soundCost: (a, b) => (a === b ? 0 : a[0] === b[0] ? 0.2 : 0.5),
+      soundIndex: { key: (s) => String(s.length), nearby: (o) => [String(o.length)] },
+    });
+    const near = (maxSyllable?: number) =>
+      sounds
+        .soundsLike([["lou6"], ["zou6"]], {
+          ...{ maxDistance: 0.25 },
+          ...(maxSyllable != null && { maxSyllable }),
+        })
+        .map((w) => w.term);
+    expect(near()).toHaveLength(3);
+    expect(near(0.3)).toEqual(["老祖"]);
   });
 
   it("the corpus lists the letters used in the subtitles", () => {
