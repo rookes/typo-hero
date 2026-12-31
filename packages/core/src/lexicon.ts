@@ -125,11 +125,12 @@ export interface Lexicon {
   misspellingsOf(text: string): readonly Misspelling[];
   /**
    * Words that sound like a run of syllables, closest first. `options` lists the possible
-   * readings of each syllable, e.g. [["lou6"], ["zou6", "zou2"]].
+   * readings of each syllable, e.g. [["lou6"], ["zou6", "zou2"]]. `maxDistance` is for all of
+   * them on average, and `maxSyllable` for each, so one that sounds unlike is not made up for.
    */
   soundsLike(
     options: readonly (readonly string[])[],
-    search?: { maxDistance?: number; exclude?: string | null },
+    search?: { maxDistance?: number; maxSyllable?: number; exclude?: string | null },
   ): SoundMatch[];
 }
 
@@ -349,6 +350,7 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
   function search(
     query: readonly (readonly string[])[],
     maxDistance: number,
+    maxSyllable: number,
     soundCost: (a: string, b: string) => number,
     index: SoundIndex,
   ): SoundMatch[] {
@@ -378,10 +380,13 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
       if (!group) continue;
       for (const run of group.runs) {
         const first = best(0, run.first);
-        if (first > limit) continue;
+        if (first > limit || first > maxSyllable) continue;
         for (let w = run.from; w < run.to; w++) {
           let total = first;
-          for (let k = 1; k < n && total <= limit; k++) total += best(k, group.ids[w * n + k]!);
+          for (let k = 1; k < n && total <= limit; k++) {
+            const next = best(k, group.ids[w * n + k]!);
+            total += next > maxSyllable ? Infinity : next;
+          }
           const distance = total / n;
           if (distance <= maxDistance) {
             const word = group.words[w]!;
@@ -466,13 +471,13 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
 
     misspellingsOf: (text) => misspellings.get(fold(text)) ?? [],
 
-    soundsLike(query, { maxDistance = 0.25, exclude = null } = {}) {
+    soundsLike(query, { maxDistance = 0.25, maxSyllable = 1, exclude = null } = {}) {
       const { soundCost, soundIndex } = options;
       if (!soundCost || !soundIndex || !query.length) return [];
-      const key = JSON.stringify(query) + "|" + maxDistance;
+      const key = `${JSON.stringify(query)}|${maxDistance}|${maxSyllable}`;
       let found = recent.get(key);
       if (!found) {
-        found = search(query, maxDistance, soundCost, soundIndex);
+        found = search(query, maxDistance, maxSyllable, soundCost, soundIndex);
         if (recent.size > 5000) recent.delete(recent.keys().next().value!);
         recent.set(key, found);
       }

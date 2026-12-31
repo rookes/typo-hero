@@ -53,7 +53,7 @@ describe("the Cantonese pack", () => {
     const all = (names: string[]) =>
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, [], names), createRandom(1));
     const inName = (names: string[]) => all(names).filter((e) => e.start < 2 && e.end > 0);
-    expect(inName([]).map((e) => e.replacement)).toContain("同");
+    expect(inName([]).map((e) => e.replacement)).toContain("紅");
     expect(inName(["大雄"])).toEqual([]);
     // Nor is its last character said twice after it. The rest of the line is as it was.
     const outside = (names: string[]) =>
@@ -480,6 +480,39 @@ describe("numbers", () => {
     expect(made("三")).toEqual([]);
     expect(made("3", "D")).toEqual([]);
     expect(made("七七八八")).toEqual([]);
+  });
+});
+
+describe("misheard words", () => {
+  const heard = (text: string) => shown(text, "misheard");
+
+  it("sound close in every syllable, not only on the whole", () => {
+    for (const [text, unlike] of [
+      ["我哋嘅目標係呢度", "馬票"],
+      ["佢哋都係人類嚟㗎", "絕對"],
+      ["聽日禮拜三去食飯", "禮拜四"],
+      ["祝你一切順利啦", "順路"],
+      ["我想食番薯啊", "班主"],
+    ] as const)
+      expect(
+        heard(text).filter((line) => line.includes(unlike)),
+        text,
+      ).toEqual([]);
+    expect(heard("我好擔心佢")).toContain("我好攤心佢");
+    expect(heard("我一路做嘢")).toContain("我一道做嘢");
+  });
+
+  it("add nothing to a slip in a number that sounds unlike", () => {
+    const text = "我哋約咗佢禮拜三去食飯";
+    const ratings = candidates(
+      { text, start: 0, end: 30 },
+      prepareTrack(styled, []),
+      createRandom(1),
+    )
+      .filter((e) => e.rule === "swapped-number")
+      .map((e) => [e.difficulty, e.alsoMadeBy]);
+    expect(ratings).toHaveLength(5);
+    for (const rating of ratings) expect(rating).toEqual([ratings[0]![0], undefined]);
   });
 });
 

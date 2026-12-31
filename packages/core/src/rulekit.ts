@@ -582,19 +582,21 @@ export function sameSound({
 }
 
 /**
- * A dictionary word that sounds close to the target's syllables. `maxDistance` may depend on
- * the number of syllables: { 1: 0.2, 2: 0.25 }. Single syllables that sound the same, or are at
+ * A dictionary word that sounds close to the target's syllables: at most `maxDistance` away on
+ * average, which may depend on the number of syllables ({ 1: 0.2, 2: 0.25 }), and `maxSyllable`
+ * for each. Single syllables that sound the same, or are at
  * most `sameWithin` apart, are left to spelling rules. Commoner words are likelier.
  */
 export function soundAlike(
   options: {
     maxDistance?: number | Record<number, number>;
+    maxSyllable?: number;
     perSpan?: number;
     readings?: number;
     sameWithin?: number;
   } = {},
 ): ChangeFn {
-  const { maxDistance = 0.25, perSpan = 6, readings = 2, sameWithin = 0 } = options;
+  const { maxDistance = 0.25, maxSyllable, perSpan = 6, readings = 2, sameWithin = 0 } = options;
   return (t, line) => {
     const lex = line.lexicon;
     const span = chars(t.text);
@@ -605,7 +607,10 @@ export function soundAlike(
     if (limit == null) return [];
     const commonness = (text: string) =>
       Math.min(...chars(text).map((c) => Math.log1p(lex.freq(c)) / Math.log1p(500)), 1);
-    const matches = lex.soundsLike(choices, { maxDistance: limit, exclude: t.text });
+    const matches = lex.soundsLike(choices, {
+      ...{ maxDistance: limit, exclude: t.text },
+      ...(maxSyllable != null && { maxSyllable }),
+    });
     // A character left to `sameSound` is left out by its rarer readings too.
     const same = new Set(
       matches

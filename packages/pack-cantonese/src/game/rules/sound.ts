@@ -79,7 +79,10 @@ export const misheard: Rule = defineRule({
   // Only words about as common as the one said: rare ones, and other scripts, stand out.
   change: R.believable(
     R.soundAlike({
-      maxDistance: { 1: 0.2, 2: 0.25, 3: 0.25, 4: 0.25 },
+      maxDistance: { 1: 0.2, 2: 0.15, 3: 0.15, 4: 0.15 },
+      // A longer word needs every syllable to sound close, or 目標 would pass for 馬票, and most of
+      // them closer still, or 番薯 would pass for 班主.
+      maxSyllable: 0.3,
       perSpan: 12,
       sameWithin: SAME_SOUND,
     }),

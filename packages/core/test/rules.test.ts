@@ -556,6 +556,27 @@ describe("parser and lexicon", () => {
     expect(createLexicon().soundsLike([["a"]])).toEqual([]);
   });
 
+  it("sound search can ask every syllable to be close, not only the whole", () => {
+    const sounds = createLexicon({
+      words: [
+        ["老祖", ["lou5 zou2"]],
+        ["路人", ["lou6 jan4"]],
+        ["鬼做", ["gwai2 zou6"]],
+      ],
+      soundCost: (a, b) => (a === b ? 0 : a[0] === b[0] ? 0.2 : 0.5),
+      soundIndex: { key: (s) => String(s.length), nearby: (o) => [String(o.length)] },
+    });
+    const near = (maxSyllable?: number) =>
+      sounds
+        .soundsLike([["lou6"], ["zou6"]], {
+          ...{ maxDistance: 0.25 },
+          ...(maxSyllable != null && { maxSyllable }),
+        })
+        .map((w) => w.term);
+    expect(near()).toHaveLength(3);
+    expect(near(0.3)).toEqual(["老祖"]);
+  });
+
   it("the corpus lists the letters used in the subtitles", () => {
     const c = buildCorpus([{ text: "ab, a!" }, { text: "c" }]);
     expect(c.letters).toEqual(["a", "b", "c"]);
