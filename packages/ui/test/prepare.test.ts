@@ -270,7 +270,8 @@ describe("getting a game ready", () => {
       );
       if (game.mode !== "proof") throw new Error("not a Proof");
       const edits = game.proof.segments.flatMap((s) => s.lines.flatMap((l) => l.typos));
-      return edits.filter((e) => e.kind === "same-sound").length;
+      // Every typo that writes one of its characters as another.
+      return edits.filter((e) => e.end > e.start && e.replacement).length;
     };
     expect(await typosWith()).toBeGreaterThan(0);
     expect(await typosWith(["大雄"])).toBe(0);
