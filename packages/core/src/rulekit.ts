@@ -614,7 +614,8 @@ export function soundAlike(
     );
     const found = matches
       .filter((w) => !(n === 1 && (w.distance <= sameWithin || same.has(w.term))))
-      .sort((a, b) => a.distance - b.distance || commonness(b.term) - commonness(a.term));
+      .map((w) => ({ ...w, common: commonness(w.term) }))
+      .sort((a, b) => a.distance - b.distance || b.common - a.common);
     const seen = new Set<string>();
     const out: Suggestion[] = [];
     for (const w of found) {
@@ -624,7 +625,7 @@ export function soundAlike(
         replacement: w.term,
         note: `${t.text} (${choices.map((o) => o[0]).join(" ")}) heard as ${w.term} (${w.syllables.join(" ")})`,
         features: { distance: Math.round(w.distance * 1000) / 1000, syllables: n },
-        weight: 0.3 + commonness(w.term),
+        weight: 0.3 + w.common,
       });
     }
     return out;

@@ -142,7 +142,10 @@ interface IndexedWord {
   order: number;
 }
 interface SoundGroup {
+  /** All of one length. */
   words: IndexedWord[];
+  /** Every word's syllables, one word after another, which is much quicker to read through. */
+  ids: Int32Array;
   runs: { first: number; from: number; to: number }[];
 }
 interface CostRow {
@@ -250,33 +253,41 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
   }
 
   const alike = new Map<string, readonly Collocate[]>();
+  const sizes = new Map<ReadonlyMap<string, number>, number>();
+  /** The length of a word's list of strengths, as a vector. */
+  const sizeOf = (list: ReadonlyMap<string, number>) => {
+    let size = sizes.get(list);
+    if (size === undefined) {
+      size = 0;
+      for (const s of list.values()) size += s * s;
+      sizes.set(list, (size = Math.sqrt(size)));
+    }
+    return size;
+  };
   /** Words that share neighbors with this one on both sides, by how much of them they share. */
   function usedLike(word: string): readonly Collocate[] {
     const { before, after } = pairs();
-    const [own, others] = [
-      [before.get(word), after.get(word)],
-      [after, before],
-    ] as const;
-    if (!own[0] || !own[1]) return [];
+    const [ownBefore, ownAfter] = [before.get(word), after.get(word)];
+    if (!ownBefore || !ownAfter) return [];
     // How much each other word shares on one side: the cosine of the two lists of strengths.
-    const size = (list: ReadonlyMap<string, number>) =>
-      Math.sqrt([...list.values()].reduce((sum, s) => sum + s * s, 0));
-    const shared = own.map((list, i) => {
-      const sums = new Map<string, number>();
-      for (const [neighbor, strength] of list!)
-        for (const [other, theirs] of others[i]!.get(neighbor) ?? [])
-          if (other !== word) sums.set(other, (sums.get(other) ?? 0) + strength * theirs);
-      const side = i ? after : before;
-      for (const [other, sum] of sums)
-        sums.set(other, sum / (size(list!) * size(side.get(other)!)));
-      return sums;
-    });
-    return Array.from(shared[0]!, ([other, sum]) => ({
-      word: other,
-      strength: Math.sqrt(sum * (shared[1]!.get(other) ?? 0)),
-    }))
-      .filter((c) => c.strength > 0)
-      .sort((a, b) => b.strength - a.strength);
+    const shared = new Map<string, number>();
+    for (const [neighbor, strength] of ownBefore)
+      for (const [other, theirs] of after.get(neighbor)!)
+        shared.set(other, (shared.get(other) ?? 0) + strength * theirs);
+    shared.delete(word);
+    const out: Collocate[] = [];
+    for (const [other, sum] of shared) {
+      const theirs = after.get(other);
+      if (!theirs) continue;
+      let onAfter = 0;
+      const [few, many] = theirs.size < ownAfter.size ? [theirs, ownAfter] : [ownAfter, theirs];
+      for (const [neighbor, strength] of few) onAfter += strength * (many.get(neighbor) ?? 0);
+      if (!onAfter) continue;
+      const onBefore = sum / (sizeOf(ownBefore) * sizeOf(before.get(other)!));
+      const strength = Math.sqrt((onBefore * onAfter) / (sizeOf(ownAfter) * sizeOf(theirs)));
+      out.push({ word: other, strength });
+    }
+    return out.sort((a, b) => b.strength - a.strength);
   }
 
   // Sound search. Every syllable gets a number, and each word keeps its syllables as numbers.
@@ -301,7 +312,7 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
           }
           return id;
         });
-        const name = index.key(syl);
+        const name = `${syl.length} ${index.key(syl)}`;
         let group = building.get(name);
         if (!group) building.set(name, (group = []));
         group.push({ term, syllables: syl, ids, order: group.length });
@@ -318,7 +329,10 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
         if (!i || first !== list[i - 1]!.ids[0]) runs.push({ first, from: i, to: i + 1 });
         else runs[runs.length - 1]!.to = i + 1;
       }
-      groups.set(name, { words: list, runs });
+      const length = list[0]!.ids.length;
+      const ids = new Int32Array(list.length * length);
+      list.forEach((word, i) => ids.set(word.ids, i * length));
+      groups.set(name, { words: list, ids, runs });
     }
     return groups;
   }
@@ -350,25 +364,27 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     const best = (k: number, id: number) => {
       const options = rows[k]!;
       let c = cost(options[0]!, id);
-      for (let r = 1; r < options.length; r++) c = Math.min(c, cost(options[r]!, id));
+      for (let r = 1; r < options.length; r++) {
+        const other = cost(options[r]!, id);
+        if (other < c) c = other;
+      }
       return c;
     };
     const limit = maxDistance * n;
     const found: (SoundMatch & { searched: number; order: number })[] = [];
     const names = index.nearby(query);
     for (let searched = 0; searched < names.length; searched++) {
-      const group = soundGroups.get(names[searched]!);
+      const group = soundGroups.get(`${n} ${names[searched]!}`);
       if (!group) continue;
       for (const run of group.runs) {
         const first = best(0, run.first);
         if (first > limit) continue;
         for (let w = run.from; w < run.to; w++) {
-          const word = group.words[w]!;
-          if (word.ids.length !== n) continue;
           let total = first;
-          for (let k = 1; k < n && total <= limit; k++) total += best(k, word.ids[k]!);
+          for (let k = 1; k < n && total <= limit; k++) total += best(k, group.ids[w * n + k]!);
           const distance = total / n;
-          if (distance <= maxDistance)
+          if (distance <= maxDistance) {
+            const word = group.words[w]!;
             found.push({
               term: word.term,
               syllables: word.syllables,
@@ -376,6 +392,7 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
               searched,
               order: word.order,
             });
+          }
         }
       }
     }
