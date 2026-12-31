@@ -145,13 +145,20 @@ export function standardView(
     return kept ? `${out}\u0000${kept}` : out;
   };
 
+  // Every typo a line could hold is compared with that line, so its own form is kept.
+  let last: { text: string; form: string } | null = null;
+  const remembered = (text: string): string => {
+    if (last?.text !== text) last = { text, form: canonical(text) };
+    return last.form;
+  };
+
   return {
     id,
     scripts: rules.scripts ?? null,
     particles,
     respell,
     canonical,
-    same: (a, b) => a === b || canonical(a) === canonical(b),
+    same: (a, b) => a === b || remembered(a) === canonical(b),
     rejects(raw) {
       if (hasRejected(raw) || scriptOf(raw, refused)) return true;
       const form = fold(raw);
