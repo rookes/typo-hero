@@ -30,11 +30,11 @@ export interface LexiconOptions {
    */
   characterVariants?: readonly string[];
   /**
-   * Pairs of words that often stand side by side, commonest first: [first, next, strength],
-   * where strength says how much more often than chance they do, from 0 (no more) to 1. Given
-   * as a function, which is only called when a rule first asks.
+   * What people say beside what, counted in real text, so that rules can tell how naturally a line
+   * reads (see `Lexicon.collocation`). Given as a function, which is only called when a rule
+   * first asks.
    */
-  collocations?: () => Iterable<readonly [first: string, next: string, strength: number]>;
+  collocations?: () => Collocations;
   /**
    * Mistakes people really make, from counts of real text: [right, wrong, count]. The right
    * form may be several words ("не знам" written as "незнам"). Rules plant them with
@@ -47,6 +47,23 @@ export interface LexiconOptions {
   soundCost?: (a: string, b: string) => number;
   /** Groups words so sound searches stay fast. Needed with soundCost. */
   soundIndex?: SoundIndex;
+}
+
+/**
+ * How words are used, as counts of real text. The empty string stands for the edge of a phrase: its
+ * start as a first word, and its end as a next one. "*" stands for all the words too rare to count
+ * on their own, such as names, so that they have a say too.
+ */
+export interface Collocations {
+  /** How often each word is said before another word or an edge, and how often after one. */
+  words: Iterable<readonly [word: string, asFirst: number, asNext: number]>;
+  /** How often two words are said side by side, commonest first. Rare pairs may be left out. */
+  pairs: Iterable<readonly [first: string, next: string, count: number]>;
+  /**
+   * The words used most like each word, with how alike from 0 to 1. They speak for it in pairs
+   * that were seldom or never counted.
+   */
+  alike?: Iterable<readonly [word: string, other: string, strength: number]>;
 }
 
 /**
@@ -112,14 +129,18 @@ export interface Lexicon {
   characterVariantsOf(ch: string): string;
   /** Other characters whose main reading matches this one's. */
   sameSound(ch: string): string[];
-  /** How strongly two words go together, in this order: from 0, not at all, to 1. */
+  /** How often a word is said in the text its `collocations` were counted in, or 0. */
+  timesSaid(word: string): number;
+  /**
+   * How naturally one word follows another, from 0 (nobody says it) to 1: 0.5 when they stand side
+   * by side as often as chance would have it. The empty string is the edge of a phrase. For a pair
+   * seldom counted, the words used most like the two speak for them. A word that was not counted is
+   * taken for any rare one. 0 when nothing was counted.
+   */
   collocation(first: string, next: string): number;
   /** The words that often come right before or right after a word, commonest first. */
   collocates(word: string, side: "before" | "after"): readonly Collocate[];
-  /**
-   * The words used in the same places as a word, most alike first, with how alike from 0 to 1:
-   * they go with the same words before them and after them, as 有 and 冇 do.
-   */
+  /** The words used in the same places as a word, most alike first, as 有 and 冇 are. */
   usedLike(word: string): readonly Collocate[];
   /** The ways people really misspell a text, commonest first; none for most. */
   misspellingsOf(text: string): readonly Misspelling[];
@@ -233,63 +254,9 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
   let byMainReading: Map<string, string[]> | null = null;
   let soundGroups: Map<string, SoundGroup> | null = null;
 
-  // Built on first use too: each word's neighbors, by the side they stand on.
-  type Neighbors = Map<string, Map<string, number>>;
-  let neighbors: { before: Neighbors; after: Neighbors } | null = null;
-  const lists = new Map<string, readonly Collocate[]>();
-  function pairs() {
-    if (neighbors) return neighbors;
-    neighbors = { before: new Map(), after: new Map() };
-    const add = (side: Neighbors, word: string, other: string, strength: number) => {
-      const own = side.get(word);
-      if (!own) side.set(word, new Map([[other, strength]]));
-      // Pairs that fold together are one pair, as strong as the stronger.
-      else own.set(other, Math.max(strength, own.get(other) ?? 0));
-    };
-    for (const [first, next, strength] of options.collocations?.() ?? []) {
-      add(neighbors.after, fold(first), fold(next), strength);
-      add(neighbors.before, fold(next), fold(first), strength);
-    }
-    return neighbors;
-  }
-
-  const alike = new Map<string, readonly Collocate[]>();
-  const sizes = new Map<ReadonlyMap<string, number>, number>();
-  /** The length of a word's list of strengths, as a vector. */
-  const sizeOf = (list: ReadonlyMap<string, number>) => {
-    let size = sizes.get(list);
-    if (size === undefined) {
-      size = 0;
-      for (const s of list.values()) size += s * s;
-      sizes.set(list, (size = Math.sqrt(size)));
-    }
-    return size;
-  };
-  /** Words that share neighbors with this one on both sides, by how much of them they share. */
-  function usedLike(word: string): readonly Collocate[] {
-    const { before, after } = pairs();
-    const [ownBefore, ownAfter] = [before.get(word), after.get(word)];
-    if (!ownBefore || !ownAfter) return [];
-    // How much each other word shares on one side: the cosine of the two lists of strengths.
-    const shared = new Map<string, number>();
-    for (const [neighbor, strength] of ownBefore)
-      for (const [other, theirs] of after.get(neighbor)!)
-        shared.set(other, (shared.get(other) ?? 0) + strength * theirs);
-    shared.delete(word);
-    const out: Collocate[] = [];
-    for (const [other, sum] of shared) {
-      const theirs = after.get(other);
-      if (!theirs) continue;
-      let onAfter = 0;
-      const [few, many] = theirs.size < ownAfter.size ? [theirs, ownAfter] : [ownAfter, theirs];
-      for (const [neighbor, strength] of few) onAfter += strength * (many.get(neighbor) ?? 0);
-      if (!onAfter) continue;
-      const onBefore = sum / (sizeOf(ownBefore) * sizeOf(before.get(other)!));
-      const strength = Math.sqrt((onBefore * onAfter) / (sizeOf(ownAfter) * sizeOf(theirs)));
-      out.push({ word: other, strength });
-    }
-    return out.sort((a, b) => b.strength - a.strength);
-  }
+  // Built on first use too: how words are used.
+  let usage: ReturnType<typeof readUsage> | null = null;
+  const used = () => (usage ??= readUsage(options.collocations?.(), fold));
 
   // Sound search. Every syllable gets a number, and each word keeps its syllables as numbers.
   // Each query syllable keeps a row of its confusion costs against other syllables, filled in
@@ -448,26 +415,10 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
       return main ? (byMainReading.get(main) ?? []).filter((o) => o !== ch) : [];
     },
 
-    collocation: (first, next) => pairs().after.get(fold(first))?.get(fold(next)) ?? 0,
-
-    collocates(raw, side) {
-      const word = fold(raw);
-      const key = `${side} ${word}`;
-      let list = lists.get(key);
-      if (!list) {
-        const found = pairs()[side].get(word) ?? [];
-        list = Array.from(found, ([other, strength]) => ({ word: other, strength }));
-        lists.set(key, list);
-      }
-      return list;
-    },
-
-    usedLike(raw) {
-      const word = fold(raw);
-      let list = alike.get(word);
-      if (!list) alike.set(word, (list = usedLike(word)));
-      return list;
-    },
+    timesSaid: (word) => used().timesSaid(word),
+    collocation: (first, next) => used().collocation(first, next),
+    collocates: (word, side) => used().collocates(fold(word), side),
+    usedLike: (word) => used().usedLike(fold(word)),
 
     misspellingsOf: (text) => misspellings.get(fold(text)) ?? [],
 
@@ -482,6 +433,107 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
         recent.set(key, found);
       }
       return found.filter((w) => w.term !== exclude);
+    },
+  };
+}
+
+/**
+ * How much the words used alike say about a pair, as if it had been counted this many more times.
+ * Chosen on shows left out of the counts: see DESIGN.md, Rules.
+ */
+const FROM_ALIKE = 3;
+
+/** Any word too rare to be counted on its own (see `Collocations`). */
+const RARE = "*";
+
+/** Answers questions about how words are used, from counts. */
+function readUsage(counted: Collocations | undefined, fold: (text: string) => string) {
+  const first = new Map<string, number>();
+  const next = new Map<string, number>();
+  const add = (map: Map<string, number>, key: string, n: number) =>
+    map.set(key, (map.get(key) ?? 0) + n);
+  let total = 0;
+  for (const [word, asFirst, asNext] of counted?.words ?? []) {
+    add(first, fold(word), asFirst);
+    add(next, fold(word), asNext);
+    total += asFirst;
+  }
+  // Pairs that fold together are one pair.
+  const after = new Map<string, Map<string, number>>();
+  const before = new Map<string, Map<string, number>>();
+  const side = (map: typeof after, word: string) => {
+    let own = map.get(word);
+    if (!own) map.set(word, (own = new Map()));
+    return own;
+  };
+  for (const [a, b, n] of counted?.pairs ?? []) {
+    const [one, other] = [fold(a), fold(b)];
+    add(side(after, one), other, n);
+    add(side(before, other), one, n);
+  }
+  const alike = new Map<string, Collocate[]>();
+  for (const [word, other, strength] of counted?.alike ?? []) {
+    const own = fold(word);
+    let list = alike.get(own);
+    if (!list) alike.set(own, (list = []));
+    if (fold(other) !== own) list.push({ word: fold(other), strength });
+  }
+  for (const list of alike.values()) list.sort((a, b) => b.strength - a.strength);
+
+  const seen = (a: string, b: string) => after.get(a)?.get(b) ?? 0;
+  /** How often two words would stand side by side by chance. */
+  const byChance = (a: string, b: string) => ((first.get(a) ?? 0) * (next.get(b) ?? 0)) / total;
+
+  function measure(one: string, other: string): number {
+    const [a, b] = [first.has(one) ? one : RARE, next.has(other) ? other : RARE];
+    if (!first.get(a) || !next.get(b)) return 0;
+    let [count, chance] = [0.5, 0.5];
+    for (const { word, strength } of alike.get(a) ?? []) {
+      count += strength * seen(word, b);
+      chance += strength * byChance(word, b);
+    }
+    for (const { word, strength } of alike.get(b) ?? []) {
+      count += strength * seen(a, word);
+      chance += strength * byChance(a, word);
+    }
+    // How many times more often than chance, the words used alike counting for a few times more.
+    const often = (seen(a, b) + (FROM_ALIKE * count) / chance) / (byChance(a, b) + FROM_ALIKE);
+    return often / (1 + often);
+  }
+
+  const lists = new Map<string, readonly Collocate[]>();
+  const measured = new Map<string, Map<string, number>>();
+  // Kept by the words as they are asked for: these are asked for so often that folding takes longer.
+  const collocation = (a: string, b: string) => {
+    const own = side(measured, a);
+    let value = own.get(b);
+    if (value === undefined) own.set(b, (value = measure(fold(a), fold(b))));
+    return value;
+  };
+  const times = new Map<string, number>();
+  const timesSaid = (word: string) => {
+    let value = times.get(word);
+    if (value === undefined) times.set(word, (value = next.get(fold(word)) ?? 0));
+    return value;
+  };
+  return {
+    timesSaid,
+    collocation,
+    usedLike: (word: string): readonly Collocate[] => alike.get(word) ?? [],
+    collocates(word: string, on: "before" | "after"): readonly Collocate[] {
+      const key = `${on} ${word}`;
+      let list = lists.get(key);
+      if (!list) {
+        const beside = (on === "after" ? after : before).get(word) ?? new Map<string, number>();
+        list = [...beside.keys()]
+          .filter((other) => other !== "" && other !== RARE)
+          .map((other) => ({
+            word: other,
+            strength: on === "after" ? collocation(word, other) : collocation(other, word),
+          }));
+        lists.set(key, list);
+      }
+      return list;
     },
   };
 }

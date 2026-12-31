@@ -6,7 +6,7 @@
  */
 import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { BORROWED } from "../data";
-import { particleForm, RARER } from "../factors";
+import { RARER } from "../factors";
 
 /** How common a form is, from 0 to 1, by its rarest character. */
 const commonness = (form: string, freq: (ch: string) => number) =>
@@ -69,12 +69,11 @@ export const styleRules = [otherWord, otherCharacter];
  * How hard a standardization slip is to spot. These slips are right in everyday writing and wrong
  * only by the house style, so they are hard to begin with: a lookalike form (証 for 證) is the
  * hardest, and so is one readers see all the time (咁 for 噉). One they seldom see (渠 for 佢)
- * stands out, and so does one particle for another.
+ * stands out, and so does one particle for another (see `particleForm`).
  */
 export const styleDifficulty: DifficultyPart[] = [
   3.2,
   R.use(factors.looksAlike, { maxAmount: 0.8, neutralDistance: 0.8 }),
   R.use(factors.familiarForm, { maxAmount: 0.8, fadesAt: 0.8 }),
   R.use(factors.rarerText, RARER),
-  R.use(particleForm),
 ];

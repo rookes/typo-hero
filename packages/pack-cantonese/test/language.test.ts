@@ -10,6 +10,7 @@ import {
   type LoadedLanguage,
   type ParticleChart,
 } from "@typo-hero/core";
+import { SMALL_WORD } from "../src/language/lexicon";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   cantoneseLanguage,
@@ -107,10 +108,22 @@ describe("words", () => {
     const { collocation, collocates } = loaded.lexicon;
     expect(collocation("淨", "係")).toBeGreaterThan(0.3);
     expect(collocation("係", "因為")).toBeGreaterThan(0.3);
-    expect(collocation("我", "因為")).toBe(0);
+    expect(collocation("該", "晒")).toBeLessThan(0.1);
+    // The start and end of a phrase count as neighbors.
+    expect(collocation("", "嘅")).toBeLessThan(0.2);
+    expect(collocation("", "我")).toBeGreaterThan(0.4);
     expect(collocates("係", "after").map((c) => c.word)).toEqual(
       expect.arrayContaining(["咪", "唔係"]),
     );
+  });
+
+  it("know which are used alike, and which are small and said all the time", () => {
+    const { usedLike, hasTag, timesSaid } = loaded.lexicon;
+    expect(usedLike("我哋").map((c) => c.word)).toContain("佢哋");
+    expect(usedLike("但係").map((c) => c.word)).toContain("不過");
+    for (const word of ["嘅", "係", "就", "又"]) expect(hasTag(word, SMALL_WORD), word).toBe(true);
+    for (const word of ["空", "垃圾"]) expect(hasTag(word, SMALL_WORD), word).toBe(false);
+    expect(timesSaid("嘅")).toBeGreaterThan(timesSaid("垃圾"));
   });
 
   it("keep English words whole", () => {

@@ -43,6 +43,7 @@ export {
   type Lexicon,
   type LexiconOptions,
   type Collocate,
+  type Collocations,
   type Misspelling,
   type SoundIndex,
   type SoundMatch,

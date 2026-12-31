@@ -374,134 +374,211 @@ const wordIn = (token: Token | null) =>
 
 /**
  * Add a word that often stands beside one already there, such as 淨 before 係 (淨係), at a gap
- * between words. The language's dictionary says which words go together (`collocations`). Each
- * suggestion is likelier the stronger the pair, and says in its `bothSides` feature how well
- * the new word also fits on its other side, from 0 to 1: `factors.fitsBothSides` rates that.
- * The words it goes with are kept from other typos (see `Suggestion.keeps`).
- *
- * - `minStrength`: the weakest pair to use
- * - `limit`: how many words to offer for each gap, those that fit on both sides first
- * - `among`: how many of each neighbor's commonest companions to choose them from
- * - `not`: words never to add, or a test of one at its place
+ * between words, by the dictionary's `collocations`. `among` is how many of each neighbor's
+ * commonest companions to offer. Wrap it in `readsWell` to keep those that fit on both sides.
  */
-export function collocates({
-  minStrength = 0.2,
-  limit = 5,
-  among = 20,
+export const collocates =
+  ({ among = 20 }: { among?: number } = {}): ChangeFn =>
+  (t, line) => {
+    const lex = line.lexicon;
+    const companions = (token: Token | null, side: "before" | "after") => {
+      const word = wordIn(token);
+      return word == null ? [] : lex.collocates(word, side).slice(0, among);
+    };
+    const words = [
+      ...companions(line.tokenAt(t.start - 1), "after"),
+      ...companions(line.tokenAt(t.start), "before"),
+    ].map((c) => c.word);
+    return added(words);
+  };
+
+const added = (words: Iterable<string>): Suggestion[] =>
+  Array.from(new Set(words), (word) => ({ replacement: word, note: `${word} added` }));
+
+/** Write a word as a shorter one it holds, a character less: 真係 as 係, or 唔少 as 少. */
+export const shorter =
+  (): ChangeFn =>
+  (t, { lexicon }) => {
+    const c = chars(t.text);
+    return c.flatMap((ch, i) => {
+      const word = [...c.slice(0, i), ...c.slice(i + 1)].join("");
+      if (!lexicon.timesSaid(word)) return [];
+      const at = t.start + i;
+      return [{ start: at, end: at + 1, replacement: "", note: `${t.text} written as ${word}` }];
+    });
+  };
+
+/** Write a word as a longer one that holds it, a character more: 我 as 我哋, or 使 as 唔使. */
+export const longer =
+  ({ minSaid = 1 }: { minSaid?: number } = {}): ChangeFn =>
+  (t, { lexicon }, ctx) => {
+    const { start, end } = t;
+    return (resolve(longerWords, ctx).get(lexicon.fold(t.text)) ?? [])
+      .filter(({ word }) => lexicon.timesSaid(word) >= minSaid)
+      .map(({ word, at, ch }) => ({
+        ...{ start: start + at, end: start + at, replacement: ch },
+        note: `${t.text} written as ${word}`,
+        keeps: { from: start, to: end },
+      }));
+  };
+
+/** Each word with the longer ones it is a character short of, and which character goes where. */
+function longerWords({ lexicon }: RuleContext) {
+  const out = new Map<string, { word: string; at: number; ch: string }[]>();
+  for (const word of lexicon.frequencies().keys()) {
+    const c = chars(word);
+    if (c.length < 2 || !lexicon.timesSaid(word)) continue;
+    c.forEach((ch, at) => {
+      const short = [...c.slice(0, at), ...c.slice(at + 1)].join("");
+      const list = out.get(short);
+      if (list) list.push({ word, at, ch });
+      else out.set(short, [{ word, at, ch }]);
+    });
+  }
+  return out;
+}
+
+/**
+ * Swap a word for another used in the same places, such as 冇 for 有 or 不過 for 但係 (see
+ * `Lexicon.usedLike`). Wrap it in `readsWell` to keep those that fit the line.
+ *
+ * - `minAlike`: how alike the two must be used, from 0 to 1, or a function that says so for a pair
+ * - `minSaid`: how often the text counted must say both
+ * - `not`: words never to offer
+ */
+export function usedAlike({
+  minAlike = 0,
+  minSaid = 0,
   not = () => false,
 }: {
-  minStrength?: number;
-  limit?: number;
-  among?: number;
-  not?: (word: string, t: Target, line: LineView) => boolean;
+  minAlike?: number | ((was: string, now: string, lexicon: Lexicon) => number);
+  minSaid?: number;
+  not?: (word: string, was: string, lexicon: Lexicon) => boolean;
 } = {}): ChangeFn {
-  return (t, line) => {
-    const lex = line.lexicon;
-    const [leftToken, rightToken] = [line.tokenAt(t.start - 1), line.tokenAt(t.start)];
-    const [left, right] = [wordIn(leftToken), wordIn(rightToken)];
-    // An added word may join the word on one side into a new one (因 and 為 make 因為), which
-    // the other side then meets whole.
-    const joined = (a: string | null, b: string | null) =>
-      a != null && b != null && lex.has(a + b) ? a + b : null;
-    const goes = (a: string | null, b: string | null) =>
-      a != null && b != null ? lex.collocation(a, b) : 0;
-    const usable = (word: string, strength: number) => {
-      const c = chars(word);
-      // A character beside its own copy is a doubled one, which is another mistake.
-      const doubles = c[0] === t.before || c[c.length - 1] === t.after;
-      return strength >= minStrength && !doubles && !not(word, t, line);
-    };
-    const companions = (word: string | null, side: "before" | "after") => {
-      const out: string[] = [];
-      for (const c of word == null ? [] : lex.collocates(word, side)) {
-        if (out.length >= among) break;
-        if (usable(c.word, c.strength)) out.push(c.word);
-      }
-      return out;
-    };
-    // The two sides take turns, so each has its commonest companions near the front.
-    const after = companions(left, "after");
-    const before = companions(right, "before");
-    const words = new Set<string>();
-    for (let i = 0; i < Math.max(after.length, before.length); i++)
-      for (const word of [after[i], before[i]]) if (word) words.add(word);
+  return (t, { lexicon }) => {
+    if (lexicon.timesSaid(t.text) < minSaid) return [];
+    const least = (word: string) =>
+      typeof minAlike === "number" ? minAlike : minAlike(t.text, word, lexicon);
+    return lexicon
+      .usedLike(t.text)
+      .filter(({ word, strength }) => strength >= least(word))
+      .filter(({ word }) => lexicon.timesSaid(word) >= minSaid && !not(word, t.text, lexicon))
+      .map(({ word }) => ({ replacement: word, note: `${t.text} written as ${word}` }));
+  };
+}
 
-    const both: Suggestion[] = [];
-    const one: Suggestion[] = [];
-    for (const word of words) {
-      if (both.length >= limit) break;
-      const onLeft = Math.max(goes(left, word), goes(left, joined(word, right)));
-      const onRight = Math.max(goes(word, right), goes(joined(left, word), right));
-      const bothSides = Math.min(onLeft, onRight);
-      (bothSides ? both : one).push({
-        replacement: word,
-        note: `${word} added`,
-        weight: Math.max(onLeft, onRight),
-        features: { bothSides },
-        keeps: {
-          from: onLeft || joined(left, word) ? leftToken!.start : t.start,
-          to: onRight || joined(word, right) ? rightToken!.end : t.start,
-        },
-      });
+/** The word a token holds; "" for the edge of a phrase, at punctuation or where the line ends. */
+const wordOrEdge = (token: Token | null) => wordIn(token) ?? "";
+
+/**
+ * How naturally a line reads where a change was made, from 0 to 1: the weakest link between the new
+ * words there and the ones beside them, by `Lexicon.collocation`. Text left over from a word cut
+ * short (唔少 as 少), or grown (揾到 as 揾唔到), counts as the words it makes now, and a new word
+ * may join its neighbor (因 before 為 makes 因為). New words that nobody says read as nothing.
+ * Where the line had rare words in it to begin with, it is compared with how it read before.
+ */
+export const reads = (
+  { start, end, replacement }: Pick<RawEdit, "start" | "end" | "replacement">,
+  line: LineView,
+): number => readingAt(start, end, line)(replacement);
+
+/** The same, for any new text at one place, so that trying many is quick. */
+function readingAt(start: number, end: number, line: LineView): (replacement: string) => number {
+  const { lexicon, chars: c } = line;
+  const inside = (i: number) => {
+    const token = line.tokenAt(i);
+    return token && token.start < i ? token : null;
+  };
+  const from = inside(start)?.start ?? start;
+  const to = inside(end)?.end ?? end;
+  const [head, tail] = [c.slice(from, start).join(""), c.slice(end, to).join("")];
+  const [left, right] = [line.tokenAt(from - 1), line.tokenAt(to)];
+  const [before, after] = [wordOrEdge(left), wordOrEdge(right)];
+  const further = {
+    before: before && wordOrEdge(line.tokenAt(left!.start - 1)),
+    after: after && wordOrEdge(line.tokenAt(right!.end)),
+  };
+  const said = (word: string) => lexicon.timesSaid(word) > 0;
+  /** The weakest link in a run of words. */
+  const weakest = (...words: string[]) => {
+    let least = 1;
+    for (let i = 1; i < words.length; i++)
+      least = Math.min(least, lexicon.collocation(words[i - 1]!, words[i]!));
+    return least;
+  };
+  const was = c.slice(from, to).join("");
+  const words = (...run: string[]) => run.filter((word, i) => word || !i || i === run.length - 1);
+  const odds = (p: number) => p / Math.max(1e-6, 1 - p);
+  /** As the line reads now, or as well as it did before: just as well is 0.5, as chance is. */
+  const compared = (now: number, before: number) =>
+    Math.max(now, odds(now) / Math.max(1e-6, odds(now) + odds(before)));
+  const asBefore = weakest(...words(before, was, after));
+  return (replacement) => {
+    const now = head + replacement + tail;
+    if (!now) return compared(weakest(before, after), asBefore);
+    if (!isLetter(now)) return 0;
+    // A new word that makes a longer one with its neighbor is read as that one (唔 before 知 as 唔知).
+    const joined: number[] = [];
+    if (before && said(before + now))
+      joined.push(
+        compared(
+          weakest(further.before, before + now, after),
+          weakest(...words(further.before, before, was, after)),
+        ),
+      );
+    if (after && said(now + after))
+      joined.push(
+        compared(
+          weakest(before, now + after, further.after),
+          weakest(...words(before, was, after, further.after)),
+        ),
+      );
+    if (joined.length) return Math.max(...joined);
+    if (said(now)) return compared(weakest(before, now, after), asBefore);
+    let best = 0;
+    const parts = chars(now);
+    for (let i = 1; i < parts.length; i++) {
+      const [first, next] = [parts.slice(0, i).join(""), parts.slice(i).join("")];
+      if (said(first) && said(next)) best = Math.max(best, weakest(before, first, next, after));
     }
-    return [...both, ...one].slice(0, limit);
+    return best && compared(best, asBefore);
   };
 }
 
 /**
- * Swap a word for another used in the same places, such as 冇 for 有 or 不過 for 但係, where the new
- * one goes with the words on both sides (see `Lexicon.usedLike`). At the edge of a clause, only
- * the word on the other side counts. Each suggestion says in `bothSides` how well it goes with
- * them, from 0 to 1, which `factors.fitsBothSides` rates, and is likelier the better it goes. The words around it are kept from other typos.
- *
- * - `minAlike`: how alike the two must be used, from 0 to 1, or a function that says so for a pair
- * - `minFreq`: how common both must be
- * - `limit`: how many words to offer, most alike first
- * - `not`: words never to offer, or a test of one at its place
+ * Keep only the changes after which the line still reads naturally (see `reads`), at least `min`
+ * from 0 to 1, where 0.5 is no better than chance. Each says how well in its `reads` feature,
+ * which `factors.readsNaturally` rates, and is likelier the better it reads. The words on both
+ * sides are kept from other typos, since the change relies on them (see `Suggestion.keeps`).
+ * `limit` keeps the ones that read best.
  */
-export function usedAlike({
-  minAlike = 0.2,
-  minFreq = 0,
-  limit = 5,
-  not = () => false,
-}: {
-  minAlike?: number | ((was: string, now: string, lexicon: Lexicon) => number);
-  minFreq?: number;
-  limit?: number;
-  not?: (word: string, t: Target, line: LineView) => boolean;
-} = {}): ChangeFn {
-  return (t, line) => {
-    const lex = line.lexicon;
-    if (lex.freq(t.text) < minFreq) return [];
-    const [leftToken, rightToken] = [line.tokenAt(t.start - 1), line.tokenAt(t.end)];
-    const [left, right] = [wordIn(leftToken), wordIn(rightToken)];
-    if (left == null && right == null) return [];
+export const readsWell =
+  (
+    change: ChangeFn,
+    { min, limit = Infinity }: { min: number | ((t: Target) => number); limit?: number },
+  ): ChangeFn =>
+  (t, line, ctx) => {
     const out: Suggestion[] = [];
-    for (const { word, strength } of lex.usedLike(t.text)) {
-      if (out.length >= limit) break;
-      if (strength < (typeof minAlike === "number" ? minAlike : minAlike(t.text, word, lex)))
-        continue;
-      if (lex.freq(word) < minFreq || word === left || word === right || not(word, t, line))
-        continue;
-      const bothSides = Math.min(
-        left == null ? 1 : lex.collocation(left, word),
-        right == null ? 1 : lex.collocation(word, right),
-      );
-      if (!bothSides) continue;
+    const places = new Map<number, ReturnType<typeof readingAt>>();
+    for (const s of change(t, line, ctx)) {
+      const [start, end] = [s.start ?? t.start, s.end ?? t.end];
+      const place = start * (line.chars.length + 1) + end;
+      if (!places.has(place)) places.set(place, readingAt(start, end, line));
+      const well = places.get(place)!(s.replacement);
+      if (well < (typeof min === "number" ? min : min(t))) continue;
       out.push({
-        replacement: word,
-        note: `${t.text} written as ${word}`,
-        weight: 0.1 + bothSides,
-        features: { bothSides },
+        ...s,
+        weight: (s.weight ?? 1) * well,
+        features: { ...s.features, reads: Math.round(well * 1000) / 1000 },
         keeps: {
-          from: left == null ? t.start : leftToken!.start,
-          to: right == null ? t.end : rightToken!.end,
+          from: line.tokenAt(start - 1)?.start ?? start,
+          to: line.tokenAt(end)?.end ?? end,
         },
       });
     }
-    return out;
+    if (out.length <= limit) return out;
+    return out.sort((a, b) => b.features!.reads! - a.features!.reads!).slice(0, limit);
   };
-}
 
 /**
  * Write the target as another of the language's scripts writes it, such as 来 for 來. The

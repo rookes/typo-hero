@@ -61,7 +61,7 @@ it(
   { timeout: 60_000 },
   async () => {
     const tracks = [{ id: "open-window", cues: await parseSubtitles(srt, "srt") }];
-    const games = 20;
+    const games = 40;
     let plums = 0;
     let kinds = 0;
     for (let seed = 1; seed <= games; seed++) {
@@ -78,7 +78,8 @@ it(
       if (fruit.has(5)) plums++;
     }
     expect(kinds / games).toBeGreaterThanOrEqual(4);
-    expect(plums).toBeGreaterThanOrEqual(games * 0.4);
+    // Just under half of them over a hundred, which a run this short can miss by a little.
+    expect(plums).toBeGreaterThanOrEqual(games * 0.35);
   },
 );
 

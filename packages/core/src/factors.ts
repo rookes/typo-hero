@@ -12,6 +12,7 @@ import type {
   FactorSetting,
   FactorUse,
   LineView,
+  RawEdit,
   RuleContext,
 } from "./api/game-pack";
 import { DefinitionError } from "./errors";
@@ -399,30 +400,28 @@ const everydayWord = defineFactor({
   },
 });
 
-/** A word added between two that both go with it reads as if it belonged there. */
-const fitsBothSides = defineFactor({
-  id: "fitsBothSides",
+/** The better a line still reads with a typo in it, the less there is to notice. */
+const readsNaturally = defineFactor({
+  id: "readsNaturally",
   about:
-    "How well an added word goes with the words on both sides of it. Beside one it fits, the other still gives it away (see `R.collocates`).",
-  reads: "fit",
-  formula: "ifOneSide + (ifBoth - ifOneSide) * clamp(fit / fullFit, 0, 1)",
+    "How naturally the line still reads where a word was added, left out or swapped, by which words are said side by side (see `R.readsWell`).",
+  reads: "reads",
+  formula: "ifOddly + (ifWell - ifOddly) * clamp((reads - oddly) / (well - oddly), 0, 1)",
   settings: {
-    ifOneSide: setting(-0.5, -2, 2, 0.05, "Added when the word fits on one side only."),
-    ifBoth: setting(1, -2, 3, 0.05, "Added when it fits on both sides, at fullFit or better."),
-    fullFit: setting(
-      0.4,
-      0.05,
-      1,
-      0.05,
-      "How strong its weaker side must be, from 0 to 1, to add all of ifBoth.",
-    ),
+    ifOddly: setting(-0.8, -3, 2, 0.05, "Added when it reads oddly."),
+    ifWell: setting(0.5, -2, 3, 0.05, "Added when it reads as well as any line."),
+    oddly: setting(0.4, 0, 0.95, 0.01, "What counts as odd: 0.5 is how words fall by chance."),
+    well: setting(0.8, 0.05, 1, 0.01, "What counts as reading well."),
   },
-  read: (edit) => edit.features.bothSides ?? null,
-  rate: (fit, s) =>
-    reason(
-      fit ? "fits on both sides" : "fits on one side",
-      s.ifOneSide! + (s.ifBoth! - s.ifOneSide!) * clamp(fit / s.fullFit!, 0, 1),
-    ),
+  read: (edit) => edit.features.reads ?? null,
+  rate: (reads, s) => {
+    const range = s.well! - s.oddly! || 1e-6;
+    const share = clamp((reads - s.oddly!) / range, 0, 1);
+    return reason(
+      share >= 0.5 ? "reads well" : "reads oddly",
+      s.ifOddly! + (s.ifWell! - s.ifOddly!) * share,
+    );
+  },
 });
 
 /** A typo that sits at a line break, such as a word repeated at the end of one line and the start of the next. */
@@ -497,6 +496,42 @@ const lineEnd = defineFactor({
         : null,
 });
 
+/** How many letters or characters of the typo's phrase it leaves as they were. */
+function restOfPhrase(edit: RawEdit, line: LineView): number {
+  let [from, to] = [edit.start, edit.end];
+  while (from > 0 && !line.clauseStartsAt(from)) from--;
+  while (to < line.chars.length && !line.clauseEndsAt(to)) to++;
+  const others = [...line.chars.slice(from, edit.start), ...line.chars.slice(edit.end, to)];
+  return others.filter((ch) => isLetter(ch)).length;
+}
+
+/** In a phrase of two or three words there is hardly anywhere else to look. */
+const shortPhrase = defineFactor({
+  id: "shortPhrase",
+  about:
+    "How little else there is in the typo's phrase, in letters, or in characters for Chinese. With hardly anything around it, a typo is easy to spot.",
+  reads: "others",
+  formula: "amount * clamp((longEnough - others) / (longEnough - 1), 0, 1)",
+  settings: {
+    amount: setting(-0.6, -4, 1, 0.05, "Added when at most one other stands in the phrase."),
+    longEnough: setting(5, 2, 60, 1, "How many others there must be to add nothing."),
+  },
+  read: restOfPhrase,
+  rate: (others, s) =>
+    reason("short phrase", s.amount! * clamp((s.longEnough! - others) / (s.longEnough! - 1), 0, 1)),
+});
+
+/** Eyes start afresh after a comma or a stop, though less than at a new line. */
+const phraseStart = defineFactor({
+  id: "phraseStart",
+  about: "Whether the typo starts a phrase inside its line, after punctuation.",
+  reads: "startsPhrase",
+  formula: "startsPhrase ? amount : 0",
+  settings: { amount: setting(-0.4, -3, 1, 0.05, "Added when it does.") },
+  read: (edit, line) => (edit.start > 0 && line.clauseStartsAt(edit.start) ? 1 : 0),
+  rate: (starts, s) => (starts ? reason("start of a phrase", s.amount!) : null),
+});
+
 /** A typo is harder to find in a long line. */
 const longLine = defineFactor({
   id: "longLine",
@@ -555,8 +590,10 @@ export const factors = {
   rarerText,
   lineStart,
   lineEnd,
+  phraseStart,
+  shortPhrase,
   acrossLineBreak,
-  fitsBothSides,
+  readsNaturally,
   longLine,
   fastLine,
 };

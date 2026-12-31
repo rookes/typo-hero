@@ -389,6 +389,12 @@ export interface Segments {
    */
   ratings?: readonly [easy: number, hard: number];
   /**
+   * The lowest rating a segment aims for, as this many times what reading its lines gives it (see
+   * `start` and below). Plain typos do not make hard lines easy: they only look out of place.
+   * Default 1.5.
+   */
+  lowest?: number;
+  /**
    * Typos planted for each one `density.lettersPerTypo` gives, from the easiest segment to the
    * hardest. Default [2.4, 3.6].
    */
@@ -402,7 +408,10 @@ export interface Segments {
    * is closer (see `PickOptions.aim`). Default 0.4.
    */
   aim?: number;
-  /** The chance that a typo goes right beside another, from 0 to 1. Default 0.3. */
+  /**
+   * The chance that a typo goes near another, from 0 to 1. Two never share a word, which would only
+   * make both plain. Default 0.3.
+   */
   beside?: number;
   /** How near that is, in characters. Default 2. */
   near?: number;

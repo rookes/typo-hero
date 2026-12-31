@@ -13,9 +13,9 @@ import {
   closeRarity,
   everydayCharacter,
   particleForm,
-  saidClearly,
+  rareWord,
 } from "./factors";
-import { carelessDifficulty, carelessRules } from "./rules/careless";
+import { carelessDifficulty, carelessRules, wordLengthRules } from "./rules/careless";
 import { englishDifficulty, englishRules } from "./rules/english";
 import { scriptRules, simplifiedDifficulty } from "./rules/script";
 import { lookalikeDifficulty, sightRules } from "./rules/sight";
@@ -119,7 +119,7 @@ export const cantonese = defineGamePack({
     },
   ],
   // The pack's own factors, offered by tools beside the core's.
-  factors: [particleForm, everydayCharacter, closeRarity, characterLooksAlike, saidClearly],
+  factors: [particleForm, everydayCharacter, rareWord, closeRarity, characterLooksAlike],
   // When two rules make the same change, the earlier one wins: 系 for 係 is a slip people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [
@@ -132,6 +132,7 @@ export const cantonese = defineGamePack({
     ...soundRules,
     ...sightRules,
     ...wordRules,
+    ...wordLengthRules,
     ...englishRules,
   ],
   // About four times denser than English: a Chinese line has about a quarter of the letters
@@ -141,13 +142,17 @@ export const cantonese = defineGamePack({
   // (唔 as 吾) are no fun to find. The typos aimed for and the range they are rated by move up
   // together, so there is about as much of each fruit as before. `ratings`
   // goes past both ends of the scale, as segments fall a little short of what they aim for.
-  segments: { typos: [1.6, 3.6], ratings: [0.8, 5.2], aim: 0.3 },
+  segments: { typos: [1.6, 3.8], ratings: [0.8, 5.2], aim: 0.3 },
   // Tuned for learners, not native speakers: every typo rates a little easier. One in a line's
-  // first character is much easier to spot, and one in the second, third or last a little.
+  // first character is much easier to spot, and one in the second, third or last a little. So is one that starts a
+  // phrase or has little around it, and any in a final particle.
   adjust: [
     -0.2,
-    R.use(factors.lineStart, { first: -1, near: -0.3, nearby: 2 }),
+    R.use(factors.lineStart, { first: -0.8, near: -0.3, nearby: 2 }),
     R.use(factors.lineEnd, { last: -0.3 }),
+    R.use(factors.phraseStart),
+    R.use(factors.shortPhrase),
+    R.use(particleForm),
   ],
   // A slip that fools the eye and the ear is harder than either: 賣 for 買, or 系 for 係, which is
   // also its Simplified form.

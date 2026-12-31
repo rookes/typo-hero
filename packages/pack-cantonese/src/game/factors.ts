@@ -1,33 +1,95 @@
 /** Reasons a Cantonese typo is easier or harder to spot, beside the core's own. */
-import { chars, clamp, defineFactor, factors, likeness, rarityGap } from "@typo-hero/core";
-import { PARTICLES, SMALL_WORDS } from "./data";
+import {
+  chars,
+  clamp,
+  defineFactor,
+  likeness,
+  type LineView,
+  rarityGap,
+  type RawEdit,
+  type RuleContext,
+} from "@typo-hero/core";
+import { PARTICLES } from "./data";
 
-/**
- * How much easier a slip is in a word that everyone knows (see `factors.everydayWord`): the most in
- * those of nearly every line, such as 佢.
- */
+/** How much easier a slip is in a word of nearly every line, for `factors.everydayWord`. */
 export const EVERYDAY = { amount: -1.9, knownTo: 0.1, fadesAt: 0.8 };
 
+/** Characters this rare are ones readers meet now and then, such as 殼. */
+const UNCOMMON = 0.6;
+
 /**
- * The same for one character written as another. 瞓咗 is not a common word, but everyone knows 瞓
- * by sight wherever it stands, so the commoner of the two counts.
+ * How rare the changed text is to a reader, from 0 to 1. 瞓咗 is not a common word, but everyone
+ * knows 瞓 by sight, so the character's own count tells. Not so in 空殼公司, where the word is rare
+ * and so is the rest of it: no one reads that 空 at a glance.
+ */
+function rarityToReaders(edit: RawEdit, line: LineView, ctx: RuleContext): number | null {
+  const rarity = (text: string) => (ctx.measures.encode("rarity", text) as number | null) ?? 1;
+  const changed = line.chars.slice(edit.start, edit.end).join("");
+  if (!changed || !edit.replacement) return null;
+  const [first, last] = [line.tokenAt(edit.start), line.tokenAt(edit.end - 1)];
+  if (!first || !last) return rarity(changed);
+  const word = line.chars.slice(first.start, last.end).join("");
+  const others = [
+    ...line.chars.slice(first.start, edit.start),
+    ...line.chars.slice(edit.end, last.end),
+  ];
+  const whole = rarity(word);
+  return others.some((ch) => rarity(ch) >= UNCOMMON) ? whole : Math.min(whole, rarity(changed));
+}
+
+/**
+ * How much easier a slip is in a word that everyone knows: the most in those of nearly every line,
+ * such as 佢, and nothing in those few readers know.
  */
 export const everydayCharacter = defineFactor({
-  ...factors.everydayWord,
   id: "everydayCharacter",
   about:
-    "How common the right character is, or its word if that is commoner: everyone knows an everyday one by sight, so writing it as another is easy to spot with time to look.",
+    "How common the right character is, or its word: everyone knows an everyday one by sight, so writing it as another is easy to spot with time to look.",
+  reads: "rarity",
+  formula: "amount * clamp((fadesAt - rarity) / (fadesAt - knownTo), 0, 1)",
   settings: {
-    ...factors.everydayWord.settings,
-    amount: { ...factors.everydayWord.settings.amount!, value: -2.2 },
-    knownTo: { ...factors.everydayWord.settings.knownTo!, value: 0.1 },
-    fadesAt: { ...factors.everydayWord.settings.fadesAt!, value: 0.8 },
+    amount: {
+      ...{ value: -2.2, min: -4, max: 1, step: 0.05 },
+      about: "Added in the commonest words, up to knownTo.",
+    },
+    knownTo: {
+      ...{ value: 0.1, min: 0, max: 0.5, step: 0.01 },
+      about: "The rarity up to which everyone knows a word at sight.",
+    },
+    fadesAt: {
+      ...{ value: 0.93, min: 0.1, max: 1, step: 0.01 },
+      about: "The rarity from which it adds nothing.",
+    },
   },
-  read: (edit, line, ctx, word) => {
-    const ofWord = factors.everydayWord.read(edit, line, ctx, word);
-    if (ofWord == null) return null;
-    const changed = line.chars.slice(edit.start, edit.end).join("");
-    return Math.min(ofWord, (ctx.measures.encode("rarity", changed) as number | null) ?? 1);
+  read: rarityToReaders,
+  rate: (rarity, s) => {
+    const room = Math.max(0.01, s.fadesAt! - s.knownTo!);
+    const amount = s.amount! * clamp((s.fadesAt! - rarity) / room, 0, 1);
+    return amount ? { why: "everyday word", amount: Math.round(amount * 100) / 100 } : null;
+  },
+});
+
+/** A word few readers are sure how to write hides a slip that sounds just like it. */
+export const rareWord = defineFactor({
+  id: "rareWord",
+  about:
+    "How rare the right word is: few readers are sure how it is written, so a slip in it is hard to tell.",
+  reads: "rarity",
+  formula: "amount * clamp((rarity - from) / (1 - from), 0, 1)",
+  settings: {
+    amount: {
+      ...{ value: 0.9, min: -1, max: 3, step: 0.05 },
+      about: "Added in the rarest words.",
+    },
+    from: {
+      ...{ value: 0.7, min: 0, max: 0.95, step: 0.01 },
+      about: "The rarity up to which it adds nothing.",
+    },
+  },
+  read: rarityToReaders,
+  rate: (rarity, s) => {
+    const amount = s.amount! * clamp((rarity - s.from!) / Math.max(0.01, 1 - s.from!), 0, 1);
+    return amount ? { why: "rare word", amount: Math.round(amount * 100) / 100 } : null;
   },
 });
 
@@ -48,7 +110,7 @@ export const closeRarity = defineFactor({
     "amount * clamp((gap + farCommoner) / (farCommoner - commoner), 0, 1) * clamp(1 - gap / rarer, 0, 1)",
   settings: {
     amount: {
-      ...{ value: 0.8, min: -1, max: 3, step: 0.05 },
+      ...{ value: 1, min: -1, max: 3, step: 0.05 },
       about: "Added when the two are as rare, or the new one is up to commoner less so.",
     },
     commoner: {
@@ -87,31 +149,6 @@ export const characterLooksAlike = likeness({
   neutralDistance: 0.5,
 });
 
-/**
- * Speech slurs over the smallest words (係, 就, 我), so one can pass for another. The rest are said in
- * full: 太 is no 好.
- */
-export const saidClearly = defineFactor({
-  id: "saidClearly",
-  about:
-    "Whether a word swapped for one used alike is said in full, as all but the smallest words are: then the ear catches it more easily.",
-  reads: "saidClearly",
-  formula: "saidClearly ? amount : 0",
-  settings: {
-    amount: {
-      ...{ value: -0.5, min: -2, max: 1, step: 0.05 },
-      about: "Added when either word is more than a pronoun or one of the smallest words.",
-    },
-  },
-  read: ({ start, end, replacement }, { chars: c, lexicon }) =>
-    [c.slice(start, end).join(""), replacement].every(
-      (word) => SMALL_WORDS.includes(word) || lexicon.hasTag(word, "pronoun"),
-    )
-      ? 0
-      : 1,
-  rate: (value, s) => (value && s.amount ? { why: "said clearly", amount: s.amount } : null),
-});
-
 const isParticle = (text: string) =>
   text !== "" && chars(text).every((ch) => PARTICLES.includes(ch));
 
@@ -119,19 +156,23 @@ const isParticle = (text: string) =>
 export const particleForm = defineFactor({
   id: "particleForm",
   about:
-    "Whether one final particle is written as another, such as 嗱 for 喇: a standard lists them all, so they are easy to check.",
-  reads: "bothParticles",
-  formula: "bothParticles ? amount : 0",
+    "Whether a final particle is written as something else, such as 嗱 for 喇 or 過 for 喎: a standard lists them all, so they are easy to check.",
+  reads: "finalParticle",
+  formula: "finalParticle ? amount : 0",
   settings: {
     amount: {
       value: -1.3,
       min: -3,
       max: 1,
       step: 0.05,
-      about: "Added when both the right text and the typo are particles.",
+      about: "Added when the right text is a particle, and the typo another or at a phrase's end.",
     },
   },
   read: ({ start, end, replacement }, line) =>
-    isParticle(line.chars.slice(start, end).join("")) && isParticle(replacement) ? 1 : 0,
+    isParticle(line.chars.slice(start, end).join("")) &&
+    replacement &&
+    (isParticle(replacement) || line.clauseEndsAt(end))
+      ? 1
+      : 0,
   rate: (value, s) => (value && s.amount ? { why: "a particle", amount: s.amount } : null),
 });

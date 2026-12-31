@@ -36,6 +36,13 @@ export const SIGHT = {
    * 計 and in 信 is half of it apart.
    */
   partMoved: 0.3,
+  /**
+   * Below this share of the strokes, the rest of the two characters must not spoil the likeness: they
+   * must look alike at a glance too, blurred by `blur`. 空 and 究 share 穴, but nobody mixes them up.
+   */
+  mostlyShared: 0.72,
+  /** How unlike they may look at a glance, from 0 to 1. */
+  keepGlance: 0.4,
   /** The cheapest a shared part makes a change: even a part that is all of one is a change. */
   leastCost: 0.1,
   /**

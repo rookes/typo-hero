@@ -19,15 +19,17 @@ It has three layers.
 **Game pack** (the main entry), the typos:
 
 - **Same-sound characters:** 系 for 係, 左 for 咗, 比 for 畀, or any common character with the same sound.
-- **Misheard words:** a word written as one that sounds close (一路 as 一道).
+- **Misheard words:** a word written as one that sounds close (一路 as 一道), if people really say it and the line still makes sense. Small words slur into each other (又 for 就).
 - **Lookalike characters:** 已 for 己.
-- **Dropped words:** a particle, 咗, 都, 嘅 or a measure word left out.
+- **Dropped words:** a small word or a measure word left out, where the line still reads naturally without it.
 - **Simplified characters:** 来 for 來, one at a time in a Traditional line. The more alike the two look, the harder.
-- **Added words:** a short word that often goes with the one beside it (淨 before 係, 咪 after it), or a word typed twice. It is harder to spot where it fits on both sides: 因 in 係因為佢, more than in 我因為佢.
-- **Careless slips:** words that neither look nor sound like the right ones, but read just as well, so only the ear can tell. A common word written as another used in the same places (就 as 都, 但係 as 不過), one digit of a number (三十二 as 三十四), 有 for 冇, or 唔 put in or left out. The collocations say which words are used alike, and a swap is harder to spot the better it goes with the words on both sides. The smallest words (係, 就, 我) are slurred, so a swap between two of them is harder than one between words said in full (太, 好).
+- **Added words:** a short word where it would naturally fall (嘅 between a person and a thing, 都 before 會), or a word typed twice. The better the line still reads, the harder it is to spot.
+- **Careless slips:** words that neither look nor sound like the right ones, but read just as well, so only the ear can tell. A common word written as another used in the same places (就 as 都, 但係 as 不過), or as a longer or shorter one (都 as 亦都, 我哋 as 我), one digit of a number (三十二 as 三十四), 有 for 冇, or 唔 put in or left out.
 - **Written Chinese:** the standard Chinese word for a spoken one (一齊 as 一起, 有啲 as 有點, 三個鐘 as 三小時). The pairs are in `src/game/written.ts`.
 - **Standardization:** forms the chosen standard does not use (噉 as 咁). With no standard, it plants nothing.
 - **English slips** in English words.
+
+Which words may be dropped, added or swapped is in no list. The subtitles say how often words stand side by side, or start or end a phrase, and which are used alike. A typo is planted only where the line still reads naturally by those counts, and rates harder the better it reads.
 
 The ratings were first set by previewing typos on the CantoCaptions Doraemon subtitles, with `npm run typos -- <file.srt> --pack cantonese [--standard cantocaptions]`.
 

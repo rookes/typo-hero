@@ -14,17 +14,24 @@ import {
   type Rule,
   type Target,
 } from "@typo-hero/core";
-import {
-  ASPECT,
-  COUNTERS,
-  NEVER_NEGATED,
-  PARTICLES,
-  RESULTS,
-  SMALL_WORDS,
-  GRAMMAR_TAGS,
-} from "../data";
-import { saidClearly } from "../factors";
+import { SMALL_WORD } from "../../language/lexicon";
+import { COUNTERS, PARTICLES } from "../data";
 import { digitSlips, NUMBER } from "../numbers";
+
+/** How naturally the line must still read after a slip, from 0 to 1 (see `R.reads`). */
+const STILL_READS = 0.6;
+/** 唔 is easy to miss or to imagine, so the line may read less well with it, or without. */
+const WITH_NOT = 0.5;
+const WITHOUT_NOT = 0.3;
+
+/** The line still reads well, so only someone who listens can tell; better still, harder still. */
+const READS = R.use(factors.readsNaturally, { ifOddly: -0.6, ifWell: 0.5 });
+
+/** The meaning turns round, and the line reads well either way. */
+const NEGATION: DifficultyPart[] = [
+  3.1,
+  R.use(factors.readsNaturally, { ifOddly: -0.4, ifWell: 0.2 }),
+];
 
 /** 係唔係, 識唔識得: a question that needs both of its halves. */
 const isHalfOfQuestion = (t: Target, line: LineView) => {
@@ -36,39 +43,80 @@ const endsInParticle = (word: string) => PARTICLES.includes(chars(word).at(-1)!)
 const isCounter = (word: string) => chars(word).length === 1 && COUNTERS.includes(word);
 
 /**
- * How alike two words must be used to take each other's place. Little will do for the commonest
- * characters (係, 就, 會, 又, 有), which go with nearly everything. Two adverbs, pronouns or the like
- * need more. Any others need much, since a girl is no place (女仔, 地方), and so do words of
- * different lengths (我, 我哋).
+ * A slip of the mind lands on a word of the same sort: both share a part of speech, and are as long
+ * or hold one another (我, 我哋). 我 and 今日 are used alike too, but nobody mixes them up.
  */
-function alikeEnough(was: string, now: string, lexicon: Lexicon): number {
-  if (SMALL_WORDS.includes(was) && SMALL_WORDS.includes(now)) return 0.04;
-  const [own, other] = [lexicon.tagsOf(was), lexicon.tagsOf(now)];
-  const both = GRAMMAR_TAGS.some((tag) => own.has(tag) && other.has(tag));
-  return both && chars(was).length === chars(now).length ? 0.15 : 0.25;
+function sameSort(word: string, was: string, lexicon: Lexicon): boolean {
+  if (endsInParticle(word) || isCounter(word)) return false;
+  const [own, other] = [lexicon.tagsOf(was), lexicon.tagsOf(word)];
+  const shared = PARTS_OF_SPEECH.some((tag) => own.has(tag) && other.has(tag));
+  const asLong = chars(word).length === chars(was).length;
+  return shared && (asLong || word.includes(was) || was.includes(word));
 }
 
-/** How hard a careless slip is to spot: hard, since the line still reads well. */
-const LINE_READS_WELL = 3.2;
-/** Harder still where the new word goes with the words on both sides. */
-const FITS = R.use(factors.fitsBothSides, { ifOneSide: -0.6, ifBoth: 0.7, fullFit: 0.4 });
+/** The dictionary's parts of speech. */
+const PARTS_OF_SPEECH = [
+  ...["verb", "noun", "adjective", "adverb", "pronoun", "conjunction", "preposition"],
+  "measure",
+];
 
 export const swappedWord: Rule = defineRule({
   id: "swapped-word",
   kind: "careless",
   about: "Writes a common word as another used in the same places, such as 不過 for 但係.",
-  where: R.tokens(),
+  where: R.tokens({ words: true }),
   when: (t, line) => !isHalfOfQuestion(t, line) && !endsInParticle(t.text) && !isCounter(t.text),
-  change: R.usedAlike({
-    minAlike: alikeEnough,
-    // Both are among the few hundred commonest words, which readers take in at a glance.
-    minFreq: 300,
-    limit: 8,
-    not: (word) => endsInParticle(word) || isCounter(word),
-  }),
-  difficulty: [LINE_READS_WELL, FITS, R.use(saidClearly)],
+  // Both are words people often say, which readers take in at a glance.
+  change: R.readsWell(
+    R.usedAlike({ minSaid: 200, not: (word, was, lex) => !sameSort(word, was, lex) }),
+    {
+      min: STILL_READS,
+    },
+  ),
+  // The ear catches it, since the two sound unlike.
+  difficulty: [2.9, READS],
   examples: { 但係我哋去: ["不過我哋去"], 你會去: ["你要去"] },
   never: { 你會唔會去: ["你要唔會去", "你會唔要去"] },
+});
+
+/** Whether a word may be written as one a character longer or shorter. */
+const mayGrow = (t: Target, line: LineView) =>
+  !isHalfOfQuestion(t, line) && !endsInParticle(t.text);
+
+export const longerWord: Rule = defineRule({
+  id: "longer-word",
+  kind: "careless",
+  about: "Writes a word as a longer one that holds it, such as 亦都 for 都.",
+  where: R.tokens({ words: true }),
+  when: mayGrow,
+  change: R.readsWell(
+    // One made with a small word that stands on its own (都 in 都會) has a word added.
+    (t, line, ctx) =>
+      LONGER(t, line, ctx).filter(
+        ({ replacement: ch }) => !line.lexicon.hasTag(ch, SMALL_WORD) && !endsInParticle(ch),
+      ),
+    { min: 0.72 },
+  ),
+  weight: 0.5,
+  difficulty: [2.7, READS],
+  examples: { 我都想去: ["我亦都想去"] },
+});
+const LONGER = R.longer({ minSaid: 150 });
+
+export const shorterWord: Rule = defineRule({
+  id: "shorter-word",
+  kind: "careless",
+  about: "Writes a word as a shorter one it holds, such as 我 for 我哋.",
+  where: R.tokens({ words: true }),
+  when: mayGrow,
+  change: R.readsWell(
+    // 唔 has a rule of its own, below.
+    (t, line, ctx) => R.shorter()(t, line, ctx).filter((s) => line.chars[s.start!] !== "唔"),
+    { min: STILL_READS },
+  ),
+  weight: 0.5,
+  difficulty: [2.9, READS],
+  examples: { 佢哋都想去: ["佢都想去"] },
 });
 
 /** The numbers of a line that stand on their own, not inside a word such as 三文治. */
@@ -122,40 +170,21 @@ export const haveOrNot: Rule = defineRule({
 
 const OPPOSITE: Record<string, string> = { 有: "冇", 冇: "有" };
 
-/** 唔 goes with what follows: they make a word, or often stand side by side. */
-const takesNot = (word: string, line: LineView) =>
-  !NEVER_NEGATED.includes(word) &&
-  !word.startsWith("好") &&
-  (line.lexicon.has(`唔${word}`) || line.lexicon.collocation("唔", word) > 0);
-
-/** The verb of a word that says how it turned out, such as 揾 in 揾到, or null. */
-function resultOf(word: string, line: LineView): string | null {
-  const [verb, result, more] = chars(word);
-  return result && !more && RESULTS.includes(result) && line.lexicon.hasTag(verb!, "verb")
-    ? verb!
-    : null;
-}
-
 export const negated: Rule = defineRule({
   id: "negated",
   kind: "careless",
-  about: "Adds 唔 before a word that often follows it, such as 唔知 for 知, or inside 揾到.",
-  where: R.tokens(),
-  when: (t, line) =>
-    (resultOf(t.text, line) != null ||
-      (line.lexicon.hasTag(t.text, "verb") && takesNot(t.text, line))) &&
-    !isHalfOfQuestion(t, line) &&
-    !(t.before && "唔冇未咪別".includes(t.before)) &&
-    !ASPECT.includes(t.after || " "),
-  change: (t, line) => {
-    const at = t.start + (resultOf(t.text, line) == null ? 0 : 1);
-    return [
-      {
+  about: "Adds 唔 where people say it, such as 唔知 for 知, or 揾唔到 for 揾到.",
+  where: R.tokens({ words: true }),
+  when: (t, line) => !isHalfOfQuestion(t, line) && !(t.before && "唔冇未咪別".includes(t.before)),
+  change: R.readsWell(
+    // Before the word, or inside one that says how something turned out (揾到).
+    (t) =>
+      (chars(t.text).length === 2 ? [t.start, t.start + 1] : [t.start]).map((at) => ({
         ...{ start: at, end: at, replacement: "唔", note: "唔 added" },
-        keeps: { from: t.start, to: t.end },
-      },
-    ];
-  },
+      })),
+    { min: WITH_NOT },
+  ),
+  difficulty: NEGATION,
   examples: { 佢係學生: ["佢唔係學生"], 我知點做: ["我唔知點做"], 我揾到你: ["我揾唔到你"] },
   never: { 你係唔係學生: ["你唔係唔係學生"], 我知咗: ["我唔知咗"] },
 });
@@ -163,22 +192,20 @@ export const negated: Rule = defineRule({
 export const unNegated: Rule = defineRule({
   id: "un-negated",
   kind: "careless",
-  about: "Leaves out 唔, such as 知 for 唔知.",
+  about: "Leaves out 唔 where the line still reads, such as 知 for 唔知.",
   where: R.eachChar({ is: ["唔"] }),
-  when: (t, line) => {
-    const token = line.tokenAt(t.start)!;
-    if (token.start !== t.start || !t.after) return false;
-    const next = token.end > t.end ? token : line.tokenAt(t.end);
-    if (!next || t.before === t.after) return false;
-    const word = line.chars.slice(t.end, next.end).join("");
-    return line.lexicon.has(word) && takesNot(word, line);
-  },
-  change: R.drop(),
+  // Not in 係唔係, a question that needs both of its halves.
+  when: (t) => !!t.after && t.before !== t.after,
+  change: R.readsWell(R.drop(), { min: WITHOUT_NOT }),
+  difficulty: NEGATION,
   examples: { 我唔知點做: ["我知點做"], 我揾唔到你: ["我揾到你"] },
-  never: { 唔該晒: ["該晒"], 你係唔係學生: ["你係係學生"], 唔好走: ["好走"] },
+  never: { 唔該晒: ["該晒"], 你係唔係學生: ["你係係學生"] },
 });
 
 export const carelessRules = [haveOrNot, swappedNumber, negated, unNegated, swappedWord];
 
-/** What these rate, but for a swapped word, which has a rule of its own. */
-export const carelessDifficulty: DifficultyPart[] = [LINE_READS_WELL, FITS];
+/** These come last, so that a slip another rule also makes is that rule's. */
+export const wordLengthRules = [longerWord, shorterWord];
+
+/** What these rate, but for the rules with ratings of their own. */
+export const carelessDifficulty: DifficultyPart[] = [3.2, READS];

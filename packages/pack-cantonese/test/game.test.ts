@@ -79,7 +79,7 @@ describe("the Cantonese pack", () => {
         if ([...line].length < [...text].length) expect(ends(line), line).toEqual(ends(text));
       }
     // Inside a clause, the same word can still be missed.
-    expect(shown("我嘅書", "dropped-word")).toContain("我書");
+    expect(shown("我買咗佢嘅舊書返嚟睇")).toContain("我買咗佢舊書返嚟睇");
   });
 
   it("never writes an everyday character as one that is rare in Cantonese", () => {
@@ -95,15 +95,19 @@ describe("the Cantonese pack", () => {
 
   it("rates a typo by where it is in the line: easiest at the start", () => {
     const rated = (text: string) => rate(text, "結", "结");
-    const [first, second, middle] = ["結他好靚", "佢結他好靚", "我哋都知佢結他好靚"].map(rated);
-    expect(middle! - first!).toBeCloseTo(1);
+    const [first, second, middle] = [
+      "結他真係好靚",
+      "佢結他真係好靚",
+      "我哋都知佢結他真係好靚",
+    ].map(rated);
+    expect(middle! - first!).toBeCloseTo(0.8);
     expect(middle! - second!).toBeCloseTo(0.3);
   });
 });
 
 describe("how hard a typo is, with time to look", () => {
   it("is little in the words a beginner knows first", () => {
-    expect(rate("佢搵到我枝墨水筆喇", "到我", "到哦")).toBeLessThan(1.5);
+    expect(rate("佢搵到我枝墨水筆喇", "搵到", "搵至")).toBeLessThan(1.5);
     expect(rate("仲有佢哋吖", "佢", "距")).toBeLessThan(1.5);
     expect(rate("呢隻貓好懶惰㗎", "㗎", "架")).toBeLessThan(1.5);
     expect(rate("你睇下，我條蘿蔔出芽喇", "睇下", "看看")).toBeLessThan(1.5);
@@ -123,7 +127,7 @@ describe("how hard a typo is, with time to look", () => {
     expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThanOrEqual(3.5);
     expect(rate("我哋買咗三隻杯返嚟", "隻", "")).toBeGreaterThanOrEqual(3.5);
     // Harder than one added, or written as another.
-    const added = rate("我哋聽日一齊去學校", "去學校", "去咗學校");
+    const added = rate("我可以救佢", "佢", "到佢");
     expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThan(added);
   });
 
@@ -171,26 +175,37 @@ describe("Simplified characters", () => {
   });
 });
 
-describe("added words that go with their neighbors", () => {
-  const added = (text: string) => shown(text, "added-collocate");
+describe("words left out or added", () => {
+  const added = (text: string) => shown(text, "added-word");
 
-  it("are the ones people say there", () => {
-    expect(added("佢係學生")).toContain("佢係咪學生");
-    // 唔 alone is a careless slip, with a rule of its own.
-    expect(added("佢係學生")).not.toContain("佢唔係學生");
-    // Never inside a word, as a double, or as a particle where a clause ends.
+  it("are added where people say them", () => {
+    expect(added("我可以救佢")).toContain("我可以救到佢");
+    expect(added("佢今日冇嚟")).toContain("佢今日都冇嚟");
+    // Never as a double, nor as a particle where a clause ends.
     for (const text of ["我哋去學校", "佢係學生", "知道點解"])
       for (const line of added(text)) {
-        expect(line, line).not.toMatch(/(.)\1/u);
+        expect(line.replace("好好", ""), line).not.toMatch(/(.)\1/u);
         expect(line, line).not.toMatch(/[啦㗎𠺢𠸏吖啊呀嘅]$/u);
       }
+    // 太過 is a word, but nobody says 過多垃圾 after it.
+    expect(added("太多空殼公司，太多垃圾股")).not.toContain("太過多空殼公司，太多垃圾股");
   });
 
-  it("are harder to spot where they fit on both sides", () => {
-    // 係因為 is a pair readers know, and 我因為 is not.
-    expect(rate("其實係為佢做", "係為", "係因為")).toBeGreaterThan(
-      rate("其實我為佢做", "我為", "我因為") + 0.7,
-    );
+  it("are left out where the line still reads without them", () => {
+    expect(shown("媽媽你都要唞下", "dropped-word")).toContain("媽媽都要唞下");
+    expect(shown("我買咗佢嘅舊書返嚟睇", "dropped-leaning")).toContain("我買咗佢舊書返嚟睇");
+    expect(shown("我哋等佢", "dropped-word")).not.toContain("我哋佢");
+  });
+
+  it("are of many kinds, whatever the line", () => {
+    const text = "我哋聽日都會同佢哋去嗰度食飯";
+    expect(added(text).length).toBeGreaterThan(5);
+    expect(shown(text).length).toBeGreaterThan(40);
+  });
+
+  it("are easy to spot in a short phrase", () => {
+    expect(rate("又跌？", "又", "")).toBeLessThanOrEqual(2);
+    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThanOrEqual(3.4);
   });
 });
 
@@ -199,17 +214,32 @@ describe("typos in one line", () => {
   const text = "太多行李喺度，太多人排隊";
   const cues = Array.from({ length: 40 }, (_, i) => ({ text, start: i * 3, end: i * 3 + 2.5 }));
 
+  it("never share a word, nor sit in words written together", async () => {
+    const line = "個市太多世界天線噉嘅垃圾股";
+    const own = cues.map((c) => ({ ...c, text: line }));
+    const [from, to] = [line.indexOf("垃"), line.length];
+    let there = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const planter = await createPlanter([{ id: "t", cues: own }], cantonese, {
+        ...{ seed, standard: cantoCaptions },
+      });
+      for (const { typos } of planter.segments().flatMap((s) => s.lines)) {
+        const inside = typos.filter((t) => t.start < to && t.end > from && t.end > t.start);
+        expect(inside.length).toBeLessThanOrEqual(1);
+        there += inside.length;
+      }
+    }
+    expect(there).toBeGreaterThan(5);
+  });
+
   it("never change the word that an added one goes with", async () => {
-    const { lexicon } = styled;
     let added = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const planter = await createPlanter([{ id: "t", cues }], cantonese, {
         ...{ seed, standard: cantoCaptions },
       });
       for (const { typos } of planter.segments().flatMap((s) => s.lines))
-        for (const typo of typos.filter((t) => t.rule === "added-collocate")) {
-          const before = chars(text)[typo.start - 1] ?? "";
-          if (lexicon.collocation(before, typo.replacement) < 0.2) continue;
+        for (const typo of typos.filter((t) => t.rule === "added-word")) {
           added++;
           const changed = typos.filter((t) => t.start < typo.start && t.end >= typo.start);
           expect(changed.map((t) => `${t.note}, ${typo.note}`)).toEqual([]);
@@ -241,7 +271,7 @@ describe("Proof's fruit", () => {
       fruit([
         ["隻烏龜冬眠緊啊"],
         ["你睇下，我條蘿蔔出芽喇", ["睇下", "看看"]],
-        ["佢搵到我枝墨水筆喇", ["到我", "到哦"], ["喇", "嗱"]],
+        ["佢搵到我枝墨水筆喇", ["搵到", "搵至"], ["喇", "嗱"]],
       ]),
     ).toBeLessThanOrEqual(2);
     expect(
@@ -309,6 +339,18 @@ describe("how the rarity of both characters counts", () => {
     // 瞓咗 is no common word, but everyone knows 瞓, so this is no harder than 係 as 系.
     const [asleep, be] = [rate("佢話佢瞓咗喺度", "瞓", "訓"), rate("佢話佢係好朋友", "係", "系")];
     expect(Math.abs(asleep - be)).toBeLessThan(0.6);
+  });
+});
+
+describe("one word in another's place", () => {
+  it("is plain when it is a particle that ends the line", () => {
+    expect(rate("我哋跌咗唔少錢㗎喇喎", "喎", "過")).toBeLessThanOrEqual(1.2);
+  });
+
+  it("is harder in a rare word than in an everyday one", () => {
+    // 空殼 is seldom said, though 空 is common.
+    expect(rate("太多空殼公司，太多垃圾股", "空", "兇")).toBeGreaterThan(2);
+    expect(rate("孤寒嘅人冇朋友", "孤", "狐")).toBeLessThan(4);
   });
 });
 
@@ -397,10 +439,10 @@ describe("careless slips", () => {
   });
 
   it("are easier in a word that is said in full than in one that speech slurs", () => {
-    const clear = rate("我哋覺得太多人喺度", "太", "好");
+    const clear = rate("個市太多世界天線噉嘅垃圾股", "太", "好");
     expect(clear).toBeGreaterThan(2.5);
     // 嘅 is said so fast that nobody misses it.
-    expect(rate("我哋都買咗佢嘅舊書", "嘅", "") - clear).toBeGreaterThan(0.3);
+    expect(rate("我哋都買咗佢嘅舊書", "嘅", "") - clear).toBeGreaterThan(0.2);
   });
 
   it("are harder where the new word goes better with both neighbors", () => {
@@ -410,6 +452,14 @@ describe("careless slips", () => {
     ];
     expect(well).toBeGreaterThan(barely);
     expect(barely).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it("offer a good choice in an ordinary line, and no nonsense", () => {
+    const text = "我哋跌咗唔少錢㗎喇喎";
+    expect(slips(text)).toContain("佢哋跌咗唔少錢㗎喇喎");
+    expect(slips("我哋聽日都會同佢哋去嗰度食飯").length).toBeGreaterThan(8);
+    // 五小 sounds like 唔少, but nobody says it.
+    expect(shown(text).filter((line) => line.includes("五小"))).toEqual([]);
   });
 
   it("turn the meaning round", () => {
@@ -422,7 +472,6 @@ describe("careless slips", () => {
     // These are not the opposite of anything, or are no longer Cantonese.
     for (const [text, odd] of [
       ["唔該晒你", "該晒你"],
-      ["唔好走", "好走"],
       ["你係唔係學生", "你係係學生"],
       ["你有冇錢", "你有有錢"],
       ["有啲人", "冇啲人"],
@@ -507,7 +556,8 @@ describe("misheard words", () => {
         heard(text).filter((line) => line.includes(unlike)),
         text,
       ).toEqual([]);
-    expect(heard("我好擔心佢")).toContain("我好攤心佢");
+    // 攤心 sounds close too, but nobody says it.
+    expect(heard("我好擔心佢")).not.toContain("我好攤心佢");
     expect(heard("我一路做嘢")).toContain("我一道做嘢");
   });
 

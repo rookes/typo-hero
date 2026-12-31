@@ -125,6 +125,35 @@ export const CLIMB_SCENES: readonly number[] = [24, 16];
 /** The lines in each scene of a game of Proof. */
 const PROOF_SCENES: readonly number[] = [12, 12];
 
+/**
+ * Whether a typo is in the same word as one of some others. Words with no space between them are one
+ * here, as 垃圾 and 股 are, unless each is a single character. Two slips in one word only show each
+ * other up. `words` are the line's.
+ */
+function shareWord(words: readonly Range[], typo: Edit, others: readonly Edit[]): boolean {
+  /** The words a typo changes, by their places in the line; both, for text put in between two. */
+  const changed = ({ start, end }: Edit) =>
+    words.flatMap(({ from, to }, i) =>
+      start === end
+        ? from <= start && to >= start
+          ? [i]
+          : []
+        : from < end && to > start
+          ? [i]
+          : [],
+    );
+  const isLong = ({ from, to }: Range) => to - from > 1;
+  const joined = (a: number, b: number) => {
+    const [first, second] = [words[Math.min(a, b)]!, words[Math.max(a, b)]!];
+    return (
+      a === b ||
+      (Math.abs(a - b) === 1 && first.to === second.from && (isLong(first) || isLong(second)))
+    );
+  };
+  const own = changed(typo);
+  return others.some((other) => changed(other).some((b) => own.some((a) => joined(a, b))));
+}
+
 export type Planter = Awaited<ReturnType<typeof createPlanter>>;
 
 /**
@@ -287,6 +316,7 @@ export async function createPlanter(
       const line = weightedPick(open, room, rng)!;
       const cue = track.cues[line.index]!;
       const before = variety.on(cue.text);
+      const words = setup.words(line.original);
       const withEdit = (edit: Edit) =>
         [...line.typos, edit].sort((a, b) => a.start - b.start || a.end - b.end);
       const fits = (edit: Edit) =>
@@ -295,7 +325,9 @@ export async function createPlanter(
             t.start !== edit.start &&
             (edit.end <= t.start || edit.start >= t.end) &&
             canShareLine(edit, t),
-        ) && !before.repeats(edit);
+        ) &&
+        !shareWord(words, edit, line.typos) &&
+        !before.repeats(edit);
       // Asked only of the typo picked, since it reads the whole segment.
       const confirm = (edit: Edit) =>
         canTellApart(
@@ -511,7 +543,8 @@ export async function createPlanter(
         const { lines, passed, texts, reading } = segment;
         const place = byReading.indexOf(segment) / Math.max(1, segments.length - 1);
         const at = ([from, to]: readonly [number, number]) => from + (to - from) * place;
-        const wanted = typosToReach(setup, at(holds.ratings), reading);
+        const aim = Math.max(at(holds.ratings), holds.lowest * reading);
+        const wanted = typosToReach(setup, aim, reading);
         const count = Math.max(
           holds.fewest,
           Math.floor(sizeOf(texts.join("\n")) * at(holds.crowd) * eased + rng()),

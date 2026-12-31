@@ -3,9 +3,19 @@
  * offered first (系 for 係), and words misheard as others that sound close (一道 for 一路).
  * Spell checkers miss both, since the result is made of real characters.
  */
-import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
+import {
+  chars,
+  type DifficultyPart,
+  defineRule,
+  factors,
+  type Lexicon,
+  R,
+  type Rule,
+  type Suggestion,
+} from "@typo-hero/core";
+import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, PARTICLES } from "../data";
-import { closeRarity, everydayCharacter, RARER } from "../factors";
+import { closeRarity, everydayCharacter, RARER, rareWord } from "../factors";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -62,40 +72,100 @@ export const sameSound: Rule = defineRule({
 });
 
 /**
- * Mishearings: one to four syllables written as a dictionary word that sounds close, most
- * often with the same tones. They start and end at word edges, as a listener hears words,
- * and leave particles to the particle rules.
+ * Only words about as common as the one said, which people really say: rare ones, and other
+ * scripts, stand out.
+ */
+const believable = (change: Parameters<typeof R.believable>[0]) =>
+  R.believable(change, { maxGap: MAX_GAP });
+
+const canBeHeard = R.spans({
+  min: 1,
+  max: 4,
+  every: (ch, _i, line) => !PARTICLES.includes(ch) && line.lexicon.readingsOf(ch).length > 0,
+});
+
+/**
+ * Mishearings: two to four syllables written as a dictionary word that sounds close, most often with
+ * the same tones. They start and end at word edges, as a listener hears words, leave particles to
+ * the particle rules, and give a line that makes some sense (see `R.reads`): 五小 for 唔少 is no
+ * word at all.
  */
 export const misheard: Rule = defineRule({
   id: "misheard",
   kind: "misheard",
-  about: "Writes one to four syllables as a real word that sounds close.",
-  where: R.spans({
-    min: 1,
-    max: 4,
-    every: (ch, _i, line) => !PARTICLES.includes(ch) && line.lexicon.readingsOf(ch).length > 0,
-  }),
+  about: "Writes two to four syllables as a word people say that sounds close.",
+  where: (line, ctx) => canBeHeard(line, ctx).filter((t) => t.end - t.start > 1),
   when: R.wholeWords(),
-  // Only words about as common as the one said: rare ones, and other scripts, stand out.
-  change: R.believable(
-    R.soundAlike({
-      maxDistance: { 1: 0.2, 2: 0.15, 3: 0.15, 4: 0.15 },
-      // A longer word needs every syllable to sound close, or 目標 would pass for 馬票, and most of
-      // them closer still, or 番薯 would pass for 班主.
-      maxSyllable: 0.3,
-      perSpan: 12,
-      sameWithin: SAME_SOUND,
-    }),
-    { maxGap: MAX_GAP },
+  change: R.readsWell(
+    believable(
+      R.soundAlike({
+        maxDistance: { 2: 0.15, 3: 0.15, 4: 0.15 },
+        // Every syllable must sound close, or 目標 would pass for 馬票, and most of them closer
+        // still, or 番薯 would pass for 班主.
+        maxSyllable: 0.3,
+        perSpan: 40,
+        sameWithin: SAME_SOUND,
+      }),
+    ),
+    { min: 0.4, limit: 12 },
   ),
-  // One syllable gives a mishearing little to go on, so most take in two or more.
-  weight: (t) => (chars(t.text).length > 1 ? 0.6 : 0.15),
+  weight: 0.6,
   examples: { 我一路做嘢: ["我一道做嘢"] },
-  never: { 我知道喇: ["我知道家"], 係噉樣: ["係禁樣"] },
+  never: { 我知道喇: ["我知道家"], 係噉樣: ["係禁樣"], 唔少錢: ["五小錢"] },
+});
+
+/** One syllable gives a mishearing little to go on, so these are made less often. */
+export const misheardSyllable: Rule = defineRule({
+  id: "misheard-syllable",
+  kind: "misheard",
+  about: "Writes one syllable as a common word that sounds close.",
+  where: (line, ctx) => canBeHeard(line, ctx).filter((t) => t.end - t.start === 1),
+  when: R.wholeWords(),
+  change: believable(R.soundAlike({ maxDistance: 0.2, perSpan: 12, sameWithin: SAME_SOUND })),
+  weight: 0.15,
+  examples: { 我好擔心佢: ["我可擔心佢"] },
+});
+
+/** Words of one character that hold speech together, such as 嘅, 個 and 就. */
+const isSlurred = (word: string, lexicon: Lexicon) =>
+  chars(word).length === 1 && lexicon.hasTag(word, SMALL_WORD) && !PARTICLES.includes(word);
+
+/** What each small word could be slurred into, found once for each. */
+const slurredInto = () => new Map<string, Suggestion[]>();
+const NEARLY = R.soundAlike({ maxDistance: 0.3, perSpan: 400, sameWithin: SAME_SOUND });
+
+const slurs: Parameters<typeof R.readsWell>[0] = (t, line, ctx) => {
+  const found = R.resolve(slurredInto, ctx);
+  let own = found.get(t.text);
+  if (!own) {
+    own = believable(NEARLY)(t, line, ctx).filter((s) => isSlurred(s.replacement, line.lexicon));
+    found.set(t.text, own);
+  }
+  return own;
+};
+/**
+ * Fast speech slurs the small words, so one passes for another that sounds a little like it, where
+ * the line reads just as well: 又 for 就.
+ */
+export const slurred: Rule = defineRule({
+  id: "slurred",
+  kind: "misheard",
+  about: "Writes a small word as another that fast speech could turn it into, such as 又 for 就.",
+  where: R.tokens({ tag: SMALL_WORD }),
+  when: (t, line) => isSlurred(t.text, line.lexicon),
+  change: R.readsWell(slurs, { min: 0.55, limit: 6 }),
+  weight: 0.4,
+  // Both are everyday words, so nothing about them stands out.
+  difficulty: [
+    2.8,
+    R.use(factors.soundsAlike, { maxAmount: 0.7, neutralDistance: 0.2 }),
+    R.use(factors.readsNaturally, { ifOddly: -0.8, ifWell: 0.5 }),
+  ],
+  examples: { 佢根本就冇錢: ["佢根本又冇錢"] },
 });
 
 /** Every sound rule but `mixup` and `borrowed`, whose lists come before the other kinds (see ../index.ts). */
-export const soundRules = [sameSound, misheard];
+export const soundRules = [sameSound, slurred, misheard, misheardSyllable];
 
 /**
  * How hard a same-sound slip is to spot: harder when both characters are about as common, and easier
@@ -107,6 +177,7 @@ export const sameSoundDifficulty: DifficultyPart[] = [
   R.use(factors.stillAWord, { ifWord: 0.3, ifNotAWord: 0 }),
   R.use(factors.rarerText, RARER),
   R.use(everydayCharacter),
+  R.use(rareWord),
   R.use(closeRarity),
 ];
 
@@ -119,5 +190,7 @@ export const misheardDifficulty: DifficultyPart[] = [
   R.use(factors.soundsAlike, { maxAmount: 0.7, neutralDistance: 0.12 }),
   R.use(factors.rarerText, RARER),
   R.use(everydayCharacter),
+  R.use(rareWord, { amount: 0.4 }),
   R.use(closeRarity),
+  R.use(factors.readsNaturally, { ifOddly: -0.6, ifWell: 0.5 }),
 ];

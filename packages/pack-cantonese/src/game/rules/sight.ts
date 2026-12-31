@@ -4,7 +4,7 @@
  * sight measure says which characters look alike, so this needs no list.
  */
 import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
-import { characterLooksAlike, closeRarity, everydayCharacter } from "../factors";
+import { characterLooksAlike, closeRarity, everydayCharacter, rareWord } from "../factors";
 
 export const lookalike: Rule = defineRule({
   id: "lookalike",
@@ -31,5 +31,6 @@ export const lookalikeDifficulty: DifficultyPart[] = [
   R.use(characterLooksAlike),
   R.use(factors.rarerText, { amount: -0.3, noGap: 0.15, fullGap: 0.5 }),
   R.use(everydayCharacter),
+  R.use(rareWord, { amount: 0.3 }),
   R.use(closeRarity),
 ];

@@ -50,6 +50,7 @@ import {
   createLexicon,
   findEndings,
   isHan,
+  isLetter,
   longestMatch,
   parseSubtitles,
   respellLine,
@@ -575,7 +576,17 @@ async function glyphs() {
     const average = soft.reduce((sum, v) => sum + v, 0) / soft.length;
     return soft.map((v) => v - average);
   }
-  const dot = (a: Float64Array, b: Float64Array) => a.reduce((sum, v, i) => sum + v * b[i]!, 0);
+  const soft = new Map<string, Float32Array>();
+  /** A character blurred as an eye passing over a line sees it, scaled to a length of 1. */
+  const softly = (ch: string) => {
+    let own = soft.get(ch);
+    if (!own) {
+      const whole = blurred(ch);
+      const length = Math.sqrt(whole.reduce((sum, v) => sum + v * v, 0));
+      soft.set(ch, (own = Float32Array.from(whole, (v) => v / length)));
+    }
+    return own;
+  };
 
   const cost = (pixels: number) =>
     Math.min(1, Math.round((100 * pixels) / SIGHT.fullDifference) / 100);
@@ -584,8 +595,10 @@ async function glyphs() {
     cost: (a: string, b: string) => cost(unlike(draw(a), draw(b))),
     /** How unlike two characters look at a glance, from 0 to 1: how little their blurs match. */
     glance(a: string, b: string) {
-      const [x, y] = [blurred(a), blurred(b)];
-      const match = dot(x, y) / Math.sqrt(dot(x, x) * dot(y, y));
+      const [x, y] = [softly(a), softly(b)];
+      // Asked of very many pairs, so a plain loop: it is ten times as fast.
+      let match = 0;
+      for (let i = 0; i < x.length; i++) match += x[i]! * y[i]!;
       return Math.min(1, (1 - match) / SIGHT.fullBlurDifference);
     },
     /**
@@ -752,8 +765,15 @@ function shapes(strokes: ReadonlyMap<string, number>) {
     return best;
   };
   return {
-    /** The characters in `among` that look like each of `from`, with their cost. */
-    lookalikes(from: Iterable<string>, among: Iterable<string>): Map<string, [string, number][]> {
+    /**
+     * The characters in `among` that look like each of `from`, with their cost. `glance` says how
+     * unlike two look as a whole, which counts where they share only some of their strokes.
+     */
+    lookalikes(
+      from: Iterable<string>,
+      among: Iterable<string>,
+      glance: (a: string, b: string) => number,
+    ): Map<string, [string, number][]> {
       const all = [...new Set([...from, ...among])];
       // Characters by the larger parts they hold, so each is compared only with those it can match.
       const holding = new Map<string, string[]>();
@@ -768,7 +788,10 @@ function shapes(strokes: ReadonlyMap<string, number>) {
             if (b === a || seen.has(b)) continue;
             seen.add(b);
             const s = share(a, b);
-            if (s >= SIGHT.sharedPart)
+            if (s < SIGHT.sharedPart) continue;
+            const alike =
+              s >= SIGHT.mostlyShared || isTurned(a, b) || glance(a, b) <= SIGHT.keepGlance;
+            if (alike)
               push(found, a, [
                 b,
                 Math.round(100 * (SIGHT.leastCost + (1 - SIGHT.leastCost) * (1 - s))) / 100,
@@ -862,7 +885,7 @@ async function writeSight(glyph: Awaited<ReturnType<typeof glyphs>>) {
       list.filter(([other]) => !formPairs.has(ch + other)),
     );
   const sight = choose(
-    [shapes(unihan.strokes).lookalikes(seen, typed), ink, shaped, sameChar],
+    [shapes(unihan.strokes).lookalikes(seen, typed, glyph.glance), ink, shaped, sameChar],
     seen,
     count,
   );
@@ -920,61 +943,172 @@ async function writeForms(glyph: Awaited<ReturnType<typeof glyphs>>) {
 
 // ---- Words that go together -----------------------------------------------------------
 
+/** The phrases of a line, each a run of words with no punctuation inside. */
+function phrasesOf(line: string, segment: (line: string) => { text: string; start: number }[]) {
+  const phrases: string[][] = [[]];
+  for (const { text } of segment(line))
+    if (!chars(text).some(isLetter)) phrases.push([]);
+    else phrases.at(-1)!.push(text);
+  return phrases.filter((words) => words.length);
+}
+
+/** Two words side by side: how often, how often as `whole` words, and in which shows. */
+interface WordPair {
+  first: string;
+  next: string;
+  count: number;
+  whole: number;
+  in: Set<string>;
+}
+
+/** Stands for the start of a phrase, as a first word, and for its end, as a next one. */
+const EDGE = "";
+/** Stands for any word too rare to count on its own, such as a name, and any in another script. */
+const RARE = "*";
+
 /**
- * The pairs of words that stand side by side far more often than chance, in enough shows
- * that no one story explains them. Strength is how many times more often, in doublings
- * (pointwise mutual information). A word of two or three characters also counts as a pair of
- * the words it splits into (唔係 as 唔 and 係), since leaving one out leaves a word.
+ * What people say beside what: how often each word is said, which words stand side by side, and
+ * which are used alike, so that a lexicon can tell how naturally a line reads
+ * (`Lexicon.collocation`). Phrase edges count as words, since some words seldom start or end one, and so do all the rare words together.
+ * A word of two or three characters also counts as a pair of the words it splits into (唔係 as 唔
+ * and 係), since leaving one out leaves a word. Counts only: no line can be read back from them.
  */
 function writeCollocations({ curated, shows }: { curated: string[]; shows: string[] }) {
   const lexicon = builtLexicon();
   const segment = longestMatch(lexicon, LONGEST_WORD);
-  const pairs = new Map<string, { first: string; next: string; count: number; in: Set<string> }>();
-  const firsts = new Map<string, number>();
-  const nexts = new Map<string, number>();
-  let total = 0;
-  const count = (first: string, next: string, show: string) => {
+  const pairs = new Map<string, WordPair>();
+  const said = new Map<string, { first: number; next: number; whole: number; in: Set<string> }>();
+  const of = (word: string) => {
+    let own = said.get(word);
+    if (!own) said.set(word, (own = { first: 0, next: 0, whole: 0, in: new Set() }));
+    return own;
+  };
+  const count = (first: string, next: string, show: string, whole = true) => {
     const key = `${first} ${next}`;
     let pair = pairs.get(key);
-    if (!pair) pairs.set(key, (pair = { first, next, count: 0, in: new Set() }));
+    if (!pair) pairs.set(key, (pair = { first, next, count: 0, whole: 0, in: new Set() }));
     pair.count++;
     pair.in.add(show);
-    firsts.set(first, (firsts.get(first) ?? 0) + 1);
-    nexts.set(next, (nexts.get(next) ?? 0) + 1);
-    total++;
+    of(first).first++;
+    of(next).next++;
+    if (!whole) return;
+    pair.whole++;
+    of(next).whole++;
+    of(next).in.add(show);
   };
-  curated.forEach((line, at) => {
-    const show = shows[at]!;
-    let last: { text: string; end: number } | null = null;
-    for (const piece of segment(line)) {
-      const c = chars(piece.text);
-      if (!c.every(isHan)) {
-        last = null;
-        continue;
+  const phrases = curated.flatMap((line, at) =>
+    phrasesOf(line, segment).map((phrase) => ({ phrase, show: shows[at]! })),
+  );
+  const times = new Map<string, number>();
+  for (const { phrase } of phrases)
+    for (const word of phrase) times.set(word, (times.get(word) ?? 0) + 1);
+  const isCommon = (word: string) => chars(word).every(isHan) && times.get(word)! >= MIN_SAID;
+  for (const { phrase, show } of phrases) {
+    const words = [EDGE, ...phrase.map((word) => (isCommon(word) ? word : RARE)), EDGE];
+    for (let i = 1; i < words.length; i++) count(words[i - 1]!, words[i]!, show);
+    for (const word of phrase) {
+      const c = chars(word);
+      if (c.length !== 2 && c.length !== 3) continue;
+      for (let i = 1; i < c.length; i++) {
+        const [first, next] = [c.slice(0, i).join(""), c.slice(i).join("")];
+        if (lexicon.has(first) && lexicon.has(next)) count(first, next, show, false);
       }
-      if (last?.end === piece.start) count(last.text, piece.text, show);
-      if (c.length === 2 || c.length === 3)
-        for (let i = 1; i < c.length; i++) {
-          const [first, next] = [c.slice(0, i).join(""), c.slice(i).join("")];
-          if (lexicon.has(first) && lexicon.has(next)) count(first, next, show);
-        }
-      last = piece;
     }
-  });
-  const kept = [...pairs.values()]
+  }
+
+  // Words said often enough to know how they are used, commonest first.
+  const words = [...said]
+    .filter(([, own]) => own.next >= MIN_SAID)
+    .sort((a, b) => b[1].next - a[1].next);
+  const known = new Set(words.map(([word]) => word));
+  const all = [...pairs.values()].filter((p) => known.has(p.first) && known.has(p.next));
+  const kept = all
     .filter((p) => p.count >= MIN_PAIR_COUNT && p.in.size >= MIN_PAIR_SHOWS)
-    .map((p) => ({
-      ...p,
-      doublings: Math.log2((p.count * total) / (firsts.get(p.first)! * nexts.get(p.next)!)),
-    }))
-    .filter((p) => p.doublings >= 1)
     .sort((a, b) => b.count - a.count);
   const byFirst = new Map<string, string[]>();
-  for (const { first, next, doublings } of kept)
-    push(byFirst, first, next + Math.min(9, Math.round(doublings)));
-  console.log(`Collocations: ${kept.length} pairs of ${pairs.size}`);
+  for (const { first, next, count } of kept) push(byFirst, first, next + roughly(count));
+
+  const everywhere = new Set(shows).size;
+  const small = words.filter(
+    ([word, own]) =>
+      word !== EDGE &&
+      word !== RARE &&
+      chars(word).length <= 2 &&
+      own.whole >= SMALL_WORD.count &&
+      own.in.size >= SMALL_WORD.shows * everywhere,
+  );
+  const alike = usedAlike(
+    words.map(([word]) => word),
+    all,
+  );
+  console.log(
+    `Collocations: ${words.length} words, ${kept.length} pairs of ${pairs.size}, ${small.length} small words`,
+  );
   writeData("collocations.json", {
+    words: words
+      .map(([word, own]) => [word, roughly(own.first), roughly(own.next)].join("\t"))
+      .join("\n"),
     pairs: [...byFirst].map(([first, list]) => `${first}\t${list.join(" ")}`).join("\n"),
+    alike: alike.map(([word, list]) => `${word}\t${list.join(" ")}`).join("\n"),
+    small: small.map(([word]) => word).join(" "),
+  });
+}
+
+/** A count to two figures, which is all a comparison needs and packs smaller. */
+const roughly = (count: number) => (count < 100 ? count : Number(count.toPrecision(2)));
+
+/**
+ * The words used most like each word: those that keep the same company before them and after them.
+ * Each word is a list of how much more often than chance it stands beside each common word, on
+ * either side, and two words are as alike as the cosine of their lists. Only whole words count here,
+ * or 少 would be used like 爺 for the halves of 少爺.
+ */
+function usedAlike(
+  words: readonly string[],
+  pairs: readonly WordPair[],
+): [word: string, alike: string[]][] {
+  const at = new Map(words.map((word, i) => [word, i]));
+  const beside = Math.min(COMPANY, words.length);
+  const width = 2 * beside;
+  const table = words.map(() => new Float32Array(width));
+  for (const { first, next, whole } of pairs) {
+    const [i, j] = [at.get(first)!, at.get(next)!];
+    if (j < beside) table[i]![beside + j]! += whole;
+    if (i < beside) table[j]![i]! += whole;
+  }
+  const columns = new Float64Array(width);
+  for (const row of table) row.forEach((n, k) => (columns[k]! += n));
+  for (const from of [0, beside]) {
+    const total = columns.subarray(from, from + beside).reduce((sum, n) => sum + n, 0);
+    for (const row of table) {
+      const side = row.subarray(from, from + beside);
+      const own = side.reduce((sum, n) => sum + n, 0);
+      side.forEach((n, k) => {
+        const often = n && Math.log2((n * total) / (own * columns[from + k]!));
+        // Seen once or twice says little.
+        side[k] = Math.max(0, often) * Math.min(1, n / 3);
+      });
+    }
+  }
+  for (const row of table) {
+    const size = Math.hypot(...row) || 1;
+    row.forEach((n, k) => (row[k] = n / size));
+  }
+  const isWord = (word: string) => word !== EDGE && word !== RARE;
+  const found: [alike: number, word: string][][] = words.map(() => []);
+  words.forEach((word, i) => {
+    for (let j = 0; j < i && isWord(word); j++) {
+      const [one, other] = [table[i]!, table[j]!];
+      let sum = 0;
+      for (let k = 0; k < width; k++) sum += one[k]! * other[k]!;
+      if (sum < MIN_ALIKE || !isWord(words[j]!)) continue;
+      found[i]!.push([sum, words[j]!]);
+      found[j]!.push([sum, word]);
+    }
+  });
+  return found.flatMap((list, i): [string, string[]][] => {
+    const best = list.sort((a, b) => b[0] - a[0]).slice(0, MOST_ALIKE);
+    return best.length ? [[words[i]!, best.map(([sum, w]) => w + Math.round(100 * sum))]] : [];
   });
 }
 
@@ -1262,9 +1396,18 @@ const MIN_PARTICLE_COUNT = 50;
 /** The fewest times a character must appear in the corpus to list its Simplified form. */
 const MIN_FORM_COUNT = 20;
 
-/** The fewest times two words must stand side by side, and in how many shows, to go together. */
-const MIN_PAIR_COUNT = 8;
-const MIN_PAIR_SHOWS = 4;
+/** The fewest times a word must be said to know how it is used. */
+const MIN_SAID = 20;
+/** The fewest times two words must stand side by side, and in how many shows, to be listed. */
+const MIN_PAIR_COUNT = 5;
+const MIN_PAIR_SHOWS = 3;
+/** Small words are said at least this often, in this share of the shows. */
+const SMALL_WORD = { count: 400, shows: 0.8 };
+/** How many of the commonest words to compare the company of two words by. */
+const COMPANY = 500;
+/** How alike two words must be used, at least, and how many to list for each. */
+const MIN_ALIKE = 0.25;
+const MOST_ALIKE = 8;
 
 /** The fewest words.hk words a character pair must differ in to count as variants. */
 const MIN_VARIANT_WORDS = 3;
