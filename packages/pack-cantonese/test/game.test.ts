@@ -367,6 +367,9 @@ describe("common mix-ups", () => {
       rate("我哋都覺得佢嘅書好靚", "嘅", "既"),
       rate("我哋都想食呢啲嘢先", "嘢", "野"),
       rate("我哋都知道佢瞓咗好耐", "瞓", "訓"),
+      // The standard has these as forms of the whole word, which are subtle otherwise.
+      rate("今日我哋都想去食飯", "哋", "地"),
+      rate("聽日去嗰度食飯先", "嗰", "果"),
     ];
     const everyday = [
       rate("我哋都話佢係好朋友", "係", "喺"),
@@ -391,6 +394,13 @@ describe("careless slips", () => {
     for (const line of slips("你會唔會去"))
       expect(line).not.toMatch(/^你[^會]唔會去$|^你會唔[^會]去$/);
     expect(slips("真係好").every((line) => !/^真[^係]/.test(line))).toBe(true);
+  });
+
+  it("are easier in a word that is said in full than in one that speech slurs", () => {
+    const clear = rate("我哋覺得太多人喺度", "太", "好");
+    expect(clear).toBeGreaterThan(2.5);
+    // 嘅 is said so fast that nobody misses it.
+    expect(rate("我哋都買咗佢嘅舊書", "嘅", "") - clear).toBeGreaterThan(0.3);
   });
 
   it("are harder where the new word goes better with both neighbors", () => {

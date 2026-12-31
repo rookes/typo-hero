@@ -153,6 +153,14 @@ describe("the measures", () => {
       ["而家", "而傢"],
     ] as const)
       expect(distance("sight", a, b), a + b).toBeLessThan(0.5);
+    // 計 and 信 share 言, and 昔 is in 借 and 鵲, but on the other side.
+    for (const [a, b] of [
+      ["計", "信"],
+      ["借", "鵲"],
+    ] as const)
+      expect(distance("sight", a, b), a + b).toBe(1);
+    // The same parts the other way round are easy to mix up.
+    expect(distance("sight", "陪", "部")).toBeLessThan(0.5);
     // 喎 and 啱 share only 口, which anyone who reads Chinese tells apart.
     expect(distance("sight", "喎", "啱")).toBe(1);
     expect(distance("sight", "噉", "咁")).toBe(1);

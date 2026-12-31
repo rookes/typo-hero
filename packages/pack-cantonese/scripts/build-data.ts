@@ -643,16 +643,50 @@ async function glyphs() {
   };
 }
 
+/** Where the middle of a part is in its character, across and down from 0 to 1, and its size. */
+interface Place {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const WHOLE: Place = { x: 0.5, y: 0.5, w: 1, h: 1 };
+
+/**
+ * Where each of a character's parts stands, by how the table says they are put together: side by
+ * side (a), one above another (d), or one round another (s), which leaves the inner one two thirds
+ * of the square, away from the sides the outer one takes. In any other way, each fills the square.
+ */
+function placesOf(how: string, count: number): Place[] {
+  const all = Array.from({ length: count }, () => WHOLE);
+  if (/^[ad]([/]|$)/.test(how))
+    return all.map((_, i) => {
+      const [middle, size] = [(i + 0.5) / count, 1 / count];
+      return how[0] === "a" ? { ...WHOLE, x: middle, w: size } : { ...WHOLE, y: middle, h: size };
+    });
+  const [, sides] = /^s([tblr]*)([/]|$)/.exec(how) ?? [];
+  if (sides === undefined) return all;
+  const away = (low: string, high: string) =>
+    0.5 + (Number(sides.includes(low)) - Number(sides.includes(high))) / 6;
+  const inner = { x: away("l", "r"), y: away("t", "b"), w: 2 / 3, h: 2 / 3 };
+  return all.map((place, i) => (i ? inner : place));
+}
+
 /**
  * How characters are built from parts, to find those that share a large part: 喎 (口 and
  * 咼) and 禍 (礻 and 咼), or 啊 (口 and 阿) and 阿 itself. A part counts by its strokes, and
- * two characters look alike when a part they share makes up a good share of both.
+ * two characters look alike when a part they share makes up a good share of both. It must stand in
+ * about the same place: 言 is on the left of 計 and the right of 信, which look nothing alike.
  */
 function shapes(strokes: ReadonlyMap<string, number>) {
   const built = new Map<string, string[]>();
+  const places = new Map<string, Place[]>();
   for (const line of readFileSync(join(cacheDir, "cjk-decomp.txt"), "utf8").split("\n")) {
-    const m = /^([^:]+):[^(]+\((.*)\)$/.exec(line);
-    if (m) built.set(m[1]!, m[2]!.split(",").filter(Boolean));
+    const m = /^([^:]+):([^(]+)\((.*)\)$/.exec(line);
+    if (!m) continue;
+    const parts = m[3]!.split(",").filter(Boolean);
+    built.set(m[1]!, parts);
+    places.set(m[1]!, placesOf(m[2]!, parts.length));
   }
   // Strokes of a part with none given (a radical form, say): those of its own parts.
   const weights = new Map<string, number>();
@@ -666,18 +700,35 @@ function shapes(strokes: ReadonlyMap<string, number>) {
     weights.set(part, total);
     return total;
   };
-  /** A character and every part inside it, however deep. */
-  const insides = new Map<string, Set<string>>();
-  const within = (part: string, path = new Set<string>()): Set<string> => {
+  /** A character and every part inside it, however deep, with each place it stands in. */
+  const insides = new Map<string, Map<string, Place[]>>();
+  const within = (part: string, path = new Set<string>()): Map<string, Place[]> => {
     const known = insides.get(part);
     if (known) return known;
-    const out = new Set([part]);
+    const out = new Map([[part, [WHOLE]]]);
     if (!path.has(part)) {
       path.add(part);
-      for (const p of built.get(part) ?? []) for (const q of within(p, path)) out.add(q);
+      (built.get(part) ?? []).forEach((p, i) => {
+        const { x, y, w, h } = places.get(part)![i]!;
+        for (const [q, own] of within(p, path))
+          for (const at of own)
+            push(out, q, {
+              ...{ x: x + (at.x - 0.5) * w, y: y + (at.y - 0.5) * h },
+              ...{ w: w * at.w, h: h * at.h },
+            });
+      });
     }
     insides.set(part, out);
     return out;
+  };
+  const inOnePlace = (own: readonly Place[], other: readonly Place[]) =>
+    own.some((a) =>
+      other.some((b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= SIGHT.partMoved),
+    );
+  /** 陪 and 部, or 杏 and 呆: the same parts the other way round, which are easy to mix up. */
+  const isTurned = (a: string, b: string) => {
+    const [own, other] = [built.get(a) ?? [], built.get(b) ?? []];
+    return own.length === 2 && own[0] === other[1] && own[1] === other[0];
   };
   /**
    * A part smaller than the character it is in, or the character itself. The table has odd
@@ -688,11 +739,15 @@ function shapes(strokes: ReadonlyMap<string, number>) {
   /** The share of the less-covered character that a part they share makes up; 0 for none. */
   const share = (a: string, b: string) => {
     const inB = within(b);
+    const turned = isTurned(a, b);
     let best = 0;
-    for (const part of within(a)) {
-      if (!inB.has(part) || !inside(part, a) || !inside(part, b)) continue;
+    for (const [part, own] of within(a)) {
+      const other = inB.get(part);
+      if (!other || !inside(part, a) || !inside(part, b)) continue;
+      if (!turned && !inOnePlace(own, other)) continue;
       const w = weight(part);
-      best = Math.max(best, Math.min(1, w / weight(a), w / weight(b)));
+      const covers = Math.min(1, w / weight(a), w / weight(b));
+      if (w > 3 || covers >= SIGHT.smallPart) best = Math.max(best, covers);
     }
     return best;
   };
@@ -703,11 +758,11 @@ function shapes(strokes: ReadonlyMap<string, number>) {
       // Characters by the larger parts they hold, so each is compared only with those it can match.
       const holding = new Map<string, string[]>();
       for (const ch of all)
-        for (const part of within(ch)) if (weight(part) >= 3) push(holding, part, ch);
+        for (const part of within(ch).keys()) if (weight(part) >= 3) push(holding, part, ch);
       const found = new Map<string, [string, number][]>();
       for (const a of from) {
         const seen = new Set<string>();
-        for (const part of within(a)) {
+        for (const part of within(a).keys()) {
           if (weight(part) / weight(a) < SIGHT.sharedPart) continue;
           for (const b of holding.get(part) ?? []) {
             if (b === a || seen.has(b)) continue;

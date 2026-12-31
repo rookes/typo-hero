@@ -5,11 +5,23 @@
  * mistakes under it. With no standard, every form counts, so this kind plants nothing.
  */
 import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
+import { BORROWED } from "../data";
 import { particleForm, RARER } from "../factors";
 
 /** How common a form is, from 0 to 1, by its rarest character. */
 const commonness = (form: string, freq: (ch: string) => number) =>
   Math.min(...chars(form).map((c) => Math.log1p(freq(c)) / Math.log1p(500)), 1);
+
+/** 我地 for 我哋: a beginner's simpler character, which has a rule of its own and is no subtle slip. */
+const isBorrowed = (word: string, form: string) => {
+  const [was, now] = [chars(word), chars(form)];
+  return (
+    was.length === now.length &&
+    was.every(
+      (ch, i) => ch === now[i] || BORROWED.some(([right, slip]) => ch === right && slip === now[i]),
+    )
+  );
+};
 
 export const otherCharacter: Rule = defineRule({
   id: "other-character",
@@ -40,6 +52,7 @@ export const otherWord: Rule = defineRule({
     ctx.standard
       .formsOf(t.text)
       .filter((form) => line.lexicon.fold(form) !== line.lexicon.fold(t.text))
+      .filter((form) => !isBorrowed(t.text, form))
       .filter((form) => !ctx.standard.corrects(t.text, form))
       .map((form) => ({
         replacement: form,

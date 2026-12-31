@@ -1,6 +1,6 @@
 /** Reasons a Cantonese typo is easier or harder to spot, beside the core's own. */
 import { chars, clamp, defineFactor, factors, likeness, rarityGap } from "@typo-hero/core";
-import { PARTICLES } from "./data";
+import { PARTICLES, SMALL_WORDS } from "./data";
 
 /**
  * How much easier a slip is in a word that everyone knows (see `factors.everydayWord`): the most in
@@ -85,6 +85,31 @@ export const characterLooksAlike = likeness({
   different: "looks different",
   maxAmount: 1.3,
   neutralDistance: 0.5,
+});
+
+/**
+ * Speech slurs over the smallest words (係, 就, 我), so one can pass for another. The rest are said in
+ * full: 太 is no 好.
+ */
+export const saidClearly = defineFactor({
+  id: "saidClearly",
+  about:
+    "Whether a word swapped for one used alike is said in full, as all but the smallest words are: then the ear catches it more easily.",
+  reads: "saidClearly",
+  formula: "saidClearly ? amount : 0",
+  settings: {
+    amount: {
+      ...{ value: -0.5, min: -2, max: 1, step: 0.05 },
+      about: "Added when either word is more than a pronoun or one of the smallest words.",
+    },
+  },
+  read: ({ start, end, replacement }, { chars: c, lexicon }) =>
+    [c.slice(start, end).join(""), replacement].every(
+      (word) => SMALL_WORDS.includes(word) || lexicon.hasTag(word, "pronoun"),
+    )
+      ? 0
+      : 1,
+  rate: (value, s) => (value && s.amount ? { why: "said clearly", amount: s.amount } : null),
 });
 
 const isParticle = (text: string) =>

@@ -24,7 +24,7 @@ It has three layers.
 - **Dropped words:** a particle, 咗, 都, 嘅 or a measure word left out.
 - **Simplified characters:** 来 for 來, one at a time in a Traditional line. The more alike the two look, the harder.
 - **Added words:** a short word that often goes with the one beside it (淨 before 係, 咪 after it), or a word typed twice. It is harder to spot where it fits on both sides: 因 in 係因為佢, more than in 我因為佢.
-- **Careless slips:** words that neither look nor sound like the right ones, but read just as well, so only the ear can tell. A common word written as another used in the same places (就 as 都, 但係 as 不過), one digit of a number (三十二 as 三十四), 有 for 冇, or 唔 put in or left out. The collocations say which words are used alike, and a swap is harder to spot the better it goes with the words on both sides.
+- **Careless slips:** words that neither look nor sound like the right ones, but read just as well, so only the ear can tell. A common word written as another used in the same places (就 as 都, 但係 as 不過), one digit of a number (三十二 as 三十四), 有 for 冇, or 唔 put in or left out. The collocations say which words are used alike, and a swap is harder to spot the better it goes with the words on both sides. The smallest words (係, 就, 我) are slurred, so a swap between two of them is harder than one between words said in full (太, 好).
 - **Written Chinese:** the standard Chinese word for a spoken one (一齊 as 一起, 有啲 as 有點, 三個鐘 as 三小時). The pairs are in `src/game/written.ts`.
 - **Standardization:** forms the chosen standard does not use (噉 as 咁). With no standard, it plants nothing.
 - **English slips** in English words.

@@ -4,7 +4,8 @@
  * The cost is a share of the longer text, but never of more than two characters, the length
  * of most words: one wrong character stands out as much in a long word as in a short one.
  *
- * The lookalikes (data/sight.json) are characters that share a large part (喎 and 禍 share 咼),
+ * The lookalikes (data/sight.json) are characters that share a large part in the same place (喎 and
+ * 禍 share 咼, but 計 and 信 have 言 on different sides),
  * read from a table of how characters are built, plus the few close pairs with no part in
  * common (貴 and 責) or with much the same shape at a glance (鍾 and 鐘), found by drawing
  * characters in a font and comparing the ink, then the shapes once blurred. A character
@@ -25,6 +26,16 @@ export const SIGHT = {
    * only 口.
    */
   sharedPart: 0.6,
+  /**
+   * The same for a part of only three strokes, which says less: 可 and 叫 both have a 口, but 天 is
+   * nearly all 大.
+   */
+  smallPart: 0.7,
+  /**
+   * How far that part may be from its place in the other character, as a share of the square: 言 in
+   * 計 and in 信 is half of it apart.
+   */
+  partMoved: 0.3,
   /** The cheapest a shared part makes a change: even a part that is all of one is a change. */
   leastCost: 0.1,
   /**

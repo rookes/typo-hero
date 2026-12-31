@@ -23,6 +23,7 @@ import {
   SMALL_WORDS,
   GRAMMAR_TAGS,
 } from "../data";
+import { saidClearly } from "../factors";
 import { digitSlips, NUMBER } from "../numbers";
 
 /** 係唔係, 識唔識得: a question that needs both of its halves. */
@@ -47,6 +48,11 @@ function alikeEnough(was: string, now: string, lexicon: Lexicon): number {
   return both && chars(was).length === chars(now).length ? 0.15 : 0.25;
 }
 
+/** How hard a careless slip is to spot: hard, since the line still reads well. */
+const LINE_READS_WELL = 3.2;
+/** Harder still where the new word goes with the words on both sides. */
+const FITS = R.use(factors.fitsBothSides, { ifOneSide: -0.6, ifBoth: 0.7, fullFit: 0.4 });
+
 export const swappedWord: Rule = defineRule({
   id: "swapped-word",
   kind: "careless",
@@ -60,6 +66,7 @@ export const swappedWord: Rule = defineRule({
     limit: 8,
     not: (word) => endsInParticle(word) || isCounter(word),
   }),
+  difficulty: [LINE_READS_WELL, FITS, R.use(saidClearly)],
   examples: { 但係我哋去: ["不過我哋去"], 你會去: ["你要去"] },
   never: { 你會唔會去: ["你要唔會去", "你會唔要去"] },
 });
@@ -173,11 +180,5 @@ export const unNegated: Rule = defineRule({
 
 export const carelessRules = [haveOrNot, swappedNumber, negated, unNegated, swappedWord];
 
-/**
- * How hard a careless slip is to spot: hard, since the line still reads well. A swapped word is
- * hardest where it goes with the words on both sides.
- */
-export const carelessDifficulty: DifficultyPart[] = [
-  3.2,
-  R.use(factors.fitsBothSides, { ifOneSide: -0.6, ifBoth: 0.7, fullFit: 0.4 }),
-];
+/** What these rate, but for a swapped word, which has a rule of its own. */
+export const carelessDifficulty: DifficultyPart[] = [LINE_READS_WELL, FITS];

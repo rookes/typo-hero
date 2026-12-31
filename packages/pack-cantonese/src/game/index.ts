@@ -8,7 +8,13 @@
  */
 import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";
-import { characterLooksAlike, closeRarity, everydayCharacter, particleForm } from "./factors";
+import {
+  characterLooksAlike,
+  closeRarity,
+  everydayCharacter,
+  particleForm,
+  saidClearly,
+} from "./factors";
 import { carelessDifficulty, carelessRules } from "./rules/careless";
 import { englishDifficulty, englishRules } from "./rules/english";
 import { scriptRules, simplifiedDifficulty } from "./rules/script";
@@ -113,7 +119,7 @@ export const cantonese = defineGamePack({
     },
   ],
   // The pack's own factors, offered by tools beside the core's.
-  factors: [particleForm, everydayCharacter, closeRarity, characterLooksAlike],
+  factors: [particleForm, everydayCharacter, closeRarity, characterLooksAlike, saidClearly],
   // When two rules make the same change, the earlier one wins: 系 for 係 is a slip people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [
