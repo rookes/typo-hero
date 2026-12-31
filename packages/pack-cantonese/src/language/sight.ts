@@ -6,7 +6,8 @@
  *
  * The lookalikes (data/sight.json) are characters that share a large part (喎 and 禍 share 咼),
  * read from a table of how characters are built, plus the few close pairs with no part in
- * common (貴 and 責), found by drawing characters in a font and comparing the ink. A character
+ * common (貴 and 責) or with much the same shape at a glance (鍾 and 鐘), found by drawing
+ * characters in a font and comparing the ink, then the shapes once blurred. A character
  * and its Simplified form (來 and 来) cost what data/forms.json says. See scripts/build-data.ts
  * and DESIGN.md, Measures.
  */
@@ -33,8 +34,14 @@ export const SIGHT = {
   keep: 0.2,
   /** The same for a rare character, which only a near copy of a common one (市 and 巿) matches. */
   keepRare: 0.1,
+  /** How much characters are blurred, in pixels, to compare their shapes (鍾 and 鐘). */
+  shapeBlur: 2,
+  /** How unlike those shapes must be, from 0 to 1, to look nothing alike. */
+  fullShapeDifference: 0.4,
+  /** The highest cost at which two shapes still look alike. */
+  keepShape: 0.4,
   /** The most lookalikes kept for each character, among characters people use. */
-  mostLookalikes: 8,
+  mostLookalikes: 12,
   /** And among rare characters that an input method still offers. */
   mostRare: 2,
   /**
@@ -57,7 +64,10 @@ export const SIGHT = {
 /** The sight data, as scripts/build-data.ts writes it. */
 export interface SightData {
   size: number;
-  /** One character a line: the character, then each lookalike followed by its cost in hundredths. */
+  /**
+   * One character a line: the character, then each lookalike followed by its cost in hundredths.
+   * A pair is listed once, under either character.
+   */
   lookalikes: string;
 }
 
@@ -71,14 +81,19 @@ export function createSightMeasure(
   forms: readonly (readonly [ch: string, form: string, unlike: number])[] = [],
 ): Measure<string[]> {
   const alike = new Map<string, Map<string, number>>();
+  const add = (ch: string, other: string, cost: number) => {
+    const costs = alike.get(ch);
+    if (costs) costs.set(other, cost);
+    else alike.set(ch, new Map([[other, cost]]));
+  };
   for (const line of data.lookalikes.split("\n")) {
     const [ch, list] = line.split("\t") as [string, string];
-    const costs = new Map<string, number>();
     for (const item of list.split(" ")) {
       const [other] = chars(item) as [string];
-      costs.set(other, Number(item.slice(other.length)) / 100);
+      const cost = Number(item.slice(other.length)) / 100;
+      add(ch, other, cost);
+      add(other, ch, cost);
     }
-    alike.set(ch, costs);
   }
   // Kept apart from the lookalikes: a Simplified form is never offered as one of them.
   const formCosts = new Map<string, number>();

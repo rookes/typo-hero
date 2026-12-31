@@ -1,5 +1,5 @@
 /** Reasons a Cantonese typo is easier or harder to spot, beside the core's own. */
-import { chars, defineFactor, isHan } from "@typo-hero/core";
+import { chars, clamp, defineFactor, likeness, rarityGap } from "@typo-hero/core";
 import { PARTICLES } from "./data";
 
 /**
@@ -12,40 +12,56 @@ export const EVERYDAY = { amount: -1.9, knownTo: 0.1, fadesAt: 0.8 };
 export const RARER = { amount: -1.5, noGap: 0.1, fullGap: 0.4 };
 
 /**
- * A slip in a character few people write tests whether the player knows it at all: 一達地方 for
- * 一笪地方 has the right sound, and looks fine to anyone unsure of 笪. The same goes for a lookalike.
+ * A slip is easy to believe when both characters are about as common, or the new one is a little
+ * commoner, as with 一達地方 for 一笪地方. One rarer than the right one looks wrong at once (撻 for
+ * 笪), and `RARER` takes that off. The rarity of the right one alone counts in `everydayWord`.
  */
-export const rareCharacter = defineFactor({
-  id: "rareCharacter",
+export const closeRarity = defineFactor({
+  id: "closeRarity",
   about:
-    "How rare the rarest character replaced is, such as 笪: the rarer, the fewer readers are sure of how it should be written.",
-  reads: "rarity",
-  formula: "amount * clamp((rarity - commonTo) / (rareFrom - commonTo), 0, 1)",
+    "How close the new text is to the old in rarity: the hardest slips put in a character about as common, or a little commoner, such as 達 for 笪.",
+  reads: "gap",
+  formula:
+    "amount * clamp((gap + farCommoner) / (farCommoner - commoner), 0, 1) * clamp(1 - gap / rarer, 0, 1)",
   settings: {
     amount: {
-      ...{ value: 1.2, min: -1, max: 3, step: 0.05 },
-      about: "Added for a character as rare as rareFrom, or rarer.",
+      ...{ value: 1.4, min: -1, max: 3, step: 0.05 },
+      about: "Added when the two are as rare, or the new one is up to commoner less so.",
     },
-    commonTo: {
-      ...{ value: 0.5, min: 0, max: 0.6, step: 0.01 },
-      about: "The rarity, from 0 (commonest) to 1 (unknown), up to which it adds nothing.",
+    commoner: {
+      ...{ value: 0.2, min: 0, max: 0.3, step: 0.01 },
+      about: "How much commoner the new text may be and still add all of amount.",
     },
-    rareFrom: {
-      ...{ value: 0.64, min: 0.6, max: 1, step: 0.01 },
-      about: "The rarity from which it adds all of amount.",
+    farCommoner: {
+      ...{ value: 0.4, min: 0.31, max: 1, step: 0.01 },
+      about: "How much commoner it must be to add nothing.",
+    },
+    rarer: {
+      ...{ value: 0.2, min: 0.01, max: 0.5, step: 0.01 },
+      about: "How much rarer it must be to add nothing.",
     },
   },
-  read: ({ start, end, replacement }, line, { measures }) => {
-    const replaced = line.chars.slice(start, end).filter(isHan);
-    if (!replaced.length || !replacement.trim()) return null;
-    return Math.max(...replaced.map((ch) => (measures.encode("rarity", ch) as number | null) ?? 1));
+  read: (edit, line, ctx) => rarityGap(edit, edit.replacement, line, ctx),
+  rate: (gap, s) => {
+    const upTo = clamp((gap + s.farCommoner!) / (s.farCommoner! - s.commoner!), 0, 1);
+    const amount = s.amount! * upTo * clamp(1 - gap / s.rarer!, 0, 1);
+    return Math.abs(amount) < 0.005
+      ? null
+      : { why: "about as common", amount: Math.round(amount * 100) / 100 };
   },
-  rate: (rarity, s) => {
-    const room = Math.max(0.01, s.rareFrom! - s.commonTo!);
-    const share = Math.min(1, Math.max(0, (rarity - s.commonTo!) / room));
-    const amount = Math.round(s.amount! * share * 100) / 100;
-    return amount ? { why: "a rare character", amount } : null;
-  },
+});
+
+/** How alike the characters themselves look, however long the word they are in. */
+export const characterLooksAlike = likeness({
+  id: "characterLooksAlike",
+  measure: "sight",
+  of: "change",
+  about:
+    "How alike the new characters look to the ones they replace, by the language's sight measure, however long the word is.",
+  alike: "looks alike",
+  different: "looks different",
+  maxAmount: 1.5,
+  neutralDistance: 0.45,
 });
 
 const isParticle = (text: string) =>

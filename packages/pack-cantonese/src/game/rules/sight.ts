@@ -4,7 +4,7 @@
  * sight measure says which characters look alike, so this needs no list.
  */
 import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
-import { EVERYDAY, rareCharacter } from "../factors";
+import { characterLooksAlike, closeRarity, EVERYDAY } from "../factors";
 
 export const lookalike: Rule = defineRule({
   id: "lookalike",
@@ -13,7 +13,7 @@ export const lookalike: Rule = defineRule({
   where: R.eachChar({ is: { han: true } }),
   // The slip may be much rarer than one made by ear, since the eye is fooled by shape: up to
   // about 100 times rarer.
-  change: R.believable(R.similarWords({ by: { sight: 0.55 }, maxRarity: 0.75, limit: 4 }), {
+  change: R.believable(R.similarWords({ by: { sight: 0.55 }, maxRarity: 0.75, limit: 10 }), {
     maxGap: 0.45,
   }),
   weight: 0.5,
@@ -23,14 +23,13 @@ export const lookalike: Rule = defineRule({
 export const sightRules = [lookalike];
 
 /**
- * How hard a lookalike is to spot: harder the closer the shapes and the rarer the right character,
- * easier when it is the rarer one itself.
+ * How hard a lookalike is to spot: harder the closer the shapes, and when both characters are about
+ * as common. Whether it leaves a word says little, since the eye takes 己經 for 已經.
  */
 export const lookalikeDifficulty: DifficultyPart[] = [
-  2.8,
-  R.use(factors.looksAlike, { maxAmount: 1.5, neutralDistance: 0.45 }),
-  R.use(factors.stillAWord, { ifWord: 0.5, ifNotAWord: -0.5 }),
-  R.use(factors.rarerText, { amount: -1, noGap: 0.15, fullGap: 0.5 }),
+  2.7,
+  R.use(characterLooksAlike, { maxAmount: 2.2, neutralDistance: 0.35 }),
+  R.use(factors.rarerText, { amount: -0.6, noGap: 0.15, fullGap: 0.5 }),
   R.use(factors.everydayWord, EVERYDAY),
-  R.use(rareCharacter),
+  R.use(closeRarity),
 ];

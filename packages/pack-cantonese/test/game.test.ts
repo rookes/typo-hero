@@ -11,6 +11,7 @@ import {
   levelOf,
   loadPack,
   prepareTrack,
+  rateChange,
   rateSegment,
   type Standard,
 } from "@typo-hero/core";
@@ -267,30 +268,71 @@ describe("Proof's fruit", () => {
     expect(
       fruit([
         ["我哋一齊等佢來先至食飯", ["來", "来"]],
-        ["我覺得應該係噉樣做先啱", ["噉", "咁"]],
+        ["佢成日覺得自己一個人好慘", ["己", "已"]],
       ]),
     ).toBeGreaterThanOrEqual(4);
   });
 });
 
-describe("a slip in a rare character", () => {
-  it("is hard to spot, since few readers are sure of the right one", () => {
-    const rare = rate("嗰度有一笪地方可以坐", "笪", "達");
-    expect(rare).toBeGreaterThanOrEqual(3.5);
-    // The same slip is plain where everyone knows the character.
-    expect(rare - rate("佢好鍾意你", "鍾", "鐘")).toBeGreaterThan(2);
-    // So with a lookalike.
-    expect(rate("隻烏龜瞌咗眼瞓", "瞌", "蓋")).toBeGreaterThanOrEqual(3.5);
-    expect(rate("我哋一齊坐低先", "低", "底")).toBeLessThan(3);
+describe("how the rarity of both characters counts", () => {
+  /** Why a slip rates as it does, whether or not a rule would make it. */
+  const slip = (kind: string, text: string, was: string, now: string) => {
+    const start = chars(text.slice(0, text.indexOf(was))).length;
+    const change = { kind, start, end: start + chars(was).length, replacement: now };
+    return rateChange({ text, start: 0, end: 30 }, change, prepareTrack(styled, []));
+  };
+  const place = "嗰度有一笪地方可以坐";
+
+  it("makes a slip hard to spot when the new one is as common, or a little commoner", () => {
+    // 達 is commoner than 笪, so it looks right. 撻 is rarer, so it does not.
+    expect(rate(place, "笪", "達")).toBeGreaterThanOrEqual(3.5);
+    expect(rate(place, "笪", "達") - rate(place, "笪", "撻")).toBeGreaterThan(0.5);
+    // So with lookalikes, and the other way round.
+    const [rare, common] = [
+      slip("lookalike", "隻烏龜瞌咗眼瞓覺", "瞌", "蓋"),
+      slip("lookalike", "佢揭開個蓋睇下先", "蓋", "瞌"),
+    ];
+    expect(rare.difficulty).toBeGreaterThanOrEqual(3.5);
+    expect(rare.difficulty - common.difficulty).toBeGreaterThan(0.7);
   });
 
-  it("gains nothing where the character is common", () => {
-    const whyOf = (text: string, was: string) =>
-      candidates({ text, start: 0, end: 30 }, prepareTrack(styled, []), createRandom(1))
-        .filter((e) => text.slice(e.start, e.end) === was && e.kind === "misheard")
-        .flatMap((e) => e.difficultyParts.map((part) => part.why));
-    expect(whyOf("嗰度有一笪地方可以坐", "笪")).toContain("a rare character");
-    expect(whyOf("佢好鍾意你", "鍾意")).not.toContain("a rare character");
+  it("adds nothing where the new one is far commoner or rarer", () => {
+    const why = (text: string, was: string, now: string) =>
+      slip("same-sound", text, was, now).difficultyParts.map((part) => part.why);
+    expect(why(place, "笪", "達")).toContain("about as common");
+    expect(why("我哋都係噉諗", "係", "系")).not.toContain("about as common");
+    expect(why("我哋都係噉諗", "係", "系")).toContain("rarer text");
+  });
+});
+
+describe("near twins", () => {
+  it("are hard to tell apart, however common they are", () => {
+    // Everyone knows these characters, and still reads past the slip.
+    expect(rate("佢覺得自己一個人好慘", "己", "已")).toBeGreaterThanOrEqual(3.5);
+    const twins = rate("我哋都好鍾意佢呀", "鍾", "鐘");
+    expect(twins).toBeGreaterThanOrEqual(2.75);
+    // The same sound in another shape is plain there.
+    expect(twins - rate("我哋都係噉樣做事", "事", "是")).toBeGreaterThan(1.2);
+  });
+});
+
+describe("買 and 賣", () => {
+  it("are planted for each other, since they look and sound alike", () => {
+    expect(shown("佢琴日買咗好多嘢")).toContain("佢琴日賣咗好多嘢");
+    expect(shown("佢琴日賣咗架車")).toContain("佢琴日買咗架車");
+    expect(rate("佢琴日買咗好多嘢", "買", "賣")).toBeGreaterThanOrEqual(3);
+    expect(rate("佢琴日賣咗架車", "賣", "買")).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("tones 3 and 6", () => {
+  it("sound the same, so a swap is a same-sound slip", () => {
+    const kinds = candidates(
+      { text: "嗰度有一笪地方可以坐", start: 0, end: 3 },
+      prepareTrack(styled, []),
+      createRandom(1),
+    ).filter((e) => e.replacement === "達");
+    expect(kinds.map((e) => e.kind)).toEqual(["same-sound"]);
   });
 });
 

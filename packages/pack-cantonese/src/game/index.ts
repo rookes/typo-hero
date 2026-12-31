@@ -8,9 +8,9 @@
  */
 import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";
-import { particleForm, rareCharacter } from "./factors";
+import { characterLooksAlike, closeRarity, particleForm } from "./factors";
 import { englishDifficulty, englishRules } from "./rules/english";
-import { formLooksAlike, scriptRules, simplifiedDifficulty } from "./rules/script";
+import { scriptRules, simplifiedDifficulty } from "./rules/script";
 import { lookalikeDifficulty, sightRules } from "./rules/sight";
 import { misheardDifficulty, mixup, sameSoundDifficulty, soundRules } from "./rules/sound";
 import { styleDifficulty, styleRules } from "./rules/style";
@@ -99,7 +99,7 @@ export const cantonese = defineGamePack({
     },
   ],
   // The pack's own factors, offered by tools beside the core's.
-  factors: [particleForm, rareCharacter, formLooksAlike],
+  factors: [particleForm, closeRarity, characterLooksAlike],
   // When two rules make the same change, the earlier one wins: 系 for 係 is a mix-up people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [
@@ -119,7 +119,7 @@ export const cantonese = defineGamePack({
   // (唔 as 吾) are no fun to find. The typos aimed for and the range they are rated by move up
   // together, so there is about as much of each fruit as before. `ratings`
   // goes past both ends of the scale, as segments fall a little short of what they aim for.
-  segments: { typos: [1.6, 3.7], ratings: [0.8, 5.2], aim: 0.3 },
+  segments: { typos: [1.7, 4.1], ratings: [0.8, 5.2], aim: 0.3 },
   // Tuned for learners, not native speakers: every typo rates a little easier. One in a line's
   // first character is much easier to spot, and one in the second, third or last a little.
   adjust: [

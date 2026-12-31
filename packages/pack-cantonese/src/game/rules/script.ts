@@ -4,7 +4,8 @@
  * which characters have such a form, so this needs no list. Lines written in Simplified get
  * none, since nothing would change.
  */
-import { type DifficultyPart, defineRule, likeness, R, type Rule } from "@typo-hero/core";
+import { type DifficultyPart, defineRule, R, type Rule } from "@typo-hero/core";
+import { characterLooksAlike } from "../factors";
 
 export const simplified: Rule = defineRule({
   id: "simplified",
@@ -18,21 +19,12 @@ export const simplified: Rule = defineRule({
 
 export const scriptRules = [simplified];
 
-/** How alike a character and its other form look, however long the word they are in. */
-export const formLooksAlike = likeness({
-  id: "formLooksAlike",
-  measure: "sight",
-  of: "change",
-  about: "How alike the character and its Simplified form look, by the language's sight measure.",
-  alike: "looks alike",
-  different: "looks different",
-  maxAmount: 1.9,
-  neutralDistance: 0.25,
-});
-
 /**
  * How hard a Simplified character is to spot: all in the look. It starts low, since most stand out
  * in a Traditional line, such as 长 for 長. A few, such as 来 for 來, still pass. Where it sits in the line counts too, as
  * for every typo (see the pack's `adjust`).
  */
-export const simplifiedDifficulty: DifficultyPart[] = [1.7, R.use(formLooksAlike)];
+export const simplifiedDifficulty: DifficultyPart[] = [
+  1.7,
+  R.use(characterLooksAlike, { maxAmount: 1.9, neutralDistance: 0.25 }),
+];

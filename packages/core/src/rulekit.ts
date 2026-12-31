@@ -502,32 +502,44 @@ export const doubleWord = (): ChangeFn => (t) => [
 export function sameSound({
   minFreq = 20,
   top = 4,
-}: { minFreq?: number; top?: number } = {}): ChangeFn {
+  sameWithin = 0,
+}: { minFreq?: number; top?: number; sameWithin?: number } = {}): ChangeFn {
   return (t, line) => {
     const lex = line.lexicon;
     const main = lex.readingsOf(t.text)[0];
-    return lex
-      .sameSound(t.text)
+    const near = (ch: string) => chars(ch).length === 1 && lex.readingsOf(ch)[0] !== main;
+    const close =
+      main && sameWithin
+        ? lex
+            .soundsLike([[main]], { maxDistance: sameWithin, exclude: t.text })
+            .filter((w) => near(w.term) && lex.readingsOf(w.term)[0] === w.syllables[0])
+            .map((w) => w.term)
+        : [];
+    return [...new Set([...lex.sameSound(t.text), ...close])]
       .filter((o) => lex.freq(o) >= minFreq)
       .sort((a, b) => lex.freq(b) - lex.freq(a))
       .slice(0, top)
-      .map((o) => ({ replacement: o, note: `same sound (${main})` }));
+      .map((o) => {
+        const own = lex.readingsOf(o)[0];
+        return { replacement: o, note: `same sound (${main}${own === main ? "" : `, ${own}`})` };
+      });
   };
 }
 
 /**
  * A dictionary word that sounds close to the target's syllables. `maxDistance` may depend on
- * the number of syllables: { 1: 0.2, 2: 0.25 }. Exact single-syllable matches are left to
- * spelling rules. Commoner words are likelier.
+ * the number of syllables: { 1: 0.2, 2: 0.25 }. Single syllables that sound the same, or are at
+ * most `sameWithin` apart, are left to spelling rules. Commoner words are likelier.
  */
 export function soundAlike(
   options: {
     maxDistance?: number | Record<number, number>;
     perSpan?: number;
     readings?: number;
+    sameWithin?: number;
   } = {},
 ): ChangeFn {
-  const { maxDistance = 0.25, perSpan = 6, readings = 2 } = options;
+  const { maxDistance = 0.25, perSpan = 6, readings = 2, sameWithin = 0 } = options;
   return (t, line) => {
     const lex = line.lexicon;
     const span = chars(t.text);
@@ -540,7 +552,7 @@ export function soundAlike(
       Math.min(...chars(text).map((c) => Math.log1p(lex.freq(c)) / Math.log1p(500)), 1);
     const found = lex
       .soundsLike(choices, { maxDistance: limit, exclude: t.text })
-      .filter((w) => !(n === 1 && w.distance === 0))
+      .filter((w) => !(n === 1 && w.distance <= sameWithin))
       .sort((a, b) => a.distance - b.distance || commonness(b.term) - commonness(a.term));
     const seen = new Set<string>();
     const out: Suggestion[] = [];

@@ -40,7 +40,7 @@ describe("Jyutping", () => {
     expect(syllableCost("hai6", "hai6")).toBe(0);
     // n and l are often merged, and tones 3 and 6 are close.
     expect(syllableCost("nei5", "lei5")).toBeCloseTo(0.035);
-    expect(syllableCost("si3", "si6")).toBeCloseTo(0.05);
+    expect(syllableCost("si3", "si6")).toBeCloseTo(0.025);
     expect(syllableCost("si4", "si6")).toBeCloseTo(0.1);
     expect(syllableCost("am1", "aam1")).toBeCloseTo(0.12);
     expect(syllableCost("hai6", "gaa3")).toBeGreaterThan(0.7);
@@ -153,12 +153,18 @@ describe("the measures", () => {
       ["而家", "而傢"],
     ] as const)
       expect(distance("sight", a, b), a + b).toBeLessThan(0.5);
-    // 喎 and 㖞 share only 口, which anyone who reads Chinese tells apart.
-    expect(distance("sight", "喎", "㖞")).toBe(1);
+    // 喎 and 啱 share only 口, which anyone who reads Chinese tells apart.
+    expect(distance("sight", "喎", "啱")).toBe(1);
     expect(distance("sight", "噉", "咁")).toBe(1);
     // Close pairs with no shared part, and two ways to write one character.
     expect(distance("sight", "貴", "責")).toBeLessThan(0.15);
     expect(distance("sight", "說", "説")).toBeLessThanOrEqual(0.1);
+    // Much the same shape at a glance, though many strokes differ; a pair counts both ways.
+    for (const pair of ["鍾鐘", "鳥烏", "買賣", "傳傅", "貧貪", "瞓訓"]) {
+      const [a, b] = [...pair] as [string, string];
+      expect(distance("sight", a, b), pair).toBeLessThan(0.45);
+      expect(distance("sight", b, a), pair).toBe(distance("sight", a, b));
+    }
     // Particles that share a group only by sound do not look alike.
     expect(distance("sight", "啦", "喇")).toBe(1);
   });

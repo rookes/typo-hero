@@ -8,7 +8,7 @@ It has three layers.
 
 - **A dictionary** of about 96,000 words, with Jyutping readings, parts of speech and variant forms, from words.hk and rime-cantonese. How common each word is comes from the CantoCaptions subtitles.
 - **Words** found by taking the longest dictionary word at each place, since Chinese has no spaces.
-- **A sound measure** over Jyutping, where easily confused syllables (n and l, tones 3 and 6) cost less.
+- **A sound measure** over Jyutping, where easily confused syllables (n and l) cost less. Tones 3 and 6 cost next to nothing, so a swap of them counts as the same sound.
 - **A sight measure** where lookalike characters (己 and 已, 未 and 末) cost less, and so do a character and its Simplified form (來 and 来).
 - **Words that go together** (淨 and 係, 因 and 為), counted in the CantoCaptions subtitles.
 - **Simplified writing**, converted with OpenCC, with the dictionary choosing Cantonese forms (系 → 係).

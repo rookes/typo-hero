@@ -5,7 +5,7 @@
  */
 import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { MIXUPS, PARTICLES } from "../data";
-import { EVERYDAY, rareCharacter, RARER } from "../factors";
+import { characterLooksAlike, closeRarity, EVERYDAY, RARER } from "../factors";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -25,6 +25,12 @@ export const mixup: Rule = defineRule({
 const MAX_GAP = 0.33;
 
 /**
+ * How far apart two syllables may be and still sound the same: tones 3 and 6 (笪 daat3 and 達
+ * daat6) are, to most ears, and no other two syllables come this close.
+ */
+const SAME_SOUND = 0.03;
+
+/**
  * Any character written as a common one with the same main sound. The dictionary gives the
  * sounds, so this needs no list.
  */
@@ -33,7 +39,9 @@ export const sameSound: Rule = defineRule({
   kind: "same-sound",
   about: "Writes a character as a common one that sounds the same.",
   where: R.eachChar({ is: { han: true } }),
-  change: R.believable(R.sameSound({ minFreq: 20, top: 4 }), { maxGap: MAX_GAP }),
+  change: R.believable(R.sameSound({ minFreq: 20, top: 5, sameWithin: SAME_SOUND }), {
+    maxGap: MAX_GAP,
+  }),
   weight: 0.4,
   examples: { 我知道: ["我之道"] },
   never: { 噉樣好: ["禁樣好"] },
@@ -56,7 +64,11 @@ export const misheard: Rule = defineRule({
   when: R.wholeWords(),
   // Only words about as common as the one said: rare ones, and other scripts, stand out.
   change: R.believable(
-    R.soundAlike({ maxDistance: { 1: 0.2, 2: 0.25, 3: 0.25, 4: 0.25 }, perSpan: 12 }),
+    R.soundAlike({
+      maxDistance: { 1: 0.2, 2: 0.25, 3: 0.25, 4: 0.25 },
+      perSpan: 12,
+      sameWithin: SAME_SOUND,
+    }),
     { maxGap: MAX_GAP },
   ),
   // One syllable gives a mishearing little to go on, so most take in two or more.
@@ -69,23 +81,28 @@ export const misheard: Rule = defineRule({
 export const soundRules = [sameSound, misheard];
 
 /**
- * How hard a same-sound slip is to spot: harder when it still makes a word or looks alike (系
- * for 係) or the right one is rare, easier when it is rarer than the right one.
+ * How hard a same-sound slip is to spot: harder when it still makes a word, when both characters
+ * are about as common and, most of all, when they look alike too (鐘 for 鍾). Easier in an everyday
+ * word, and when the slip is much rarer than the right one.
  */
 export const sameSoundDifficulty: DifficultyPart[] = [
   2.6,
-  R.use(factors.stillAWord, { ifWord: 0.8, ifNotAWord: -0.7 }),
-  R.use(factors.looksAlike, { maxAmount: 0.8, neutralDistance: 0.6 }),
+  R.use(factors.stillAWord, { ifWord: 0.8, ifNotAWord: -0.3 }),
+  R.use(characterLooksAlike, { maxAmount: 2.5, neutralDistance: 0.8 }),
   R.use(factors.rarerText, RARER),
   R.use(factors.everydayWord, EVERYDAY),
-  R.use(rareCharacter),
+  R.use(closeRarity),
 ];
 
-/** How hard a mishearing is to spot: the closer the sound and the rarer the word, the harder. */
+/**
+ * How hard a mishearing is to spot: the closer the sound and the rarer the word, the harder. One that
+ * sounds just the same rates like a same-sound slip, and looks count here too (買 for 賣).
+ */
 export const misheardDifficulty: DifficultyPart[] = [
-  2.6,
-  R.use(factors.soundsAlike, { maxAmount: 1.5, neutralDistance: 0.12 }),
+  2.2,
+  R.use(factors.soundsAlike, { maxAmount: 0.7, neutralDistance: 0.12 }),
+  R.use(characterLooksAlike, { maxAmount: 1.5, neutralDistance: 0.8 }),
   R.use(factors.rarerText, RARER),
   R.use(factors.everydayWord, EVERYDAY),
-  R.use(rareCharacter),
+  R.use(closeRarity),
 ];

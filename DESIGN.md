@@ -228,7 +228,7 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
 - **acrossLineBreak**, **longLine**, **fastLine**: what is its line like?
 
-A pack may add its own with `defineFactor`. A factor's `formula` writes it out for the lab to show; a test checks it.
+A pack may add its own with `defineFactor`. Cantonese has two for slips of one character as another. **closeRarity**: a slip is easiest to believe when the new character is about as common as the right one, or a little commoner, as 達 is beside 笪; a rarer one, such as 撻, looks wrong at once. **characterLooksAlike** compares the characters alone, so near twins such as 已 and 己 rate hard though everyone knows them. A factor's `formula` writes it out for the lab to show; a test checks it.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 
@@ -286,7 +286,7 @@ What is said adds the rest:
 
 **Names** count a fifth as much as other text in all of these, once a line says where they are: the player reads past them, as nothing in one is ever wrong.
 
-A pack's `segments` tunes every one of these numbers. Cantonese asks for subtler typos than the default at every fruit, and rates them to match, so the fruit is as varied but takes more care. A slip by ear, or a lookalike, also rates harder there when the right character is rare (`rareCharacter`): few readers are sure that 一達地方 should be 一笪地方.
+A pack's `segments` tunes every one of these numbers. Cantonese asks for subtler typos than the default at every fruit, and rates them to match, so the fruit is as varied but takes more care.
 
 **A chorus** is one line. Where several voices say the same thing ("-Hooray!" twice), it is written once as the subtitles are read, so it is no harder to read, and a typo in it is one typo.
 
@@ -351,7 +351,7 @@ For alphabets, the core has a **sight** measure, `sightMeasure`, where lookalike
 
 English adds a **sound key** (Double Metaphone plus a vowel count), which reads made-up words. Bulgarian adds a **sound** measure that turns any spelling into sounds by rule; unstressed vowels that blur (а and ъ, о and у) count as close.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, blurred for Simplified forms. All are hand-written, since no library does them.
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l; tones 3 and 6 sound the same), and a **sight** measure. Characters look alike when they share a large part (喎 and 禍 share 咼), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, and those with the same shape at a glance (鍾 and 鐘), like Simplified forms, once blurred. All are hand-written, since no library does them.
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in, with a warning.
 

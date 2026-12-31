@@ -230,6 +230,25 @@ describe("rule kit", () => {
     expect(R.matchCase("hello", "Bye")).toBe("Bye");
   });
 
+  it("counts syllables within sameWithin as the same sound, and leaves them to sameSound", () => {
+    const readings = { 試: ["si3"], 事: ["si6"], 時: ["si4"] };
+    const tones = createLexicon({
+      words: Object.entries(readings),
+      readings,
+      freq: { 試: 50, 事: 200, 時: 300 },
+      soundCost: (a, b) => (a === b ? 0 : /[36]$/.test(a) && /[36]$/.test(b) ? 0.02 : 0.1),
+      soundIndex: { key: (s) => String(s.length), nearby: (o) => [String(o.length)] },
+    });
+    const line = readLine({ text: "試", start: 0, end: 1 }, zh, tones);
+    const target = { start: 0, end: 1, text: "試", before: "", after: "" };
+    const offered = (change: ReturnType<typeof R.sameSound>) =>
+      Array.from(change(target, line, ctx), (s) => s.replacement);
+    expect(offered(R.sameSound())).toEqual([]);
+    expect(offered(R.sameSound({ sameWithin: 0.03 }))).toEqual(["事"]);
+    expect(offered(R.soundAlike())).toEqual(["事", "時"]);
+    expect(offered(R.soundAlike({ sameWithin: 0.03 }))).toEqual(["時"]);
+  });
+
   it("misspells words the way people really do, commoner mistakes likelier", () => {
     const lexicon = createLexicon({
       misspellings: [

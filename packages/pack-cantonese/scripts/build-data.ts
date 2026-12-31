@@ -11,8 +11,9 @@
  * - data/scripts.json: the characters that tell Simplified from Traditional writing, from
  *   Unihan.
  * - data/sight.json: each character's lookalikes: characters that share a large part, from
- *   cjk-decomp's table of how characters are built, and close pairs with no part in common,
- *   found by drawing every character in the Chiron Hei HK font and comparing the ink.
+ *   cjk-decomp's table of how characters are built, and close pairs with no part in common
+ *   or with the same shape at a glance, found by drawing every character in the Chiron Hei HK
+ *   font and comparing the ink. Made with the dictionary; --only-sight writes just this.
  * - data/standards.json: the CantoCaptions standard, read from the project's conventions
  *   (see scripts/conventions.ts). Its grid of sentence-final particles also joins the
  *   dictionary: particles that differ only in tone, such as 啦 and 喇, count as one
@@ -60,7 +61,7 @@ import { readConventions } from "./conventions";
 import { cantoneseLanguage } from "../src/language/index";
 import { splitSyllable } from "../src/language/jyutping";
 import { createCantoneseLexicon, type LexiconData, LONGEST_WORD } from "../src/language/lexicon";
-import { fetchOpenCC } from "../src/language/scripts";
+import { fetchOpenCC, type FormData, readForms } from "../src/language/scripts";
 import { SIGHT } from "../src/language/sight";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -92,6 +93,8 @@ const { values: args } = parseArgs({
     "skip-sight": { type: "boolean", default: false },
     // Write only data/particles.json, which needs no dictionaries.
     "only-particles": { type: "boolean", default: false },
+    // Write only data/sight.json, from the dictionary as it is.
+    "only-sight": { type: "boolean", default: false },
     // Write only data/forms.json, or only data/collocations.json, from the dictionary as it is.
     "only-forms": { type: "boolean", default: false },
     "only-collocations": { type: "boolean", default: false },
@@ -550,12 +553,12 @@ async function glyphs() {
     return a.count + b.count - covered;
   }
   // A blur in one direction and then the other is a blur all round.
-  const reach = Math.ceil(SIGHT.blur * 3);
-  const weights = Array.from({ length: 2 * reach + 1 }, (_, i) =>
-    Math.exp(-((i - reach) ** 2) / (2 * SIGHT.blur ** 2)),
-  );
-  const smear = (from: Float64Array, dx: number, dy: number) =>
-    Float64Array.from(from, (_, at) => {
+  const smear = (from: Float64Array, blur: number, dx: number, dy: number) => {
+    const reach = Math.ceil(blur * 3);
+    const weights = Array.from({ length: 2 * reach + 1 }, (_, i) =>
+      Math.exp(-((i - reach) ** 2) / (2 * blur ** 2)),
+    );
+    return Float64Array.from(from, (_, at) => {
       const [x, y] = [at % n, Math.floor(at / n)];
       return weights.reduce((sum, weight, i) => {
         const xx = x + dx * (i - reach);
@@ -563,11 +566,12 @@ async function glyphs() {
         return xx < 0 || yy < 0 || xx >= n || yy >= n ? sum : sum + weight * from[yy * n + xx]!;
       }, 0);
     });
+  };
   /** A character blurred, as how far each pixel is from its average. */
-  function blurred(ch: string) {
+  function blurred(ch: string, blur: number = SIGHT.blur) {
     const pixels = pixelsOf(ch);
     const ink = Float64Array.from({ length: n * n }, (_, i) => 1 - pixels[i * 4]! / 255);
-    const soft = smear(smear(ink, 1, 0), 0, 1);
+    const soft = smear(smear(ink, blur, 1, 0), blur, 0, 1);
     const average = soft.reduce((sum, v) => sum + v, 0) / soft.length;
     return soft.map((v) => v - average);
   }
@@ -583,6 +587,34 @@ async function glyphs() {
       const [x, y] = [blurred(a), blurred(b)];
       const match = dot(x, y) / Math.sqrt(dot(x, x) * dot(y, y));
       return Math.min(1, (1 - match) / SIGHT.fullBlurDifference);
+    },
+    /**
+     * The characters in `among` with much the same shape: 鍾 and 鐘 differ in many strokes, but
+     * hardly in shape. A blurred square needs few pixels, so each is compared at half the size.
+     */
+    shapedAlike(among: Iterable<string>): Map<string, [string, number][]> {
+      const half = n / 2;
+      const all = [...among]
+        .filter((ch) => draw(ch).count)
+        .map((ch) => {
+          const soft = blurred(ch, SIGHT.shapeBlur);
+          const small = new Float32Array(half * half);
+          soft.forEach((v, at) => (small[(at >> 7) * half + ((at % n) >> 1)]! += v));
+          const length = Math.hypot(...small);
+          return { ch, shape: small.map((v) => v / length) };
+        });
+      const found = new Map<string, [string, number][]>();
+      for (let i = 0; i < all.length; i++)
+        for (let j = i + 1; j < all.length; j++) {
+          const [a, b] = [all[i]!, all[j]!];
+          let match = 0;
+          for (let at = 0; at < a.shape.length; at++) match += a.shape[at]! * b.shape[at]!;
+          const unlike = (1 - match) / SIGHT.fullShapeDifference;
+          if (unlike > SIGHT.keepShape) continue;
+          push(found, a.ch, [b.ch, unlike]);
+          push(found, b.ch, [a.ch, unlike]);
+        }
+      return found;
     },
     /**
      * The characters in `among` that look like each other, up to `SIGHT.keep`, with their cost.
@@ -719,6 +751,74 @@ function choose(
     if (kept.length) out.set(ch, kept);
   }
   return out;
+}
+
+/**
+ * Lookalikes for the characters people use, among those an input method offers: those that share
+ * a large part, the close pairs of common characters that share none, and those with much the
+ * same shape at a glance.
+ */
+async function writeSight(glyph: Awaited<ReturnType<typeof glyphs>>) {
+  const data = JSON.parse(readFileSync(join(dataDir, "lexicon.json"), "utf8")) as LexiconData;
+  const rows = data.chars.split("\n").map((line) => line.split("\t"));
+  // A character that is only another form of a word (葯 for 藥) counts too.
+  const others = data.variants.flatMap((group) => group.split("\n"));
+  const seen = new Set([
+    ...rows.flatMap(([ch, , word]) => (word ? [ch!] : [])),
+    ...[
+      ...others.filter((form) => chars(form).length === 1),
+      ...data.characterVariants.flatMap(chars),
+    ],
+  ]);
+  const count = new Map(rows.map(([ch, n]) => [ch!, Number(n)]));
+  const typed = readRime(await rimeFile("jyut6ping3.chars.dict.yaml"))
+    .map(([ch]) => ch)
+    .filter((ch) => chars(ch).length === 1);
+  const unihan = readUnihan(await download(UNIHAN_URL, "Unihan.zip", UNIHAN_SHA256));
+  await download(DECOMP_URL, "cjk-decomp.txt", DECOMP_SHA256);
+
+  const ink = glyph.lookalikes([...seen, ...typed]);
+  for (const [ch, list] of ink)
+    ink.set(
+      ch,
+      list.filter(([other, cost]) => seen.has(other) || cost <= SIGHT.keepRare),
+    );
+  // Characters that are only different ways to write one character (説 and 說, from words.hk)
+  // look the same. The particles that share a group only by sound (啦 and 喇) do not.
+  const { particles } = JSON.parse(readFileSync(join(dataDir, "particles.json"), "utf8")) as {
+    particles: { text: string }[];
+  };
+  const bySound = new Set(particles.map((p) => p.text));
+  const sameChar = new Map<string, [string, number][]>();
+  for (const group of data.characterVariants) {
+    if (LOOSE_PAIRS.includes(group) || chars(group).every((ch) => bySound.has(ch))) continue;
+    for (const a of chars(group))
+      for (const b of chars(group)) if (a !== b) push(sameChar, a, [b, SIGHT.leastCost]);
+  }
+  // A Simplified form is no lookalike: data/forms.json says how alike the two are.
+  const forms = readForms(
+    JSON.parse(readFileSync(join(dataDir, "forms.json"), "utf8")) as FormData,
+  );
+  const formPairs = new Set(forms.flatMap(([ch, form]) => [ch + form, form + ch]));
+  const shaped = glyph.shapedAlike(seen);
+  for (const [ch, list] of shaped)
+    shaped.set(
+      ch,
+      list.filter(([other]) => !formPairs.has(ch + other)),
+    );
+  const sight = choose(
+    [shapes(unihan.strokes).lookalikes(seen, typed), ink, shaped, sameChar],
+    seen,
+    count,
+  );
+  // Each pair is written once, under the character that comes first.
+  const written = new Set<string>();
+  const lines = [...sight].flatMap(([ch, list]) => {
+    const own = list.filter(([other]) => !written.has(other + ch));
+    for (const [other] of own) written.add(ch + other);
+    return own.length ? [ch + "\t" + own.map(([o, c]) => o + Math.round(c * 100)).join(" ")] : [];
+  });
+  writeData("sight.json", { size: SIGHT.size, lookalikes: lines.join("\n") });
 }
 
 // ---- Simplified forms -----------------------------------------------------------------
@@ -858,6 +958,7 @@ function writeData(name: string, data: unknown) {
 
 async function main() {
   if (args["only-forms"]) return writeForms(await glyphs());
+  if (args["only-sight"]) return writeSight(await glyphs());
   if (args["only-glossary"]) return writeGlossary();
   if (args["only-collocations"]) return writeCollocations(await corpusLines());
   const conventions = readConventions(args.readme, args.rules);
@@ -1091,33 +1192,7 @@ async function main() {
     choices: choices.join("\n"),
   });
 
-  if (args["skip-sight"]) return;
-  // Lookalikes for the characters people use, among those an input method offers: those that
-  // share a large part, and the close pairs of common characters that share none.
-  const seen = new Set([...known].filter((ch) => charCount.has(ch) || readings.has(ch)));
-  const ink = glyph.lookalikes([...seen, ...charReadings.keys()]);
-  for (const [ch, list] of ink)
-    ink.set(
-      ch,
-      list.filter(([other, cost]) => seen.has(other) || cost <= SIGHT.keepRare),
-    );
-  // Characters that are only different ways to write one character (説 and 說, from words.hk)
-  // look the same. The particles that share a group only by sound (啦 and 喇) do not.
-  const sameChar = new Map<string, [string, number][]>();
-  for (const group of new Set(groupOf.values()))
-    for (const a of chars(group))
-      for (const b of chars(group)) if (a !== b) push(sameChar, a, [b, SIGHT.leastCost]);
-  const sight = choose(
-    [shapes(unihan.strokes).lookalikes(seen, charReadings.keys()), ink, sameChar],
-    seen,
-    charCount,
-  );
-  writeData("sight.json", {
-    size: SIGHT.size,
-    lookalikes: [...sight]
-      .map(([ch, list]) => ch + "\t" + list.map(([o, c]) => o + Math.round(c * 100)).join(" "))
-      .join("\n"),
-  });
+  if (!args["skip-sight"]) await writeSight(glyph);
 }
 
 /**
