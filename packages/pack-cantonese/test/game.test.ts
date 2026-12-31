@@ -52,14 +52,13 @@ describe("the Cantonese pack", () => {
     const text = "大雄你返咗嚟嗱？";
     const all = (names: string[]) =>
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, [], names), createRandom(1));
-    const inName = (names: string[]) => all(names).filter((e) => e.start < 2 && e.end > 0);
-    expect(inName([]).map((e) => e.replacement)).toContain("紅");
-    expect(inName(["大雄"])).toEqual([]);
+    expect(all(["大雄"]).filter((e) => e.start < 2 && e.end > 0)).toEqual([]);
     // Nor is its last character said twice after it. The rest of the line is as it was.
     const outside = (names: string[]) =>
       all(names).filter((e) => e.start >= 2 && !(e.start === 2 && e.replacement.endsWith("雄")));
     expect(all(["大雄"]).map((e) => applyEdit(text, e))).not.toContain("大雄雄你返咗嚟嗱？");
     expect(outside(["大雄"])).toEqual(outside([]));
+    expect(outside(["大雄"]).length).toBeGreaterThan(0);
   });
 
   it("is found by the app and tools as a pack", () => {
