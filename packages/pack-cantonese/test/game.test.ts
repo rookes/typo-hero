@@ -90,7 +90,7 @@ describe("the Cantonese pack", () => {
     ] as const)
       expect(shown(text).filter((line) => line.includes(odd))).toEqual([]);
     // Slips people really make stay.
-    expect(shown("我覺得係噉", "mixup")).toContain("我覺得系噉");
+    expect(shown("我覺得係噉", "borrowed")).toContain("我覺得系噉");
   });
 
   it("rates a typo by where it is in the line: easiest at the start", () => {
@@ -104,8 +104,7 @@ describe("the Cantonese pack", () => {
 describe("how hard a typo is, with time to look", () => {
   it("is little in the words a beginner knows first", () => {
     expect(rate("佢搵到我枝墨水筆喇", "到我", "到哦")).toBeLessThan(1.5);
-    // A mix-up people really make is a little harder, even here.
-    expect(rate("仲有佢哋吖", "佢", "距")).toBeLessThan(2);
+    expect(rate("仲有佢哋吖", "佢", "距")).toBeLessThan(1.5);
     expect(rate("呢隻貓好懶惰㗎", "㗎", "架")).toBeLessThan(1.5);
     expect(rate("你睇下，我條蘿蔔出芽喇", "睇下", "看看")).toBeLessThan(1.5);
     // The same slip in a word fewer readers know is harder.
@@ -144,7 +143,7 @@ describe("Simplified characters", () => {
     expect(shown("佢會來學校", "simplified")).toEqual(["佢会來學校", "佢會来學校", "佢會來学校"]);
     // 嗰 has a Simplified form that nobody uses, and 啲 has none.
     expect(shown("嗰啲", "simplified")).toEqual([]);
-    // 系 for 係 is a mix-up people make by sound.
+    // 系 for 係 is a slip people make by sound.
     const kinds = candidates(
       { text: "佢係我", start: 0, end: 3 },
       prepareTrack(styled, []),
@@ -347,7 +346,23 @@ describe("common mix-ups", () => {
     expect(shown("唔好再喺度嘈喇")).toContain("唔好在喺度嘈喇");
     const again = rate("唔好再喺度嘈喇", "再", "在");
     expect(again).toBeGreaterThan(rate("我哋都見到佢識做", "識", "色"));
-    expect(rate("我哋都話佢係好朋友", "係", "系")).toBeGreaterThan(1.9);
+  });
+
+  it("are harder than a beginner's simpler characters, which are plain without sound", () => {
+    const beginner = [
+      rate("我哋都話佢係好朋友", "係", "系"),
+      rate("我哋都覺得佢嘅書好靚", "嘅", "既"),
+      rate("我哋都想食呢啲嘢先", "嘢", "野"),
+      rate("我哋都知道佢瞓咗好耐", "瞓", "訓"),
+    ];
+    const everyday = [
+      rate("我哋都話佢係好朋友", "係", "喺"),
+      rate("唔好再喺度嘈喇", "再", "在"),
+      rate("我哋都見到嗰隻狗好得意", "隻", "只"),
+      rate("我哋都見到佢返咗屋企", "返", "翻"),
+    ];
+    expect(Math.max(...beginner)).toBeLessThan(2);
+    expect(Math.min(...everyday)).toBeGreaterThan(Math.max(...beginner));
   });
 });
 
@@ -555,8 +570,8 @@ describe("the CantoCaptions standard", () => {
     expect(kinds("我覺得係噉樣做", cantoCaptions)).toEqual(["standardization"]);
     expect(kinds("我覺得係噉樣做", null)).toEqual([]);
     expect(shown("係噉樣", "other-character", cantoCaptions)).toContain("係咁樣");
-    expect(shown("係噉樣", "mixup", cantoCaptions)).not.toContain("係咁樣");
-    expect(shown("係噉樣", "mixup")).not.toContain("係咁樣");
+    expect(shown("係噉樣", "borrowed", cantoCaptions)).not.toContain("係咁樣");
+    expect(shown("係噉樣", "borrowed")).not.toContain("係咁樣");
     expect(shown("係噉樣", "other-character")).toEqual([]);
     // Where the line has 咁 (so), the style never offers to change it to 噉.
     expect(shown("咁好", "other-character", cantoCaptions)).toEqual([]);

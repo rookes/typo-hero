@@ -174,7 +174,7 @@ export function look(story: Story, right: string, typed: string, seconds: number
   const makingKinds = new Set(made.map(({ edit }) => edit.kind)).size;
   if (severalKinds && makingKinds > 1)
     notes.push(
-      `${makingKinds} kinds make this typo, so the game takes the hardest of their ratings and adds ${+(severalKinds * (makingKinds - 1)).toFixed(2)}.`,
+      `${makingKinds} kinds make this typo, so the game takes the hardest of their ratings, or the first rule's own, and adds ${+(severalKinds * (makingKinds - 1)).toFixed(2)}.`,
     );
   const edited = chars(was).slice(change.start, change.end).length;
   if (Math.max(edited, chars(change.replacement).length) > 8)

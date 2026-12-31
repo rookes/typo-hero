@@ -114,6 +114,12 @@ describe("difficulty by kind", () => {
       }
     });
 
+    it("keeps the first rule's own rating, and adds only the extra", () => {
+      const pack = packOf(2, 4, 0.4);
+      const own = { ...pack, rules: [{ ...drop, difficulty: 1.5 }, dropAgain, third] };
+      expect(rated(own).every((e) => e.difficulty === 1.9)).toBe(true);
+    });
+
     it("stays on the scale, and is rated by its first kind alone by default", () => {
       expect(rated(packOf(4.9, 2, 0.4)).every((e) => e.difficulty === 5)).toBe(true);
       const alone = rated(packOf(2, 3));

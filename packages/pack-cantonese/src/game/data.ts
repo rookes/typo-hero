@@ -4,20 +4,27 @@
  */
 
 /**
- * Characters people write for others out of habit or because the input method offers them
- * first, as [right, mistaken]. Most sound the same or nearly so. (Any other character with
- * the same sound comes from the dictionary.) Forms a standard may choose between, such as
+ * Everyday characters mistaken for each other, as [right, mistaken]. Both are ones readers meet in
+ * every line, and sound the same or nearly so, so a slip is easy to read past.
+ */
+// prettier-ignore
+export const MIXUPS: [string, string][] = [
+  ["係", "喺"], ["喺", "係"], ["個", "過"], ["過", "個"], ["隻", "只"], ["只", "隻"],
+  ["再", "在"], ["在", "再"], ["返", "翻"], ["晒", "曬"],
+];
+
+/**
+ * Cantonese characters written as simpler ones that sound alike, as beginners and quick typists
+ * do: [right, borrowed]. Readers know them well, so they are plain to see. (Any other character
+ * with the same sound comes from the dictionary.) Forms a standard may choose between, such as
  * 畀 and 俾, are left to the standard, and written Chinese for spoken words (冇 as 無) to
  * ./written.ts.
  */
 // prettier-ignore
-export const MIXUPS: [string, string][] = [
-  ["係", "系"], ["係", "喺"], ["喺", "係"], ["咗", "左"], ["嘅", "既"], ["嚟", "黎"],
-  ["畀", "比"], ["嘢", "野"], ["佢", "距"], ["哋", "地"], ["睇", "體"], ["諗", "念"],
-  ["唔", "吾"], ["嘥", "徙"], ["啲", "D"], ["咁", "甘"], ["攞", "羅"],
-  ["嗰", "果"], ["瞓", "訓"], ["嬲", "鳥"], ["嘈", "曹"], ["咪", "米"], ["咧", "列"],
-  ["返", "翻"], ["晒", "曬"], ["個", "過"], ["過", "個"], ["隻", "只"], ["只", "隻"],
-  ["再", "在"], ["在", "再"],
+export const BORROWED: [string, string][] = [
+  ["係", "系"], ["咗", "左"], ["嘅", "既"], ["嚟", "黎"], ["畀", "比"], ["嘢", "野"],
+  ["佢", "距"], ["哋", "地"], ["唔", "吾"], ["啲", "D"], ["攞", "羅"], ["嗰", "果"],
+  ["瞓", "訓"], ["咪", "米"],
 ];
 
 /** Particles that end a sentence, in every form the CantoCaptions standard tells apart. */

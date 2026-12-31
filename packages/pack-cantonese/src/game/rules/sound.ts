@@ -4,20 +4,32 @@
  * Spell checkers miss both, since the result is made of real characters.
  */
 import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
-import { MIXUPS, PARTICLES } from "../data";
+import { BORROWED, MIXUPS, PARTICLES } from "../data";
 import { closeRarity, everydayCharacter, RARER } from "../factors";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
   kind: "same-sound",
-  about: "Writes a character as a common mix-up, such as 系 for 係 or 左 for 咗.",
+  about: "Writes an everyday character as another that people mix it up with, such as 在 for 再.",
   where: R.eachChar({ is: MIXUPS.map(([right]) => right) }),
   change: R.replace(MIXUPS),
   // These are the slips people really make most, so they come up well above any other.
   weight: 3,
-  // Readers meet these all the time, so it says nothing that 系 is rare in good writing.
+  // Both characters are at home in any line, so being an everyday one gives less away.
   difficulty: [3.3, R.use(everydayCharacter, { amount: -1 })],
-  examples: { 係咪呀: ["系咪呀", "喺咪呀"], 佢食咗飯: ["佢食左飯"] },
+  examples: { 係咪呀: ["喺咪呀"], 唔好再嘈: ["唔好在嘈"] },
+});
+
+export const borrowed: Rule = defineRule({
+  id: "borrowed",
+  kind: "same-sound",
+  about: "Writes a Cantonese character as a simpler one that sounds alike, such as 系 for 係.",
+  where: R.eachChar({ is: BORROWED.map(([right]) => right) }),
+  change: R.replace(BORROWED),
+  weight: 1,
+  // Real, but a beginner's slip: with time to look, it is plain without any sound.
+  difficulty: 1.6,
+  examples: { 係咪呀: ["系咪呀"], 佢食咗飯: ["佢食左飯"] },
 });
 
 /**
@@ -79,7 +91,7 @@ export const misheard: Rule = defineRule({
   never: { 我知道喇: ["我知道家"], 係噉樣: ["係禁樣"] },
 });
 
-/** Every sound rule but `mixup`, whose list comes before the other kinds (see ../index.ts). */
+/** Every sound rule but `mixup` and `borrowed`, whose lists come before the other kinds (see ../index.ts). */
 export const soundRules = [sameSound, misheard];
 
 /**

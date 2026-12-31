@@ -190,14 +190,19 @@ const madeBy = (edit: Edit, kind: string) =>
 
 const SEVERAL = "several kinds";
 
-/** A typo that a rule of another kind makes too: the hardest rating, and a little for each kind. */
-function merge(first: Edit, other: Edit, { severalKinds = 0 }: GamePack): Partial<Edit> {
+/**
+ * A typo that a rule of another kind makes too: the hardest rating, and a little for each kind. A
+ * first rule with a `difficulty` of its own was rated on purpose, so that one stands.
+ */
+function merge(first: Edit, other: Edit, { severalKinds = 0, rules }: GamePack): Partial<Edit> {
   const alsoMadeBy = [
     ...(first.alsoMadeBy ?? []),
     { kind: other.kind, rule: other.rule, factorValues: other.factorValues },
   ];
   const own = first.difficultyParts.filter((p) => p.why !== SEVERAL);
-  const parts = totalOf(other.difficultyParts) > totalOf(own) ? other.difficultyParts : own;
+  const stands = rules.some((rule) => rule.id === first.rule && rule.difficulty != null);
+  const harder = !stands && totalOf(other.difficultyParts) > totalOf(own);
+  const parts = harder ? other.difficultyParts : own;
   const difficultyParts = [...parts, { why: SEVERAL, amount: severalKinds * alsoMadeBy.length }];
   return { alsoMadeBy, difficultyParts, difficulty: toTenths(totalOf(difficultyParts)) };
 }

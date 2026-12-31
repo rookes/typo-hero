@@ -12,7 +12,13 @@ import { characterLooksAlike, closeRarity, everydayCharacter, particleForm } fro
 import { englishDifficulty, englishRules } from "./rules/english";
 import { scriptRules, simplifiedDifficulty } from "./rules/script";
 import { lookalikeDifficulty, sightRules } from "./rules/sight";
-import { misheardDifficulty, mixup, sameSoundDifficulty, soundRules } from "./rules/sound";
+import {
+  borrowed,
+  misheardDifficulty,
+  mixup,
+  sameSoundDifficulty,
+  soundRules,
+} from "./rules/sound";
 import { styleDifficulty, styleRules } from "./rules/style";
 import { addedDifficulty, droppedDifficulty, wordRules } from "./rules/words";
 import { writtenDifficulty, writtenRules } from "./rules/written";
@@ -100,12 +106,13 @@ export const cantonese = defineGamePack({
   ],
   // The pack's own factors, offered by tools beside the core's.
   factors: [particleForm, everydayCharacter, closeRarity, characterLooksAlike],
-  // When two rules make the same change, the earlier one wins: 系 for 係 is a mix-up people make
+  // When two rules make the same change, the earlier one wins: 系 for 係 is a slip people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [
     ...styleRules,
     ...writtenRules,
     mixup,
+    borrowed,
     ...scriptRules,
     ...soundRules,
     ...sightRules,

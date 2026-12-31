@@ -285,7 +285,7 @@ export interface GamePack {
   /**
    * What each further kind adds when rules of several kinds make the same typo, such as one that
    * both sounds and looks right. It keeps its first kind, and takes the hardest of their ratings
-   * to start from. Default: only the first kind rates it.
+   * to start from, unless its first rule has a `difficulty` of its own. Default: only the first kind rates it.
    */
   severalKinds?: number;
   /**
