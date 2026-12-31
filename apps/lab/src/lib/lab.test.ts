@@ -88,8 +88,10 @@ describe.each(LANGUAGES)("%s ratings", (language) => {
       expect(lab.length).toBeGreaterThan(200);
       const brief = (e: (typeof lab)[number]) => [e.rule, e.start, e.replacement, e.difficulty];
       expect(lab.map(brief)).toEqual(engine.map(brief));
-      const explained = lab.map((e) => explain(story.bench, tuning, e).difficulty);
-      expect(explained).toEqual(lab.map((e) => e.difficulty));
+      // One kind's rating is explained at a time, so typos of several kinds are left out.
+      const single = lab.filter((e) => !e.alsoMadeBy);
+      const explained = single.map((e) => explain(story.bench, tuning, e).difficulty);
+      expect(explained).toEqual(single.map((e) => e.difficulty));
     }
   });
 
@@ -410,7 +412,10 @@ describe.each(LANGUAGES)("the sandbox on %s typos", (language) => {
       const first = edits.find((e) => applyEdit(cue.text, e) === typo)!;
       expect(found.planted, typo).toBe(first.rule);
       const row = all.find((r) => r.makers.some((m) => m.rule === first.rule))!;
-      expect(row.worked.difficulty, typo).toBe(first.difficulty);
+      // Each row rates by one kind. A note says what the game does when several make the typo.
+      if (first.alsoMadeBy)
+        expect(found.notes.join(" "), typo).toMatch(/kinds make this typo, so the game takes/);
+      else expect(row.worked.difficulty, typo).toBe(first.difficulty);
       expect(new Set(all.map((r) => r.kind)).size).toBe(story.bench.pack.kinds.length);
       looked++;
     }

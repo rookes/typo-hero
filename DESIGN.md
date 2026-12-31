@@ -228,7 +228,9 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 - **lineStart**, **lineEnd**: is it at an edge of the line, where eyes rest?
 - **acrossLineBreak**, **longLine**, **fastLine**: what is its line like?
 
-A pack may add its own with `defineFactor`. Cantonese has two for slips of one character as another. **closeRarity**: a slip is easiest to believe when the new character is about as common as the right one, or a little commoner, as 達 is beside 笪; a rarer one, such as 撻, looks wrong at once. **characterLooksAlike** compares the characters alone, so near twins such as 已 and 己 rate hard though everyone knows them. A factor's `formula` writes it out for the lab to show; a test checks it.
+A pack may add its own with `defineFactor`. Cantonese has three for slips of one character as another. **everydayCharacter** is **everydayWord** for the character itself, if that is commoner than its word: 瞓 is known to all, though 瞓咗 is no common word. **closeRarity**: a slip is easiest to believe when the new character is about as common as the right one, or a little commoner, as 達 is beside 笪; a rarer one, such as 撻, looks wrong at once. **characterLooksAlike** compares the characters alone, so near twins such as 已 and 己 rate well above other slips in everyday characters. A factor's `formula` writes it out for the lab to show; a test checks it.
+
+**One typo, several kinds.** Rules of two kinds may make the same typo: 系 for 係 is a slip by sound and a Simplified form, and 賣 for 買 looks and sounds right. It keeps its first kind. With a pack's `severalKinds`, it takes the hardest of the kinds' ratings, and that much more for each further kind.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 

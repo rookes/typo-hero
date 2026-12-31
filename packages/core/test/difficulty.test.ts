@@ -82,6 +82,49 @@ describe("difficulty by kind", () => {
     expect(rated(pack).every((e) => e.difficulty === 2.5)).toBe(true);
   });
 
+  describe("a typo that rules of several kinds make", () => {
+    const dropAgain = { ...drop, id: "drop-again", kind: "slip" };
+    const third = { ...drop, id: "drop-third", kind: "omit" };
+    const packOf = (first: number, second: number, severalKinds?: number) =>
+      defineGamePack({
+        ...packWith([drop]),
+        kinds: [
+          { id: "omit", label: "Dropped letter", difficulty: first },
+          { id: "slip", label: "Slip", difficulty: second },
+        ],
+        rules: [drop, dropAgain, third],
+        ...(severalKinds != null && { severalKinds }),
+      });
+
+    it("keeps its first kind, and takes the hardest rating and a little more", () => {
+      for (const [first, second] of [
+        [2, 3],
+        [3, 2],
+      ] as const) {
+        const edits = rated(packOf(first, second, 0.4));
+        expect(edits).toHaveLength(rated(packWith([drop])).length);
+        for (const edit of edits) {
+          expect(edit).toMatchObject({ kind: "omit", rule: "drop", difficulty: 3.4 });
+          expect(edit.alsoMadeBy).toEqual([{ kind: "slip", rule: "drop-again", factorValues: {} }]);
+          expect(edit.difficultyParts).toEqual([
+            { why: "base", amount: 3 },
+            { why: "several kinds", amount: 0.4 },
+          ]);
+        }
+      }
+    });
+
+    it("stays on the scale, and is rated by its first kind alone by default", () => {
+      expect(rated(packOf(4.9, 2, 0.4)).every((e) => e.difficulty === 5)).toBe(true);
+      const alone = rated(packOf(2, 3));
+      expect(alone.every((e) => e.difficulty === 2 && !e.alsoMadeBy)).toBe(true);
+    });
+
+    it("rejects a setting that is no number, or below 0", () => {
+      for (const bad of [-1, Number.NaN]) expect(() => packOf(2, 3, bad)).toThrow(/severalKinds/);
+    });
+  });
+
   it("rejects a kind whose difficulty is not made of numbers, factors and functions", () => {
     expect(() => packWith([drop], ["hard"] as unknown as DifficultyPart[])).toThrow(
       /kind "omit": each "difficulty" part/,

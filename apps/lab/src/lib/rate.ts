@@ -104,7 +104,10 @@ function adder(bench: Bench, { start, factors }: Rating) {
   };
 }
 
-/** The same typos, rated by these settings: as `explain` would, but quickly. */
+/**
+ * The same typos, rated by these settings: as `explain` would, but quickly. One that several kinds
+ * make takes the hardest of their ratings, and what the pack adds for each.
+ */
 export function rerate(bench: Bench, tuning: Ratings, edits: readonly Edit[]): Edit[] {
   const adders = new Map<Rating, ReturnType<typeof adder>>();
   const adderOf = (rating: Rating) => {
@@ -113,8 +116,11 @@ export function rerate(bench: Bench, tuning: Ratings, edits: readonly Edit[]): E
     return add;
   };
   return edits.map((edit) => {
-    const own = adderOf(ratingFor(tuning, edit.kind, edit.rule))(0, edit.factorValues);
-    const difficulty = rounded(adderOf(tuning.adjust)(own, edit.factorValues));
-    return { ...edit, difficulty };
+    const totalFor = ({ kind, rule, factorValues }: Pick<Edit, "kind" | "rule" | "factorValues">) =>
+      adderOf(tuning.adjust)(adderOf(ratingFor(tuning, kind, rule))(0, factorValues), factorValues);
+    const others = edit.alsoMadeBy ?? [];
+    const hardest = Math.max(totalFor(edit), ...others.map(totalFor));
+    const several = (bench.pack.severalKinds ?? 0) * others.length;
+    return { ...edit, difficulty: rounded(hardest + several) };
   });
 }

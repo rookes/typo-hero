@@ -4,7 +4,7 @@
  * sight measure says which characters look alike, so this needs no list.
  */
 import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
-import { characterLooksAlike, closeRarity, EVERYDAY } from "../factors";
+import { characterLooksAlike, closeRarity, everydayCharacter } from "../factors";
 
 export const lookalike: Rule = defineRule({
   id: "lookalike",
@@ -13,7 +13,7 @@ export const lookalike: Rule = defineRule({
   where: R.eachChar({ is: { han: true } }),
   // The slip may be much rarer than one made by ear, since the eye is fooled by shape: up to
   // about 100 times rarer.
-  change: R.believable(R.similarWords({ by: { sight: 0.55 }, maxRarity: 0.75, limit: 10 }), {
+  change: R.believable(R.similarWords({ by: { sight: 0.55 }, maxRarity: 0.75, limit: 24 }), {
     maxGap: 0.45,
   }),
   weight: 0.5,
@@ -27,9 +27,9 @@ export const sightRules = [lookalike];
  * as common. Whether it leaves a word says little, since the eye takes 己經 for 已經.
  */
 export const lookalikeDifficulty: DifficultyPart[] = [
-  2.7,
-  R.use(characterLooksAlike, { maxAmount: 2.2, neutralDistance: 0.35 }),
-  R.use(factors.rarerText, { amount: -0.6, noGap: 0.15, fullGap: 0.5 }),
-  R.use(factors.everydayWord, EVERYDAY),
+  2.9,
+  R.use(characterLooksAlike),
+  R.use(factors.rarerText, { amount: -0.3, noGap: 0.15, fullGap: 0.5 }),
+  R.use(everydayCharacter),
   R.use(closeRarity),
 ];

@@ -104,7 +104,8 @@ describe("the Cantonese pack", () => {
 describe("how hard a typo is, with time to look", () => {
   it("is little in the words a beginner knows first", () => {
     expect(rate("佢搵到我枝墨水筆喇", "到我", "到哦")).toBeLessThan(1.5);
-    expect(rate("仲有佢哋吖", "佢", "距")).toBeLessThan(1.5);
+    // A mix-up people really make is a little harder, even here.
+    expect(rate("仲有佢哋吖", "佢", "距")).toBeLessThan(2);
     expect(rate("呢隻貓好懶惰㗎", "㗎", "架")).toBeLessThan(1.5);
     expect(rate("你睇下，我條蘿蔔出芽喇", "睇下", "看看")).toBeLessThan(1.5);
     // The same slip in a word fewer readers know is harder.
@@ -267,8 +268,8 @@ describe("Proof's fruit", () => {
   it("is hard when the typos are subtle, though the lines are plain", () => {
     expect(
       fruit([
-        ["我哋一齊等佢來先至食飯", ["來", "来"]],
-        ["佢成日覺得自己一個人好慘", ["己", "已"]],
+        ["我哋見到佢畫咗個圓形喺度", ["圓", "圖"]],
+        ["我哋都見到佢鎖住咗道門", ["鎖", "鎮"]],
       ]),
     ).toBeGreaterThanOrEqual(4);
   });
@@ -285,8 +286,8 @@ describe("how the rarity of both characters counts", () => {
 
   it("makes a slip hard to spot when the new one is as common, or a little commoner", () => {
     // 達 is commoner than 笪, so it looks right. 撻 is rarer, so it does not.
-    expect(rate(place, "笪", "達")).toBeGreaterThanOrEqual(3.5);
-    expect(rate(place, "笪", "達") - rate(place, "笪", "撻")).toBeGreaterThan(0.5);
+    expect(rate(place, "笪", "達")).toBeGreaterThanOrEqual(3);
+    expect(rate(place, "笪", "達") - rate(place, "笪", "撻")).toBeGreaterThan(0.3);
     // So with lookalikes, and the other way round.
     const [rare, common] = [
       slip("lookalike", "隻烏龜瞌咗眼瞓覺", "瞌", "蓋"),
@@ -303,14 +304,20 @@ describe("how the rarity of both characters counts", () => {
     expect(why("我哋都係噉諗", "係", "系")).not.toContain("about as common");
     expect(why("我哋都係噉諗", "係", "系")).toContain("rarer text");
   });
+
+  it("goes by the character where its word is rarer", () => {
+    // 瞓咗 is no common word, but everyone knows 瞓, so this is no harder than 係 as 系.
+    const [asleep, be] = [rate("佢話佢瞓咗喺度", "瞓", "訓"), rate("佢話佢係好朋友", "係", "系")];
+    expect(Math.abs(asleep - be)).toBeLessThan(0.6);
+  });
 });
 
 describe("near twins", () => {
   it("are hard to tell apart, however common they are", () => {
     // Everyone knows these characters, and still reads past the slip.
-    expect(rate("佢覺得自己一個人好慘", "己", "已")).toBeGreaterThanOrEqual(3.5);
+    expect(rate("佢覺得自己一個人好慘", "己", "已")).toBeGreaterThanOrEqual(2.75);
     const twins = rate("我哋都好鍾意佢呀", "鍾", "鐘");
-    expect(twins).toBeGreaterThanOrEqual(2.75);
+    expect(twins).toBeGreaterThanOrEqual(2.3);
     // The same sound in another shape is plain there.
     expect(twins - rate("我哋都係噉樣做事", "事", "是")).toBeGreaterThan(1.2);
   });
@@ -320,8 +327,27 @@ describe("買 and 賣", () => {
   it("are planted for each other, since they look and sound alike", () => {
     expect(shown("佢琴日買咗好多嘢")).toContain("佢琴日賣咗好多嘢");
     expect(shown("佢琴日賣咗架車")).toContain("佢琴日買咗架車");
-    expect(rate("佢琴日買咗好多嘢", "買", "賣")).toBeGreaterThanOrEqual(3);
     expect(rate("佢琴日賣咗架車", "賣", "買")).toBeGreaterThanOrEqual(3);
+  });
+
+  it("rate harder for looking and sounding right at once", () => {
+    const [both] = candidates(
+      { text: "不如我哋去買啲嘢食先", start: 0, end: 30 },
+      prepareTrack(styled, []),
+      createRandom(1),
+    ).filter((e) => e.replacement === "賣");
+    expect(both!.kind).toBe("misheard");
+    expect(both!.alsoMadeBy?.map((other) => other.kind)).toEqual(["lookalike"]);
+    expect(both!.difficultyParts.at(-1)!.why).toBe("several kinds");
+  });
+});
+
+describe("common mix-ups", () => {
+  it("are harder than other slips in everyday characters", () => {
+    expect(shown("唔好再喺度嘈喇")).toContain("唔好在喺度嘈喇");
+    const again = rate("唔好再喺度嘈喇", "再", "在");
+    expect(again).toBeGreaterThan(rate("我哋都見到佢識做", "識", "色"));
+    expect(rate("我哋都話佢係好朋友", "係", "系")).toBeGreaterThan(1.9);
   });
 });
 

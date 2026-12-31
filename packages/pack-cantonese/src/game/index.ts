@@ -8,7 +8,7 @@
  */
 import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";
-import { characterLooksAlike, closeRarity, particleForm } from "./factors";
+import { characterLooksAlike, closeRarity, everydayCharacter, particleForm } from "./factors";
 import { englishDifficulty, englishRules } from "./rules/english";
 import { scriptRules, simplifiedDifficulty } from "./rules/script";
 import { lookalikeDifficulty, sightRules } from "./rules/sight";
@@ -99,7 +99,7 @@ export const cantonese = defineGamePack({
     },
   ],
   // The pack's own factors, offered by tools beside the core's.
-  factors: [particleForm, closeRarity, characterLooksAlike],
+  factors: [particleForm, everydayCharacter, closeRarity, characterLooksAlike],
   // When two rules make the same change, the earlier one wins: 系 for 係 is a mix-up people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [
@@ -119,7 +119,7 @@ export const cantonese = defineGamePack({
   // (唔 as 吾) are no fun to find. The typos aimed for and the range they are rated by move up
   // together, so there is about as much of each fruit as before. `ratings`
   // goes past both ends of the scale, as segments fall a little short of what they aim for.
-  segments: { typos: [1.7, 4.1], ratings: [0.8, 5.2], aim: 0.3 },
+  segments: { typos: [1.6, 3.6], ratings: [0.8, 5.2], aim: 0.3 },
   // Tuned for learners, not native speakers: every typo rates a little easier. One in a line's
   // first character is much easier to spot, and one in the second, third or last a little.
   adjust: [
@@ -127,6 +127,9 @@ export const cantonese = defineGamePack({
     R.use(factors.lineStart, { first: -1, near: -0.3, nearby: 2 }),
     R.use(factors.lineEnd, { last: -0.3 }),
   ],
+  // A slip that fools the eye and the ear is harder than either: 賣 for 買, or 系 for 係, which is
+  // also its Simplified form.
+  severalKinds: 0.3,
   // Reading adds to every typo's difficulty, in characters a second: nothing at 3.5, all 3.5
   // at 6.5. The Doraemon subtitles run at about 4.2 (a load of 0.8), and few faster than 5.8.
   reading: { easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } },

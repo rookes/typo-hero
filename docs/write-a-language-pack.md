@@ -231,6 +231,8 @@ Write ids and setting names like variables, and give each a one-sentence `about`
 
 A part can also be a plain number or a function of the edit, for a one-off rule. A rule may carry its own `difficulty`, which replaces its kind's. `adjust` on the game pack adds parts to every typo: both packs use `lineStart` and `lineEnd`.
 
+Rules of several kinds may make the same typo, such as one that both sounds and looks right. The first rule's kind rates it, unless the pack sets `severalKinds`: then it takes the hardest of their ratings, plus this number for each further kind.
+
 `rateChange(cue, change, ctx)` rates any change the way the pack would, even one no rule makes, and `pickChances(candidates, options)` gives the chance that each typo of a line is the one planted. Every rated typo also carries `factorValues`, what each factor read, so a tool can re-rate it with other settings at once; the lab does this.
 
 Difficulty belongs to the game pack alone. The language and standards never rate typos; they supply the facts and measures that factors read.

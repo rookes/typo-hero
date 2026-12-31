@@ -17,6 +17,7 @@ export const MIXUPS: [string, string][] = [
   ["唔", "吾"], ["嘥", "徙"], ["啲", "D"], ["咁", "甘"], ["攞", "羅"],
   ["嗰", "果"], ["瞓", "訓"], ["嬲", "鳥"], ["嘈", "曹"], ["咪", "米"], ["咧", "列"],
   ["返", "翻"], ["晒", "曬"], ["個", "過"], ["過", "個"], ["隻", "只"], ["只", "隻"],
+  ["再", "在"], ["在", "再"],
 ];
 
 /** Particles that end a sentence, in every form the CantoCaptions standard tells apart. */

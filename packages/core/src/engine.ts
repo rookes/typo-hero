@@ -3,6 +3,7 @@
  * and picks one at random, leaning toward the kinds and difficulty the player asked for.
  */
 import type {
+  DifficultyAmount,
   Edit,
   GamePack,
   KindMix,
@@ -94,9 +95,10 @@ export function prepareTrack(
 
 /**
  * Every valid typo the pack's rules suggest for a line, rated and without duplicates. When
- * two rules make the same change, the earlier rule wins. A change that leaves the line still
- * correct under the standard, or that corrects a spelling the standard rejects, is not a
- * typo, so it is left out. Pass `rules` to try only some.
+ * two rules make the same change, the earlier rule wins, and a pack may count the later one's
+ * kind in its rating (`severalKinds`). A change that leaves the line still correct under the
+ * standard, or that corrects a spelling the standard rejects, is not a typo, so it is left out.
+ * Pass `rules` to try only some.
  */
 export function candidates(
   cue: Cue,
@@ -127,7 +129,7 @@ function suggestions(
   const base = script ? script.fromLexicon(text) : cue.text;
   const shownChars = script ? chars(cue.text) : line.chars;
   const runCtx: RuleContext = { ...ctx, rng };
-  const seen = new Set<string>();
+  const seen = new Map<string, Edit>();
   const edits: Edit[] = [];
   const read = new Map<Edit, Edit>();
   for (const rule of rules ?? pack.rules) {
@@ -139,11 +141,20 @@ function suggestions(
       const shown = script ? inScript(cue.text, base, text, edit, script) : edit;
       if (!shown) continue; // the typo is not there in the line's own script
       const key = applyEdit(shownChars, shown);
-      if (seen.has(key)) continue; // two routes to the same shown line
-      seen.add(key);
+      const twin = seen.get(key);
+      if (twin) {
+        // Two routes to the same shown line.
+        if (pack.severalKinds && !madeBy(twin, edit.kind)) {
+          const merged = merge(twin, { ...edit, ...rating(rule, edit, line, runCtx) }, pack);
+          Object.assign(twin, merged);
+          Object.assign(read.get(twin)!, merged);
+        }
+        continue;
+      }
       // Difficulty is the game pack's alone: its kind's or rule's parts, plus its `adjust`.
-      const rated = { ...edit, ...rating(rule, edit, line, runCtx) };
+      const rated: Edit = { ...edit, ...rating(rule, edit, line, runCtx) };
       const placed = script ? { ...rated, ...shown } : rated;
+      seen.set(key, placed);
       edits.push(placed);
       read.set(placed, rated);
     }
@@ -173,12 +184,34 @@ function inScript(
   return applyEdit(original, change) === original ? null : change;
 }
 
+/** Whether a rule of this kind has already made a typo. */
+const madeBy = (edit: Edit, kind: string) =>
+  edit.kind === kind || !!edit.alsoMadeBy?.some((other) => other.kind === kind);
+
+const SEVERAL = "several kinds";
+
+/** A typo that a rule of another kind makes too: the hardest rating, and a little for each kind. */
+function merge(first: Edit, other: Edit, { severalKinds = 0 }: GamePack): Partial<Edit> {
+  const alsoMadeBy = [
+    ...(first.alsoMadeBy ?? []),
+    { kind: other.kind, rule: other.rule, factorValues: other.factorValues },
+  ];
+  const own = first.difficultyParts.filter((p) => p.why !== SEVERAL);
+  const parts = totalOf(other.difficultyParts) > totalOf(own) ? other.difficultyParts : own;
+  const difficultyParts = [...parts, { why: SEVERAL, amount: severalKinds * alsoMadeBy.length }];
+  return { alsoMadeBy, difficultyParts, difficulty: toTenths(totalOf(difficultyParts)) };
+}
+
+const totalOf = (parts: readonly DifficultyAmount[]) => parts.reduce((sum, p) => sum + p.amount, 0);
+
+/** A rating within its scale, from 1 to 5 in tenths. */
+const toTenths = (total: number) => Math.round(clamp(total, 1, 5) * 10) / 10;
+
 /** An edit's rating, from 1 to 5 in tenths, with the parts that add up to it. */
 function rating(rule: Rule | null, edit: RawEdit, line: LineView, ctx: RuleContext) {
   const { parts, factorValues } = rateEdit(rule, ctx.pack, edit, line, ctx);
-  const total = parts.reduce((sum, p) => sum + p.amount, 0);
   return {
-    difficulty: Math.round(clamp(total, 1, 5) * 10) / 10,
+    difficulty: toTenths(totalOf(parts)),
     difficultyParts: parts,
     factorValues,
   };

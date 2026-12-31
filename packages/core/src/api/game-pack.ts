@@ -231,6 +231,8 @@ export interface Edit extends RawEdit {
   difficultyParts: DifficultyAmount[];
   /** What each factor read from the typo, by factor id, so tools can re-rate it quickly. */
   factorValues: Record<string, number>;
+  /** The other kinds whose rules make the same typo, when the pack counts them (`severalKinds`). */
+  alsoMadeBy?: readonly Pick<Edit, "kind" | "rule" | "factorValues">[];
 }
 
 /**
@@ -280,6 +282,12 @@ export interface GamePack {
   rules: Rule[];
   /** Difficulty parts added to every typo's own, whatever its kind. */
   adjust?: DifficultyPart[];
+  /**
+   * What each further kind adds when rules of several kinds make the same typo, such as one that
+   * both sounds and looks right. It keeps its first kind, and takes the hardest of their ratings
+   * to start from. Default: only the first kind rates it.
+   */
+  severalKinds?: number;
   /**
    * The pack's own factors, so tools can offer them. One with the same id as a core factor
    * takes its place.

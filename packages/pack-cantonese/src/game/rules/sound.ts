@@ -5,7 +5,7 @@
  */
 import { chars, type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
 import { MIXUPS, PARTICLES } from "../data";
-import { characterLooksAlike, closeRarity, EVERYDAY, RARER } from "../factors";
+import { closeRarity, everydayCharacter, RARER } from "../factors";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -15,6 +15,8 @@ export const mixup: Rule = defineRule({
   change: R.replace(MIXUPS),
   // These are the slips people really make most, so they come up well above any other.
   weight: 3,
+  // Readers meet these all the time, so it says nothing that 系 is rare in good writing.
+  difficulty: [3.3, R.use(everydayCharacter, { amount: -1 })],
   examples: { 係咪呀: ["系咪呀", "喺咪呀"], 佢食咗飯: ["佢食左飯"] },
 });
 
@@ -81,28 +83,26 @@ export const misheard: Rule = defineRule({
 export const soundRules = [sameSound, misheard];
 
 /**
- * How hard a same-sound slip is to spot: harder when it still makes a word, when both characters
- * are about as common and, most of all, when they look alike too (鐘 for 鍾). Easier in an everyday
- * word, and when the slip is much rarer than the right one.
+ * How hard a same-sound slip is to spot: harder when both characters are about as common, and easier
+ * in an everyday character, or when the slip is much rarer than the right one. How alike they look
+ * counts where the slip is a lookalike too (see `severalKinds` in ../index.ts).
  */
 export const sameSoundDifficulty: DifficultyPart[] = [
-  2.6,
-  R.use(factors.stillAWord, { ifWord: 0.8, ifNotAWord: -0.3 }),
-  R.use(characterLooksAlike, { maxAmount: 2.5, neutralDistance: 0.8 }),
+  2.7,
+  R.use(factors.stillAWord, { ifWord: 0.3, ifNotAWord: 0 }),
   R.use(factors.rarerText, RARER),
-  R.use(factors.everydayWord, EVERYDAY),
+  R.use(everydayCharacter),
   R.use(closeRarity),
 ];
 
 /**
  * How hard a mishearing is to spot: the closer the sound and the rarer the word, the harder. One that
- * sounds just the same rates like a same-sound slip, and looks count here too (買 for 賣).
+ * sounds just the same rates like a same-sound slip.
  */
 export const misheardDifficulty: DifficultyPart[] = [
-  2.2,
+  2.1,
   R.use(factors.soundsAlike, { maxAmount: 0.7, neutralDistance: 0.12 }),
-  R.use(characterLooksAlike, { maxAmount: 1.5, neutralDistance: 0.8 }),
   R.use(factors.rarerText, RARER),
-  R.use(factors.everydayWord, EVERYDAY),
+  R.use(everydayCharacter),
   R.use(closeRarity),
 ];

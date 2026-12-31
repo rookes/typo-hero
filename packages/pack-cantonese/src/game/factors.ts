@@ -1,5 +1,5 @@
 /** Reasons a Cantonese typo is easier or harder to spot, beside the core's own. */
-import { chars, clamp, defineFactor, likeness, rarityGap } from "@typo-hero/core";
+import { chars, clamp, defineFactor, factors, likeness, rarityGap } from "@typo-hero/core";
 import { PARTICLES } from "./data";
 
 /**
@@ -8,13 +8,36 @@ import { PARTICLES } from "./data";
  */
 export const EVERYDAY = { amount: -1.9, knownTo: 0.1, fadesAt: 0.8 };
 
+/**
+ * The same for one character written as another. 瞓咗 is not a common word, but everyone knows 瞓
+ * by sight wherever it stands, so the commoner of the two counts.
+ */
+export const everydayCharacter = defineFactor({
+  ...factors.everydayWord,
+  id: "everydayCharacter",
+  about:
+    "How common the right character is, or its word if that is commoner: everyone knows an everyday one by sight, so writing it as another is easy to spot with time to look.",
+  settings: {
+    ...factors.everydayWord.settings,
+    amount: { ...factors.everydayWord.settings.amount!, value: -2.2 },
+    knownTo: { ...factors.everydayWord.settings.knownTo!, value: 0.1 },
+    fadesAt: { ...factors.everydayWord.settings.fadesAt!, value: 0.8 },
+  },
+  read: (edit, line, ctx, word) => {
+    const ofWord = factors.everydayWord.read(edit, line, ctx, word);
+    if (ofWord == null) return null;
+    const changed = line.chars.slice(edit.start, edit.end).join("");
+    return Math.min(ofWord, (ctx.measures.encode("rarity", changed) as number | null) ?? 1);
+  },
+});
+
 /** Everyday text swapped for something rarer stands out, the more so the rarer it is. */
 export const RARER = { amount: -1.5, noGap: 0.1, fullGap: 0.4 };
 
 /**
  * A slip is easy to believe when both characters are about as common, or the new one is a little
  * commoner, as with 一達地方 for 一笪地方. One rarer than the right one looks wrong at once (撻 for
- * 笪), and `RARER` takes that off. The rarity of the right one alone counts in `everydayWord`.
+ * 笪), and `RARER` takes that off. The rarity of the right one alone counts in `everydayCharacter`.
  */
 export const closeRarity = defineFactor({
   id: "closeRarity",
@@ -25,7 +48,7 @@ export const closeRarity = defineFactor({
     "amount * clamp((gap + farCommoner) / (farCommoner - commoner), 0, 1) * clamp(1 - gap / rarer, 0, 1)",
   settings: {
     amount: {
-      ...{ value: 1.4, min: -1, max: 3, step: 0.05 },
+      ...{ value: 0.8, min: -1, max: 3, step: 0.05 },
       about: "Added when the two are as rare, or the new one is up to commoner less so.",
     },
     commoner: {
@@ -33,11 +56,11 @@ export const closeRarity = defineFactor({
       about: "How much commoner the new text may be and still add all of amount.",
     },
     farCommoner: {
-      ...{ value: 0.4, min: 0.31, max: 1, step: 0.01 },
+      ...{ value: 0.6, min: 0.31, max: 1, step: 0.01 },
       about: "How much commoner it must be to add nothing.",
     },
     rarer: {
-      ...{ value: 0.2, min: 0.01, max: 0.5, step: 0.01 },
+      ...{ value: 0.15, min: 0.01, max: 0.5, step: 0.01 },
       about: "How much rarer it must be to add nothing.",
     },
   },
@@ -60,8 +83,8 @@ export const characterLooksAlike = likeness({
     "How alike the new characters look to the ones they replace, by the language's sight measure, however long the word is.",
   alike: "looks alike",
   different: "looks different",
-  maxAmount: 1.5,
-  neutralDistance: 0.45,
+  maxAmount: 1.3,
+  neutralDistance: 0.5,
 });
 
 const isParticle = (text: string) =>

@@ -550,9 +550,15 @@ export function soundAlike(
     if (limit == null) return [];
     const commonness = (text: string) =>
       Math.min(...chars(text).map((c) => Math.log1p(lex.freq(c)) / Math.log1p(500)), 1);
-    const found = lex
-      .soundsLike(choices, { maxDistance: limit, exclude: t.text })
-      .filter((w) => !(n === 1 && w.distance <= sameWithin))
+    const matches = lex.soundsLike(choices, { maxDistance: limit, exclude: t.text });
+    // A character left to `sameSound` is left out by its rarer readings too.
+    const same = new Set(
+      matches
+        .filter((w) => w.distance <= sameWithin && lex.readingsOf(w.term)[0] === w.syllables[0])
+        .map((w) => w.term),
+    );
+    const found = matches
+      .filter((w) => !(n === 1 && (w.distance <= sameWithin || same.has(w.term))))
       .sort((a, b) => a.distance - b.distance || commonness(b.term) - commonness(a.term));
     const seen = new Set<string>();
     const out: Suggestion[] = [];
