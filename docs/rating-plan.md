@@ -1,42 +1,180 @@
 # Plan: ratings on a steady scale
 
-This is a plan for later work. None of it is built yet.
+A typo's rating should say where it stands among others, not repeat an opinion about it. Two things change: spot checks compare two typos, and a curve spreads the ratings over the scale in set shares. People's comparisons are being collected first (step 1). Nothing else here is built yet.
 
 ## The problem
 
-A typo's rating, from 1 (obvious) to 5 (subtle), is a sum of parts that were tuned by eye. A 3.2 means nothing by itself, so the scale drifts each time a part changes. Many tests hold one typo's rating to a number, such as "at least 3.5". Those numbers are opinions. They make the ratings hard to change, and do not show when the scale as a whole has moved.
+A rating is a sum of parts that were tuned by eye, cut off at 1 and 5. Over 1,000 lines of Cantonese subtitles:
 
-## What to change
+| Level                                               | 1   | 2   | 3   | 4   | 5   |
+| --------------------------------------------------- | --- | --- | --- | --- | --- |
+| Typos games would draw if they paid ratings no heed | 45% | 30% | 21% | 3%  | 0%  |
+| Typos planted in 200 climbs                         | 5%  | 26% | 50% | 19% | 0%  |
 
-1. **Spot checks compare two ratings.** A test may say that one typo is harder than another, or that a typo is harder in one line than in another. It never holds a single rating to a number.
-2. **Ratings follow a set distribution.** Over a large sample of typos, each part of the scale gets a chosen share. Either the parts are tuned to give that, or a curve turns their sum into the rating. A curve keeps the order of the ratings, so the spot checks hold whatever its shape.
-3. **A test keeps the distribution.** It rates the typos of a large sample with fixed seeds, and fails when a share is too far from its target.
+- **The top of the scale is empty.** Next to nothing rates a 5, and half of what rates a 4 is dropped words.
+- **The bottom is cut off.** A fifth of all possible typos add up to less than 1, so the scale cannot tell them apart.
+- **The tests hold it there.** In the Cantonese pack's tests, about 30 checks hold one typo's rating to a number, and ten more hold the gap between two. Moving the scale breaks them even when every typo keeps its place.
 
-## To decide first
+## What decides what
 
-- The shape: how large a share each fruit gets.
-- What the sample holds: every typo the rules can make, or only those that games plant. Games choose typos by their ratings, so the second would go round in circles.
-- Whether each language has a curve of its own. Samples must be free to share, so the test can use the sample libraries.
-- What happens to ratings a player sees explained in the lab: the curve needs a line there.
+Order and spread are kept apart, so that either can be mended without breaking the other.
 
-## What depends on the numbers today
+1. **The parts give the order.** Factors and their settings add up to a sum, as now. Comparisons test the sum, and nothing else.
+2. **The curve gives the spread.** It turns the sum into a rating from 1 to 5. It only ever rises, so it cannot change which of two typos is harder.
 
-- Proof's `segments.typos` and `segments.ratings`, a Rush's stages, and a pack's `reading` all expect the present scale. Tune them again together with the curve.
-- Single ratings are held to numbers in `packages/pack-cantonese/test/game.test.ts` (most of them), and in `packages/pack-english/test/pack.test.ts`. "Proof's fruit" and "Proof's typos" in the first hold whole segments to numbers.
-- One test there fixes how much easier a typo is at the start of a line, to a tenth. Its order is enough.
-- `tools/english-snapshot.test.ts` keeps every English rating. A new scale changes it on purpose.
+## The curve
+
+**The shares** are 10, 25, 30, 25 and 10%, easiest level first. The ends are rare enough to feel special and common enough to be found. Equal shares were tried too: a fifth of all typos would then rate a 5, which says less.
+
+**The sample** is what games would draw if they paid ratings no heed: a kind by the pack's mix, then a typo of that kind by its weight. Counting every possible typo would let added words, which are two fifths of them, decide the scale. Counting what games plant would go round in circles, as they choose by rating.
+
+**The curve is data.** A new pack field, `scale`, lists a few sums with the rating each gets, and ratings between them follow a straight line. A pack without one rates as today, so English does not change until it gets its own. For Cantonese it would be about:
+
+| Sum    | -1.4 | -0.2 | 1.05 | 2.05 | 3.05 | 4.0 |
+| ------ | ---- | ---- | ---- | ---- | ---- | --- |
+| Rating | 1    | 1.5  | 2.5  | 3.5  | 4.5  | 5   |
+
+`npm run scale -- --pack cantonese` will work the numbers out from the sample library and print them. They are saved by hand, in a pull request, so the scale never moves by itself.
+
+**Each language has its own curve and the same shares.** A 5 then means "among the hardest tenth in this language", whatever the pack.
+
+## Keeping enough typos at every level
+
+A curve only sorts what the rules offer. These are the figures to watch, from the same 1,000 lines with the curve above:
+
+| Level                              | 1   | 2   | 3   | 4   | 5   |
+| ---------------------------------- | --- | --- | --- | --- | --- |
+| Lines that offer at least one      | 92% | 98% | 97% | 86% | 69% |
+| Lines that offer two kinds or more | 63% | 90% | 91% | 81% | 58% |
+| Largest kind's share of the level  | 38% | 24% | 24% | 31% | 34% |
+
+- **Few lines have to go without.** A round has about four lines, and nearly every four lines tried (99%) offered three or more typos at level 5.
+- **One kind must not own a level.** Dropped words are a third of level 5. The mix by level (`levelMix`) holds them back in play, and the test sets a limit.
+- **Strange typos go first.** They are held back by how unlikely a person is to make them (see "Strange typos"), never by a list of single cases. That shrinks the supply and moves the shares, so it comes before the curve is fitted.
+- **Where a level runs short,** add a rule or loosen one that makes good typos there. Never raise ratings to fill it.
+
+## Steps
+
+Each step is a pull request of its own.
+
+1. **Compare.** Someone who knows Cantonese says which of two typos is harder to spot, in their lines, without seeing the pack's ratings. The first batch has 169 typos in 270 pairs, and it is done (see "What the answers say"). Twenty pairs came back later with their sides swapped, to show how steady the answers are.
+2. **Set the order.** Bring the pack from 47% agreement to 70% or more, on typos held out of the fitting. The length of a line already counts in a segment's rating, so take it out there or count it less. Then:
+   - say how likely each typo is, apart from how hard it is, and hold back the strange ones;
+   - count the same facts for every kind, and add the length of the line;
+   - rate characters with their halves swapped as alike;
+   - move typos to another kind, or add a factor, where the causes people gave do not fit;
+   - fit the factors' settings to the comparisons, staying near today's where the answers say little. Keep a fifth of the pairs out of the fitting, to check it on;
+   - look at 喺→係 and at whole words added, which may be ranked too high (see "A round that felt too easy for its fruit").
+3. **Compare in tests.** Replace every check of a single rating (see below). Ratings do not change here.
+4. **Add the curve.** Add `scale`, its line in the lab, the script, and the tests of shares and supply. Tune what depends on the scale in the same pull request (see below).
+5. **Do the same for English and Bulgarian,** when someone can compare typos in them.
+
+## What the answers say
+
+All 270 pairs of the first batch are answered, by one person who knows Cantonese well. One typo was judged harder in 175 of them (the 20 repeats aside), 11 could not be compared, and the rest were too close to call.
+
+- **The answers are steady.** Of the 20 pairs that came back swapped, 15 got the same answer. The other five moved between "too close" and a choice, and none was turned round.
+- **The pack's order is no better than chance.** It agreed on 83 of the 175 (47%), and on 48 of the 88 where neither typo was strange.
+- **A few plain facts do much better.** A model of eight of them picked the harder typo about 75% of the time, for typos it had not been fitted on. The same facts count for every kind: knowing the kind as well added nothing.
+
+What makes a typo harder, the strongest first:
+
+| Fact                                               | Effect                                                               |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| Two characters added, or two left out              | Much easier. Such typos were harder in 1 of 24 pairs, and in 0 of 10 |
+| How rare the right text is                         | The rarer, the harder                                                |
+| How long the line is                               | The longer, the harder. The pack leaves this to the segment's rating |
+| How unlike the two look, and how unlike they sound | The more unlike, the easier                                          |
+| How near the start it is                           | Easier near the start                                                |
+
+By kind, the pack rates added words far too high, and dropped words and careless slips somewhat too high. It rates Simplified forms far too low, and misheard words somewhat too low. Much of that is because each kind has its own base and its own choice of factors: the rarity of the right text counts for lookalikes, but not for dropped words.
+
+**Known words made no clear difference.** Five pairs made the same slip alone and inside a longer word. Three were too close to call, and in two the one inside the word was harder (人→入 and 買→賣, where 購買 is also a rarer word). So no factor is added for it. What looked like one may be that words everyone knows are common, which the rarity of the right text already counts.
+
+## Strange typos
+
+A strange typo is one that a person is unlikely to make. That is all the flagged ones have in common, and the reasons differ. It is a fair check for a beginner, and a nuisance to anyone else, as most are plain at once.
+
+**Likely and hard are two questions.** Of 167 typos, 41 were flagged. Beside one that was not, a strange typo was easier in 63 pairs, but harder in 8. So how likely a typo is gets a value of its own, and does not go into the rating.
+
+**Why one is unlikely.** People slip in a few ways: they mishear, pick the wrong character for a sound, take one shape for another, skip or repeat a small word, or write the form they are used to. A typo is unlikely when none of these leads to it, or only a weak one. These signs were found in the flagged ones:
+
+| Sign                                                | Flagged   | Examples                |
+| --------------------------------------------------- | --------- | ----------------------- |
+| Two characters added where there were none          | 8 of 9    | 如果, 真係, 冇事        |
+| A mishearing that does not sound close (0.12 up)    | 6 of 7    | 歷史→領事, 送→衝        |
+| A particle swapped for one that is hardly used      | 4 of 5    | 啦→嗱, 喎→啝            |
+| A lookalike that does not look very alike (0.28 up) | 9 of 16   | 果→男, 通→過            |
+| Two characters left out                             | 2 of 5    | 做咩, 真係              |
+| None of these                                       | 12 of 125 | 月→粵, 先至→一定, 細→誓 |
+
+- **No single limit will do.** The signs explain 29 of the 41 flags, and would also catch 13 typos that seemed fine (買→賣, 搶→倉). They are to be weighed together, and measured against the flags.
+- **Some reasons are not covered yet:** a slip that breaks a set phrase (細 in 由細到大), a character that few would think to type (滔 for 套), and a word with quite another use (一定 for 先至). A rarer character alone is no sign: those were flagged no more often than others.
+- **A value from 0 to 1, not a yes or no.** A rule gives each typo how likely it is, through a new field. The less likely, the seldomer it is planted. Below a set point it counts as strange.
+- **Only the two easiest fruits get strange ones.** One that rates above level 2 is not offered at all. The others are planted only in segments that aim for those two fruits.
+- **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see.
+- **Count the supply again** afterwards, above all for lookalikes.
+
+**Not typos at all.** These are to be left alone: interjections; names; forms that are both accepted (畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶); and 喇 for 啦, which even native speakers find hard and which belongs in games about particles.
+
+## Halves the other way round
+
+够 for 夠 is a good typo: the two halves swap places, and the eye passes over it. The pack offers it, as a Simplified form, but rates it a 1. Likeness comes from the blurred shape of the two characters, which calls these unlike (0.58, where 来 for 來 is 0.05). It has done so since at least 0.18. Since 0.21, Proof aims for harder typos, so this one hardly ever comes up.
+
+Lookalikes already count swapped halves as alike (陪 and 部), but Simplified forms do not. Use the same test for both when `forms.json` is built. Asked directly, 夠→够 is harder than 幫→帮 and about as hard as 來→来, so it belongs near level 3.
+
+## The tests
+
+- **Comparisons** are a file: two typos in their lines, the harder one first. It holds pairs that were clearly decided, and that got the same answer if they came back. The test compares sums, not ratings, since two ratings may round to the same tenth.
+  - A short list must always hold, such as those under "Judgements to keep".
+  - Of the rest, a set share must hold. It starts at what the fitted pack reaches, and may only go up.
+  - A pair judged too close makes no test. Nor does one that could not be compared.
+- **Shares** are tested on every twelfth line of the Cantonese samples, about 420. Each level may be 3 points off its target. Three such sets of lines agreed to within a point, and were within 2.5 points of the larger sample.
+- **Supply** is tested on the same lines: at least 55% offer a level 5 (63 to 68% do), and no kind is more than 40% of a level.
+- **Whole segments** are compared too: one with subtle typos is a harder fruit than one with plain ones in the same lines.
+- **What may still be a number:** the ends of the scale, the shares, and how many typos a line offers.
+
+## What depends on the scale
+
+- **Proof** aims for a mean rating (`segments.typos`). Moving that along the curve, from 1.6–3.8 to 3.0–4.9, keeps the game as it is. Over 200 climbs, the fruit went from 19/22/26/28/5% to 18/22/25/30/5%, and climbs with a Durian from 44 to 40%. A third of the typos then rate a 5.
+- **Rush, Clips and Hunt** aim for ratings between 1.25 and 4, and a pack's `reading` counts two fifths of a rating. Both were set on the old scale. Tune them so that the same typos come up as before.
+- **`levelMix`** goes by the level aimed for. Those levels now hold other typos, so check each kind's share before and after.
+- **`tools/english-snapshot.test.ts`** must not change until step 5.
+- **DESIGN.md:** Typo ratings, Segment ratings and Lab.
+
+Keep the way the game plays apart from the new scale: release the curve with play as it is, and make climbs harder or easier later, if that is wanted.
+
+## A round that felt too easy for its fruit
+
+One round rated a Lychee and felt like a Kumquat. Its three typos were plain (你→您 1.0, 喺→係 2.5 and an added 如果 2.6), and the speech was ordinary. There are two likely causes, and the curve alone mends neither:
+
+- **The order.** 喺→係 is a common mix-up of two everyday characters. The added 如果 rates higher because the line still reads well, though a whole word is a lot to add. The answers agree that both are too high: 喺→係 was called about as hard as 係→系 and 人→入, which rate lower, and the added 如果 easier still. Step 2 lowers them.
+- **The round.** Reading and hearing gave 1.1 of its 1.8, and a Kumquat ends at 1.5. So plain typos in ordinary speech can hardly ever make one. How hard a clip is to hear is also counted over the whole episode, not the lines played. Step 4 tunes how the round is put together, and a test holds that plain typos in ordinary, clear speech make the easiest fruit.
+
+This is the one place where step 4 should change play on purpose.
 
 ## Judgements to keep
 
-People who know Cantonese gave these while tuning. They make good comparisons.
+The first batch asked most of these again, without the ratings in sight. The short list of comparisons that must always hold starts here.
 
-- From harder to easier: 己→已, 孤→狐, 瞌→蓋, 笪→達, 鍾→鐘, 笪→撻, 蓋→瞌. The first is ranked a little high, though it is easy to miss.
-- 瀰→彌 is among the hardest. 圓→圖, 鳥→烏 and 土→士 are harder than 入→人, which is harder than 大→太.
-- 再→在 is harder than 試→事 and 識→色. 瞓→訓 is about as hard as 係→系.
-- A beginner's simpler characters (系, 既, 野) are plain with time to look. Everyday characters mixed up with one another are harder.
-- A dropped 嘅 is harder than 太→好, since 嘅 is slurred. A word dropped from a phrase of two characters is plain.
-- 垃→立 is very hard where 垃 stands alone, and not in 垃圾. 空→兇 is easy, and harder in 空殼.
-- Two characters changed at once are easier to see than one, where the two words sound unlike (先至→一定).
-- 喎→過 at the end of a line is about as plain as a typo gets.
+**Clear in the answers,** harder first:
 
-Still open: how hard a dropped measure word (隻) is beside a dropped 嘅, and how hard house-style slips (噉→咁, 畀→俾) and Simplified forms that look alike (來→来) should be.
+- 鍾→鐘 and 事→是; a dropped 嘅 and 太→好; 會→要 and 先至→一定.
+- 笪→達 and 笪→撻; 空→兇 in 空殼 and 空→兇 alone.
+- 來→来 and 幫→帮; 夠→够 and 幫→帮; 來→来 and 噉→咁.
+- 係→系 and 係→喺; 係→系 and 隻→只; an added 到 and an added 如果; 喺→係 and an added 如果.
+
+**Too close to call:** 己→已 and 笪→達; 再→在 and 識→色; 鎖→鎮 and 圓→圖; 人→入 and 喺→係; 喺→係 and 係→系; 來→来 and 夠→够.
+
+**Changed by the answers:**
+
+- Everyday characters mixed up with one another (係→喺) are no harder than a beginner's simpler ones (係→系). The pack rates them a level apart.
+- 再→在 is not harder than 識→色.
+- 瀰→彌, once among the hardest, is no typo: 彌漫 is accepted too.
+- 垃→立 is very hard where 垃 stands alone, but no one could tell without the picture, so it was flagged as strange.
+
+**Said while tuning, and not asked again:**
+
+- From harder to easier: 孤→狐, 瞌→蓋, 鍾→鐘, 蓋→瞌.
+- 圓→圖, 鳥→烏 and 土→士 are harder than 入→人, which is harder than 大→太.
+- A word dropped from a phrase of two characters is plain. 喎→過 at the end of a line is about as plain as a typo gets.
