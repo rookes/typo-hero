@@ -50,7 +50,7 @@ A curve only sorts what the rules offer. These are the figures to watch, from th
 
 - **Few lines have to go without.** A round has about four lines, and nearly every four lines tried (99%) offered three or more typos at level 5.
 - **One kind must not own a level.** Dropped words are a third of level 5. The mix by level (`levelMix`) holds them back in play, and the test sets a limit.
-- **Strange typos go first.** They are limited by what makes them strange (see "Strange typos"), never by a list of single cases. That shrinks the supply and moves the shares, so it comes before the curve is fitted.
+- **Strange typos go first.** They are held back by how unlikely a person is to make them (see "Strange typos"), never by a list of single cases. That shrinks the supply and moves the shares, so it comes before the curve is fitted.
 - **Where a level runs short,** add a rule or loosen one that makes good typos there. Never raise ratings to fill it.
 
 ## Steps
@@ -59,7 +59,7 @@ Each step is a pull request of its own.
 
 1. **Compare.** Someone who knows Cantonese says which of two typos is harder to spot, in their lines, without seeing the pack's ratings. The first batch has 169 typos in 270 pairs, and it is done (see "What the answers say"). Twenty pairs came back later with their sides swapped, to show how steady the answers are.
 2. **Set the order.** Bring the pack from 47% agreement to 70% or more, on typos held out of the fitting. The length of a line already counts in a segment's rating, so take it out there or count it less. Then:
-   - limit the strange typos, and prefer slips that keep the number of characters;
+   - say how likely each typo is, apart from how hard it is, and hold back the strange ones;
    - count the same facts for every kind, and add the length of the line;
    - rate characters with their halves swapped as alike;
    - move typos to another kind, or add a factor, where the causes people gave do not fit;
@@ -93,18 +93,27 @@ By kind, the pack rates added words far too high, and dropped words and careless
 
 ## Strange typos
 
-A strange typo is one nobody would make, such as 靈 written as 晝. It is a fair check for a beginner, and a nuisance to anyone else, as it is plain at once. Of 167 typos, 41 were flagged. Beside one that was not, a strange typo was easier in 63 pairs and harder in 8.
+A strange typo is one that a person is unlikely to make. That is all the flagged ones have in common, and the reasons differ. It is a fair check for a beginner, and a nuisance to anyone else, as most are plain at once.
 
-- **Only the two easiest fruits get them.** A strange typo that rates above level 2 is not offered at all. One that rates 1 or 2 is planted only in segments that aim for the two easiest fruits. In the better order, half of the easiest fifth are strange, and about one in five of the rest.
-- **What makes one strange** differs by kind, and each has a limit of its own to set:
-  - **Added words** of two characters: 8 of 9 were flagged, and 1 of 10 that add a single character.
-  - **Lookalikes** that do not look alike enough: 9 of 16 from a distance of 0.28 up (己→巴, 通→過, 果→男), and none of the 10 below it (圓→圖, 鎖→鎮, 大→太).
-  - **Misheard words** that do not sound alike enough: 6 of 7 from a distance of 0.12 up (歷史→領事, 送→衝), and 2 of the 10 below it.
-  - **Particles** swapped for ones that are hardly used: 啦→嗱, 喎→啝, 𠺢→嘎.
-- **A much rarer character is no sign of one.** Those were flagged no more often than others (6 of 34, against 23 of 93).
-- **Count the supply again** once the limits are set. Of 26 lookalikes asked about, 16 are past theirs.
-- **The engine needs a field for it,** which a pack's rules can set on a typo past their limit.
-- **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see. An added or dropped word is one character long, or else counts as strange.
+**Likely and hard are two questions.** Of 167 typos, 41 were flagged. Beside one that was not, a strange typo was easier in 63 pairs, but harder in 8. So how likely a typo is gets a value of its own, and does not go into the rating.
+
+**Why one is unlikely.** People slip in a few ways: they mishear, pick the wrong character for a sound, take one shape for another, skip or repeat a small word, or write the form they are used to. A typo is unlikely when none of these leads to it, or only a weak one. These signs were found in the flagged ones:
+
+| Sign                                                | Flagged   | Examples                |
+| --------------------------------------------------- | --------- | ----------------------- |
+| Two characters added where there were none          | 8 of 9    | 如果, 真係, 冇事        |
+| A mishearing that does not sound close (0.12 up)    | 6 of 7    | 歷史→領事, 送→衝        |
+| A particle swapped for one that is hardly used      | 4 of 5    | 啦→嗱, 喎→啝            |
+| A lookalike that does not look very alike (0.28 up) | 9 of 16   | 果→男, 通→過            |
+| Two characters left out                             | 2 of 5    | 做咩, 真係              |
+| None of these                                       | 12 of 125 | 月→粵, 先至→一定, 細→誓 |
+
+- **No single limit will do.** The signs explain 29 of the 41 flags, and would also catch 13 typos that seemed fine (買→賣, 搶→倉). They are to be weighed together, and measured against the flags.
+- **Some reasons are not covered yet:** a slip that breaks a set phrase (細 in 由細到大), a character that few would think to type (滔 for 套), and a word with quite another use (一定 for 先至). A rarer character alone is no sign: those were flagged no more often than others.
+- **A value from 0 to 1, not a yes or no.** A rule gives each typo how likely it is, through a new field. The less likely, the seldomer it is planted. Below a set point it counts as strange.
+- **Only the two easiest fruits get strange ones.** One that rates above level 2 is not offered at all. The others are planted only in segments that aim for those two fruits.
+- **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see.
+- **Count the supply again** afterwards, above all for lookalikes.
 
 **Not typos at all.** These are to be left alone: interjections; names; forms that are both accepted (畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶); and 喇 for 啦, which even native speakers find hard and which belongs in games about particles.
 
