@@ -674,7 +674,8 @@ describe("Proof's typos", () => {
     expect(now.typo - before.typo).toBeGreaterThan(0.15);
     expect(now.plain).toBeLessThan(before.plain * 0.75);
     expect(Math.abs(now.rating - before.rating)).toBeLessThan(0.25);
-  });
+    // It plays 28 whole games, which takes a slow computer about as long as the usual limit.
+  }, 15_000);
 });
 
 describe("people talking at once", () => {
