@@ -10,26 +10,21 @@ import { API_VERSION, defineGamePack, factors, R } from "@typo-hero/core";
 import { cantoneseLanguage } from "../language";
 import {
   characterLooksAlike,
-  closeRarity,
+  characterSoundsAlike,
   everydayCharacter,
+  lineLength,
   particleForm,
-  rareWord,
-  restOfWord,
+  slipDifficulty,
+  wholeWord,
 } from "./factors";
-import { carelessDifficulty, carelessRules, wordLengthRules } from "./rules/careless";
+import { carelessRules, wordLengthRules } from "./rules/careless";
 import { englishDifficulty, englishRules } from "./rules/english";
-import { scriptRules, simplifiedDifficulty } from "./rules/script";
-import { lookalikeDifficulty, sightRules } from "./rules/sight";
-import {
-  borrowed,
-  misheardDifficulty,
-  mixup,
-  sameSoundDifficulty,
-  soundRules,
-} from "./rules/sound";
-import { styleDifficulty, styleRules } from "./rules/style";
-import { addedDifficulty, droppedDifficulty, wordRules } from "./rules/words";
-import { writtenDifficulty, writtenRules } from "./rules/written";
+import { scriptRules } from "./rules/script";
+import { sightRules } from "./rules/sight";
+import { borrowed, mixup, soundRules } from "./rules/sound";
+import { styleRules } from "./rules/style";
+import { wordRules } from "./rules/words";
+import { writtenRules } from "./rules/written";
 
 export const cantonese = defineGamePack({
   apiVersion: API_VERSION,
@@ -40,17 +35,17 @@ export const cantonese = defineGamePack({
   fruits: ["kumquat", "lychee", "mangosteen", "mango", "durian"],
   // The groups players see and can turn off, each rated from 1 (obvious) to 5 (subtle).
   kinds: [
-    { id: "same-sound", label: "Same-sound characters", difficulty: sameSoundDifficulty },
-    { id: "misheard", label: "Misheard words", difficulty: misheardDifficulty },
-    { id: "lookalike", label: "Lookalike characters", difficulty: lookalikeDifficulty },
-    { id: "simplified", label: "Simplified characters", difficulty: simplifiedDifficulty },
-    { id: "dropped", label: "Dropped words", difficulty: droppedDifficulty },
-    { id: "added", label: "Added words", difficulty: addedDifficulty },
+    { id: "same-sound", label: "Same-sound characters", difficulty: slipDifficulty },
+    { id: "misheard", label: "Misheard words", difficulty: slipDifficulty },
+    { id: "lookalike", label: "Lookalike characters", difficulty: slipDifficulty },
+    { id: "simplified", label: "Simplified characters", difficulty: slipDifficulty },
+    { id: "dropped", label: "Dropped words", difficulty: slipDifficulty },
+    { id: "added", label: "Added words", difficulty: slipDifficulty },
     // Words that read just as well and mean something else, so only the ear can tell.
-    { id: "careless", label: "Careless slips", difficulty: carelessDifficulty },
-    { id: "written", label: "Written Chinese", difficulty: writtenDifficulty },
+    { id: "careless", label: "Careless slips", difficulty: slipDifficulty },
+    { id: "written", label: "Written Chinese", difficulty: slipDifficulty },
     // Only with a standard on: without one, every form of a word is right.
-    { id: "standardization", label: "Standardization", difficulty: styleDifficulty },
+    { id: "standardization", label: "Standardization", difficulty: slipDifficulty },
     { id: "english", label: "English slips", difficulty: englishDifficulty },
   ],
   needs: ["sound", "sight"],
@@ -123,10 +118,10 @@ export const cantonese = defineGamePack({
   factors: [
     particleForm,
     everydayCharacter,
-    rareWord,
-    restOfWord,
-    closeRarity,
     characterLooksAlike,
+    characterSoundsAlike,
+    wholeWord,
+    lineLength,
   ],
   // When two rules make the same change, the earlier one wins: 系 for 係 is a slip people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
@@ -150,21 +145,18 @@ export const cantonese = defineGamePack({
   // (唔 as 吾) are no fun to find. The typos aimed for and the range they are rated by move up
   // together, so there is about as much of each fruit as before. `ratings`
   // goes past both ends of the scale, as segments fall a little short of what they aim for.
-  segments: { typos: [1.6, 3.8], ratings: [0.8, 5.2], aim: 0.3 },
-  // Tuned for learners, not native speakers: every typo rates a little easier. One in a line's
-  // first character is much easier to spot, and one in the second, third or last a little. So is one that starts a
-  // phrase or has little around it, and any in a final particle.
+  // Much text makes each typo harder here (see `lineLength`), so it adds less to the segment itself.
+  segments: { typos: [1.6, 3.8], ratings: [0.8, 5.2], aim: 0.3, mostLength: 0.5 },
+  // Where a typo is in its line, for every kind: easier to spot near the start or the end, in a short
+  // phrase, and the less there is to read.
   adjust: [
-    -0.2,
-    R.use(factors.lineStart, { first: -0.8, near: -0.3, nearby: 2 }),
-    R.use(factors.lineEnd, { last: -0.3 }),
-    R.use(factors.phraseStart),
-    R.use(factors.shortPhrase),
+    R.use(factors.lineStart, { first: -0.85, near: -0.6, nearby: 2 }),
+    R.use(factors.lineEnd, { last: -0.25 }),
+    R.use(factors.phraseStart, { amount: -0.5 }),
+    R.use(factors.shortPhrase, { amount: -0.85 }),
+    R.use(lineLength),
     R.use(particleForm),
   ],
-  // A slip that fools the eye and the ear is harder than either: 賣 for 買, or 系 for 係, which is
-  // also its Simplified form.
-  severalKinds: 0.3,
   // Reading adds to every typo's difficulty, in characters a second: nothing at 3.5, all 3.5
   // at 6.5. The Doraemon subtitles run at about 4.2 (a load of 0.8), and few faster than 5.8.
   reading: { easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } },

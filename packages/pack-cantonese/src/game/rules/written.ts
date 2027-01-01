@@ -2,9 +2,8 @@
  * Written Chinese: a spoken word written as the standard Chinese word for it, such as 一起 for
  * 一齊 or 無 for 冇. It reads well, so eyes pass over it, but it is not what was said.
  */
-import { type DifficultyPart, defineRule, factors, R, type Rule } from "@typo-hero/core";
+import { defineRule, R, type Rule } from "@typo-hero/core";
 import { COUNTERS } from "../data";
-import { EVERYDAY } from "../factors";
 import { HOURS, INSIDE, MANNER, OPENERS, WRITTEN } from "../written";
 
 const spoken = (pairs: readonly [string, string][]) => [...new Set(pairs.map(([from]) => from))];
@@ -74,15 +73,4 @@ export const writtenRules = [
   writtenHours,
   writtenWord,
   writtenInside,
-];
-
-/**
- * How hard a written form is to spot: readers know it well, so it does not jump out, and least
- * of all when it shares its look with the spoken one (有點 for 有啲).
- */
-export const writtenDifficulty: DifficultyPart[] = [
-  2.5,
-  R.use(factors.looksAlike, { maxAmount: 1, neutralDistance: 0.8 }),
-  R.use(factors.familiarForm, { maxAmount: 0.6, fadesAt: 0.8 }),
-  R.use(factors.everydayWord, EVERYDAY),
 ];

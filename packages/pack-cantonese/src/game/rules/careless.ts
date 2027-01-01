@@ -5,9 +5,7 @@
  */
 import {
   chars,
-  type DifficultyPart,
   defineRule,
-  factors,
   type Lexicon,
   type LineView,
   R,
@@ -27,15 +25,6 @@ const WITH_NOT = 0.5;
  * 有唔少錢. Only what nobody ever says is no use (該晒 for 唔該晒).
  */
 const WITHOUT_NOT = 0.02;
-
-/** The line still reads well, so only someone who listens can tell; better still, harder still. */
-const READS = R.use(factors.readsNaturally, { ifOddly: -0.6, ifWell: 0.5 });
-
-/** The meaning turns round, and the line reads well either way. */
-const NEGATION: DifficultyPart[] = [
-  3.1,
-  R.use(factors.readsNaturally, { ifOddly: -0.4, ifWell: 0.2 }),
-];
 
 /** 係唔係, 識唔識得: a question that needs both of its halves. */
 const isHalfOfQuestion = (t: Target, line: LineView) => {
@@ -77,8 +66,6 @@ export const swappedWord: Rule = defineRule({
       min: STILL_READS,
     },
   ),
-  // The ear catches it, since the two sound unlike, and two characters give the eye more to see.
-  difficulty: [2.9, READS, R.use(factors.biggerChange)],
   examples: { 但係我哋去: ["不過我哋去"], 你會去: ["你要去"] },
   never: { 你會唔會去: ["你要唔會去", "你會唔要去"] },
 });
@@ -102,7 +89,6 @@ export const longerWord: Rule = defineRule({
     { min: 0.72 },
   ),
   weight: 0.5,
-  difficulty: [2.7, READS],
   examples: { 我都想去: ["我亦都想去"] },
 });
 const LONGER = R.longer({ minSaid: 150 });
@@ -119,7 +105,6 @@ export const shorterWord: Rule = defineRule({
     { min: STILL_READS },
   ),
   weight: 0.5,
-  difficulty: [2.9, READS],
   examples: { 佢哋都想去: ["佢都想去"] },
 });
 
@@ -188,7 +173,6 @@ export const negated: Rule = defineRule({
       })),
     { min: WITH_NOT },
   ),
-  difficulty: NEGATION,
   examples: { 佢係學生: ["佢唔係學生"], 我知點做: ["我唔知點做"], 我揾到你: ["我揾唔到你"] },
   never: { 你係唔係學生: ["你唔係唔係學生"], 我知咗: ["我唔知咗"] },
 });
@@ -201,7 +185,6 @@ export const unNegated: Rule = defineRule({
   // Not in 係唔係, a question that needs both of its halves.
   when: (t) => !!t.after && t.before !== t.after,
   change: R.readsWell(R.drop(), { min: WITHOUT_NOT, likely: false }),
-  difficulty: NEGATION,
   examples: { 我唔知點做: ["我知點做"], 我揾唔到你: ["我揾到你"], 有唔少錢: ["有少錢"] },
   never: { 唔該晒: ["該晒"], 你係唔係學生: ["你係係學生"] },
 });
@@ -210,6 +193,3 @@ export const carelessRules = [haveOrNot, swappedNumber, negated, unNegated, swap
 
 /** These come last, so that a slip another rule also makes is that rule's. */
 export const wordLengthRules = [longerWord, shorterWord];
-
-/** What these rate, but for the rules with ratings of their own. */
-export const carelessDifficulty: DifficultyPart[] = [3.2, READS];
