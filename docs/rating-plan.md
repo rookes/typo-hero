@@ -57,10 +57,11 @@ A curve only sorts what the rules offer. These are the figures to watch, from th
 
 Each step is a pull request of its own.
 
-1. **Compare.** Someone who knows Cantonese says which of two typos is harder to spot, in their lines, without seeing the pack's ratings. The first batch has 169 typos in 270 pairs, and the first 127 show every typo at least once. The first 86 are answered (see "What the first answers say"). Twenty pairs come back later with their sides swapped, to show how steady the answers are.
-2. **Set the order.** Measure how often the pack agrees, by kind and by factor. The swapped pairs give the most that can be hoped for. Then:
+1. **Compare.** Someone who knows Cantonese says which of two typos is harder to spot, in their lines, without seeing the pack's ratings. The first batch has 169 typos in 270 pairs, and it is done (see "What the answers say"). Twenty pairs came back later with their sides swapped, to show how steady the answers are.
+2. **Set the order.** Bring the pack from 47% agreement to 70% or more, on typos held out of the fitting. The length of a line already counts in a segment's rating, so take it out there or count it less. Then:
    - limit the strange typos, and prefer slips that keep the number of characters;
-   - rate a slip inside a known word as easier, and characters with their halves swapped as alike;
+   - count the same facts for every kind, and add the length of the line;
+   - rate characters with their halves swapped as alike;
    - move typos to another kind, or add a factor, where the causes people gave do not fit;
    - fit the factors' settings to the comparisons, staying near today's where the answers say little. Keep a fifth of the pairs out of the fitting, to check it on;
    - look at 喺→係 and at whole words added, which may be ranked too high (see "A round that felt too easy for its fruit").
@@ -68,29 +69,50 @@ Each step is a pull request of its own.
 4. **Add the curve.** Add `scale`, its line in the lab, the script, and the tests of shares and supply. Tune what depends on the scale in the same pull request (see below).
 5. **Do the same for English and Bulgarian,** when someone can compare typos in them.
 
-## What the first answers say
+## What the answers say
 
-These are from 86 pairs, so they may still change. Many pairs were chosen because the pack rates them close together.
+All 270 pairs of the first batch are answered, by one person who knows Cantonese well. One typo was judged harder in 175 of them (the 20 repeats aside), 11 could not be compared, and the rest were too close to call.
 
-- **The pack's order is weak.** One typo was judged harder in 60 pairs, and the pack agreed on 27. Where its sums were more than 1 apart, it agreed on 6 of 10. Another 22 pairs were too close to call, and two could not be compared. Two pairs came back swapped, and got the same answers.
-- **Added words of two characters are strange.** Of nine, eight were flagged (如果, 真係, 冇事). Against any other typo, they were harder in 1 pair of 10, where the pack said 9. None of the nine added words of one character was flagged.
-- **A strange typo is an easy one.** Beside one that was not flagged, it was easier in 17 pairs and harder in 3. In all, 36 of 144 typos were flagged, 10 of them among 22 lookalikes.
-- **Known words are not settled.** A slip inside a longer word and one in a word of its own were each harder 7 times. Those pairs differ in much else, so five new ones change the same character in both places. The pack rates four of the five the same in both, so it takes no account of this yet.
+- **The answers are steady.** Of the 20 pairs that came back swapped, 15 got the same answer. The other five moved between "too close" and a choice, and none was turned round.
+- **The pack's order is no better than chance.** It agreed on 83 of the 175 (47%), and on 48 of the 88 where neither typo was strange.
+- **A few plain facts do much better.** A model of eight of them picked the harder typo about 75% of the time, for typos it had not been fitted on. The same facts count for every kind: knowing the kind as well added nothing.
+
+What makes a typo harder, the strongest first:
+
+| Fact                                               | Effect                                                               |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| Two characters added, or two left out              | Much easier. Such typos were harder in 1 of 24 pairs, and in 0 of 10 |
+| How rare the right text is                         | The rarer, the harder                                                |
+| How long the line is                               | The longer, the harder. The pack leaves this to the segment's rating |
+| How unlike the two look, and how unlike they sound | The more unlike, the easier                                          |
+| How near the start it is                           | Easier near the start                                                |
+
+By kind, the pack rates added words far too high, and dropped words and careless slips somewhat too high. It rates Simplified forms far too low, and misheard words somewhat too low. Much of that is because each kind has its own base and its own choice of factors: the rarity of the right text counts for lookalikes, but not for dropped words.
+
+**Known words made no clear difference.** Five pairs made the same slip alone and inside a longer word. Three were too close to call, and in two the one inside the word was harder (人→入 and 買→賣, where 購買 is also a rarer word). So no factor is added for it. What looked like one may be that words everyone knows are common, which the rarity of the right text already counts.
 
 ## Strange typos
 
-A strange typo is one nobody would make, such as 靈 written as 晝. It is a fair check for a beginner, and a nuisance to anyone else, as it is plain at once.
+A strange typo is one nobody would make, such as 靈 written as 晝. It is a fair check for a beginner, and a nuisance to anyone else, as it is plain at once. Of 167 typos, 41 were flagged. Beside one that was not, a strange typo was easier in 63 pairs and harder in 8.
 
-- **Only the two easiest fruits get them.** A strange typo that rates above level 2 is not offered at all. One that rates 1 or 2 is planted only in segments that aim for the two easiest fruits.
-- **What makes one strange** is worked out from the slip: it puts in two characters where there were none, it puts in a much rarer character (啦 as 嗱), or it is alike in neither sound, looks nor use. The flags show how well that works. The engine needs a new field for it, which a pack's rules or factors can set.
-- **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see. An added word is one character long. A swap that changes the count (噉 as 這樣) is rated easier and planted less.
-- **Never touch** an interjection, or two forms that are both widely accepted (畀 and 俾, 撳 and 㩒). 喇 and 啦 are hard even for native speakers, so they are left to games about particles.
+- **Only the two easiest fruits get them.** A strange typo that rates above level 2 is not offered at all. One that rates 1 or 2 is planted only in segments that aim for the two easiest fruits. In the better order, half of the easiest fifth are strange, and about one in five of the rest.
+- **What makes one strange** differs by kind, and each has a limit of its own to set:
+  - **Added words** of two characters: 8 of 9 were flagged, and 1 of 10 that add a single character.
+  - **Lookalikes** that do not look alike enough: 9 of 16 from a distance of 0.28 up (己→巴, 通→過, 果→男), and none of the 10 below it (圓→圖, 鎖→鎮, 大→太).
+  - **Misheard words** that do not sound alike enough: 6 of 7 from a distance of 0.12 up (歷史→領事, 送→衝), and 2 of the 10 below it.
+  - **Particles** swapped for ones that are hardly used: 啦→嗱, 喎→啝, 𠺢→嘎.
+- **A much rarer character is no sign of one.** Those were flagged no more often than others (6 of 34, against 23 of 93).
+- **Count the supply again** once the limits are set. Of 26 lookalikes asked about, 16 are past theirs.
+- **The engine needs a field for it,** which a pack's rules can set on a typo past their limit.
+- **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see. An added or dropped word is one character long, or else counts as strange.
+
+**Not typos at all.** These are to be left alone: interjections; names; forms that are both accepted (畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶); and 喇 for 啦, which even native speakers find hard and which belongs in games about particles.
 
 ## Halves the other way round
 
 够 for 夠 is a good typo: the two halves swap places, and the eye passes over it. The pack offers it, as a Simplified form, but rates it a 1. Likeness comes from the blurred shape of the two characters, which calls these unlike (0.58, where 来 for 來 is 0.05). It has done so since at least 0.18. Since 0.21, Proof aims for harder typos, so this one hardly ever comes up.
 
-Lookalikes already count swapped halves as alike (陪 and 部), but Simplified forms do not. Use the same test for both when `forms.json` is built. Two new pairs ask where 夠→够 belongs, beside 來→来 and 幫→帮.
+Lookalikes already count swapped halves as alike (陪 and 部), but Simplified forms do not. Use the same test for both when `forms.json` is built. Asked directly, 夠→够 is harder than 幫→帮 and about as hard as 來→来, so it belongs near level 3.
 
 ## The tests
 
@@ -124,17 +146,26 @@ This is the one place where step 4 should change play on purpose.
 
 ## Judgements to keep
 
-People who know Cantonese gave these while tuning. Most are in the first batch, to be asked again without the ratings in sight.
+The first batch asked most of these again, without the ratings in sight. The short list of comparisons that must always hold starts here.
 
-- From harder to easier: 己→已, 孤→狐, 瞌→蓋, 笪→達, 鍾→鐘, 笪→撻, 蓋→瞌. The first is ranked a little high, though it is easy to miss.
-- 瀰→彌 is among the hardest. 圓→圖, 鳥→烏 and 土→士 are harder than 入→人, which is harder than 大→太.
-- 再→在 is harder than 試→事 and 識→色. 瞓→訓 is about as hard as 係→系.
-- 够 for 夠 is tricky.
-- A slip inside a known word or set phrase is mostly easier to see than one in a word of a single character.
-- A beginner's simpler characters (系, 既, 野) are plain with time to look. Everyday characters mixed up with one another are harder.
-- A dropped 嘅 is harder than 太→好, since 嘅 is slurred. A word dropped from a phrase of two characters is plain.
-- 垃→立 is very hard where 垃 stands alone, and not in 垃圾. 空→兇 is easy, and harder in 空殼.
-- Two characters changed at once are easier to see than one, where the two words sound unlike (先至→一定).
-- 喎→過 at the end of a line is about as plain as a typo gets.
+**Clear in the answers,** harder first:
 
-Still open, and asked in the first batch: how hard a dropped measure word (隻) is beside a dropped 嘅, and how hard house-style slips (噉→咁, 畀→俾) and Simplified forms that look alike (來→来) should be.
+- 鍾→鐘 and 事→是; a dropped 嘅 and 太→好; 會→要 and 先至→一定.
+- 笪→達 and 笪→撻; 空→兇 in 空殼 and 空→兇 alone.
+- 來→来 and 幫→帮; 夠→够 and 幫→帮; 來→来 and 噉→咁.
+- 係→系 and 係→喺; 係→系 and 隻→只; an added 到 and an added 如果; 喺→係 and an added 如果.
+
+**Too close to call:** 己→已 and 笪→達; 再→在 and 識→色; 鎖→鎮 and 圓→圖; 人→入 and 喺→係; 喺→係 and 係→系; 來→来 and 夠→够.
+
+**Changed by the answers:**
+
+- Everyday characters mixed up with one another (係→喺) are no harder than a beginner's simpler ones (係→系). The pack rates them a level apart.
+- 再→在 is not harder than 識→色.
+- 瀰→彌, once among the hardest, is no typo: 彌漫 is accepted too.
+- 垃→立 is very hard where 垃 stands alone, but no one could tell without the picture, so it was flagged as strange.
+
+**Said while tuning, and not asked again:**
+
+- From harder to easier: 孤→狐, 瞌→蓋, 鍾→鐘, 蓋→瞌.
+- 圓→圖, 鳥→烏 and 土→士 are harder than 入→人, which is harder than 大→太.
+- A word dropped from a phrase of two characters is plain. 喎→過 at the end of a line is about as plain as a typo gets.
