@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 
 /** What these tests use of the stand-in. */
 interface Fake {
-  players: { getPlayerState(): number; showAd(): void }[];
+  players: { getPlayerState(): number; muted: boolean; showAd(): void }[];
 }
 
 async function chooseBulgarian(page: Page) {
@@ -107,10 +107,12 @@ for (const mode of ["Clips", "Rush", "Proof", "Hunt"])
     await expect(page.locator("[data-front]")).toHaveCount(0);
 
     const tap = page.getByRole("button", { name: /^(Tap to start|Play)$/ }).first();
+    // While it is muted, the player is only fetching the film, and stops it again.
     const plays = () =>
       page.evaluate(() => {
         const { players } = (window as unknown as { fakeYouTube: Fake }).fakeYouTube;
-        return players.at(-1)!.getPlayerState() === 1;
+        const player = players.at(-1)!;
+        return player.getPlayerState() === 1 && !player.muted;
       });
     await expect(async () => {
       if (!(await plays()) && (await tap.isVisible())) await tap.click({ timeout: 500 });
