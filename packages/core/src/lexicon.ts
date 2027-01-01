@@ -106,6 +106,8 @@ export interface Misspelling {
 export interface Lexicon {
   /** True when the dictionary knows this word. */
   has(term: string): boolean;
+  /** A dictionary word's own readings, each a syllable a character; none for other texts. */
+  wordReadings(term: string): readonly (readonly string[])[];
   /** Every word with its readings. */
   words(): IterableIterator<[string, string[][]]>;
   tagsOf(term: string): ReadonlySet<string>;
@@ -375,6 +377,7 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
 
   return {
     has: (term) => words.has(fold(term)),
+    wordReadings: (term) => words.get(fold(term)) ?? [],
     words: () => words.entries(),
     tagsOf: (term) => tagsByTerm.get(fold(term)) ?? NONE,
     hasTag: (term, tag) => !!tagsByTerm.get(fold(term))?.has(tag),

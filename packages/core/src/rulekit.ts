@@ -27,7 +27,7 @@ import type {
 } from "./api/game-pack";
 import { applyEdit } from "./edits";
 import { rarityGap } from "./factors";
-import type { Lexicon } from "./lexicon";
+import type { Lexicon, SoundMatch } from "./lexicon";
 import { chars, isHan, isLetter } from "./text";
 
 export { use } from "./factors";
@@ -664,11 +664,23 @@ export function sameSound({
   };
 }
 
+/** How a character is read in the longer dictionary word it is part of, or nothing. */
+function syllablesInWord(line: LineView, at: number): string[] {
+  const token = line.tokenAt(at);
+  if (!token || token.end - token.start < 2) return [];
+  const word = line.chars.slice(token.start, token.end).join("");
+  const found = line.lexicon.wordReadings(word).map((reading) => reading[at - token.start]);
+  return [...new Set(found)].filter((syllable) => syllable !== undefined);
+}
+
 /**
  * A dictionary word that sounds close to the target's syllables: at most `maxDistance` away on
  * average, which may depend on the number of syllables ({ 1: 0.2, 2: 0.25 }), and `maxSyllable`
  * for each. Single syllables that sound the same, or are at
  * most `sameWithin` apart, are left to spelling rules. Commoner words are likelier.
+ *
+ * Words sound as they are said: one in the line goes by its own readings in the dictionary, since
+ * a character may have others that it never has there, and a character offered goes by its main one.
  */
 export function soundAlike(
   options: {
@@ -683,7 +695,10 @@ export function soundAlike(
   return (t, line) => {
     const lex = line.lexicon;
     const span = chars(t.text);
-    const choices = span.map((ch) => lex.readingsOf(ch).slice(0, readings));
+    const choices = span.map((ch, i) => {
+      const own = syllablesInWord(line, t.start + i);
+      return own.length ? own : lex.readingsOf(ch).slice(0, readings);
+    });
     if (choices.some((o) => !o.length)) return [];
     const n = span.length;
     const limit = typeof maxDistance === "number" ? maxDistance : maxDistance[n];
@@ -700,8 +715,10 @@ export function soundAlike(
         .filter((w) => w.distance <= sameWithin && lex.readingsOf(w.term)[0] === w.syllables[0])
         .map((w) => w.term),
     );
+    const isMain = (w: SoundMatch) =>
+      (lex.readingsOf(w.term)[0] ?? w.syllables[0]) === w.syllables[0];
     const found = matches
-      .filter((w) => !(n === 1 && (w.distance <= sameWithin || same.has(w.term))))
+      .filter((w) => !(n === 1 && (w.distance <= sameWithin || same.has(w.term) || !isMain(w))))
       .map((w) => ({ ...w, common: commonness(w.term) }))
       .sort((a, b) => a.distance - b.distance || b.common - a.common);
     const seen = new Set<string>();

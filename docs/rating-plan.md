@@ -112,6 +112,7 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 | Two characters left out                             | 2 of 5    | 做咩, 真係              |
 | None of these                                       | 12 of 125 | 月→粵, 先至→一定, 細→誓 |
 
+- **Mishearings are done.** Two faults made most of them. A word was tried with every reading of its characters, so 假期 passed for 搞基 by way of readings it never has. And a slip by sound alone could be too far off. Now each syllable may be one small step away (餐→山, or only the tone), and further only when something else confuses the two: they are used alike (就→又) or look alike. All seven flagged slips of this sort are gone, and two that seemed fine.
 - **No single limit will do.** The signs explain 29 of the 41 flags, and would also catch 13 typos that seemed fine (買→賣, 搶→倉). They are to be weighed together, and measured against the flags.
 - **Some reasons are not covered yet:** a slip that breaks a set phrase (細 in 由細到大), a character that few would think to type (滔 for 套), and a word with quite another use (一定 for 先至). A rarer character alone is no sign: those were flagged no more often than others.
 - **A value from 0 to 1, not a yes or no.** A rule gives each typo how likely it is, through a new field. The less likely, the seldomer it is planted. Below a set point it counts as strange.

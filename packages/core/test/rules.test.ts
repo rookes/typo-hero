@@ -249,6 +249,35 @@ describe("rule kit", () => {
     expect(offered(R.soundAlike({ sameWithin: 0.03 }))).toEqual(["時"]);
   });
 
+  it("takes a word's sound from the dictionary, and a character's from its main reading", () => {
+    // 期 has a second reading, which it never has in 假期.
+    const readings = {
+      假: ["gaa3"],
+      期: ["kei4", "gei1"],
+      基: ["gei1"],
+      家: ["gaa1"],
+      奇: ["kei4", "gei1"],
+    };
+    const words: [string, string[]][] = [
+      ["假期", ["gaa3 kei4"]],
+      ["家基", ["gaa3 gei1"]],
+    ];
+    for (const [ch, list] of Object.entries(readings)) words.push([ch, list]);
+    const sounds = createLexicon({
+      ...{ words, readings, freq: { 家基: 50, 奇: 50 } },
+      soundCost: (a, b) => (a === b ? 0 : 1),
+      soundIndex: { key: (s) => String(s.length), nearby: (o) => [String(o.length)] },
+    });
+    const own = { segment: longestMatch(sounds), code: "yue" };
+    const offered = (text: string) => {
+      const line = readLine({ text, start: 0, end: 1 }, own, sounds);
+      const target = { start: 0, end: text.length, text, before: "", after: "" };
+      return Array.from(R.soundAlike()(target, line, ctx), (s) => s.replacement);
+    };
+    expect(offered("假期")).toEqual([]);
+    expect(offered("基")).toEqual([]);
+  });
+
   it("misspells words the way people really do, commoner mistakes likelier", () => {
     const lexicon = createLexicon({
       misspellings: [
