@@ -25,7 +25,7 @@ export const SIGHT = {
    * them to look alike. 喎 and 禍 share 咼, which is 75% and 64% of them; 喎 and 㖞 share
    * only 口.
    */
-  sharedPart: 0.6,
+  sharedPart: 0.65,
   /**
    * The same for a part of only three strokes, which says less: 可 and 叫 both have a 口, but 天 is
    * nearly all 大.
@@ -37,12 +37,15 @@ export const SIGHT = {
    */
   partMoved: 0.3,
   /**
-   * Below this share of the strokes, the rest of the two characters must not spoil the likeness: they
-   * must look alike at a glance too, blurred by `blur`. 空 and 究 share 穴, but nobody mixes them up.
+   * Below this share of the strokes, the rest of the two characters must not spoil the likeness: their
+   * strokes must run alike too. 執 has all of 幸 in its left half, but nobody mixes them up.
    */
-  mostlyShared: 0.72,
-  /** How unlike they may look at a glance, from 0 to 1. */
-  keepGlance: 0.4,
+  mostlyShared: 0.76,
+  /**
+   * How unlike their strokes may run, from 0 to 1. A blur sees only where the ink is, so 正 and 王 are
+   * both a stack of bars to it. This compares which way the strokes run in each part of the square.
+   */
+  keepEdges: 0.3,
   /** The cheapest a shared part makes a change: even a part that is all of one is a change. */
   leastCost: 0.1,
   /**
@@ -58,6 +61,19 @@ export const SIGHT = {
   fullShapeDifference: 0.4,
   /** The highest cost at which two shapes still look alike. */
   keepShape: 0.4,
+  /**
+   * How unlike the strokes of two such shapes may run: 鐘 and 鍾 are 0.03 apart, 正 and 王 0.14. Two
+   * that share a good part in the same place, such as 離 and 雞, may be further apart.
+   */
+  keepShapeEdges: 0.08,
+  keepSharedEdges: 0.25,
+  /** The share of the strokes that such a part must make: 通 and 過 share 辶, which is too little. */
+  goodPart: 0.4,
+  /** How much characters are blurred, in pixels, before finding which way their strokes run. */
+  edgeBlur: 1,
+  /** The cells along a side of the square, and the directions, that strokes are sorted into. */
+  edgeCells: 8,
+  edgeDirections: 8,
   /** The most lookalikes kept for each character, among characters people use. */
   mostLookalikes: 12,
   /** And among rare characters that an input method still offers. */

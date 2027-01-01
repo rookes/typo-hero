@@ -381,7 +381,7 @@ For alphabets, the core has a **sight** measure, `sightMeasure`, where lookalike
 
 English adds a **sound key** (Double Metaphone plus a vowel count), which reads made-up words. Bulgarian adds a **sound** measure that turns any spelling into sounds by rule; unstressed vowels that blur (а and ъ, о and у) count as close.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l; tones 3 and 6 sound the same), and a **sight** measure. Characters look alike when they share a large part in the same place (喎 and 禍 share 咼, but 言 is on different sides of 計 and 信), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, and those with the same shape at a glance (鍾 and 鐘), like Simplified forms, once blurred. All are hand-written, since no library does them.
+Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l; tones 3 and 6 sound the same), and a **sight** measure. Characters look alike when they share a large part in the same place (喎 and 禍 share 咼, but 言 is on different sides of 計 and 信), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, and those with the same shape at a glance (鍾 and 鐘), like Simplified forms, once blurred. Their strokes must run the same way too, or 正 would pass for 王. All are hand-written, since no library does them.
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in, with a warning.
 

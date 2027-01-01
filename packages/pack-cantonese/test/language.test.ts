@@ -152,6 +152,12 @@ describe("the measures", () => {
     expect(distance("sight", "未來", "末來")).toBeLessThan(0.15);
     expect(distance("sight", "市", "巿")).toBeLessThan(0.05);
     expect(distance("sight", "己", "好")).toBe(1);
+    // Judged by someone who reads Cantonese well. A stack of bars, or one part, is not enough.
+    const pairs = (list: string) => list.split(" ").map((pair) => [...pair] as [string, string]);
+    for (const [a, b] of pairs("圓圖 鎖鎮 大太 量童 成或 做故 搶倉 界畀 離雞 人入 買賣"))
+      expect(distance("sight", a, b), a + b).toBeLessThan(0.5);
+    for (const [a, b] of pairs("正王 幸執 通過 己巴 靈晝 果男 事寧 邊遭 重雷 養疊"))
+      expect(distance("sight", a, b), a + b).toBe(1);
   });
 
   it("see characters that share a large part as alike, and those that share a small one as not", () => {

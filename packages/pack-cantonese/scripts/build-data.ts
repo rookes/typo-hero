@@ -588,9 +588,56 @@ async function glyphs() {
     return own;
   };
 
+  const edges = new Map<string, Float64Array>();
+  /**
+   * Which way a character's strokes run in each part of the square, scaled to a length of 1: a
+   * histogram of oriented gradients, as used to find shapes in pictures. Each pixel counts towards
+   * the nearest cells and directions, so a stroke a little out of place still matches.
+   */
+  const edgesOf = (ch: string) => {
+    const known = edges.get(ch);
+    if (known) return known;
+    const ink = blurred(ch, SIGHT.edgeBlur);
+    const { edgeCells: cells, edgeDirections: ways } = SIGHT;
+    const out = new Float64Array(cells * cells * ways);
+    /** The two cells, or directions, a place falls between, and how much of it each gets. */
+    const between = (at: number) => {
+      const low = Math.floor(at);
+      return [
+        [low, 1 - (at - low)],
+        [low + 1, at - low],
+      ] as const;
+    };
+    for (let y = 1; y < n - 1; y++)
+      for (let x = 1; x < n - 1; x++) {
+        const across = ink[y * n + x + 1]! - ink[y * n + x - 1]!;
+        const down = ink[(y + 1) * n + x]! - ink[(y - 1) * n + x]!;
+        const strength = Math.hypot(across, down);
+        if (!strength) continue;
+        const angle = (Math.atan2(down, across) + Math.PI) % Math.PI;
+        for (const [column, a] of between(((x + 0.5) * cells) / n - 0.5))
+          for (const [row, b] of between(((y + 0.5) * cells) / n - 0.5)) {
+            if (column < 0 || row < 0 || column >= cells || row >= cells) continue;
+            for (const [way, c] of between((angle / Math.PI) * ways))
+              out[(row * cells + column) * ways + (way % ways)]! += strength * a * b * c;
+          }
+      }
+    const length = Math.hypot(...out);
+    const scaled = out.map((v) => v / length);
+    edges.set(ch, scaled);
+    return scaled;
+  };
+
   const cost = (pixels: number) =>
     Math.min(1, Math.round((100 * pixels) / SIGHT.fullDifference) / 100);
   return {
+    /** How unlike the strokes of two characters run, from 0 to 1. */
+    edges(a: string, b: string) {
+      const [x, y] = [edgesOf(a), edgesOf(b)];
+      let match = 0;
+      for (let i = 0; i < x.length; i++) match += x[i]! * y[i]!;
+      return 1 - match;
+    },
     /** How unlike two characters look, from 0 to 1. */
     cost: (a: string, b: string) => cost(unlike(draw(a), draw(b))),
     /** How unlike two characters look at a glance, from 0 to 1: how little their blurs match. */
@@ -766,14 +813,15 @@ function shapes(strokes: ReadonlyMap<string, number>) {
   };
   return {
     isTurned,
+    share,
     /**
-     * The characters in `among` that look like each of `from`, with their cost. `glance` says how
-     * unlike two look as a whole, which counts where they share only some of their strokes.
+     * The characters in `among` that look like each of `from`, with their cost. `edges` says how
+     * unlike their strokes run, which counts where they share only some of them.
      */
     lookalikes(
       from: Iterable<string>,
       among: Iterable<string>,
-      glance: (a: string, b: string) => number,
+      edges: (a: string, b: string) => number,
     ): Map<string, [string, number][]> {
       const all = [...new Set([...from, ...among])];
       // Characters by the larger parts they hold, so each is compared only with those it can match.
@@ -791,7 +839,7 @@ function shapes(strokes: ReadonlyMap<string, number>) {
             const s = share(a, b);
             if (s < SIGHT.sharedPart) continue;
             const alike =
-              s >= SIGHT.mostlyShared || isTurned(a, b) || glance(a, b) <= SIGHT.keepGlance;
+              s >= SIGHT.mostlyShared || isTurned(a, b) || edges(a, b) <= SIGHT.keepEdges;
             if (alike)
               push(found, a, [
                 b,
@@ -879,14 +927,22 @@ async function writeSight(glyph: Awaited<ReturnType<typeof glyphs>>) {
     JSON.parse(readFileSync(join(dataDir, "forms.json"), "utf8")) as FormData,
   );
   const formPairs = new Set(forms.flatMap(([ch, form]) => [ch + form, form + ch]));
+  const built = shapes(unihan.strokes);
   const shaped = glyph.shapedAlike(seen);
+  const runsAlike = (a: string, b: string) => {
+    const edges = glyph.edges(a, b);
+    return (
+      edges <= SIGHT.keepShapeEdges ||
+      (edges <= SIGHT.keepSharedEdges && built.share(a, b) >= SIGHT.goodPart)
+    );
+  };
   for (const [ch, list] of shaped)
     shaped.set(
       ch,
-      list.filter(([other]) => !formPairs.has(ch + other)),
+      list.filter(([other]) => !formPairs.has(ch + other) && runsAlike(ch, other)),
     );
   const sight = choose(
-    [shapes(unihan.strokes).lookalikes(seen, typed, glyph.glance), ink, shaped, sameChar],
+    [built.lookalikes(seen, typed, glyph.edges), ink, shaped, sameChar],
     seen,
     count,
   );
@@ -944,7 +1000,7 @@ async function writeForms(glyph: Awaited<ReturnType<typeof glyphs>>) {
   const sharing = lookalikes(
     forms.map(([ch]) => ch),
     forms.map(([, form]) => form),
-    glyph.glance,
+    glyph.edges,
   );
   const unlike = (ch: string, form: string) => {
     const shared = (sharing.get(ch) ?? []).find(([other]) => other === form)?.[1] ?? 1;
