@@ -11,6 +11,7 @@ import {
   levelOf,
   loadPack,
   prepareTrack,
+  rateChange,
   rateSegment,
   type Standard,
 } from "@typo-hero/core";
@@ -47,9 +48,12 @@ const sum = (marked: string) => {
   const [, before, was, now, after] = /^(.*)\[(.*)→(.*)\](.*)$/u.exec(marked)!;
   const wanted = `${before}${now}${after}`;
   const cue = { text: `${before}${was}${after}`, start: 0, end: 30 };
-  const made = candidates(cue, prepareTrack(styled, []), createRandom(1));
-  const typo = made.find((e) => applyEdit(cue.text, e) === wanted);
-  if (!typo) throw new Error(`The pack never makes this typo: ${marked}`);
+  const ctx = prepareTrack(styled, []);
+  const made = candidates(cue, ctx, createRandom(1));
+  // One that no rule makes any more still says something about ratings.
+  const start = chars(before!).length;
+  const change = { start, end: start + chars(was!).length, replacement: now!, kind: "misheard" };
+  const typo = made.find((e) => applyEdit(cue.text, e) === wanted) ?? rateChange(cue, change, ctx);
   return typo.difficultyParts.reduce((total, part) => total + part.amount, 0);
 };
 
@@ -474,7 +478,24 @@ describe("misheard words", () => {
       ).toEqual([]);
     // 攤心 sounds close too, but nobody says it.
     expect(heard("我好擔心佢")).not.toContain("我好攤心佢");
-    expect(heard("我一路做嘢")).toContain("我一道做嘢");
+    expect(heard("佢教訓咗我一餐")).toContain("佢夠瞓咗我一餐");
+  });
+
+  it("go by how a word is said, not by other readings of its characters", () => {
+    // 期 is gei1 in old texts, and 假 is gaa2 when it means fake. Nobody says 假期 so.
+    expect(heard("我放咗假期先")).not.toContain("我放咗搞基先");
+    expect(heard("跟住佢就走咗")).not.toContain("金字佢就走咗");
+  });
+
+  it("may be one small step away, or further where something else confuses the two", () => {
+    const now = (text: string) => shown(text);
+    // zek3 and sek6 differ twice, and the two are neither used alike nor look alike.
+    expect(now("呢隻狗好得意")).not.toContain("呢石狗好得意");
+    // caan1 and saan1 differ once. So do siu1 and siu2, if only in the tone.
+    expect(now("佢教訓咗我一餐")).toContain("佢教訓咗我一山");
+    expect(now("期待咗好耐嘅炭燒松茸時間喇")).toContain("期待咗好耐嘅炭少松茸時間喇");
+    // 就 and 又 differ as much, but are used in the same places.
+    expect(now("佢根本就冇錢")).toContain("佢根本又冇錢");
   });
 });
 

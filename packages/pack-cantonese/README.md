@@ -19,7 +19,7 @@ It has three layers.
 **Game pack** (the main entry), the typos:
 
 - **Same-sound characters:** 系 for 係, 左 for 咗, 比 for 畀, or any common character with the same sound.
-- **Misheard words:** a word written as one that sounds close (一路 as 一道), if people really say it and the line still makes sense. Small words slur into each other (個 for 嘅, 又 for 就).
+- **Misheard words:** a word written as one that sounds close (教訓 as 夠瞓), if people really say it and the line still makes sense. Each syllable may be one small step away. It may be further when something else confuses the two: they are used alike, look alike, or differ only in tone. Small words slur into each other (個 for 嘅, 又 for 就).
 - **Lookalike characters:** 已 for 己.
 - **Dropped words:** a small word or a measure word left out, where the line still reads naturally without it.
 - **Simplified characters:** 来 for 來, one at a time in a Traditional line. The more alike the two look, the harder.

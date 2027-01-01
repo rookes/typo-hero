@@ -1,6 +1,6 @@
 /**
  * Sound slips: a character written as another with the same sound, which the input method
- * offered first (系 for 係), and words misheard as others that sound close (一道 for 一路).
+ * offered first (系 for 係), and words misheard as others that sound close (夠瞓 for 教訓).
  * Spell checkers miss both, since the result is made of real characters.
  */
 import {
@@ -76,6 +76,56 @@ export const sameSound: Rule = defineRule({
 const believable = (change: Parameters<typeof R.believable>[0]) =>
   R.believable(change, { maxGap: MAX_GAP });
 
+/**
+ * How unlike a syllable may sound and still be misheard by itself. 隻 zek3 may be 錫 sek3, but not
+ * 石 sek6: one small difference at a time.
+ */
+const CLOSE = 0.125;
+
+/** How unlike two characters may look and still be taken for each other, as in ./sight.ts. */
+const LOOKS_ALIKE = 0.55;
+
+/** Whether two characters have the same syllable in another tone, such as 燒 siu1 and 少 siu2. */
+const sameButTone = (a: string, b: string, lexicon: Lexicon) => {
+  const [as, main] = [a, b].map((ch) => lexicon.readingsOf(ch).map((one) => one.slice(0, -1)));
+  return as!.slice(0, 2).includes(main![0]!);
+};
+
+/**
+ * Whether something makes up for a sound that is less alike: the word is used in the same places as
+ * the right one, or each character looks like it or is only in another tone.
+ */
+const isConfusable = (was: string, now: string, { lexicon }: LineView, ctx: RuleContext) => {
+  const usedLike = (a: string, b: string) => lexicon.usedLike(a).some(({ word }) => word === b);
+  if (usedLike(was, now) || usedLike(now, was)) return true;
+  const [from, to] = [chars(was), chars(now)];
+  return (
+    from.length === to.length &&
+    from.every(
+      (ch, i) =>
+        ch === to[i] ||
+        sameButTone(ch, to[i]!, lexicon) ||
+        (ctx.measures.distance("sight", ch, to[i]!) ?? 1) <= LOOKS_ALIKE,
+    )
+  );
+};
+
+type SoundLimits = Parameters<typeof R.soundAlike>[0];
+
+/** Words that sound close, and words that sound less so but are easy to confuse in another way. */
+const misheardAs = (close: SoundLimits, further: SoundLimits): ReturnType<typeof R.soundAlike> => {
+  const near = R.soundAlike({ ...close, maxSyllable: CLOSE, sameWithin: SAME_SOUND });
+  const far = R.soundAlike({ ...further, sameWithin: SAME_SOUND });
+  return (t, line, ctx) => {
+    const found = near(t, line, ctx);
+    const known = new Set(found.map((s) => s.replacement));
+    const others = far(t, line, ctx).filter(
+      ({ replacement: word }) => !known.has(word) && isConfusable(t.text, word, line, ctx),
+    );
+    return [...found, ...others];
+  };
+};
+
 const canBeHeard = R.spans({
   min: 1,
   max: 4,
@@ -96,19 +146,17 @@ export const misheard: Rule = defineRule({
   when: R.wholeWords(),
   change: R.readsWell(
     believable(
-      R.soundAlike({
-        maxDistance: { 2: 0.15, 3: 0.15, 4: 0.15 },
-        // Every syllable must sound close, or 目標 would pass for 馬票, and most of them closer
-        // still, or 番薯 would pass for 班主.
-        maxSyllable: 0.3,
-        perSpan: 40,
-        sameWithin: SAME_SOUND,
-      }),
+      // Every syllable must sound close, or 目標 would pass for 馬票, and most of them closer
+      // still, or 番薯 would pass for 班主.
+      misheardAs(
+        { maxDistance: { 2: 0.1, 3: 0.1, 4: 0.1 }, perSpan: 40 },
+        { maxDistance: { 2: 0.15, 3: 0.15, 4: 0.15 }, maxSyllable: 0.3, perSpan: 40 },
+      ),
     ),
     { min: 0.4, limit: 12 },
   ),
   weight: 0.6,
-  examples: { 我一路做嘢: ["我一道做嘢"] },
+  examples: { 佢教訓咗我一餐: ["佢夠瞓咗我一餐"] },
   never: { 我知道喇: ["我知道家"], 係噉樣: ["係禁樣"], 唔少錢: ["五小錢"] },
 });
 
@@ -119,7 +167,9 @@ export const misheardSyllable: Rule = defineRule({
   about: "Writes one syllable as a common word that sounds close.",
   where: (line, ctx) => canBeHeard(line, ctx).filter((t) => t.end - t.start === 1),
   when: R.wholeWords(),
-  change: believable(R.soundAlike({ maxDistance: 0.2, perSpan: 12, sameWithin: SAME_SOUND })),
+  change: believable(
+    misheardAs({ maxDistance: CLOSE, perSpan: 12 }, { maxDistance: 0.2, perSpan: 40 }),
+  ),
   weight: 0.15,
   examples: { 我好擔心佢: ["我可擔心佢"] },
 });
@@ -134,8 +184,8 @@ const isSlurred = (word: string, lexicon: Lexicon) =>
 /** How far apart two small words may sound and still pass for each other in fast speech. */
 const SLURRED = 0.3;
 /**
- * The same for two used in the same places, such as 嘅 and 個: the ear expects either, so they may
- * sound less alike.
+ * The same for two that also share their opening sound or their rhyme, such as 嘅 and 個. Both limits
+ * are for words used in the same places, where the ear expects either. Others must sound `CLOSE`.
  */
 const SLURRED_ALIKE = 0.55;
 
@@ -151,7 +201,10 @@ const halfTheSame = (a: string, b: string, lexicon: Lexicon) =>
 
 /** What each small word could be slurred into, found once for each. */
 const slurredInto = () => new Map<string, { near: Suggestion[]; alike: Suggestion[] }>();
-const NEARLY = R.soundAlike({ maxDistance: SLURRED, perSpan: 400, sameWithin: SAME_SOUND });
+const NEARLY = misheardAs(
+  { maxDistance: CLOSE, perSpan: 400 },
+  { maxDistance: SLURRED, perSpan: 400 },
+);
 
 const slursOf = (t: Target, line: LineView, ctx: RuleContext) => {
   const found = R.resolve(slurredInto, ctx);
