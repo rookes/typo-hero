@@ -1,6 +1,6 @@
 # Plan: ratings on a steady scale
 
-A typo's rating should say where it stands among others, not repeat an opinion about it. Two things change: spot checks compare two typos, and a curve spreads the ratings over the scale in set shares. People's comparisons are being collected first (step 1). Nothing else here is built yet.
+A typo's rating should say where it stands among others, not repeat an opinion about it. Two things change: spot checks compare two typos, and a curve spreads the ratings over the scale in set shares. Steps 1 to 3 are done for Cantonese, but for strange typos. The figures below are from before them, unless they say otherwise.
 
 ## The problem
 
@@ -58,14 +58,10 @@ A curve only sorts what the rules offer. These are the figures to watch, from th
 Each step is a pull request of its own.
 
 1. **Compare.** Someone who knows Cantonese says which of two typos is harder to spot, in their lines, without seeing the pack's ratings. The first batch has 169 typos in 270 pairs, and it is done (see "What the answers say"). Twenty pairs came back later with their sides swapped, to show how steady the answers are.
-2. **Set the order.** Bring the pack from 47% agreement to 70% or more, on typos held out of the fitting. The length of a line already counts in a segment's rating, so take it out there or count it less. Then:
+2. **Set the order.** Done for Cantonese: the pack agrees with 136 of the 175 decided pairs (78%), up from 84 (48%). For typos kept out of the fitting, about 75%. See "The new order".
+3. **Compare in tests.** Done in the same change, since a new order breaks tests of single ratings. Next, before the curve:
    - say how likely each typo is, apart from how hard it is, and hold back the strange ones;
-   - count the same facts for every kind, and add the length of the line;
-   - rate characters with their halves swapped as alike;
-   - move typos to another kind, or add a factor, where the causes people gave do not fit;
-   - fit the factors' settings to the comparisons, staying near today's where the answers say little. Keep a fifth of the pairs out of the fitting, to check it on;
-   - look at 喺→係 and at whole words added, which may be ranked too high (see "A round that felt too easy for its fruit").
-3. **Compare in tests.** Replace every check of a single rating (see below). Ratings do not change here.
+   - stop offering what is no typo at all.
 4. **Add the curve.** Add `scale`, its line in the lab, the script, and the tests of shares and supply. Tune what depends on the scale in the same pull request (see below).
 5. **Do the same for English and Bulgarian,** when someone can compare typos in them.
 
@@ -90,6 +86,14 @@ What makes a typo harder, the strongest first:
 By kind, the pack rates added words far too high, and dropped words and careless slips somewhat too high. It rates Simplified forms far too low, and misheard words somewhat too low. Much of that is because each kind has its own base and its own choice of factors: the rarity of the right text counts for lookalikes, but not for dropped words.
 
 **Known words made no clear difference.** Five pairs made the same slip alone and inside a longer word. Three were too close to call, and in two the one inside the word was harder (人→入 and 買→賣, where 購買 is also a rarer word). So no factor is added for it. What looked like one may be that words everyone knows are common, which the rarity of the right text already counts.
+
+## The new order
+
+Every Cantonese kind now rates by one list of facts (`slipDifficulty`), plus where the typo is and how long its line is. Kinds and rules have no numbers of their own, except English words and a word said twice, which the comparisons did not ask about.
+
+**Play stays much as it was,** on purpose: the mean rating of a planted typo is 2.8, and the fruits come in nearly the same shares. Climbs with a Durian went from 18 to 24%. What changed is which typos come up. Added words of two characters went from 8% of typos to almost none.
+
+**Clear answers it still misses:** 係→系 should be harder than 係→喺 and 瞓→訓; 笪→達 than 笪→撻; 冇→有 than a dropped 唔; 喇→嗱 than 佢→渠; and 人→入 inside 客人 than alone. These are in the tests' longer list, not the short one. Look at them again when there are more comparisons.
 
 ## Strange typos
 
@@ -119,13 +123,11 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 
 ## Halves the other way round
 
-够 for 夠 is a good typo: the two halves swap places, and the eye passes over it. The pack offers it, as a Simplified form, but rates it a 1. Likeness comes from the blurred shape of the two characters, which calls these unlike (0.58, where 来 for 來 is 0.05). It has done so since at least 0.18. Since 0.21, Proof aims for harder typos, so this one hardly ever comes up.
-
-Lookalikes already count swapped halves as alike (陪 and 部), but Simplified forms do not. Use the same test for both when `forms.json` is built. Asked directly, 夠→够 is harder than 幫→帮 and about as hard as 來→来, so it belongs near level 3.
+够 for 夠 is a good typo: the two halves swap places, and the eye passes over it. It used to rate a 1, because the two shapes, laid over each other, are unlike. A Simplified form with its halves swapped now counts as alike, so it rates above 幫→帮, as the answers say.
 
 ## The tests
 
-- **Comparisons** are a file: two typos in their lines, the harder one first. It holds pairs that were clearly decided, and that got the same answer if they came back. The test compares sums, not ratings, since two ratings may round to the same tenth.
+- **Comparisons** are a file (`comparisons.ts` in the pack's tests): two typos in their lines, the harder one first. Only lines from the public samples, or written for the purpose, are in it. It holds pairs that were clearly decided, and that got the same answer if they came back. The test compares sums, not ratings, since two ratings may round to the same tenth.
   - A short list must always hold, such as those under "Judgements to keep".
   - Of the rest, a set share must hold. It starts at what the fitted pack reaches, and may only go up.
   - A pair judged too close makes no test. Nor does one that could not be compared.

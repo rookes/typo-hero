@@ -3,17 +3,10 @@
  * hardest typos to see. Words are the dictionary's: a character inside a longer word, such
  * as 先 in 先生, is never dropped on its own, and nothing is added inside a word.
  */
-import {
-  chars,
-  type DifficultyPart,
-  defineRule,
-  factors,
-  type LineView,
-  R,
-  type Rule,
-} from "@typo-hero/core";
+import { chars, defineRule, factors, type LineView, R, type Rule } from "@typo-hero/core";
 import { SMALL_WORD } from "../../language/lexicon";
 import { COUNTERS, DOUBLED, PARTICLES } from "../data";
+import { slipDifficulty } from "../factors";
 
 /**
  * How naturally the line must still read, from 0 to 1, with a word left out or put in (see
@@ -118,33 +111,10 @@ export const doubledWord: Rule = defineRule({
   where: R.tokens({ is: DOUBLED }),
   change: R.double(),
   weight: 0.5,
-  // A doubled character stands out more than a missing or added one.
-  difficulty: [2, R.use(factors.acrossLineBreak, { amount: 1 })],
+  // A doubled character stands out more than another one put in, but for one on each of two lines.
+  difficulty: [-0.8, ...slipDifficulty, R.use(factors.acrossLineBreak, { amount: 1 })],
   examples: { 我想去: ["我我想去"] },
   never: ["我哋"],
 });
 
 export const wordRules = [droppedLeaning, droppedMeasure, droppedWord, addedWord, doubledWord];
-
-/** With a word or two left, there is hardly anywhere else for a word to be missing or added. */
-const SHORT = R.use(factors.shortPhrase, { amount: -1.2 });
-
-/**
- * How hard a dropped word is to spot: among the hardest, since there is nothing wrong to see. Only
- * the sound tells, and readers' eyes fill the gap, most of all for common words. It is easier
- * where the line reads oddly without it.
- */
-export const droppedDifficulty: DifficultyPart[] = [
-  3.7,
-  R.use(factors.commonWord, { maxAmount: 0.2, topRanks: 20 }),
-  R.use(factors.readsNaturally, { ifOddly: -1, ifWell: 0.1 }),
-  SHORT,
-];
-
-/** How hard an added word is to spot: harder across a line break, and the better it fits in. */
-export const addedDifficulty: DifficultyPart[] = [
-  2.8,
-  R.use(factors.readsNaturally, { ifOddly: -0.8, ifWell: 0.6 }),
-  R.use(factors.acrossLineBreak, { amount: 1 }),
-  SHORT,
-];

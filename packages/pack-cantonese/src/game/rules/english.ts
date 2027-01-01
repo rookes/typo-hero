@@ -44,7 +44,7 @@ export const englishRules = [englishSwap, englishDrop, englishDouble];
 
 /** How hard an English slip is to spot: Latin letters stand out among characters. */
 export const englishDifficulty: DifficultyPart[] = [
-  1.8,
+  1,
   R.use(factors.stillAWord, { ifWord: 0.5, ifNotAWord: -0.3 }),
   R.use(factors.wordEdge, { atFirstLetter: -0.5, atLastLetter: -0.25 }),
 ];

@@ -69,6 +69,11 @@ export const SIGHT = {
   blur: 3,
   /** How unlike the blurred shapes must be, from 0 to 1, to look nothing alike. */
   fullBlurDifference: 0.625,
+  /**
+   * The most that a character and its Simplified form cost when one has the other's two halves the
+   * other way round: 夠 and 够. Nothing is missing from either, so the eye passes over it.
+   */
+  turned: 0.15,
   /** A character typed twice, or one of a pair left out. */
   doubled: 0.5,
   /** Two neighbouring characters swapped. */
