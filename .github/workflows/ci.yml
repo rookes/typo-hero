@@ -17,10 +17,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Each job does one thing, and they all run at once, so the slowest one sets how long it takes.
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -30,15 +31,31 @@ jobs:
       - run: npm ci
       - name: Types, lint and module boundaries
         run: npm run check
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - name: Install the test browser
         run: npx playwright install --with-deps --only-shell chromium
       - name: Unit tests (some run in the browser)
         run: npm test
 
-  # The browser tests take the longest, so they run beside the other checks, not after them.
+  # The browser tests take the longest, so several machines share them. When they grow slow again,
+  # add a part to the list.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -49,8 +66,31 @@ jobs:
       - name: Install the test browser
         run: npx playwright install --with-deps --only-shell chromium
       - name: Browser tests (desktop and Android)
-        run: npm run e2e
-      # The browser tests ran against this build, so it is the one published.
+        run: npm run e2e -- --project desktop --project android --shard ${{ matrix.part }}/${{ strategy.job-total }}
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.part }}
+          path: playwright-report/
+          retention-days: 7
+
+  # The tests that need a machine to themselves, one at a time.
+  alone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install the test browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Browser tests that run alone (updates and the speed budget)
+        run: npm run e2e -- --project update --project speed --no-deps --workers 1
+      # Every browser test runs against a build like this one, so it is the one published.
       - name: Keep the tested build for Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
@@ -60,13 +100,13 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-alone
           path: playwright-report/
           retention-days: 7
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, browser]
+    needs: [check, unit, browser, alone]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
