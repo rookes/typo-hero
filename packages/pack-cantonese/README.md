@@ -31,6 +31,6 @@ It has three layers.
 
 Which words may be dropped, added or swapped is in no list. The subtitles say how often words stand side by side, or start or end a phrase, and which are used alike. A typo is planted only where the line still reads naturally by those counts, and rates harder the better it reads.
 
-The ratings were first set by previewing typos on the CantoCaptions Doraemon subtitles, with `npm run typos -- <file.srt> --pack cantonese [--standard cantocaptions]`.
+The ratings follow comparisons: someone who knows Cantonese well said which of two typos is harder to spot, for 270 pairs. The public ones are in [test/comparisons.ts](test/comparisons.ts), and the tests hold the ratings to them. Typos can be previewed with `npm run typos -- <file.srt> --pack cantonese [--standard cantocaptions]`.
 
 **The data is for non-commercial use only**, because it draws on words.hk. See [data/NOTICE.md](data/NOTICE.md) for every source and how to rebuild it.

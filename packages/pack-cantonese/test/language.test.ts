@@ -193,6 +193,8 @@ describe("the measures", () => {
     expect(distance("sight", "講", "讲")).toBeGreaterThan(0.2);
     expect(distance("sight", "講", "讲")).toBeLessThan(0.5);
     expect(distance("sight", "個", "个")).toBeGreaterThan(0.7);
+    // The same halves, the other way round.
+    expect(distance("sight", "夠", "够")).toBeLessThan(distance("sight", "幫", "帮"));
     // They are not lookalikes: no search for those offers them.
     const similar = loaded.measures.similar("來", { sight: 0.5 }).map((w) => w.word);
     expect(similar).not.toContain("来");

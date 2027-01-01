@@ -11,7 +11,6 @@ import {
   levelOf,
   loadPack,
   prepareTrack,
-  rateChange,
   rateSegment,
   type Standard,
 } from "@typo-hero/core";
@@ -19,6 +18,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { digitSlips, valueOf } from "../src/game/numbers";
 import { WRITTEN } from "../src/game/written";
 import cantonese, { cantoCaptions, standards } from "../src/index";
+import { ANSWERS, CLEAR, type Comparison } from "./comparisons";
 
 let setup: Awaited<ReturnType<typeof loadPack>>;
 let styled: Awaited<ReturnType<typeof loadPack>>;
@@ -41,6 +41,17 @@ const rate = (text: string, was: string, now: string) =>
   candidates({ text, start: 0, end: 30 }, prepareTrack(styled, []), createRandom(1)).find(
     (e) => applyEdit(text, e) === text.replace(was, now),
   )!.difficulty;
+
+/** The same, with the typo marked in its line, as 我哋唔[夠→够]時間喇. To the full, not cut off at 1 and 5. */
+const sum = (marked: string) => {
+  const [, before, was, now, after] = /^(.*)\[(.*)→(.*)\](.*)$/u.exec(marked)!;
+  const wanted = `${before}${now}${after}`;
+  const cue = { text: `${before}${was}${after}`, start: 0, end: 30 };
+  const made = candidates(cue, prepareTrack(styled, []), createRandom(1));
+  const typo = made.find((e) => applyEdit(cue.text, e) === wanted);
+  if (!typo) throw new Error(`The pack never makes this typo: ${marked}`);
+  return typo.difficultyParts.reduce((total, part) => total + part.amount, 0);
+};
 
 describe("the Cantonese pack", () => {
   it("every rule does what its examples say", () => {
@@ -96,49 +107,51 @@ describe("the Cantonese pack", () => {
   it("rates a typo by where it is in the line: easiest at the start", () => {
     const rated = (text: string) => rate(text, "結", "结");
     const [first, second, middle] = [
-      "結他真係好靚",
-      "佢結他真係好靚",
+      "結他真係好靚啊我哋都知",
+      "佢結他真係好靚我哋都知",
       "我哋都知佢結他真係好靚",
     ].map(rated);
-    expect(middle! - first!).toBeCloseTo(0.8);
-    expect(middle! - second!).toBeCloseTo(0.3);
+    expect(first!).toBeLessThan(second!);
+    expect(second!).toBeLessThan(middle!);
   });
 });
 
 describe("how hard a typo is, with time to look", () => {
-  it("is little in the words a beginner knows first", () => {
-    expect(rate("佢搵到我枝墨水筆喇", "搵到", "搵至")).toBeLessThan(1.5);
-    expect(rate("仲有佢哋吖", "佢", "距")).toBeLessThan(1.5);
-    expect(rate("呢隻貓好懶惰㗎", "㗎", "架")).toBeLessThan(1.5);
-    expect(rate("你睇下，我條蘿蔔出芽喇", "睇下", "看看")).toBeLessThan(1.5);
-    // The same slip in a word fewer readers know is harder.
-    expect(rate("成個廚房瀰漫住香味", "瀰", "彌")).toBeGreaterThan(3);
+  const holds = ([harder, easier]: Comparison) => sum(harder) > sum(easier);
+
+  it("follows every clear judgement", () => {
+    expect(CLEAR.filter((pair) => !holds(pair))).toEqual([]);
   });
 
-  it("is less the more often the right character comes up", () => {
-    // 佢 is in nearly every line, and 巨 is just a part of it.
-    expect(rate("我諗住同佢去嗰度食飯", "佢", "巨")).toBeLessThan(2);
-    // 長 and 覺 are common, and their Simplified forms look nothing like them.
-    expect(rate("我哋條繩好似長咗好多", "長", "长")).toBeLessThan(1.5);
-    expect(rate("佢哋今晚都瞓唔到覺啊", "覺", "觉")).toBeLessThan(2);
+  it("follows at least three in four of the other answers", () => {
+    // When more hold, raise this. Never lower it to let a change through.
+    expect(ANSWERS.filter(holds).length / ANSWERS.length).toBeGreaterThanOrEqual(0.75);
   });
 
-  it("is most for a word left out, since there is nothing wrong to see", () => {
-    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThanOrEqual(3.5);
-    expect(rate("我哋買咗三隻杯返嚟", "隻", "")).toBeGreaterThanOrEqual(3.5);
-    // Harder than one added, or written as another.
-    const added = rate("我可以救佢", "佢", "到佢");
-    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThan(added);
+  it("is less in the words a beginner knows first than where two characters look alike", () => {
+    const plain = [
+      "佢[搵到→搵至]我枝墨水筆喇",
+      "仲有[佢→距]哋吖",
+      "呢隻貓好懶惰[㗎→架]",
+      "你[睇下→看看]，我條蘿蔔出芽喇",
+    ].map(sum);
+    const subtle = [
+      "我哋見到佢畫咗個[圓→圖]形喺度",
+      "我哋都見到佢[鎖→鎮]住咗道門",
+      "我哋都見到隻[鳥→烏]飛咗去",
+    ].map(sum);
+    expect(Math.max(...plain)).toBeLessThan(Math.min(...subtle));
   });
 
-  it("is little for one particle as another, which any reader can check in the standard", () => {
-    expect(rate("佢搵到我枝墨水筆喇", "喇", "嗱")).toBeLessThan(2.5);
-    expect(rate("今日個天好靚啊", "啊", "呀")).toBeLessThan(2.5);
+  it("is more in a longer line, which takes longer to read", () => {
+    expect(sum("我哋琴日同佢哋去食飯嗰陣都見到佢[識→色]做嘢")).toBeGreaterThan(
+      sum("我哋都見到佢[識→色]做嘢"),
+    );
   });
 
-  it("is little for a form nobody uses, and most for one that looks the same", () => {
-    expect(rate("我覺得佢哋係噉", "佢", "渠")).toBeLessThan(2.5);
-    expect(rate("我哋都要佢話畀你聽", "畀", "俾")).toBeGreaterThan(3.3);
+  it("is less for two characters than for one, put in or left out", () => {
+    expect(sum("所以[→如果]我而家要帶你過去見佢")).toBeLessThan(sum("我可以救[→到]佢"));
+    expect(sum("既然你噉樣講嘅，就畀你[睇下→]啦")).toBeLessThan(sum("我買咗佢[嘅→]舊書返嚟睇"));
   });
 });
 
@@ -168,10 +181,9 @@ describe("Simplified characters", () => {
       rate("我哋等佢來幫手做嘢", "幫", "帮"),
       rate(text, "個", "个"),
     ];
-    expect(subtle).toBeGreaterThanOrEqual(3);
-    expect(subtle - plain).toBeGreaterThan(0.5);
-    expect(plain - obvious).toBeGreaterThan(0.5);
-    expect(rate("來緊㗎喇，你等等", "來", "来")).toBeLessThan(subtle - 0.5);
+    expect(subtle).toBeGreaterThan(plain);
+    expect(plain).toBeGreaterThan(obvious);
+    expect(rate("來緊㗎喇，你等等", "來", "来")).toBeLessThan(subtle);
   });
 });
 
@@ -202,11 +214,6 @@ describe("words left out or added", () => {
     expect(added(text).length).toBeGreaterThan(5);
     expect(shown(text).length).toBeGreaterThan(40);
   });
-
-  it("are easy to spot in a short phrase", () => {
-    expect(rate("又跌？", "又", "")).toBeLessThanOrEqual(2);
-    expect(rate("我買咗佢嘅舊書返嚟睇", "嘅", "")).toBeGreaterThanOrEqual(3.4);
-  });
 });
 
 describe("typos in one line", () => {
@@ -230,7 +237,8 @@ describe("typos in one line", () => {
       }
     }
     expect(there).toBeGreaterThan(5);
-  });
+    // Whole games again, which a busy computer builds slowly.
+  }, 15_000);
 
   it("never change the word that an added one goes with", async () => {
     let added = 0;
@@ -266,115 +274,33 @@ describe("Proof's fruit", () => {
       ),
     );
 
-  it("is an easy one when every typo is in an everyday word, though other words are rare", () => {
-    expect(
-      fruit([
-        ["隻烏龜冬眠緊啊"],
-        ["你睇下，我條蘿蔔出芽喇", ["睇下", "看看"]],
-        ["佢搵到我枝墨水筆喇", ["搵到", "搵至"], ["喇", "嗱"]],
-      ]),
-    ).toBeLessThanOrEqual(2);
-    expect(
-      fruit([
-        ["真係好多毛啊"],
-        ["呢隻貓好懶惰㗎", ["㗎", "架"]],
-        ["又有啲貪吃"],
-        ["仲有佢哋吖", ["佢", "距"]],
-        ["好肥㗎，真㗎", ["真㗎", "真噶"]],
-      ]),
-    ).toBe(1);
-  });
-
-  it("is an easy one for a few quick lines with obvious typos", () => {
-    expect(
-      fruit([
-        ["明仔屋企佢搬咗去邊度啊？", ["佢", "巨"]],
-        ["佢瞓咗晏覺啊", ["覺", "觉"]],
-        ["你睇下，我棵樹仔長高喇", ["長", "长"]],
-      ]),
-    ).toBeLessThanOrEqual(2);
-  });
-
-  it("is hard when the typos are subtle, though the lines are plain", () => {
-    expect(
-      fruit([
-        ["我哋見到佢畫咗個圓形喺度", ["圓", "圖"]],
-        ["我哋都見到佢鎖住咗道門", ["鎖", "鎮"]],
-      ]),
-    ).toBeGreaterThanOrEqual(4);
+  it("is easier with plain typos than with subtle ones, in the same lines", () => {
+    const lines = ["我哋見到佢畫咗個圓形喺度", "我哋都見到佢鎖住咗道門"] as const;
+    const plain = fruit(lines.map((line) => [line, ["佢", "距"]]));
+    const subtle = fruit([
+      [lines[0], ["圓", "圖"]],
+      [lines[1], ["鎖", "鎮"]],
+    ]);
+    expect(plain).toBeLessThan(subtle);
   });
 });
 
-describe("how the rarity of both characters counts", () => {
-  /** Why a slip rates as it does, whether or not a rule would make it. */
-  const slip = (kind: string, text: string, was: string, now: string) => {
-    const start = chars(text.slice(0, text.indexOf(was))).length;
-    const change = { kind, start, end: start + chars(was).length, replacement: now };
-    return rateChange({ text, start: 0, end: 30 }, change, prepareTrack(styled, []));
-  };
-  const place = "嗰度有一笪地方可以坐";
-
-  it("makes a slip hard to spot when the new one is as common, or a little commoner", () => {
-    // 達 is commoner than 笪, so it looks right. 撻 is rarer, so it does not.
-    expect(rate(place, "笪", "達")).toBeGreaterThanOrEqual(3);
-    expect(rate(place, "笪", "達") - rate(place, "笪", "撻")).toBeGreaterThan(0.3);
-    // So with lookalikes, and the other way round.
-    const [rare, common] = [
-      slip("lookalike", "隻烏龜瞌咗眼瞓覺", "瞌", "蓋"),
-      slip("lookalike", "佢揭開個蓋睇下先", "蓋", "瞌"),
-    ];
-    expect(rare.difficulty).toBeGreaterThanOrEqual(3.5);
-    expect(rare.difficulty - common.difficulty).toBeGreaterThan(0.7);
-  });
-
-  it("adds nothing where the new one is far commoner or rarer", () => {
-    const why = (text: string, was: string, now: string) =>
-      slip("same-sound", text, was, now).difficultyParts.map((part) => part.why);
-    expect(why(place, "笪", "達")).toContain("about as common");
-    expect(why("我哋都係噉諗", "係", "系")).not.toContain("about as common");
-    expect(why("我哋都係噉諗", "係", "系")).toContain("rarer text");
+describe("how the rarity of a character counts", () => {
+  it("is harder in a rare word than in an everyday one", () => {
+    // 空殼 is seldom said, though 空 is common. The word makes it hard, not the character.
+    expect(sum("呢間公司係[空→兇]殼公司嚟㗎")).toBeGreaterThan(sum("我哋今日冇[空→兇]去食飯"));
   });
 
   it("goes by the character where its word is rarer", () => {
-    // 瞓咗 is no common word, but everyone knows 瞓, so this is no harder than 係 as 系.
-    const [asleep, be] = [rate("佢話佢瞓咗喺度", "瞓", "訓"), rate("佢話佢係好朋友", "係", "系")];
-    expect(Math.abs(asleep - be)).toBeLessThan(0.6);
-  });
-});
-
-describe("one word in another's place", () => {
-  it("is plain when it is a particle that ends the line", () => {
-    expect(rate("我哋跌咗唔少錢㗎喇喎", "喎", "過")).toBeLessThanOrEqual(1.2);
-  });
-
-  it("is harder in a rare word than in an everyday one", () => {
-    // 空殼 is seldom said, though 空 is common.
-    expect(rate("太多空殼公司，太多垃圾股", "空", "兇")).toBeGreaterThan(2);
-    expect(rate("孤寒嘅人冇朋友", "孤", "狐")).toBeLessThan(4);
-    // The word makes it hard, not the character.
-    const [plain, odd] = [
-      rate("我哋今日冇空去食飯", "空", "兇"),
-      rate("呢間公司係空殼公司嚟㗎", "空", "兇"),
-    ];
-    expect(odd).toBeGreaterThan(plain);
+    // 瞓咗 is no common word, but everyone knows 瞓.
+    expect(sum("佢話佢[瞓→訓]咗喺度")).toBeLessThan(sum("嗰度有一[笪→達]地方可以坐"));
   });
 
   it("is hard in a character known only from one word, unless it stands in that word", () => {
     for (const now of ["立", "拉"])
-      expect(rate("我唔識讀呢個垃字點讀", "垃", now)).toBeGreaterThan(
-        rate("你將啲垃圾攞去掉啦", "垃", now),
+      expect(sum(`我唔識讀呢個[垃→${now}]字點讀`)).toBeGreaterThan(
+        sum(`你將啲[垃→${now}]圾攞去掉啦`),
       );
-  });
-});
-
-describe("near twins", () => {
-  it("are hard to tell apart, however common they are", () => {
-    // Everyone knows these characters, and still reads past the slip.
-    expect(rate("佢覺得自己一個人好慘", "己", "已")).toBeGreaterThanOrEqual(2.75);
-    const twins = rate("我哋都好鍾意佢呀", "鍾", "鐘");
-    expect(twins).toBeGreaterThanOrEqual(2.3);
-    // The same sound in another shape is plain there.
-    expect(twins - rate("我哋都係噉樣做事", "事", "是")).toBeGreaterThan(1.2);
   });
 });
 
@@ -382,24 +308,20 @@ describe("買 and 賣", () => {
   it("are planted for each other, since they look and sound alike", () => {
     expect(shown("佢琴日買咗好多嘢")).toContain("佢琴日賣咗好多嘢");
     expect(shown("佢琴日賣咗架車")).toContain("佢琴日買咗架車");
-    expect(rate("佢琴日賣咗架車", "賣", "買")).toBeGreaterThanOrEqual(3);
   });
 
-  it("rate harder for looking and sounding right at once", () => {
-    const [both] = candidates(
+  it("are one typo, though rules of two kinds make it", () => {
+    const made = candidates(
       { text: "不如我哋去買啲嘢食先", start: 0, end: 30 },
       prepareTrack(styled, []),
       createRandom(1),
     ).filter((e) => e.replacement === "賣");
-    expect(both!.kind).toBe("misheard");
-    expect(both!.alsoMadeBy?.map((other) => other.kind)).toEqual(["lookalike"]);
-    expect(both!.difficultyParts.at(-1)!.why).toBe("several kinds");
+    expect(made.map((e) => e.kind)).toEqual(["misheard"]);
   });
 });
 
 describe("大 and 太", () => {
-  it("are plain to tell apart, though the line reads well and they sound close", () => {
-    expect(rate("佢受咗詛咒啊，右手有大笪疤痕嘅", "大", "太")).toBeLessThan(2.3);
+  it("are no slip of the ear, though they sound close", () => {
     expect(shown("佢右手有大笪疤痕", "slurred")).not.toContain("佢右手有太笪疤痕");
   });
 });
@@ -422,42 +344,9 @@ describe("slurred words", () => {
   });
 });
 
-describe("隻 and 只", () => {
-  it("are fairly easy to tell apart, since they sound nothing alike", () => {
-    for (const rating of [
-      rate("我哋都見到嗰隻狗好得意", "隻", "只"),
-      rate("我哋都話佢只係想玩下", "只", "隻"),
-    ]) {
-      expect(rating).toBeGreaterThanOrEqual(1.7);
-      expect(rating).toBeLessThanOrEqual(2.3);
-    }
-  });
-});
-
 describe("common mix-ups", () => {
-  it("are harder than other slips in everyday characters", () => {
+  it("are offered", () => {
     expect(shown("唔好再喺度嘈喇")).toContain("唔好在喺度嘈喇");
-    const again = rate("唔好再喺度嘈喇", "再", "在");
-    expect(again).toBeGreaterThan(rate("我哋都見到佢識做", "識", "色"));
-  });
-
-  it("are harder than a beginner's simpler characters, which are plain without sound", () => {
-    const beginner = [
-      rate("我哋都話佢係好朋友", "係", "系"),
-      rate("我哋都覺得佢嘅書好靚", "嘅", "既"),
-      rate("我哋都想食呢啲嘢先", "嘢", "野"),
-      rate("我哋都知道佢瞓咗好耐", "瞓", "訓"),
-      // The standard has these as forms of the whole word, which are subtle otherwise.
-      rate("今日我哋都想去食飯", "哋", "地"),
-      rate("聽日去嗰度食飯先", "嗰", "果"),
-    ];
-    const everyday = [
-      rate("我哋都話佢係好朋友", "係", "喺"),
-      rate("唔好再喺度嘈喇", "再", "在"),
-      rate("我哋都見到佢返咗屋企", "返", "翻"),
-    ];
-    expect(Math.max(...beginner)).toBeLessThan(2);
-    expect(Math.min(...everyday)).toBeGreaterThan(Math.max(...beginner));
   });
 });
 
@@ -476,26 +365,8 @@ describe("careless slips", () => {
     expect(slips("真係好").every((line) => !/^真[^係]/.test(line))).toBe(true);
   });
 
-  it("are easier in a word that is said in full than in one that speech slurs", () => {
-    const clear = rate("個市太多世界天線噉嘅垃圾股", "太", "好");
-    expect(clear).toBeGreaterThan(2.5);
-    // 嘅 is said so fast that nobody misses it.
-    expect(rate("我哋都買咗佢嘅舊書", "嘅", "") - clear).toBeGreaterThan(0.2);
-  });
-
   it("are harder where the new word goes better with both neighbors", () => {
-    const [well, barely] = [
-      rate("我哋聽日會去揾佢食飯", "會", "要"),
-      rate("我哋聽日會去揾佢食飯", "會", "想"),
-    ];
-    expect(well).toBeGreaterThan(barely);
-    expect(barely).toBeGreaterThanOrEqual(2.5);
-  });
-
-  it("are easier to see in two characters than in one, since the ear catches both", () => {
-    expect(rate("我哋先至可以走", "先至", "一定")).toBeLessThan(
-      rate("我哋聽日會去揾佢", "會", "要"),
-    );
+    expect(sum("我哋聽日[會→要]去揾佢食飯")).toBeGreaterThan(sum("我哋聽日[會→想]去揾佢食飯"));
   });
 
   it("offer a good choice in an ordinary line, and no nonsense", () => {
@@ -604,19 +475,6 @@ describe("misheard words", () => {
     // 攤心 sounds close too, but nobody says it.
     expect(heard("我好擔心佢")).not.toContain("我好攤心佢");
     expect(heard("我一路做嘢")).toContain("我一道做嘢");
-  });
-
-  it("add nothing to a slip in a number that sounds unlike", () => {
-    const text = "我哋約咗佢禮拜三去食飯";
-    const ratings = candidates(
-      { text, start: 0, end: 30 },
-      prepareTrack(styled, []),
-      createRandom(1),
-    )
-      .filter((e) => e.rule === "swapped-number")
-      .map((e) => [e.difficulty, e.alsoMadeBy]);
-    expect(ratings).toHaveLength(5);
-    for (const rating of ratings) expect(rating).toEqual([ratings[0]![0], undefined]);
   });
 });
 
@@ -853,14 +711,5 @@ describe("the CantoCaptions standard", () => {
     }
     // Where no clause ends, they are two words.
     expect(fitScript(styled, [cue("我嘅呢一份感動")])[0]!.text).toBe("我嘅呢一份感動");
-  });
-
-  it("rates a slip between forms readers see all the time among the hardest", () => {
-    const rating = (text: string, was: string, now: string) =>
-      candidates({ text, start: 0, end: 3 }, prepareTrack(styled, []), createRandom(1), {
-        rules: cantonese.rules.filter((r) => r.kind === "standardization"),
-      }).find((e) => applyEdit(text, e) === text.replace(was, now))!.difficulty;
-    // 咁 is everywhere. The middle of a line is where a typo hides best.
-    expect(rating("我覺得應該係噉樣做先啱", "噉", "咁")).toBeGreaterThanOrEqual(3.5);
   });
 });

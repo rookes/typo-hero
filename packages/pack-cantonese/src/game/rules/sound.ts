@@ -5,9 +5,7 @@
  */
 import {
   chars,
-  type DifficultyPart,
   defineRule,
-  factors,
   type Lexicon,
   type LineView,
   R,
@@ -20,7 +18,6 @@ import { splitSyllable } from "../../language/jyutping";
 import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, PARTICLES } from "../data";
 import { sameSort } from "./careless";
-import { closeRarity, everydayCharacter, RARER, rareWord, restOfWord } from "../factors";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -30,8 +27,6 @@ export const mixup: Rule = defineRule({
   change: R.replace(MIXUPS),
   // These are the slips people really make most, so they come up well above any other.
   weight: 3,
-  // Both characters are at home in any line, so being an everyday one gives less away.
-  difficulty: [3.3, R.use(everydayCharacter, { amount: -1 })],
   examples: { 係咪呀: ["喺咪呀"], 唔好再嘈: ["唔好在嘈"] },
 });
 
@@ -42,8 +37,6 @@ export const borrowed: Rule = defineRule({
   where: R.eachChar({ is: BORROWED.map(([right]) => right) }),
   change: R.replace(BORROWED),
   weight: 1,
-  // Real, but a beginner's slip: with time to look, it is plain without any sound.
-  difficulty: 1.6,
   examples: { 係咪呀: ["系咪呀"], 佢食咗飯: ["佢食左飯"] },
 });
 
@@ -209,43 +202,8 @@ export const slurred: Rule = defineRule({
     isSlurred(t.text, line.lexicon) && !(PARTICLES.includes(t.text) && line.clauseEndsAt(t.end)),
   change: (t, line, ctx) => slurs.flatMap((change) => change(t, line, ctx)),
   weight: 0.4,
-  // Both are everyday words, so nothing about them stands out.
-  difficulty: [
-    2.8,
-    R.use(factors.soundsAlike, { maxAmount: 0.4, neutralDistance: 0.3 }),
-    R.use(factors.readsNaturally, { ifOddly: -0.6, ifWell: 0.3 }),
-  ],
   examples: { 佢根本就冇錢: ["佢根本又冇錢"], 佢嘅朋友喺度: ["佢個朋友喺度"] },
 });
 
 /** Every sound rule but `mixup` and `borrowed`, whose lists come before the other kinds (see ../index.ts). */
 export const soundRules = [sameSound, slurred, misheard, misheardSyllable];
-
-/**
- * How hard a same-sound slip is to spot: harder when both characters are about as common, and easier
- * in an everyday character, or when the slip is much rarer than the right one. How alike they look
- * counts where the slip is a lookalike too (see `severalKinds` in ../index.ts).
- */
-export const sameSoundDifficulty: DifficultyPart[] = [
-  2.7,
-  R.use(factors.stillAWord, { ifWord: 0.3, ifNotAWord: 0 }),
-  R.use(factors.rarerText, RARER),
-  R.use(everydayCharacter),
-  R.use(rareWord),
-  R.use(restOfWord),
-  R.use(closeRarity),
-];
-
-/**
- * How hard a mishearing is to spot: the closer the sound and the rarer the word, the harder. One that
- * sounds just the same rates like a same-sound slip.
- */
-export const misheardDifficulty: DifficultyPart[] = [
-  2.1,
-  R.use(factors.soundsAlike, { maxAmount: 0.7, neutralDistance: 0.12 }),
-  R.use(factors.rarerText, RARER),
-  R.use(everydayCharacter),
-  R.use(rareWord, { amount: 0.4 }),
-  R.use(closeRarity),
-  R.use(factors.readsNaturally, { ifOddly: -0.6, ifWell: 0.5 }),
-];

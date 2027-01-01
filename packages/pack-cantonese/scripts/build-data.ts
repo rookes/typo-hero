@@ -765,6 +765,7 @@ function shapes(strokes: ReadonlyMap<string, number>) {
     return best;
   };
   return {
+    isTurned,
     /**
      * The characters in `among` that look like each of `from`, with their cost. `glance` says how
      * unlike two look as a whole, which counts where they share only some of their strokes.
@@ -923,6 +924,9 @@ const builtLexicon = () =>
  * The Simplified form of each everyday character that has one, by OpenCC, commonest first.
  * OpenCC also simplifies characters nobody writes that way (嗰 as 𠮶), so only forms in the
  * everyday set count, and two ways to write one character (床 and 牀) are left to standards.
+ *
+ * The two are as unlike as they look at a glance, or as the part they share leaves them, whichever
+ * is less: 够 is 夠 with its halves the other way round, and 系 is most of 係.
  */
 async function writeForms(glyph: Awaited<ReturnType<typeof glyphs>>) {
   const lexicon = builtLexicon();
@@ -934,10 +938,20 @@ async function writeForms(glyph: Awaited<ReturnType<typeof glyphs>>) {
     .sort((a, b) => b[1] - a[1])
     .map(([ch]) => [ch, simplify(ch)] as const)
     .filter(([ch, form]) => everyday.has(form) && lexicon.fold(form) !== lexicon.fold(ch));
+  const unihan = readUnihan(await download(UNIHAN_URL, "Unihan.zip", UNIHAN_SHA256));
+  await download(DECOMP_URL, "cjk-decomp.txt", DECOMP_SHA256);
+  const { isTurned, lookalikes } = shapes(unihan.strokes);
+  const sharing = lookalikes(
+    forms.map(([ch]) => ch),
+    forms.map(([, form]) => form),
+    glyph.glance,
+  );
+  const unlike = (ch: string, form: string) => {
+    const shared = (sharing.get(ch) ?? []).find(([other]) => other === form)?.[1] ?? 1;
+    return Math.min(glyph.glance(ch, form), shared, isTurned(ch, form) ? SIGHT.turned : 1);
+  };
   writeData("forms.json", {
-    forms: forms
-      .map(([ch, form]) => ch + form + Math.round(100 * glyph.glance(ch, form)))
-      .join("\n"),
+    forms: forms.map(([ch, form]) => ch + form + Math.round(100 * unlike(ch, form))).join("\n"),
   });
 }
 

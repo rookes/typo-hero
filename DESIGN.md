@@ -237,15 +237,27 @@ A part is a number (the start), a function, or a **factor**: a named reason a ty
 
 ## A pack's own factors
 
-A pack may add its own with `defineFactor`. Cantonese has five for slips of one character as another. **everydayCharacter** is **everydayWord** for the character itself, if that is commoner than its word: 瞓 is known to all, though 瞓咗 is no common word. **rareWord** is its opposite: few readers are sure how a rare word such as 孤寒 is written, so a slip in it is hard to tell. So is a slip in a character that readers know only from one word, such as 垃, when it stands alone. **restOfWord** takes some off again where that word is there: the 圾 of 垃圾 gives 立圾 away. **closeRarity**: a slip is easiest to believe when the new character is about as common as the right one, or a little commoner, as 達 is beside 笪; a rarer one, such as 撻, looks wrong at once. **characterLooksAlike** compares the characters alone, so near twins such as 已 and 己 rate well above other slips in everyday characters. A factor's `formula` writes it out for the lab to show; a test checks it.
+A pack may add its own with `defineFactor`. A factor's `formula` writes it out for the lab to show; a test checks it.
+
+**Cantonese rates every kind by the same facts.** People compared 169 typos in pairs, and these explain most of their answers, whatever the kind:
+
+- **everydayCharacter**: everyone knows a common character by sight, so a slip in it is plain. 瞓 is known to all, though 瞓咗 is no common word. A character that readers know only from one word, such as 垃, is not common when it stands alone.
+- **characterLooksAlike** and **characterSoundsAlike** compare the characters alone, however long their word. Looks count for more.
+- **wholeWord**: one character put in or left out changes the count that a reader hears, so it is easier to spot, and two or more hardly ever pass.
+- **lineLength**: the more there is to read, the longer a typo takes to find.
+- **particleForm**: a standard lists the final particles, so one written as another is easy to check.
+
+English borrowed from the line and a word said twice have a start of their own, as the comparisons had none.
+
+**Tests compare typos, and never hold one to a number.** `comparisons.ts` lists pairs, the harder first: a few that must always hold, and the rest, of which three in four must.
 
 ## Several kinds, and reading
 
-**One typo, several kinds.** Rules of two kinds may make the same typo: 系 for 係 is a slip by sound and a Simplified form, and 賣 for 買 looks and sounds right. It keeps its first kind. With a pack's `severalKinds`, it takes the hardest of the kinds' ratings, and that much more for each further kind. A rule with a rating of its own keeps it, and gains only the extra.
+**One typo, several kinds.** Rules of two kinds may make the same typo: 系 for 係 is a slip by sound and a Simplified form, and 賣 for 買 looks and sounds right. It keeps its first kind. With a pack's `severalKinds`, it takes the hardest of the kinds' ratings, and that much more for each further kind. A rule with a rating of its own keeps it, and gains only the extra. No pack here sets it now: for Cantonese, one list of facts counts both the sound and the look.
 
 **Reading** makes up most of a rating, except in Proof. The typo's own rating counts for two fifths (up to 1.6 above 1). Added to it are the **reading load**, from nothing at the pack's easy speed to 3.5 at its hard one, and the clip's **reading level**: half of what variety and rare words add to its clip rating. Speeds are taken at normal speed, so a typo's fruit is the same for every player. Proof and Hunt use the typo's own rating. A pack's `reading` tunes all of this.
 
-**Later:** ratings that follow a set distribution, and tests that compare two ratings instead of holding one to a number: see [docs/rating-plan.md](docs/rating-plan.md).
+**Later:** ratings that follow a set distribution, and how likely a person is to make each typo: see [docs/rating-plan.md](docs/rating-plan.md).
 
 ## Fruit
 
@@ -295,7 +307,7 @@ What is said adds the rest:
 
 - **Speed**, up to 1.4, and in full only where there is much text, since a few quick words can be held in mind: the text over the time in which someone is **speaking**. Silences do not count, nor the 0.2 seconds a subtitle lingers before one. Ordinary speech adds nothing.
 - **Talking at once**, up to 1: the share of the text said while someone else speaks, whether in one subtitle, with a dash for each voice, or in two that overlap. Such lines are fast as well, so nothing else is about two fruits harder.
-- **Length**, up to 0.7: how much text there is to check.
+- **Length**, up to 0.7: how much text there is to check. Cantonese takes 0.5, as the length of a line counts in its typos too.
 - **Rare words**, up to 0.5.
 - **Hearing**, up to 0.8, where a track says how hard its speech is to make out (`hardToHear`). Such lines take longer, so segments there are also up to a fifth shorter, with up to a fifth fewer typos for their length.
 
