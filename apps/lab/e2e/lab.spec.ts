@@ -33,14 +33,20 @@ const unfold = (panel: Locator, name: string) =>
 
 test("a typo is rated by every kind, and settings change it", async ({ page }) => {
   await open(page, "Cantonese");
-  // The lab opens on a typo the engine planted, so a rule makes it.
+  // It may open on a word dropped or added, which leaves the measures nothing to compare.
+  const compared = page.getByRole("cell", { name: / → / }).first();
+  await expect(async () => {
+    if (!(await compared.isVisible()))
+      await page.getByRole("button", { name: "Plant one from the story" }).click();
+    await expect(compared).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+  // The engine planted it, so a rule makes it.
   const first = ratings(page).locator("details").first();
   await expect(first).toContainText("planted as this");
   const kinds = await ratings(page).locator("details").count();
   expect(kinds).toBeGreaterThan(2);
   const total = first.locator("tfoot td").first();
   const before = await total.innerText();
-  await expect(page.getByRole("cell", { name: / → / }).first()).toBeVisible();
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 
