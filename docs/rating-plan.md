@@ -130,9 +130,11 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 **A hundred typos, judged.** The same person then went through 100 typos that games had planted. They found 84 fine, 3 fit only for easy fruits and 10 no good at all. They had no say on the other 3.
 
 - **Leaving out a character is always fair.** All 29 of those were fine.
-- **Added words were the weak spot.** How well the line still read told the odd ones from the fine ones no better than chance. How often people say the word beside its neighbors did: a fine one came out ahead 76% of the time. No limit on it works, as one that stops half of the odd ones also stops a quarter of the fine ones. So it only makes a word likelier to be added (`R.asOftenAsSaid`).
-- **A verb and its ending stay together.** Nothing goes between 食 and 到, and 咗 or 晒 never follows a noun.
-- **Some words are never added:** numbers, as in 三, and 話, which is only believable in place of another word. 乜, 等 and 𠻹 are left to the easiest fruits.
+- **Added words were the weak spot.** How well the line still read told the odd ones from the fine ones no better than chance. How often people say the word beside its neighbors did: with the rules below, a fine one came out ahead 79% of the time. No limit on it works, as one that stops half of the odd ones also stops a quarter of the fine ones. So it only makes a word likelier to be added (`R.asOftenAsSaid`).
+- **A verb and its affixes stay together.** Nothing but another affix goes between 食 and 到 or 唔到, 睇 and 下, or 細 and 啲, and an affix is only added after a verb or an adjective. 阿 and 第 keep the word after them.
+- **Some words are never added:** numbers, as in 三, and 話, which is only believable in place of another word. 乜 and 等 are left to the easiest fruits. Particles are never added anywhere, 𠻹 included; only 嘅 is, where it joins words.
+- **What counts is whether a person would make it,** not whether the line is still good grammar. It is a typo, after all.
+- **Words are spelled as the subtitles spell them.** The dictionary takes 咁 and 噉 for one word, and 嘅 and 𠸏, so it used to add 噉 where people say 咁, and wrote 嘅嘢 as 𠸏嘢. It now counts each form on its own.
 - **A few swaps are never made,** as nobody would take one for the other: 唔→嘈, 冇事→務使, 白→蔔 and 遲→之.
 
 ## Which characters look alike

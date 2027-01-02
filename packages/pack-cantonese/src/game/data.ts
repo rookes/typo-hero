@@ -30,14 +30,22 @@ export const BORROWED: [string, string][] = [
 
 /** Particles that end a sentence, in every form the CantoCaptions standard tells apart. */
 export const PARTICLES = [
-  ..."啦喇嗱嘞囖咯囉嚛吖嗄啊呀𠻺㗎𠺢𠿪嘎噶嘅𠸏啫唧咋吒喳喎啝𡁜呢咩嘛噃啩吓嗎吧",
+  ..."啦𠸎喇嗱嚹嘞呢咧哩囖咯囉嚛嚕吖嗄啊呀咓𠻺𡅅𠺢𠿪㗎嘎㗇噶𠺝嘅𠸏啫唧吒咋喳𠾵咤喎啝𡁜",
+  ..."咩嘛嗎噃啩吓嗬嚱𠻹㖭哇吧",
 ];
 
-/** Endings that say how an action goes, which only follow a verb or an adjective: 食咗, 聽住, 好晒. */
-export const VERB_ENDINGS = [..."咗晒緊過住到返埋得"];
+/**
+ * Affixes that only follow a verb or an adjective, and say how it goes: 食咗, 聽住, 睇下, 好晒. Most
+ * also take 唔 or 得 before them: 食唔到, 食得晒. They are the ones in the CantoCaptions conventions
+ * and words.hk that can end any verb.
+ */
+export const VERB_ENDINGS = [..."咗晒緊過住到返埋得下親起完極"];
+
+/** Affixes that start a word, so nothing comes right after them: 阿爸, 第二. */
+export const PREFIXES = [..."阿第"];
 
 /** Words that someone who reads Cantonese subtitles found too plain to add anywhere but in easy fruits. */
-export const PLAIN_TO_ADD = [..."𠻹乜等"];
+export const PLAIN_TO_ADD = [..."乜等"];
 
 /**
  * Words never added to a line: numbers, which nobody hears where none was said (一 is so weak that

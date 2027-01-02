@@ -147,7 +147,9 @@ function suggestions(
   const read = new Map<Edit, Edit>();
   for (const rule of rules ?? pack.rules) {
     for (const { asWritten, ...suggested } of runRule(rule, line, runCtx)) {
-      const replacement = asWritten ? suggested.replacement : restyle(suggested.replacement, line);
+      const replacement = asWritten
+        ? suggested.replacement
+        : restyle(suggested.replacement, line, ctx);
       const raw = { ...suggested, replacement };
       if (!isValid(line.chars, raw)) continue;
       const edit = tighten(line.chars, raw);
@@ -294,15 +296,16 @@ export const whyNoTypo = (cue: Cue, change: Change, ctx: TrackContext): NoTypo |
 
 /**
  * Write a replacement in the line's own style: a character with variants (such as a straight
- * or curly apostrophe) becomes the variant the line already uses, if it uses one.
+ * or curly apostrophe) becomes the variant the line already uses, if it uses one. Variants that the
+ * standard tells apart (嘅 and 𠸏) are no matter of style, so those stay as they are.
  */
-function restyle(replacement: string, line: LineView): string {
+function restyle(replacement: string, line: LineView, { standard }: TrackContext): string {
   if (!replacement) return replacement;
   let out = "";
   for (const ch of chars(replacement)) {
     const group = line.lexicon.characterVariantsOf(ch);
     const keep = !group || line.chars.includes(ch);
-    out += (!keep && line.chars.find((c) => group.includes(c))) || ch;
+    out += (!keep && line.chars.find((c) => group.includes(c) && standard.same(ch, c))) || ch;
   }
   return out;
 }

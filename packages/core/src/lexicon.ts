@@ -112,6 +112,7 @@ export interface Lexicon {
   words(): IterableIterator<[string, string[][]]>;
   tagsOf(term: string): ReadonlySet<string>;
   hasTag(term: string, tag: string): boolean;
+  /** The words with a tag, each as it was given. */
   withTag(tag: string): ReadonlySet<string>;
   addTag(term: string, tag: string): void;
   /** A character's readings, most common first. */
@@ -131,8 +132,14 @@ export interface Lexicon {
   characterVariantsOf(ch: string): string;
   /** Other characters whose main reading matches this one's. */
   sameSound(ch: string): string[];
-  /** How often a word is said in the text its `collocations` were counted in, or 0. */
+  /**
+   * How often a word is said in the text its `collocations` were counted in, or 0. Here and in the
+   * answers below, forms that fold together (咁 and 噉) are counted apart, and given as they were
+   * written. A form that was not counted goes by the commonest one that was.
+   */
   timesSaid(word: string): number;
+  /** Every word its `collocations` counted. */
+  wordsSaid(): readonly string[];
   /**
    * How naturally one word follows another, from 0 (nobody says it) to 1: 0.5 when they stand side
    * by side as often as chance would have it. The empty string is the edge of a phrase. For a pair
@@ -245,7 +252,7 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
     tags.add(tag);
     let terms = termsByTag.get(tag);
     if (!terms) termsByTag.set(tag, (terms = new Set()));
-    terms.add(term);
+    terms.add(raw);
   }
   for (const [tag, terms] of Object.entries(options.tags ?? {})) {
     for (const term of typeof terms === "string" ? chars(terms) : terms) addTag(term, tag);
@@ -418,8 +425,9 @@ export function createLexicon(options: LexiconOptions = {}): Lexicon {
 
     timesSaid: (word) => usage.timesSaid(word),
     collocation: (first, next) => usage.collocation(first, next),
-    collocates: (word, side) => usage.collocates(fold(word), side),
-    usedLike: (word) => usage.usedLike(fold(word)),
+    wordsSaid: () => usage.wordsSaid,
+    collocates: (word, side) => usage.collocates(word, side),
+    usedLike: (word) => usage.usedLike(word),
 
     misspellingsOf: (text) => misspellings.get(fold(text)) ?? [],
 
@@ -464,7 +472,7 @@ function readUsage(counted: Collocations | undefined, fold: (text: string) => st
   };
   let total = 0;
   for (const [word, asFirst, asNext] of counted?.words ?? []) {
-    const id = idOf(fold(word));
+    const id = idOf(word);
     first[id]! += asFirst;
     next[id]! += asNext;
     total += asFirst;
@@ -472,25 +480,18 @@ function readUsage(counted: Collocations | undefined, fold: (text: string) => st
   const countedWords = names.length;
   const alike: { id: number; strength: number }[][] = [];
   for (const [word, other, strength] of counted?.alike ?? []) {
-    const [own, id] = [idOf(fold(word)), idOf(fold(other))];
+    const [own, id] = [idOf(word), idOf(other)];
     const list = (alike[own] ??= []);
     if (id !== own) list.push({ id, strength });
   }
   for (const list of alike) list?.sort((a, b) => b.strength - a.strength);
-  const pairs = Array.from(
-    counted?.pairs ?? [],
-    ([a, b, n]) => [idOf(fold(a)), idOf(fold(b)), n] as const,
-  );
+  const pairs = Array.from(counted?.pairs ?? [], ([a, b, n]) => [idOf(a), idOf(b), n] as const);
   const size = names.length;
   const seen = new Map<number, number>();
   const after: number[][] = [];
   const before: number[][] = [];
   for (const [a, b, n] of pairs) {
-    const pair = a * size + b;
-    // Pairs that fold together are one pair.
-    const already = seen.get(pair);
-    seen.set(pair, (already ?? 0) + n);
-    if (already !== undefined) continue;
+    seen.set(a * size + b, n);
     (after[a] ??= []).push(b);
     (before[b] ??= []).push(a);
   }
@@ -519,13 +520,24 @@ function readUsage(counted: Collocations | undefined, fold: (text: string) => st
     return often / (1 + often);
   }
 
+  // The commonest form counted of those that fold together, for the forms that were not.
+  const commonest = new Map<string, number>();
+  for (let id = 0; id < countedWords; id++) {
+    const key = fold(names[id]!);
+    const other = commonest.get(key);
+    if (other === undefined || next[id]! > next[other]!) commonest.set(key, id);
+  }
+  const idFor = (word: string): number | undefined => {
+    const id = ids.get(word);
+    return id !== undefined && id < countedWords ? id : commonest.get(fold(word));
+  };
   // Kept by the words as they are asked for: these are asked for so often that folding takes longer.
   const asked = new Map<string, number>();
   const countedId = (word: string): number => {
     let id = asked.get(word);
     if (id === undefined) {
-      id = ids.get(fold(word)) ?? size;
-      asked.set(word, (id = id < countedWords ? id : rare));
+      id = idFor(word) ?? rare;
+      asked.set(word, id);
     }
     return id;
   };
@@ -538,8 +550,7 @@ function readUsage(counted: Collocations | undefined, fold: (text: string) => st
     return value;
   };
   const timesSaid = (word: string) => {
-    // Most words are folded already.
-    const id = ids.get(word) ?? ids.get(fold(word));
+    const id = idFor(word);
     return id === undefined ? 0 : next[id]!;
   };
   const similar = alike.map((list) =>
@@ -550,12 +561,13 @@ function readUsage(counted: Collocations | undefined, fold: (text: string) => st
   const lists = { before: new Map<string, string[]>(), after: new Map<string, string[]>() };
   return {
     timesSaid,
+    wordsSaid: names.slice(0, countedWords).filter((word) => word !== "" && word !== RARE),
     collocation,
-    usedLike: (word: string): readonly Collocate[] => similar[ids.get(word) ?? -1] ?? [],
+    usedLike: (word: string): readonly Collocate[] => similar[idFor(word) ?? -1] ?? [],
     collocates(word: string, on: "before" | "after"): readonly string[] {
       let list = lists[on].get(word);
       if (!list) {
-        list = named((on === "after" ? after : before)[ids.get(word) ?? -1]);
+        list = named((on === "after" ? after : before)[idFor(word) ?? -1]);
         lists[on].set(word, list);
       }
       return list;

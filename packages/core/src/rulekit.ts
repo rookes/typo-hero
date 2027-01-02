@@ -413,7 +413,8 @@ export const longer =
   ({ minSaid = 1 }: { minSaid?: number } = {}): ChangeFn =>
   (t, { lexicon }, ctx) => {
     const { start, end } = t;
-    return (resolve(longerWords, ctx).get(lexicon.fold(t.text)) ?? [])
+    const longer = resolve(longerWords, ctx);
+    return (longer.get(t.text) ?? longer.get(lexicon.fold(t.text)) ?? [])
       .filter(({ word }) => lexicon.timesSaid(word) >= minSaid)
       .map(({ word, at, ch }) => ({
         ...{ start: start + at, end: start + at, replacement: ch },
@@ -425,8 +426,7 @@ export const longer =
 /** Each word with the longer ones it is a character short of, and which character goes where. */
 function longerWords({ lexicon }: RuleContext) {
   const out = new Map<string, { word: string; at: number; ch: string }[]>();
-  for (const word of lexicon.frequencies().keys()) {
-    if (!lexicon.timesSaid(word)) continue;
+  for (const word of lexicon.wordsSaid()) {
     const c = chars(word);
     if (c.length < 2) continue;
     c.forEach((ch, at) => {

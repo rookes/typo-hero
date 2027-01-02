@@ -5,7 +5,15 @@
  */
 import { chars, defineRule, factors, type LineView, R, type Rule } from "@typo-hero/core";
 import { SMALL_WORD } from "../../language/lexicon";
-import { COUNTERS, DOUBLED, NEVER_ADDED, PARTICLES, PLAIN_TO_ADD, VERB_ENDINGS } from "../data";
+import {
+  COUNTERS,
+  DOUBLED,
+  NEVER_ADDED,
+  PARTICLES,
+  PLAIN_TO_ADD,
+  PREFIXES,
+  VERB_ENDINGS,
+} from "../data";
 import { slipDifficulty } from "../factors";
 import { ifSeveral, STRANGE_UP_TO } from "./strange";
 
@@ -80,14 +88,24 @@ const COMPANIONS = R.collocates();
 /** A word this strongly tied to the end of a phrase (嗬, 𠸏話) is said there or not as one likes. */
 const ENDS_PHRASES = 0.8;
 
-const isVerbEnding = (word: string) => VERB_ENDINGS.includes(word);
+/** Whether a word is an affix that ends a verb, such as 咗, or 到 in 唔到 and 得到. */
+const isVerbEnding = (word: string) => VERB_ENDINGS.includes(word.replace(/^[唔得](?=.)/u, ""));
 
-/** Whether an ending such as 咗 may stand at a place: after a verb (食, 睇下) or an adjective (好). */
-const followsVerb = (at: number, { tokenAt, lexicon }: LineView) => {
-  const word = tokenAt(at - 1)?.text ?? "";
-  const isVerb = lexicon.hasTag(word, "verb") || lexicon.hasTag(chars(word)[0] ?? "", "verb");
-  return isVerb || lexicon.hasTag(word, "adjective");
-};
+/**
+ * Whether an affix such as 咗 may follow a word: a verb (食), an adjective (好), or either with an
+ * affix already (食到). A phrase that the dictionary knows goes by its first character (睇下), unless
+ * it is a noun (食物).
+ */
+const takesEnding = (word: string, { lexicon }: LineView) =>
+  ["verb", "adjective"].some((tag) => lexicon.hasTag(word, tag)) ||
+  isVerbEnding(word) ||
+  (!lexicon.hasTag(word, "noun") && lexicon.hasTag(chars(word)[0] ?? "", "verb"));
+
+/** Whether an affix holds the words beside a gap together: 食 | 到, 細 | 啲, 阿 | 爸. */
+const isBound = (before: string, after: string, line: LineView) =>
+  PREFIXES.includes(before) ||
+  (isVerbEnding(after) && takesEnding(before, line)) ||
+  (after === "啲" && line.lexicon.hasTag(before, "adjective"));
 
 export const addedWord: Rule = defineRule({
   id: "added-word",
@@ -103,15 +121,16 @@ export const addedWord: Rule = defineRule({
         const others = COMPANIONS(t, line, ctx).filter(
           ({ replacement: word }) => mayAdd(word) && !line.lexicon.hasTag(word, SMALL_WORD),
         );
-        const afterVerb = followsVerb(t.start, line);
-        // Nothing but another ending parts a verb from its own (食 | 到).
-        const partsVerb = afterVerb && isVerbEnding(line.tokenAt(t.end)?.text ?? "");
+        const [before, after] = [t.start - 1, t.end].map((at) => line.tokenAt(at)?.text ?? "");
+        const bound = isBound(before!, after!, line);
+        const endingFits = takesEnding(before!, line);
         return [...small, ...others].filter(({ replacement: word }) => {
           const c = chars(word);
           // A character beside its own copy is a doubled one, which is another mistake.
           const doubles = c[0] === t.before || c.at(-1) === t.after;
           const tags = word === "嘅" || line.lexicon.collocation(word, "") >= ENDS_PHRASES;
-          const strays = isVerbEnding(word) ? !afterVerb : partsVerb;
+          // An affix goes only after a verb, and nothing but another one parts a verb from its own.
+          const strays = isVerbEnding(word) ? !endingFits : bound;
           return !doubles && !strays && !(tags && line.clauseEndsAt(t.end));
         });
       },
