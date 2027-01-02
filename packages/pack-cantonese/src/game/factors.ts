@@ -17,7 +17,7 @@ import { PARTICLES } from "./data";
 const ODD_WORD = 0.75;
 
 /** Characters this rare are ones readers meet now and then, such as 殼. */
-const UNCOMMON = 0.6;
+const UNCOMMON = 0.65;
 
 /** Characters met mostly inside one longer word: 垃 in 垃圾. */
 function boundCharacters({ lexicon }: Pick<RuleContext, "lexicon">): Set<string> {
@@ -32,7 +32,7 @@ function boundCharacters({ lexicon }: Pick<RuleContext, "lexicon">): Set<string>
 }
 
 /** How rare a character is to readers who hardly ever meet it but inside one longer word. */
-const SELDOM_ALONE = 0.84;
+const SELDOM_ALONE = 0.93;
 
 /**
  * How rare the changed text is to a reader, from 0 to 1. 瞓咗 is not a common word, but everyone

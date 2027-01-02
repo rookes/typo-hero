@@ -324,6 +324,42 @@ describe("買 and 賣", () => {
   });
 });
 
+describe("lookalikes", () => {
+  it("are planted where people mix them up, whichever is the commoner", () => {
+    expect(shown("佢哋兩個差唔多高")).toContain("佢哋兩個着唔多高");
+    expect(shown("佢仲未瞓着")).toContain("佢仲未瞓差");
+    // It is harder to see that a less common character has become a common one.
+    expect(sum("佢仲未瞓[着→看]")).toBeLessThan(sum("我哋要咁樣[看→着]待佢"));
+  });
+
+  it("that look only somewhat alike are easier to see than true ones", () => {
+    expect(sum("我想[買→貝]嘢")).toBeLessThan(sum("我想[買→賣]嘢"));
+    expect(sum("我想[買→置]嘢")).toBeLessThan(sum("我想[買→貴]嘢"));
+    expect(sum("我[直→自]頭話")).toBeLessThan(sum("我[直→真]頭話"));
+  });
+
+  it("that look only somewhat alike are only in the two easiest fruits", async () => {
+    const texts = ["如果佢唔嚟呢", "佢住喺呢度好耐", "你話畀我知啦", "講嚟講去都係噉"];
+    const cues = Array.from({ length: 60 }, (_, i) => ({
+      start: i * 3,
+      end: i * 3 + 2.5,
+      text: texts[i % texts.length]!,
+    }));
+    const fruits: number[] = [];
+    for (let seed = 1; seed <= 8; seed++) {
+      const planter = await createPlanter([{ id: "t", cues }], cantonese, {
+        seed,
+        standard: cantoCaptions,
+      });
+      for (const { lines, rating } of planter.segments())
+        for (const { rule } of lines.flatMap((l) => l.typos))
+          if (rule === "plain-lookalike") fruits.push(levelOf(rating));
+    }
+    expect(fruits.length).toBeGreaterThan(0);
+    expect(Math.max(...fruits)).toBeLessThanOrEqual(2);
+  });
+});
+
 describe("大 and 太", () => {
   it("are no slip of the ear, though they sound close", () => {
     expect(shown("佢右手有大笪疤痕", "slurred")).not.toContain("佢右手有太笪疤痕");

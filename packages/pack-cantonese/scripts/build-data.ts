@@ -6,14 +6,16 @@
  *   for Cantonese, and from rime-cantonese, which adds the words of standard written
  *   Chinese. Unihan gives readings for characters neither has. How common each word is
  *   comes from counting the best of the human-made CantoCaptions subtitles: the episodes that
- *   cantocaptions-dataset grades "strict" (see countCorpus). It also holds parts of speech, variant forms and the groups of characters that are only
- *   different ways to write the same thing, all from words.hk.
+ *   cantocaptions-dataset grades "strict" (see countCorpus). It also holds parts of speech, variant
+ *   forms and the groups of characters that are only different ways to write the same thing, all
+ *   from words.hk.
  * - data/scripts.json: the characters that tell Simplified from Traditional writing, from
  *   Unihan.
  * - data/sight.json: each character's lookalikes: characters that share a large part, from
  *   cjk-decomp's table of how characters are built, and close pairs with no part in common
  *   or with the same shape at a glance, found by drawing every character in the Chiron Hei HK
- *   font and comparing the ink. Made with the dictionary; --only-sight writes just this.
+ *   font and comparing the ink. What people have judged (see scripts/judged.ts) comes first. Made
+ *   with the dictionary; --only-sight writes just this.
  * - data/standards.json: the CantoCaptions standard, read from the project's conventions
  *   (see scripts/conventions.ts). Its grid of sentence-final particles also joins the
  *   dictionary: particles that differ only in tone, such as 啦 and 喇, count as one
@@ -59,6 +61,7 @@ import {
 import { parse as parseCsv } from "csv-parse/sync";
 import { unzipSync } from "fflate";
 import { readConventions } from "./conventions";
+import { JUDGED } from "./judged";
 import { cantoneseLanguage } from "../src/language/index";
 import { splitSyllable } from "../src/language/jyutping";
 import { createCantoneseLexicon, type LexiconData, LONGEST_WORD } from "../src/language/lexicon";
@@ -99,7 +102,7 @@ const { values: args } = parseArgs({
     // Write only data/forms.json, or only data/collocations.json, from the dictionary as it is.
     "only-forms": { type: "boolean", default: false },
     "only-collocations": { type: "boolean", default: false },
-    // Write only data/glossary.json, which needs words.hk and the dictionary as it is.
+    // Write only data/glossary.json, from words.hk, the subtitles and the dictionary as it is.
     "only-glossary": { type: "boolean", default: false },
   },
 });
@@ -164,6 +167,8 @@ function cleanReading(raw: string): string | null {
     .map((s) => s.replace(/^([a-z]+)[1-6]\*([1-6])$/, "$1$2"));
   return syllables.length && syllables.every((s) => splitSyllable(s)) ? syllables.join(" ") : null;
 }
+
+const sum = (numbers: Iterable<number>) => [...numbers].reduce((total, n) => total + n, 0);
 
 /** Adds an item to the list kept under a key. */
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
@@ -257,8 +262,7 @@ const MIN_UNREVIEWED_COUNT = 5;
 const MOST_SENSES = 5;
 
 /** What words.hk says each word means in English, for players to look up: data/glossary.json. */
-function writeGlossary() {
-  const counts = builtLexicon().frequencies();
+function writeGlossary(times: (word: string) => number) {
   /** Each word's readings, and the meanings of each. */
   const words = new Map<string, Map<string, string[]>>();
   const rows = parseCsv(readFileSync(args.wordshk), {
@@ -278,7 +282,7 @@ function writeGlossary() {
     const key = [...new Set(readings)].join(",");
     for (const term of [row.Term!, ...(row.Altterm ?? "").split(/[,，]/)].map((t) => t.trim())) {
       if (!usable(term)) continue;
-      if (row.isReviewed !== "True" && (counts.get(term) ?? 0) < MIN_UNREVIEWED_COUNT) continue;
+      if (row.isReviewed !== "True" && times(term) < MIN_UNREVIEWED_COUNT) continue;
       let byReading = words.get(term);
       if (!byReading) words.set(term, (byReading = new Map()));
       push(byReading, key, `${row.POS_Eng_abbr ?? ""}|${text}`);
@@ -325,6 +329,8 @@ interface Unihan {
   variants: Map<string, string[]>;
   /** How many strokes each character has. */
   strokes: Map<string, number>;
+  /** The characters that are radicals, the parts a dictionary sorts others by, such as 言 and 門. */
+  radicals: Set<string>;
 }
 
 function readUnihan(zip: string): Unihan {
@@ -337,6 +343,7 @@ function readUnihan(zip: string): Unihan {
     traditional: new Map(),
     variants: new Map(),
     strokes: new Map(),
+    radicals: new Set(),
   };
   const fields: Record<string, Map<string, string[]>> = {
     kCantonese: out.cantonese,
@@ -353,6 +360,9 @@ function readUnihan(zip: string): Unihan {
         out.strokes.set(point(cp), parseInt(value, 10));
         continue;
       }
+      // A radical with nothing added to it: "149.0" is 言 itself.
+      if (field === "kRSUnicode" && cp && value?.split(" ").some((v) => v.endsWith(".0")))
+        out.radicals.add(point(cp));
       const map = field && fields[field];
       if (!map || !cp || !value) continue;
       const values = value.split(" ");
@@ -368,16 +378,17 @@ function readUnihan(zip: string): Unihan {
 /** The grade cantocaptions-dataset gives an episode that follows the house style throughout. */
 const CURATED = "strict";
 
+/** A line of subtitles, and the show it is from. */
+interface Said {
+  text: string;
+  show: string;
+}
+
 /**
  * The lines of the CantoCaptions subtitles, once per episode: `curated` from the episodes
  * graded strict, and `other` from the rest.
  */
-async function corpusLines(): Promise<{
-  curated: string[];
-  other: string[];
-  /** The show each curated line is from. */
-  shows: string[];
-}> {
+async function corpusLines(): Promise<{ curated: Said[]; other: Said[] }> {
   if (![args.manifest, args.subtitles, args.grades].every((path) => existsSync(path)))
     throw new Error(
       "The CantoCaptions corpus was not found. Give --subtitles, --manifest and --grades (see the top of this file).",
@@ -393,9 +404,8 @@ async function corpusLines(): Promise<{
   const grades = JSON.parse(readFileSync(args.grades, "utf8")) as Record<string, { tier: string }>;
   const isCurated = (r: { episode_id: string }) => grades[r.episode_id]?.tier === CURATED;
   const seen = new Set<string>();
-  const curated: string[] = [];
-  const other: string[] = [];
-  const shows: string[] = [];
+  const curated: Said[] = [];
+  const other: Said[] = [];
   let episodes = 0;
   // Curated releases first, so an episode that has one is counted from it.
   for (const record of [...records].sort((a, b) => +isCurated(b) - +isCurated(a))) {
@@ -407,76 +417,106 @@ async function corpusLines(): Promise<{
     if (isCurated(record)) episodes++;
     const lines = isCurated(record) ? curated : other;
     for (const cue of await parseSubtitles(readFileSync(file, "utf8"), "srt"))
-      for (const line of cue.text.split("\n")) {
-        lines.push(line);
-        if (lines === curated) shows.push(record.show_slug);
-      }
+      for (const text of cue.text.split("\n")) lines.push({ text, show: record.show_slug });
   }
   if (!curated.length) throw new Error(`No episode in ${args.grades} is graded "${CURATED}".`);
   console.log(
     `Corpus: ${episodes} curated episodes of ${seen.size}, ${curated.length} lines (${other.length} others)`,
   );
-  return { curated, other, shows };
+  return { curated, other };
 }
 
-/** How often each character, and each word of two characters or more, appears in some lines. */
-function countLines(
-  lines: readonly string[],
-  segment: (line: string) => { text: string }[],
-  isWord: (text: string) => boolean,
-) {
-  const charCount = new Map<string, number>();
-  const wordCount = new Map<string, number>();
-  const add = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
-  let total = 0;
-  for (const line of lines) {
-    for (const ch of chars(line))
-      if (isHan(ch)) {
-        add(charCount, ch);
-        total++;
-      }
-    for (const { text } of segment(line))
-      if (chars(text).length > 1 && isWord(text)) add(wordCount, text);
+/** How often each character, and each of these words of two characters or more, is in some lines. */
+function countLines(lines: readonly Said[], words: ReadonlySet<string>) {
+  const lexicon = createLexicon({ words: [...words].map((word) => [word, []] as const) });
+  const segment = longestMatch(lexicon, LONGEST_WORD);
+  /** How often each show says each character and each longer word. */
+  const byShow = new Map<string, Map<string, number>>();
+  /** How many characters each show has in all. */
+  const sizes = new Map<string, number>();
+  const add = (word: string, show: string) => {
+    let counts = byShow.get(word);
+    if (!counts) byShow.set(word, (counts = new Map()));
+    counts.set(show, (counts.get(show) ?? 0) + 1);
+  };
+  for (const { text, show } of lines) {
+    const own = chars(text).filter(isHan);
+    sizes.set(show, (sizes.get(show) ?? 0) + own.length);
+    for (const ch of own) add(ch, show);
+    for (const word of segment(text))
+      if (chars(word.text).length > 1 && words.has(word.text)) add(word.text, show);
   }
-  return { charCount, wordCount, total };
+  const total = sum(sizes.values());
+  /**
+   * How often a word is said, where one show counts for no more than `MOST_IN_ONE_SHOW` times what
+   * the others would say in as many lines. A word that a single show says still counts as one.
+   */
+  const fairly = (counts: ReadonlyMap<string, number>) => {
+    const all = sum(counts.values());
+    const fair = [...counts].map(([show, count]) => {
+      const size = sizes.get(show)!;
+      const byOthers = ((all - count) * size) / Math.max(1, total - size);
+      return Math.min(count, MOST_IN_ONE_SHOW * byOthers);
+    });
+    return Math.max(1, Math.round(sum(fair)));
+  };
+  return {
+    total,
+    counts: new Map([...byShow].map(([word, counts]) => [word, fairly(counts)])),
+    /** The plain count, whatever the show. */
+    times: (word: string) => sum(byShow.get(word)?.values() ?? []),
+    words: byShow.keys(),
+  };
 }
+
+/**
+ * How much more often than the others one show may say a word before the rest is left out. The name
+ * of a monster that one show says a thousand times is no everyday word. Chosen on the shows that
+ * are in no curated episode: how often they say a word is foretold better this way (0.87 for
+ * characters and 0.80 for words, where 1 is perfect) than by plain counts (0.81 and 0.67).
+ */
+const MOST_IN_ONE_SHOW = 2;
 
 /**
  * How common each character and word is, counted in the curated episodes. Those never hold
  * the forms the house style rejects (俾, 宜家), though readers see them every day, so these
  * are counted in the other episodes and scaled to the same amount of text.
  */
-async function countCorpus(
-  lines: { curated: string[]; other: string[] },
-  segment: (line: string) => { text: string }[],
-  isWord: (text: string) => boolean,
+function countCorpus(
+  lines: { curated: Said[]; other: Said[] },
+  words: ReadonlySet<string>,
   rejected: ReadonlySet<string>,
 ) {
-  const { charCount, wordCount, total } = countLines(lines.curated, segment, isWord);
-  const others = countLines(lines.other, segment, isWord);
-  // How often each character appears in every episode, whatever its grade: what people write.
-  const anywhere = new Map(others.charCount);
-  for (const [ch, count] of charCount) anywhere.set(ch, (anywhere.get(ch) ?? 0) + count);
+  const curated = countLines(lines.curated, words);
+  const others = countLines(lines.other, words);
+  const counts = curated.counts;
   for (const form of rejected) {
-    const [own, elsewhere] =
-      chars(form).length > 1 ? [wordCount, others.wordCount] : [charCount, others.charCount];
-    const scaled = Math.round(((elsewhere.get(form) ?? 0) * total) / Math.max(1, others.total));
-    if (scaled > (own.get(form) ?? 0)) own.set(form, scaled);
+    const scaled = Math.round(
+      ((others.counts.get(form) ?? 0) * curated.total) / Math.max(1, others.total),
+    );
+    if (scaled > (counts.get(form) ?? 0)) counts.set(form, scaled);
   }
   // Every character that appears anywhere is one the dictionary should know.
-  for (const ch of anywhere.keys()) if (!charCount.has(ch)) charCount.set(ch, 0);
-  return { charCount, wordCount, anywhere };
+  for (const word of others.words)
+    if (chars(word).length === 1 && !counts.has(word)) counts.set(word, 0);
+  return {
+    counts,
+    /** How often the curated episodes say a word, whatever the show. */
+    times: curated.times,
+    /** How often a word appears in every episode, whatever its grade: what people write. */
+    anywhere: (word: string) => curated.times(word) + others.times(word),
+  };
 }
 
 /** The fewest times an ending must appear to be counted, which leaves out slips. */
 const MIN_ENDING_COUNT = 2;
 
 /** How often each ending closes a clause, commonest first. */
-function countEndings(lines: readonly string[], chart: ParticleChart): Record<string, number> {
+function countEndings(lines: readonly Said[], chart: ParticleChart): Record<string, number> {
   const counts = new Map<string, number>();
   const breaks = cantoneseLanguage.clauseBreaks;
   for (const line of lines)
-    for (const { text } of findEndings(respellLine(line, chart, breaks), chart, breaks))
+    for (const { text } of findEndings(respellLine(line.text, chart, breaks), chart, breaks))
       counts.set(text, (counts.get(text) ?? 0) + 1);
   return Object.fromEntries(
     [...counts].filter(([, n]) => n >= MIN_ENDING_COUNT).sort((a, b) => b[1] - a[1]),
@@ -559,14 +599,19 @@ async function glyphs() {
     const weights = Array.from({ length: 2 * reach + 1 }, (_, i) =>
       Math.exp(-((i - reach) ** 2) / (2 * blur ** 2)),
     );
-    return Float64Array.from(from, (_, at) => {
-      const [x, y] = [at % n, Math.floor(at / n)];
-      return weights.reduce((sum, weight, i) => {
-        const xx = x + dx * (i - reach);
-        const yy = y + dy * (i - reach);
-        return xx < 0 || yy < 0 || xx >= n || yy >= n ? sum : sum + weight * from[yy * n + xx]!;
-      }, 0);
-    });
+    // Done for every pixel of thousands of characters, so plain loops: they are much faster.
+    const out = new Float64Array(from.length);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        let total = 0;
+        for (let i = 0; i < weights.length; i++) {
+          const xx = x + dx * (i - reach);
+          const yy = y + dy * (i - reach);
+          if (xx >= 0 && yy >= 0 && xx < n && yy < n) total += weights[i]! * from[yy * n + xx]!;
+        }
+        out[y * n + x] = total;
+      }
+    return out;
   };
   /** A character blurred, as how far each pixel is from its average. */
   function blurred(ch: string, blur: number = SIGHT.blur) {
@@ -677,26 +722,30 @@ async function glyphs() {
       return found;
     },
     /**
-     * The characters in `among` that look like each other, up to `SIGHT.keep`, with their cost.
+     * The characters in `among` that look like each of `from`, up to `SIGHT.keep`, with their cost.
      * Glyphs are compared in order of how much ink they have, since two glyphs whose ink
      * differs by more than the limit cannot look alike.
      */
-    lookalikes(among: Iterable<string>): Map<string, [string, number][]> {
-      const all = [...new Set(among)]
+    lookalikes(
+      from: ReadonlySet<string>,
+      among: Iterable<string>,
+    ): Map<string, [string, number][]> {
+      const all = [...new Set([...from, ...among])]
         .map((ch) => ({ ch, glyph: draw(ch) }))
         .filter((g) => g.glyph.count)
         .sort((a, b) => a.glyph.count - b.glyph.count);
       const most = SIGHT.keep * SIGHT.fullDifference;
       const found = new Map<string, [string, number][]>();
       all.forEach((a, i) => {
-        const look = (b: (typeof all)[number]) => {
+        for (let j = i + 1; j < all.length; j++) {
+          const b = all[j]!;
+          if (b.glyph.count - a.glyph.count > most) break;
+          if (!from.has(a.ch) && !from.has(b.ch)) continue;
           const pixels = unlike(a.glyph, b.glyph);
-          if (pixels <= most) push(found, a.ch, [b.ch, cost(pixels)] as [string, number]);
-        };
-        for (let j = i + 1; j < all.length && all[j]!.glyph.count - a.glyph.count <= most; j++)
-          look(all[j]!);
-        for (let j = i - 1; j >= 0 && a.glyph.count - all[j]!.glyph.count <= most; j--)
-          look(all[j]!);
+          if (pixels > most) continue;
+          push(found, a.ch, [b.ch, cost(pixels)]);
+          push(found, b.ch, [a.ch, cost(pixels)]);
+        }
       });
       return found;
     },
@@ -709,6 +758,8 @@ interface Place {
   y: number;
   w: number;
   h: number;
+  /** It goes round the other parts, as 門 does in 間. */
+  round?: boolean;
 }
 const WHOLE: Place = { x: 0.5, y: 0.5, w: 1, h: 1 };
 
@@ -729,7 +780,7 @@ function placesOf(how: string, count: number): Place[] {
   const away = (low: string, high: string) =>
     0.5 + (Number(sides.includes(low)) - Number(sides.includes(high))) / 6;
   const inner = { x: away("l", "r"), y: away("t", "b"), w: 2 / 3, h: 2 / 3 };
-  return all.map((place, i) => (i ? inner : place));
+  return all.map((place, i) => (i ? inner : { ...place, round: true }));
 }
 
 /**
@@ -738,7 +789,7 @@ function placesOf(how: string, count: number): Place[] {
  * two characters look alike when a part they share makes up a good share of both. It must stand in
  * about the same place: 言 is on the left of 計 and the right of 信, which look nothing alike.
  */
-function shapes(strokes: ReadonlyMap<string, number>) {
+function shapes({ strokes, radicals }: Pick<Unihan, "strokes" | "radicals">) {
   const built = new Map<string, string[]>();
   const places = new Map<string, Place[]>();
   for (const line of readFileSync(join(cacheDir, "cjk-decomp.txt"), "utf8").split("\n")) {
@@ -769,13 +820,16 @@ function shapes(strokes: ReadonlyMap<string, number>) {
     if (!path.has(part)) {
       path.add(part);
       (built.get(part) ?? []).forEach((p, i) => {
-        const { x, y, w, h } = places.get(part)![i]!;
-        for (const [q, own] of within(p, path))
+        const { x, y, w, h, round } = places.get(part)![i]!;
+        for (const [q, own] of within(p, path)) {
+          // The table has odd entries: 礻, of 4 strokes, is built from a part of 9.
+          if (weight(q) > weight(p)) continue;
           for (const at of own)
             push(out, q, {
               ...{ x: x + (at.x - 0.5) * w, y: y + (at.y - 0.5) * h },
-              ...{ w: w * at.w, h: h * at.h },
+              ...{ w: w * at.w, h: h * at.h, round: round && q === p },
             });
+        }
       });
     }
     insides.set(part, out);
@@ -796,24 +850,44 @@ function shapes(strokes: ReadonlyMap<string, number>) {
    * whole: those say nothing about looks.
    */
   const inside = (part: string, whole: string) => part === whole || weight(part) < weight(whole);
-  /** The share of the less-covered character that a part they share makes up; 0 for none. */
-  const share = (a: string, b: string) => {
+  /**
+   * The largest part that two characters share, and the share of the less-covered one that it makes
+   * up: 0 when they share none.
+   */
+  const shared = (a: string, b: string) => {
     const inB = within(b);
     const turned = isTurned(a, b);
-    let best = 0;
+    let best = { part: "", share: 0 };
     for (const [part, own] of within(a)) {
       const other = inB.get(part);
       if (!other || !inside(part, a) || !inside(part, b)) continue;
       if (!turned && !inOnePlace(own, other)) continue;
       const w = weight(part);
       const covers = Math.min(1, w / weight(a), w / weight(b));
-      if (w > 3 || covers >= SIGHT.smallPart) best = Math.max(best, covers);
+      if (covers > best.share && (w > 3 || covers >= SIGHT.smallPart))
+        best = { part, share: covers };
     }
     return best;
+  };
+  const share = (a: string, b: string) => shared(a, b).share;
+  /**
+   * Whether the largest part they share is a radical that says what they are about: on the left, at
+   * the bottom, or round the rest. On the right or at the top, a part more often gives the sound,
+   * and with it a family of characters that are mixed up (抄 and 炒).
+   */
+  const shareOnlyRadical = (a: string, b: string) => {
+    const { part } = shared(a, b);
+    if (!radicals.has(part) || part === a || part === b) return false;
+    return [a, b].every((ch) =>
+      within(ch)
+        .get(part)!
+        .some((at) => at.round || at.x < 0.5 || at.y > 0.5),
+    );
   };
   return {
     isTurned,
     share,
+    shareOnlyRadical,
     /**
      * The characters in `among` that look like each of `from`, with their cost. `edges` says how
      * unlike their strokes run, which counts where they share only some of them.
@@ -880,13 +954,29 @@ function choose(
   return out;
 }
 
+/** Lets people's judgements decide: which pairs are alike at all, and that the alike ones look it. */
+function addJudged(sight: Map<string, [string, number][]>) {
+  const judge = (pairs: readonly string[], costOf: (found: number) => number | null) => {
+    for (const pair of pairs)
+      for (const [ch, other] of [chars(pair), chars(pair).reverse()] as [string, string][]) {
+        const list = sight.get(ch) ?? [];
+        const cost = costOf(list.find(([found]) => found === other)?.[1] ?? 1);
+        const rest = list.filter(([found]) => found !== other);
+        sight.set(ch, cost === null ? rest : [...rest, [other, cost]]);
+      }
+  };
+  judge([...JUDGED.alike, ...JUDGED.wellKnown], (found) => Math.min(found, SIGHT.judgedAlike));
+  judge(JUDGED.somewhat, () => SIGHT.judgedSomewhat);
+  judge(JUDGED.unlike, () => null);
+}
+
 /**
  * Lookalikes for the characters people use, among those an input method offers: those that share
  * a large part, the close pairs of common characters that share none, and those with much the
  * same shape at a glance.
  */
 async function writeSight(glyph: Awaited<ReturnType<typeof glyphs>>) {
-  const data = JSON.parse(readFileSync(join(dataDir, "lexicon.json"), "utf8")) as LexiconData;
+  const data = builtData();
   const rows = data.chars.split("\n").map((line) => line.split("\t"));
   // A character that is only another form of a word (葯 for 藥) counts too.
   const others = data.variants.flatMap((group) => group.split("\n"));
@@ -904,7 +994,7 @@ async function writeSight(glyph: Awaited<ReturnType<typeof glyphs>>) {
   const unihan = readUnihan(await download(UNIHAN_URL, "Unihan.zip", UNIHAN_SHA256));
   await download(DECOMP_URL, "cjk-decomp.txt", DECOMP_SHA256);
 
-  const ink = glyph.lookalikes([...seen, ...typed]);
+  const ink = glyph.lookalikes(seen, typed);
   for (const [ch, list] of ink)
     ink.set(
       ch,
@@ -927,7 +1017,7 @@ async function writeSight(glyph: Awaited<ReturnType<typeof glyphs>>) {
     JSON.parse(readFileSync(join(dataDir, "forms.json"), "utf8")) as FormData,
   );
   const formPairs = new Set(forms.flatMap(([ch, form]) => [ch + form, form + ch]));
-  const built = shapes(unihan.strokes);
+  const built = shapes(unihan);
   const shaped = glyph.shapedAlike(seen);
   const runsAlike = (a: string, b: string) => {
     const edges = glyph.edges(a, b);
@@ -941,11 +1031,18 @@ async function writeSight(glyph: Awaited<ReturnType<typeof glyphs>>) {
       ch,
       list.filter(([other]) => !formPairs.has(ch + other) && runsAlike(ch, other)),
     );
-  const sight = choose(
-    [built.lookalikes(seen, typed, glyph.edges), ink, shaped, sameChar],
-    seen,
-    count,
-  );
+  const parts = built.lookalikes(seen, typed, glyph.edges);
+  for (const found of [parts, shaped])
+    for (const [ch, list] of found)
+      found.set(
+        ch,
+        list.filter(
+          ([other]) =>
+            !built.shareOnlyRadical(ch, other) || glyph.cost(ch, other) <= SIGHT.keepRadical,
+        ),
+      );
+  const sight = choose([parts, ink, shaped, sameChar], seen, count);
+  addJudged(sight);
   // Each pair is written once, under the character that comes first.
   const written = new Set<string>();
   const lines = [...sight].flatMap(([ch, list]) => {
@@ -971,10 +1068,9 @@ function everydaySimplified(): Set<string> {
 }
 
 /** The dictionary as last built, for data made from it. */
-const builtLexicon = () =>
-  createCantoneseLexicon(
-    JSON.parse(readFileSync(join(dataDir, "lexicon.json"), "utf8")) as LexiconData,
-  );
+const builtData = () =>
+  JSON.parse(readFileSync(join(dataDir, "lexicon.json"), "utf8")) as LexiconData;
+const builtLexicon = () => createCantoneseLexicon(builtData());
 
 /**
  * The Simplified form of each everyday character that has one, by OpenCC, commonest first.
@@ -996,7 +1092,7 @@ async function writeForms(glyph: Awaited<ReturnType<typeof glyphs>>) {
     .filter(([ch, form]) => everyday.has(form) && lexicon.fold(form) !== lexicon.fold(ch));
   const unihan = readUnihan(await download(UNIHAN_URL, "Unihan.zip", UNIHAN_SHA256));
   await download(DECOMP_URL, "cjk-decomp.txt", DECOMP_SHA256);
-  const { isTurned, lookalikes } = shapes(unihan.strokes);
+  const { isTurned, lookalikes } = shapes(unihan);
   const sharing = lookalikes(
     forms.map(([ch]) => ch),
     forms.map(([, form]) => form),
@@ -1043,7 +1139,7 @@ const RARE = "*";
  * A word of two or three characters also counts as a pair of the words it splits into (唔係 as 唔
  * and 係), since leaving one out leaves a word. Counts only: no line can be read back from them.
  */
-function writeCollocations({ curated, shows }: { curated: string[]; shows: string[] }) {
+function writeCollocations({ curated }: { curated: Said[] }) {
   const lexicon = builtLexicon();
   const segment = longestMatch(lexicon, LONGEST_WORD);
   const pairs = new Map<string, WordPair>();
@@ -1066,8 +1162,8 @@ function writeCollocations({ curated, shows }: { curated: string[]; shows: strin
     of(next).whole++;
     of(next).in.add(show);
   };
-  const phrases = curated.flatMap((line, at) =>
-    phrasesOf(line, segment).map((phrase) => ({ phrase, show: shows[at]! })),
+  const phrases = curated.flatMap(({ text, show }) =>
+    phrasesOf(text, segment).map((phrase) => ({ phrase, show })),
   );
   const times = new Map<string, number>();
   for (const { phrase } of phrases)
@@ -1098,7 +1194,7 @@ function writeCollocations({ curated, shows }: { curated: string[]; shows: strin
   const byFirst = new Map<string, string[]>();
   for (const { first, next, count } of kept) push(byFirst, first, next + roughly(count));
 
-  const everywhere = new Set(shows).size;
+  const everywhere = new Set(curated.map((line) => line.show)).size;
   const small = words.filter(
     ([word, own]) =>
       word !== EDGE &&
@@ -1218,7 +1314,15 @@ function writeData(name: string, data: unknown) {
 async function main() {
   if (args["only-forms"]) return writeForms(await glyphs());
   if (args["only-sight"]) return writeSight(await glyphs());
-  if (args["only-glossary"]) return writeGlossary();
+  if (args["only-glossary"]) {
+    const { curated } = await corpusLines();
+    const words = new Set(
+      builtData()
+        .words.split("\n")
+        .map((line) => line.split("\t")[0]!),
+    );
+    return writeGlossary(countLines(curated, words).times);
+  }
   if (args["only-collocations"]) return writeCollocations(await corpusLines());
   const conventions = readConventions(args.readme, args.rules);
   const corpus = await corpusLines();
@@ -1316,16 +1420,9 @@ async function main() {
     `Words: ${fromWordsHk} from words.hk, ${fromRime.length - phrases.length} more from rime (${phrases.length} phrases left out, such as ${phrases.filter((_, i) => i % 997 === 0).join(" ")})`,
   );
 
-  // Count the corpus with a dictionary of these words.
-  const counting = createLexicon({ words: [...readings.keys()].map((w) => [w, []] as const) });
-  const segment = longestMatch(counting, LONGEST_WORD);
+  // Count the corpus with these words.
   const rejected = new Set([...conventions.choices.values()].flatMap((forms) => [...forms]));
-  const { charCount, wordCount, anywhere } = await countCorpus(
-    corpus,
-    (line) => segment(line),
-    (text) => readings.has(text),
-    rejected,
-  );
+  const { counts, times, anywhere } = countCorpus(corpus, new Set(readings.keys()), rejected);
 
   // The particles CantoCaptions writes with a character for each tone (啦 laa1, 喇 laa3)
   // are one character written loosely, wherever it stands (嘅 in 嘅嘢 too): a swap is no
@@ -1340,8 +1437,7 @@ async function main() {
   const particles = conventions.particles
     .map((row) =>
       row.filter(
-        (ch) =>
-          !otherUses.has(ch) && !groupOf.has(ch) && (anywhere.get(ch) ?? 0) >= MIN_PARTICLE_COUNT,
+        (ch) => !otherUses.has(ch) && !groupOf.has(ch) && anywhere(ch) >= MIN_PARTICLE_COUNT,
       ),
     )
     .filter((row) => row.length > 1);
@@ -1351,10 +1447,11 @@ async function main() {
   // with the reading the corpus uses most first.
   const used = new Map<string, number>();
   for (const [term, list] of readings) {
-    const count = wordCount.get(term) ?? 0;
+    const count = counts.get(term) ?? 0;
     const syllables = list[0]?.split(" ");
     const c = chars(term);
-    if (!count || !syllables || syllables.length !== c.length) continue;
+    // A character by itself does not say which of its readings was meant.
+    if (c.length === 1 || !count || syllables?.length !== c.length) continue;
     c.forEach((ch, i) => used.set(ch + syllables[i], (used.get(ch + syllables[i]) ?? 0) + count));
   }
   const rimeWeight = new Map<string, number>();
@@ -1365,7 +1462,7 @@ async function main() {
     push(charReadings, ch, reading);
   }
   const allChars = new Set([...readings.keys()].flatMap(chars).filter(isHan));
-  for (const ch of charCount.keys()) allChars.add(ch);
+  for (const word of counts.keys()) if (chars(word).length === 1) allChars.add(word);
   const charData = new Map<string, string[]>();
   for (const ch of allChars) {
     const own = [...(readings.get(ch) ?? []), ...(charReadings.get(ch) ?? [])];
@@ -1387,7 +1484,7 @@ async function main() {
   const wordLines: string[] = [];
   for (const [term, list] of readings) {
     if (chars(term).length === 1 && isHan(term)) continue;
-    const count = wordCount.get(term) ?? "";
+    const count = counts.get(term) ?? "";
     const own = list.length === 1 && list[0] === main(term) ? [] : list;
     wordLines.push([term, count, ...own].join("\t"));
   }
@@ -1396,8 +1493,8 @@ async function main() {
   const headwords = new Set(entries.map((e) => e.term));
   const charLines: string[] = [];
   for (const [ch, list] of charData) {
-    const word = headwords.has(ch) || charCount.has(ch);
-    charLines.push([ch, charCount.get(ch) || "", word ? "w" : "", ...list].join("\t"));
+    const word = headwords.has(ch) || counts.has(ch);
+    charLines.push([ch, counts.get(ch) || "", word ? "w" : "", ...list].join("\t"));
   }
   writeData("lexicon.json", {
     words: wordLines.join("\n"),
@@ -1409,7 +1506,7 @@ async function main() {
 
   await writeForms(glyph);
   writeCollocations(corpus);
-  writeGlossary();
+  writeGlossary(times);
 
   // The CantoCaptions standard: a variant group of whole words for each choice (而家 and 宜家,
   // 畀 and 俾), with the selected form preferred. The Hong Kong variants are not preferred, nor
@@ -1464,7 +1561,7 @@ const LOOSE_PAIRS = ["噉咁"];
 const MIN_PARTICLE_COUNT = 50;
 
 /** The fewest times a character must appear in the corpus to list its Simplified form. */
-const MIN_FORM_COUNT = 20;
+const MIN_FORM_COUNT = 8;
 
 /** The fewest times a word must be said to know how it is used. */
 const MIN_SAID = 20;

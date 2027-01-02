@@ -19,6 +19,7 @@ import {
   syllableCost,
   toneIndex,
 } from "../src/language";
+import { JUDGED } from "../scripts/judged";
 import { cantoCaptions } from "../src/standards";
 
 let loaded: LoadedLanguage;
@@ -152,12 +153,35 @@ describe("the measures", () => {
     expect(distance("sight", "未來", "末來")).toBeLessThan(0.15);
     expect(distance("sight", "市", "巿")).toBeLessThan(0.05);
     expect(distance("sight", "己", "好")).toBe(1);
-    // Judged by someone who reads Cantonese well. A stack of bars, or one part, is not enough.
-    const pairs = (list: string) => list.split(" ").map((pair) => [...pair] as [string, string]);
-    for (const [a, b] of pairs("圓圖 鎖鎮 大太 量童 成或 做故 搶倉 界畀 離雞 人入 買賣"))
-      expect(distance("sight", a, b), a + b).toBeLessThan(0.5);
-    for (const [a, b] of pairs("正王 幸執 通過 己巴 靈晝 果男 事寧 邊遭 重雷 養疊"))
-      expect(distance("sight", a, b), a + b).toBe(1);
+  });
+
+  it("see characters as alike as people judge them to be", () => {
+    const costs = (pairs: readonly string[]) =>
+      pairs.flatMap((pair) => {
+        const [a, b] = [...pair] as [string, string];
+        return [distance("sight", a, b), distance("sight", b, a)];
+      });
+    expect(Math.max(...costs([...JUDGED.alike, ...JUDGED.wellKnown]))).toBeLessThan(0.5);
+    expect(Math.min(...costs(JUDGED.somewhat))).toBeGreaterThan(0.55);
+    expect(Math.max(...costs(JUDGED.somewhat))).toBeLessThan(1);
+    expect(Math.min(...costs(JUDGED.unlike))).toBe(1);
+  });
+
+  it("do not take a radical in common for a likeness", () => {
+    // 食, 貝, 礻 and 門 say what each is about, and the rest tells them apart.
+    for (const [a, b] of ["飲飽", "貨賣", "神禍", "悶閂"].map((pair) => [...pair]))
+      expect(distance("sight", a!, b!), a! + b!).toBe(1);
+    // A part that gives the sound makes a family, and so does one that is nearly all there is.
+    for (const [a, b] of ["抄炒", "檔擋", "間問", "線練"].map((pair) => [...pair]))
+      expect(distance("sight", a!, b!), a! + b!).toBeLessThan(0.5);
+  });
+
+  it("do not take the word of one show for everyday", () => {
+    // One show says 巨 a thousand times, and the other 36 hardly ever. They all say 男.
+    const rarity = (text: string) => loaded.measures.encode("rarity", text) as number;
+    expect(rarity("巨")).toBeGreaterThan(rarity("男"));
+    expect(rarity("芙")).toBeGreaterThan(rarity("罪"));
+    expect(rarity("男")).toBeGreaterThan(rarity("睇"));
   });
 
   it("see characters that share a large part as alike, and those that share a small one as not", () => {

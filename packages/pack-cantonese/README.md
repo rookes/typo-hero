@@ -6,7 +6,7 @@ It has three layers.
 
 **Language** (`@typo-hero/pack-cantonese/language`), the facts:
 
-- **A dictionary** of about 96,000 words, with Jyutping readings, parts of speech and variant forms, from words.hk and rime-cantonese. How common each word is comes from the CantoCaptions subtitles.
+- **A dictionary** of about 96,000 words, with Jyutping readings, parts of speech and variant forms, from words.hk and rime-cantonese. How common each word is comes from the CantoCaptions subtitles, where no show counts for more than twice what the others would say.
 - **Words** found by taking the longest dictionary word at each place, since Chinese has no spaces.
 - **A sound measure** over Jyutping, where easily confused syllables (n and l) cost less. Tones 3 and 6 cost next to nothing, so a swap of them counts as the same sound.
 - **A sight measure** where lookalike characters (己 and 已, 未 and 末) cost less, and so do a character and its Simplified form (來 and 来).
@@ -20,7 +20,7 @@ It has three layers.
 
 - **Same-sound characters:** 系 for 係, 左 for 咗, 比 for 畀, or any common character with the same sound.
 - **Misheard words:** a word written as one that sounds close (教訓 as 夠瞓), if people really say it and the line still makes sense. Each syllable may be one small step away. It may be further when something else confuses the two: they are used alike, look alike, or differ only in tone. Small words slur into each other (個 for 嘅, 又 for 就).
-- **Lookalike characters:** 已 for 己.
+- **Lookalike characters:** 已 for 己. Pairs that look only somewhat alike, such as 果 and 男, are planted only in the two easiest fruits.
 - **Dropped words:** a small word or a measure word left out, where the line still reads naturally without it.
 - **Simplified characters:** 来 for 來, one at a time in a Traditional line. The more alike the two look, the harder.
 - **Added words:** a short word where it would naturally fall (嘅 between a person and a thing, 都 before 會), or a word typed twice. The better the line still reads, the harder it is to spot.

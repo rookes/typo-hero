@@ -5,12 +5,12 @@
  * of most words: one wrong character stands out as much in a long word as in a short one.
  *
  * The lookalikes (data/sight.json) are characters that share a large part in the same place (喎 and
- * 禍 share 咼, but 計 and 信 have 言 on different sides),
- * read from a table of how characters are built, plus the few close pairs with no part in
- * common (貴 and 責) or with much the same shape at a glance (鍾 and 鐘), found by drawing
- * characters in a font and comparing the ink, then the shapes once blurred. A character
- * and its Simplified form (來 and 来) cost what data/forms.json says. See scripts/build-data.ts
- * and DESIGN.md, Measures.
+ * 禍 share 咼, but 計 and 信 have 言 on different sides), read from a table of how characters are
+ * built, plus the few close pairs with no part in common (貴 and 責) or with much the same shape at
+ * a glance (鍾 and 鐘), found by drawing characters in a font and comparing the ink, then the shapes
+ * once blurred. Where people have judged a pair, that decides. A character and its Simplified form
+ * (來 and 来) cost what data/forms.json says. See scripts/build-data.ts and DESIGN.md, Cantonese
+ * measures.
  */
 import { chars, defineMeasure, editDistance, type Lexicon, type Measure } from "@typo-hero/core";
 
@@ -69,6 +69,14 @@ export const SIGHT = {
   keepSharedEdges: 0.25,
   /** The share of the strokes that such a part must make: 通 and 過 share 辶, which is too little. */
   goodPart: 0.4,
+  /**
+   * The highest ink cost at which two characters that share only a radical look alike. 飲 and 飽 are
+   * as alike as any two with 食 on the left: it says what they are about, and the rest tells them apart.
+   */
+  keepRadical: 0.5,
+  /** What a pair costs that people have judged alike, or only somewhat alike (scripts/judged.ts). */
+  judgedAlike: 0.4,
+  judgedSomewhat: 0.8,
   /** How much characters are blurred, in pixels, before finding which way their strokes run. */
   edgeBlur: 1,
   /** The cells along a side of the square, and the directions, that strokes are sorted into. */
