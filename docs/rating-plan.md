@@ -124,7 +124,16 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 - **Forms people choose freely between:** 畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫. The CantoCaptions standard accepts both.
 - **Cries,** such as 嘿 and 哎吔, get no typos of sound or shape.
 - **Particles that end a clause.** The standard says how to write each one, but they are better kept apart, in Last Word. So they are treated like names: nothing changes, adds or takes away one.
-- **Names.**
+- **Names.** Each is also read as one word. 多啦A夢 used to join the word before it, so 最 was added for the sake of 最多.
+- **Words the dictionary writes in several ways,** such as 盡快 and 儘快, 成份 and 成分, or 櫈 and 凳. The CantoCaptions conventions come first: what they choose between is still a mistake (唔只 for 唔止, 番 for 返), and so are 仲 as 重 and the mix-ups the pack plants on purpose.
+
+**A hundred typos, judged.** The same person then went through 100 typos that games had planted. They found 84 fine, 3 fit only for easy fruits and 10 no good at all. They had no say on the other 3.
+
+- **Leaving out a character is always fair.** All 29 of those were fine.
+- **Added words were the weak spot.** How well the line still read told the odd ones from the fine ones no better than chance. How often people say the word beside its neighbors did: a fine one came out ahead 76% of the time. No limit on it works, as one that stops half of the odd ones also stops a quarter of the fine ones. So it only makes a word likelier to be added (`R.asOftenAsSaid`).
+- **A verb and its ending stay together.** Nothing goes between 食 and 到, and 咗 or 晒 never follows a noun.
+- **Some words are never added:** numbers, as in 三, and 話, which is only believable in place of another word. 乜, 等 and 𠻹 are left to the easiest fruits.
+- **A few swaps are never made,** as nobody would take one for the other: 唔→嘈, 冇事→務使, 白→蔔 and 遲→之.
 
 ## Which characters look alike
 

@@ -473,6 +473,14 @@ describe("rule kit", () => {
       ).toEqual([]);
     });
 
+    it("asOftenAsSaid makes a word likelier the more often it is said there", () => {
+      const gap = R.gaps({ at: "word-edge" });
+      const all = results("我錢", gap, R.asOftenAsSaid(R.collocates()));
+      const weightOf = (text: string) => all.find((s) => s.text === text)!.weight!;
+      expect(weightOf("我有錢")).toBeGreaterThan(weightOf("我冇錢"));
+      expect(texts("我錢", gap, R.asOftenAsSaid(R.collocates(), { limit: 1 }))).toContain("我有錢");
+    });
+
     it("readsWell can rate a change without making it any less likely", () => {
       const drop = (likely: boolean) =>
         results(

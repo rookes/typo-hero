@@ -17,12 +17,13 @@ import type { Level } from "./api/fruit";
 import { levelOf } from "./difficulty";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
-import { readNames, touchesName } from "./names";
+import { namesIn, readNames, touchesName } from "./names";
 import { changesEnding } from "./particles";
 import { buildCorpus, readLine } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
 import { originalWord, shownWord } from "./rulekit";
 import { rateEdit, runRule } from "./rules";
+import { markUnitOf } from "./spots";
 import { scriptOf } from "./standards";
 import type { Cue } from "./subtitles";
 import { chars, clamp, isLetter } from "./text";
@@ -96,6 +97,16 @@ export function prepareTrack(
 }
 
 /**
+ * A line of a track, in the dictionary's script. A name is one word in a language written without
+ * spaces, or its first character might join the word before it (最 and 多 in 最多啦A夢).
+ */
+function readTrackLine(cue: Cue, ctx: TrackContext): LineView {
+  const { language, lexicon } = ctx;
+  const whole = markUnitOf(language) === "word" ? [] : namesIn(cue.text, ctx);
+  return readLine(cue, language, lexicon, whole);
+}
+
+/**
  * Every valid typo the pack's rules suggest for a line, rated and without duplicates. When
  * two rules make the same change, the earlier rule wins, and a pack may count the later one's
  * kind in its rating (`severalKinds`). A change that leaves the line still correct under the
@@ -126,7 +137,7 @@ function suggestions(
 ): { line: LineView; edits: Edit[]; read: Map<Edit, Edit> } {
   const { pack, script } = ctx;
   const text = script ? script.toLexicon(cue.text) : cue.text;
-  const line = readLine(script ? { ...cue, text } : cue, ctx.language, ctx.lexicon);
+  const line = readTrackLine(script ? { ...cue, text } : cue, ctx);
   // The line written back in its own script, for comparing each typo against.
   const base = script ? script.fromLexicon(text) : cue.text;
   const shownChars = script ? chars(cue.text) : line.chars;
@@ -235,7 +246,7 @@ export function rateChange(
   change: Change & { kind: string; rule?: string; features?: Record<string, number> },
   ctx: TrackContext,
 ): Pick<Edit, "difficulty" | "difficultyParts" | "factorValues"> {
-  const line = readLine(cue, ctx.language, ctx.lexicon);
+  const line = readTrackLine(cue, ctx);
   const rule = (change.rule && ctx.pack.rules.find((r) => r.id === change.rule)) || null;
   return rating(rule, asEdit(change), line, { ...ctx, rng: createRandom(1) });
 }
@@ -279,7 +290,7 @@ const isTypo = (edit: Edit, line: LineView, ctx: TrackContext): boolean => !noTy
  * Like `rateChange`, it takes a line and a change in the dictionary's script.
  */
 export const whyNoTypo = (cue: Cue, change: Change, ctx: TrackContext): NoTypo | null =>
-  noTypo(asEdit(change), readLine(cue, ctx.language, ctx.lexicon), ctx);
+  noTypo(asEdit(change), readTrackLine(cue, ctx), ctx);
 
 /**
  * Write a replacement in the line's own style: a character with variants (such as a straight

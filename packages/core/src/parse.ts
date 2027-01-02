@@ -5,11 +5,13 @@
  */
 import type { Corpus, LineView, Token } from "./api/game-pack";
 import type { Language, Segmenter } from "./api/language";
+import type { Range } from "./edits";
 import type { Lexicon } from "./lexicon";
 import type { Cue } from "./subtitles";
 import { chars, isHan, isLetter, isSpace } from "./text";
 
 type Piece = Pick<Token, "text" | "start" | "end">;
+type Split = (text: string) => readonly Piece[];
 
 /** By default, punctuation, symbols and line breaks end a clause; spaces do not. */
 export const CLAUSE_BREAKS = /[\p{P}\p{S}\n]/u;
@@ -145,23 +147,46 @@ export function likeliestWords(
 /** About as many words as any count is out of, so that each more word a split has makes it less likely. */
 const COUNTED = 1e7;
 
-/** Wrap a line for the rules: its characters, tagged tokens and shared helpers. */
+/** Split a text into words where some stretches, in order, are each one word already. */
+function splitAround(text: string, whole: readonly Range[], split: Split): readonly Piece[] {
+  if (!whole.length) return split(text);
+  const c = chars(text);
+  const between = (from: number, to: number) =>
+    split(c.slice(from, to).join("")).map((p) => ({
+      ...p,
+      start: p.start + from,
+      end: p.end + from,
+    }));
+  const out: Piece[] = [];
+  let at = 0;
+  for (const { from, to } of whole) {
+    out.push(...between(at, from), { text: c.slice(from, to).join(""), start: from, end: to });
+    at = to;
+  }
+  out.push(...between(at, c.length));
+  return out;
+}
+
+/**
+ * Wrap a line for the rules: its characters, tagged tokens and shared helpers. `whole` are the
+ * stretches that are one word each, whatever the dictionary makes of them, such as names.
+ */
 export function readLine(
   cue: Cue,
   language: Pick<Language, "segment" | "code" | "clauseBreaks" | "sentenceBreaks" | "joiners">,
   lexicon: Lexicon,
+  whole: readonly Range[] = [],
 ): LineView {
   const text = cue.text;
   const c = chars(text);
   const own = language.segment;
-  const tokens: Token[] = (own ? own(text, lexicon) : segmentWords(text, language.code)).map(
-    (t) => ({
-      text: t.text,
-      start: t.start,
-      end: t.end,
-      tags: new Set(lexicon.tagsOf(t.text)),
-    }),
-  );
+  const split: Split = own ? (t) => own(t, lexicon) : (t) => segmentWords(t, language.code);
+  const tokens: Token[] = splitAround(text, whole, split).map((t) => ({
+    text: t.text,
+    start: t.start,
+    end: t.end,
+    tags: new Set(lexicon.tagsOf(t.text)),
+  }));
   const tokenAt: (Token | null)[] = new Array(c.length).fill(null);
   for (const t of tokens) for (let i = t.start; i < t.end; i++) tokenAt[i] = t;
 

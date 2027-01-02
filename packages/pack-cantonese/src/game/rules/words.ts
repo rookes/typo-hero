@@ -5,9 +5,9 @@
  */
 import { chars, defineRule, factors, type LineView, R, type Rule } from "@typo-hero/core";
 import { SMALL_WORD } from "../../language/lexicon";
-import { COUNTERS, DOUBLED, PARTICLES } from "../data";
+import { COUNTERS, DOUBLED, NEVER_ADDED, PARTICLES, PLAIN_TO_ADD, VERB_ENDINGS } from "../data";
 import { slipDifficulty } from "../factors";
-import { ifSeveral } from "./strange";
+import { ifSeveral, STRANGE_UP_TO } from "./strange";
 
 /**
  * How naturally the line must still read, from 0 to 1, with a word left out or put in (see
@@ -67,8 +67,9 @@ export const droppedMeasure: Rule = defineRule({
   examples: { 三隻貓: ["三貓"] },
 });
 
-/** A word that may be added: short, and no particle that would end the clause. */
-const mayAdd = (word: string) => word !== "唔" && chars(word).length <= 2 && !isEnding(word);
+/** A word that may be added: short, and no particle that would end the clause. 唔 has its own rules. */
+const mayAdd = (word: string) =>
+  word !== "唔" && !NEVER_ADDED.includes(word) && chars(word).length <= 2 && !isEnding(word);
 
 /** The small words, 嘅 among them since it also joins words, and those often said beside a gap. */
 const SMALL = R.insert(({ lexicon }) =>
@@ -79,6 +80,15 @@ const COMPANIONS = R.collocates();
 /** A word this strongly tied to the end of a phrase (嗬, 𠸏話) is said there or not as one likes. */
 const ENDS_PHRASES = 0.8;
 
+const isVerbEnding = (word: string) => VERB_ENDINGS.includes(word);
+
+/** Whether an ending such as 咗 may stand at a place: after a verb (食, 睇下) or an adjective (好). */
+const followsVerb = (at: number, { tokenAt, lexicon }: LineView) => {
+  const word = tokenAt(at - 1)?.text ?? "";
+  const isVerb = lexicon.hasTag(word, "verb") || lexicon.hasTag(chars(word)[0] ?? "", "verb");
+  return isVerb || lexicon.hasTag(word, "adjective");
+};
+
 export const addedWord: Rule = defineRule({
   id: "added-word",
   kind: "added",
@@ -86,23 +96,31 @@ export const addedWord: Rule = defineRule({
   where: R.gaps({ at: "word-edge" }),
   // Particles are left alone where a clause ends, as when words are dropped.
   when: (t, line) => !line.clauseEndsAt(t.end) || !line.clauseStartsAt(t.end),
-  change: R.readsWell(
-    (t, line, ctx) => {
-      const small = SMALL(t, line, ctx);
-      const others = COMPANIONS(t, line, ctx).filter(
-        ({ replacement: word }) => mayAdd(word) && !line.lexicon.hasTag(word, SMALL_WORD),
-      );
-      return [...small, ...others].filter(({ replacement: word }) => {
-        const c = chars(word);
-        // A character beside its own copy is a doubled one, which is another mistake.
-        const doubles = c[0] === t.before || c.at(-1) === t.after;
-        const tags = word === "嘅" || line.lexicon.collocation(word, "") >= ENDS_PHRASES;
-        return !doubles && !(tags && line.clauseEndsAt(t.end));
-      });
-    },
-    { min: STILL_READS, limit: 12 },
+  change: R.asOftenAsSaid(
+    R.readsWell(
+      (t, line, ctx) => {
+        const small = SMALL(t, line, ctx);
+        const others = COMPANIONS(t, line, ctx).filter(
+          ({ replacement: word }) => mayAdd(word) && !line.lexicon.hasTag(word, SMALL_WORD),
+        );
+        const afterVerb = followsVerb(t.start, line);
+        // Nothing but another ending parts a verb from its own (食 | 到).
+        const partsVerb = afterVerb && isVerbEnding(line.tokenAt(t.end)?.text ?? "");
+        return [...small, ...others].filter(({ replacement: word }) => {
+          const c = chars(word);
+          // A character beside its own copy is a doubled one, which is another mistake.
+          const doubles = c[0] === t.before || c.at(-1) === t.after;
+          const tags = word === "嘅" || line.lexicon.collocation(word, "") >= ENDS_PHRASES;
+          const strays = isVerbEnding(word) ? !afterVerb : partsVerb;
+          return !doubles && !strays && !(tags && line.clauseEndsAt(t.end));
+        });
+      },
+      { min: STILL_READS },
+    ),
+    { limit: 12 },
   ),
-  upToLevel: ifSeveral,
+  upToLevel: (...typo) =>
+    PLAIN_TO_ADD.includes(typo[1].replacement) ? STRANGE_UP_TO : ifSeveral(...typo),
   examples: { 佢係學生: ["佢就係學生"], 係為佢做: ["係因為佢做"] },
   never: { 我哋去: ["我都哋去"], 係我: ["係我嘅", "係我啦"] },
 });

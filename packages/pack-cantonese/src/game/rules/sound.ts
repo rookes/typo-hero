@@ -16,7 +16,7 @@ import {
 } from "@typo-hero/core";
 import { splitSyllable } from "../../language/jyutping";
 import { SMALL_WORD } from "../../language/lexicon";
-import { BORROWED, MIXUPS, PARTICLES } from "../data";
+import { BORROWED, MIXUPS, NEVER_HEARD_AS, PARTICLES } from "../data";
 import { ALIKE } from "./sight";
 import { sameSort } from "./careless";
 import { isCry, noRareParticles } from "./strange";
@@ -62,6 +62,8 @@ const IN_USE = 8;
 
 type ChangeFn = Parameters<typeof R.believable>[0];
 
+const neverHeardAs = new Set(NEVER_HEARD_AS.map((pair) => pair.join()));
+
 /**
  * Only words about as common as the one said, in characters people really use: rare ones, other
  * scripts and rare particles stand out.
@@ -69,8 +71,10 @@ type ChangeFn = Parameters<typeof R.believable>[0];
 const believable = (change: ChangeFn): ChangeFn => {
   const common = noRareParticles(R.believable(change, { maxGap: MAX_GAP }));
   return (t, line, ctx) =>
-    common(t, line, ctx).filter(({ replacement }) =>
-      chars(replacement).every((ch) => line.lexicon.freq(ch) >= IN_USE),
+    common(t, line, ctx).filter(
+      ({ replacement }) =>
+        !neverHeardAs.has([t.text, replacement].join()) &&
+        chars(replacement).every((ch) => line.lexicon.freq(ch) >= IN_USE),
     );
 };
 

@@ -468,6 +468,8 @@ export function usedAlike({
   };
 }
 
+const oddsOf = (chance: number) => chance / Math.max(1e-6, 1 - chance);
+
 /** The word a token holds; "" for the edge of a phrase, at punctuation or where the line ends. */
 const wordOrEdge = (token: Token | null) => wordIn(token) ?? "";
 
@@ -509,10 +511,9 @@ function readingAt(start: number, end: number, line: LineView): (replacement: st
   };
   const was = c.slice(from, to).join("");
   const words = (...run: string[]) => run.filter((word, i) => word || !i || i === run.length - 1);
-  const odds = (p: number) => p / Math.max(1e-6, 1 - p);
   /** As the line reads now, or as well as it did before: just as well is 0.5, as chance is. */
   const compared = (now: number, before: number) =>
-    Math.max(now, odds(now) / Math.max(1e-6, odds(now) + odds(before)));
+    Math.max(now, oddsOf(now) / Math.max(1e-6, oddsOf(now) + oddsOf(before)));
   const asBefore = weakest(...words(before, was, after));
   return (replacement) => {
     const now = head + replacement + tail;
@@ -585,6 +586,32 @@ export const readsWell =
     if (out.length <= limit) return out;
     return out.sort((a, b) => b.features!.reads! - a.features!.reads!).slice(0, limit);
   };
+
+/**
+ * Make a word put in at a gap likelier the more often people say it there, by how common it is and how
+ * strongly it is tied to the word on each side. `readsWell` alone asks only whether it would be out of
+ * place, so a rare word that fits is as likely there as a common one. `limit` keeps the likeliest.
+ */
+export const asOftenAsSaid =
+  (change: ChangeFn, { limit = Infinity }: { limit?: number } = {}): ChangeFn =>
+  (t, line, ctx) => {
+    const { lexicon } = line;
+    const [before, after] = [
+      wordOrEdge(line.tokenAt(t.start - 1)),
+      wordOrEdge(line.tokenAt(t.end)),
+    ];
+    const out = change(t, line, ctx).map((s) => {
+      const tie = Math.min(
+        lexicon.collocation(before, s.replacement),
+        lexicon.collocation(s.replacement, after),
+      );
+      const said = oddsOf(tie) * lexicon.timesSaid(s.replacement);
+      return { ...s, weight: (s.weight ?? 1) * Math.sqrt(said / OFTEN) };
+    });
+    return out.length <= limit ? out : out.sort((a, b) => b.weight - a.weight).slice(0, limit);
+  };
+/** A word said about this often, and no more here than anywhere, keeps the weight it had. */
+const OFTEN = 5000;
 
 /**
  * Write the target as another of the language's scripts writes it, such as 来 for 來. The

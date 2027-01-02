@@ -33,6 +33,25 @@ export const PARTICLES = [
   ..."啦喇嗱嘞囖咯囉嚛吖嗄啊呀𠻺㗎𠺢𠿪嘎噶嘅𠸏啫唧咋吒喳喎啝𡁜呢咩嘛噃啩吓嗎吧",
 ];
 
+/** Endings that say how an action goes, which only follow a verb or an adjective: 食咗, 聽住, 好晒. */
+export const VERB_ENDINGS = [..."咗晒緊過住到返埋得"];
+
+/** Words that someone who reads Cantonese subtitles found too plain to add anywhere but in easy fruits. */
+export const PLAIN_TO_ADD = [..."𠻹乜等"];
+
+/**
+ * Words never added to a line: numbers, which nobody hears where none was said (一 is so weak that
+ * they may), and 話, which is only believable in place of another word.
+ */
+export const NEVER_ADDED = [..."二三四五六七八九十百千萬兩話"];
+
+/** Words that sound close, but that the same person said nobody would take for each other: [said, never written]. */
+export const NEVER_HEARD_AS: [string, string][] = [
+  ["冇事", "務使"],
+  ["白", "蔔"],
+  ["遲", "之"],
+];
+
 /**
  * Cries that are hardly ever anything else, wherever they open a clause. The dictionary calls these
  * phrases; it marks others as interjections (see isCry in ./rules/strange.ts).

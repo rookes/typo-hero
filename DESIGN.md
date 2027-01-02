@@ -159,7 +159,7 @@ For each line, the engine:
 3. **Rates** each edit by adding up its difficulty parts (see Typo ratings).
 4. **Picks** a kind first, so a kind with many suggestions cannot crowd out the rest, then one edit of that kind, favoring ratings near the one the stage aims at. The game pack's level mix, if it has one, sets the share of each kind at that rating. An edit the standard counts as the same line is set aside, and the pick is made again.
 
-**Names** have no one right spelling, so a track may list its own, and nothing in one is changed. Proof shows them (see Proof).
+**Names** have no one right spelling, so a track may list its own, and nothing in one is changed. In a language written without spaces, each is read as one word. Proof shows them (see Proof).
 
 **Particles** that end a clause are left alone too, where the standard has a chart of them: no typo changes one, adds one or takes one away. They are hard enough to have a mode of their own, Last Word.
 
@@ -340,7 +340,7 @@ Its 127,000 words are from SCOWL, whose size levels stand in for frequency; soun
 
 **Cantonese pack.** It reads written Cantonese and standard Chinese, in either script, with English mixed in. Words and Jyutping come from words.hk (non-commercial use only) and rime-cantonese; OpenCC converts Simplified. Frequencies are counted in CantoCaptions subtitles. For looking words up, it has words.hk's English meanings, and to-jyutping reads each word by its whole line. Its kinds: same-sound characters (係 as 系), mishearings, lookalikes, dropped words, English slips, and:
 
-- **Added words:** any short word where it would naturally fall (嘅, 都, 返), harder to spot the better the line reads. Words are dropped by the same test.
+- **Added words:** any short word where it would naturally fall (嘅, 都, 返), likelier the more often people say it there and harder to spot the better the line reads. Words are dropped by the same test.
 - **Simplified characters:** 来 for 來, the harder the more alike they look. Most stand out in a Traditional line, so they start low.
 - **Careless slips:** a common word as another used in the same places (就 as 都), a longer or shorter one (我哋 as 我), a wrong digit (三十二 as 三十四), or a meaning turned round (有 as 冇, 唔 added or left out). Only the ear can tell.
 - **Written Chinese:** the formal word for the one spoken (一齊 as 一起).
