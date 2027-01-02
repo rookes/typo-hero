@@ -29,7 +29,7 @@ It has three layers.
 - **Standardization:** forms the chosen standard does not use (噉 as 咁). With no standard, it plants nothing.
 - **English slips** in English words.
 
-Typos that a person is unlikely to make are planted only in the two easiest fruits: two characters or more at once (如果 put in), or an ending that is hardly used (喇 as 嗱). See `src/game/rules/strange.ts`. Cries such as 嘿 and 哎吔 get no typos of sound or shape.
+Typos that a person is unlikely to make are planted only in the two easiest fruits, such as two characters or more at once (如果 put in). Rare particles (喇 as 嗱) are never written. See `src/game/rules/strange.ts`. Cries such as 嘿 and 哎吔 get no typos of sound or shape.
 
 Which words may be dropped, added or swapped is in no list. The subtitles say how often words stand side by side, or start or end a phrase, and which are used alike. A typo is planted only where the line still reads naturally by those counts, and rates harder the better it reads.
 

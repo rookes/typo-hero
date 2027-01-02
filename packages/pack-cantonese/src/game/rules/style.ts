@@ -6,7 +6,7 @@
  */
 import { chars, defineRule, R, type Rule } from "@typo-hero/core";
 import { BORROWED, FOR_LAST_WORD } from "../data";
-import { ifHardlyUsed } from "./strange";
+import { isHardlyUsed } from "./strange";
 
 /** How common a form is, from 0 to 1, by its rarest character. */
 const commonness = (form: string, freq: (ch: string) => number) =>
@@ -34,14 +34,18 @@ export const otherCharacter: Rule = defineRule({
   change: (t, line, ctx) =>
     ctx.standard
       .formsOf(t.text)
-      .filter((form) => !ctx.standard.corrects(t.text, form) && !isForLastWord(t.text, form))
+      .filter(
+        (form) =>
+          !ctx.standard.corrects(t.text, form) &&
+          !isForLastWord(t.text, form) &&
+          !isHardlyUsed(t, form, line, ctx),
+      )
       .map((form) => ({
         replacement: form,
         note: `${t.text} written as ${form}`,
         weight: 0.05 + commonness(form, line.lexicon.freq),
         asWritten: true,
       })),
-  upToLevel: ifHardlyUsed,
   // With no standard, both are right.
   never: ["小説", "好啦"],
 });

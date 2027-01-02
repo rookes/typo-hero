@@ -379,13 +379,19 @@ describe("strange typos", () => {
     expect(upTo("你會去", "你要去")).toBe(5);
   });
 
-  it("with an ending that is hardly used are only for the two easiest fruits", () => {
+  it("never write a rare particle, for another one or for a word that sounds like it", () => {
     for (const [was, now] of [
       ["我哋走喇", "我哋走嗱"],
+      ["好啦", "好嗱"],
+      ["後悔都冇用㗎啦", "後悔都冇用㗎嗱"],
+      ["你都知𠺢嘛", "你都知嘎嘛"],
       ["係我喎", "係我啝"],
+      ["係噉㗎", "係噉𠿪"],
+      ["邊有可能", "邊有嗬能"],
     ] as const)
-      expect(upTo(was, now), now).toBe(2);
+      expect(shown(was, undefined, cantoCaptions), now).not.toContain(now);
     expect(upTo("好啊", "好呀")).toBe(5);
+    expect(upTo("唔係價錢", "唔係㗎錢")).toBe(5);
   });
 
   it("are never in a cry, which people write as they like", () => {

@@ -19,7 +19,7 @@ import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, PARTICLES } from "../data";
 import { ALIKE } from "./sight";
 import { sameSort } from "./careless";
-import { isCry } from "./strange";
+import { isCry, isRareParticle } from "./strange";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -60,6 +60,20 @@ const SAME_SOUND = 0.03;
  */
 const IN_USE = 8;
 
+type ChangeFn = Parameters<typeof R.believable>[0];
+
+/**
+ * Only words about as common as the one said, in characters people really use: rare ones, other
+ * scripts and rare particles stand out.
+ */
+const believable = (change: ChangeFn): ChangeFn => {
+  const common = R.believable(change, { maxGap: MAX_GAP });
+  return (t, line, ctx) =>
+    common(t, line, ctx).filter(({ replacement }) =>
+      chars(replacement).every((ch) => line.lexicon.freq(ch) >= IN_USE && !isRareParticle(ch, ctx)),
+    );
+};
+
 /**
  * Any character written as a common one with the same main sound. The dictionary gives the
  * sounds, so this needs no list.
@@ -70,26 +84,11 @@ export const sameSound: Rule = defineRule({
   about: "Writes a character as a common one that sounds the same.",
   where: R.eachChar({ is: { han: true } }),
   when: (t, line) => !isCry(t, line),
-  change: R.believable(R.sameSound({ minFreq: IN_USE, top: 5, sameWithin: SAME_SOUND }), {
-    maxGap: MAX_GAP,
-  }),
+  change: believable(R.sameSound({ minFreq: IN_USE, top: 5, sameWithin: SAME_SOUND })),
   weight: 0.4,
   examples: { 我知道: ["我之道"] },
   never: { 噉樣好: ["禁樣好"] },
 });
-
-/**
- * Only words about as common as the one said, in characters people really use: rare ones, and other
- * scripts, stand out.
- */
-const believable = (change: ChangeFn): ChangeFn => {
-  const common = R.believable(change, { maxGap: MAX_GAP });
-  return (t, line, ctx) =>
-    common(t, line, ctx).filter(({ replacement }) =>
-      chars(replacement).every((ch) => line.lexicon.freq(ch) >= IN_USE),
-    );
-};
-type ChangeFn = Parameters<typeof R.believable>[0];
 
 /**
  * How unlike a syllable may sound and still be misheard by itself. 隻 zek3 may be 錫 sek3, but not
