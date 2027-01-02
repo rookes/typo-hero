@@ -8,7 +8,7 @@
  *   comes from counting the best of the human-made CantoCaptions subtitles: the episodes that
  *   cantocaptions-dataset grades "strict" (see countCorpus). It also holds parts of speech, variant
  *   forms and the groups of characters that are only different ways to write the same thing, all
- *   from words.hk.
+ *   from words.hk. --only-variants finds the forms again and leaves the rest as it is.
  * - data/scripts.json: the characters that tell Simplified from Traditional writing, from
  *   Unihan.
  * - data/sight.json: each character's lookalikes: characters that share a large part, from
@@ -60,8 +60,10 @@ import {
 } from "@typo-hero/core";
 import { parse as parseCsv } from "csv-parse/sync";
 import { unzipSync } from "fflate";
-import { readConventions } from "./conventions";
+import { type Conventions, readConventions } from "./conventions";
 import { JUDGED } from "./judged";
+import { BORROWED, MIXUPS } from "../src/game/data";
+import { WRITTEN } from "../src/game/written";
 import { cantoneseLanguage } from "../src/language/index";
 import { splitSyllable } from "../src/language/jyutping";
 import { createCantoneseLexicon, type LexiconData, LONGEST_WORD } from "../src/language/lexicon";
@@ -102,6 +104,8 @@ const { values: args } = parseArgs({
     // Write only data/forms.json, or only data/collocations.json, from the dictionary as it is.
     "only-forms": { type: "boolean", default: false },
     "only-collocations": { type: "boolean", default: false },
+    // Write only the accepted forms of words into data/lexicon.json.
+    "only-variants": { type: "boolean", default: false },
     // Write only data/glossary.json, from words.hk, the subtitles and the dictionary as it is.
     "only-glossary": { type: "boolean", default: false },
   },
@@ -210,6 +214,8 @@ const TAGS: Record<string, string> = {
 interface Entry {
   term: string;
   alts: string[];
+  /** Every way words.hk writes it, apart from those it calls non-standard (好野 for 好嘢). */
+  forms: Set<string>;
   readings: string[];
   tags: Set<string>;
 }
@@ -225,6 +231,8 @@ function readWordsHk(file: string): Entry[] {
     const labels = (row.Labels_Yue ?? "").split("、");
     // Entries for common miswritings are not words to accept.
     if (labels.includes("錯字")) continue;
+    // Each form of a word has rows of its own, under the same number.
+    const form = labels.includes("非標準") ? [] : [row.Term!.trim()];
     let entry = byId.get(row.ID!);
     if (!entry) {
       const readings = [row.Reading, ...(row.Alt_Reading ?? "").split(/[,，;]/)]
@@ -238,10 +246,12 @@ function readWordsHk(file: string): Entry[] {
           .map((a) => a.trim())
           .filter(Boolean),
         readings: [...new Set(readings)],
+        forms: new Set(),
         tags: new Set(),
       };
       byId.set(row.ID!, entry);
     }
+    for (const term of form) entry.forms.add(term);
     // The part of speech is also written in the explanation, sometimes more plainly.
     const told = /\(pos:([^)]*)\)/.exec(row.Explanation ?? "")?.[1] ?? "";
     for (const label of [...(row.POS_Yue ?? "").split("、"), ...told.split("、"), ...labels])
@@ -249,6 +259,110 @@ function readWordsHk(file: string): Entry[] {
   }
   console.log(`words.hk: ${byId.size} entries (${skipped} readings not in Jyutping)`);
   return [...byId.values()];
+}
+
+// ---- Accepted forms -------------------------------------------------------------------
+
+/**
+ * The fewest longer words that must be written both ways for two characters to be one word by
+ * themselves too, as 櫈 and 凳 are. Other characters have uses of their own (支 and 枝).
+ */
+const MIN_WORDS_BOTH_WAYS = 10;
+
+const isPhrase = (form: string) => chars(form).length > 1;
+
+/** Typos that are planted on purpose, which no dictionary makes right: 晒 as 曬, 嚟 as 來, 仲 as 重. */
+const PLANTED = new Set(
+  [...MIXUPS, ...BORROWED, ...WRITTEN, ["仲", "重"]].map((pair) => pair.join("")),
+);
+
+/**
+ * The words that words.hk writes in several ways, each as good as another (盡快 and 儘快), so that
+ * none is a typo for another. Each character must be one that can be read as the word is said, or the
+ * forms are two words (入邊 and 入面). The conventions come before words.hk.
+ */
+function acceptedForms(
+  entries: Entry[],
+  { choices, tellsApart }: Conventions,
+  readingsOf: (ch: string) => readonly string[],
+): string[][] {
+  const toneless = (reading: string) => reading.replace(/\d$/, "");
+  const mayBeRead = (ch: string, syllable: string) =>
+    readingsOf(ch).some((reading) => toneless(reading) === syllable);
+  const phrases = [...choices.values()].flatMap((others) => [...others]).filter(isPhrase);
+  /** Where two forms of a length differ: the place and both characters. */
+  const differ = (a: string, b: string): [number, string, string][] => {
+    const other = chars(b);
+    return chars(a).flatMap((ch, i): [number, string, string][] =>
+      ch === other[i] ? [] : [[i, ch, other[i]!]],
+    );
+  };
+  const isOneWord = (a: string, b: string, readings: string[][]) =>
+    chars(a).length === chars(b).length &&
+    readings.some((said) =>
+      differ(a, b).every(
+        ([i, x, y]) =>
+          !tellsApart(x, y) &&
+          !PLANTED.has(x + y) &&
+          !PLANTED.has(y + x) &&
+          [x, y].every((ch) => mayBeRead(ch, said[i] ?? "")),
+      ),
+    );
+
+  const groups: string[][] = [];
+  const bothWays = new Map<string, Set<string>>();
+  for (const { forms, readings } of entries) {
+    const said = readings.map((reading) => reading.split(" ").map(toneless));
+    const found: string[][] = [];
+    for (const form of forms) {
+      if (!usable(form) || phrases.some((phrase) => form.includes(phrase))) continue;
+      const group = found.find((group) => group.every((other) => isOneWord(form, other, said)));
+      if (group) group.push(form);
+      else found.push([form]);
+    }
+    for (const group of found.filter((group) => group.length > 1)) {
+      groups.push(group);
+      for (const a of group)
+        for (const b of group) {
+          const pairs = differ(a, b);
+          if (chars(a).length === 1 || pairs.length !== 1) continue;
+          const pair = pairs[0]!.slice(1).join("");
+          bothWays.set(pair, (bothWays.get(pair) ?? new Set()).add(a));
+        }
+    }
+  }
+  const isCommon = (group: string[]) =>
+    chars(group[0]!).length > 1 ||
+    group.every((a) =>
+      group.every((b) => a === b || (bothWays.get(a + b)?.size ?? 0) >= MIN_WORDS_BOTH_WAYS),
+    );
+  const kept = new Map(groups.filter(isCommon).map((group) => [[...group].sort().join(), group]));
+  console.log(`Words written in several ways: ${kept.size}`);
+  return [...kept.values()];
+}
+
+/** Add the accepted forms to the dictionary as it is, with any word it lacks. */
+function writeAcceptedForms() {
+  const data = builtData();
+  const known = new Map(
+    data.chars.split("\n").map((line) => {
+      const [ch, , , ...readings] = line.split("\t");
+      return [ch!, readings];
+    }),
+  );
+  const forms = acceptedForms(
+    readWordsHk(args.wordshk),
+    readConventions(args.readme, args.rules),
+    (ch) => known.get(ch) ?? [],
+  );
+  const words = new Set(data.words.split("\n").map((line) => line.split("\t")[0]!));
+  const lacking = [...new Set(forms.flat())].filter((f) => chars(f).length > 1 && !words.has(f));
+  const listed = new Set(data.variants);
+  writeData("lexicon.json", {
+    ...data,
+    words: [data.words, ...lacking.map((word) => `${word}\t`)].join("\n"),
+    variants: [...listed, ...forms.map((f) => f.join("\n")).filter((f) => !listed.has(f))],
+  });
 }
 
 // ---- The glossary ----------------------------------------------------------------------
@@ -1323,6 +1437,7 @@ async function main() {
     );
     return writeGlossary(countLines(curated, words).times);
   }
+  if (args["only-variants"]) return writeAcceptedForms();
   if (args["only-collocations"]) return writeCollocations(await corpusLines());
   const conventions = readConventions(args.readme, args.rules);
   const corpus = await corpusLines();
@@ -1380,7 +1495,7 @@ async function main() {
   const tags = new Map<string, string[]>();
   const variants: string[][] = [];
   for (const e of entries) {
-    const forms = [e.term, ...e.alts].filter(usable);
+    const forms = [...new Set([e.term, ...e.alts])].filter(usable);
     for (const form of forms) {
       for (const r of e.readings) push(readings, form, r);
       if (!e.readings.length && !readings.has(form)) readings.set(form, []);
@@ -1475,6 +1590,10 @@ async function main() {
     charData.set(ch, list);
   }
 
+  // The other forms words.hk takes for a word are words as well, read like it.
+  const accepted = acceptedForms(entries, conventions, (ch) => charData.get(ch) ?? []);
+  for (const form of accepted.flat()) if (!readings.has(form)) readings.set(form, []);
+
   // The dictionary file. A word's readings are left out when they are just its
   // characters' first readings, which most are.
   const main = (term: string) =>
@@ -1500,7 +1619,7 @@ async function main() {
     words: wordLines.join("\n"),
     chars: charLines.join("\n"),
     tags: Object.fromEntries([...tags].map(([tag, list]) => [tag, list.join("\n")])),
-    variants: variants.map((forms) => forms.join("\n")),
+    variants: [...new Set([...variants, ...accepted].map((forms) => forms.join("\n")))],
     characterVariants,
   });
 

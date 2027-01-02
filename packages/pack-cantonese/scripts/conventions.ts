@@ -20,6 +20,11 @@ export interface Conventions {
    * and replace puts them right, and they are no mistake for a reader to catch.
    */
   hongKong: Set<string>;
+  /**
+   * Whether the conventions choose between two characters, also where the choice needs grammar (搞 and
+   * 攪, 噉 and 咁). Writing one for the other is then a mistake.
+   */
+  tellsApart(one: string, other: string): boolean;
 }
 
 /** The rows of the markdown table under a heading, as trimmed cells, without the header. */
@@ -178,7 +183,13 @@ export function readConventions(readmeFile: string, rulesFile: string): Conventi
   // grammar a list cannot give, so they are left out.
   const required = table(readme, "Other Required CantoCaptions Conventions");
   const selectedHere = new Set(required.map(([selected]) => selected));
+  // An affix has one character, whatever else it is often written as (返, not 番).
+  const affixes = new Set(table(readme, "Affixes｜詞綴").map(([, character]) => character!));
+  const apart = new Set<string>();
+  const tellApart = (one: string, other: string) => apart.add(one + other).add(other + one);
+  for (const a of particles.flat()) for (const b of particles.flat()) tellApart(a, b);
   for (const [selected, others, , explanation] of required) {
+    for (const other of formsIn(others ?? "")) tellApart(selected!, other);
     if (!selected || !others || explanation) continue;
     choose(
       selected,
@@ -208,5 +219,11 @@ export function readConventions(readmeFile: string, rulesFile: string): Conventi
     for (const other of others) if (choices.has(other)) others.delete(other);
     if (!others.size) choices.delete(selected);
   }
-  return { particles, chart, choices, hongKong };
+  return {
+    particles,
+    chart,
+    choices,
+    hongKong,
+    tellsApart: (one, other) => affixes.has(one) || affixes.has(other) || apart.has(one + other),
+  };
 }

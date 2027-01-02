@@ -125,6 +125,18 @@ describe("words", () => {
     expect(timesSaid("嘅")).toBeGreaterThan(timesSaid("垃圾"));
   });
 
+  it("are counted as they are written, even where two forms are one word", () => {
+    const { collocation, collocates, timesSaid, withTag } = loaded.lexicon;
+    expect(timesSaid("嘅")).toBeGreaterThan(timesSaid("𠸏"));
+    expect(collocation("咁", "多")).toBeGreaterThan(collocation("噉", "多"));
+    expect(collocates("樣", "before")).toContain("噉");
+    expect(collocates("多", "before")).not.toContain("噉");
+    for (const word of ["嘅", "咁", "喇"]) expect(withTag(SMALL_WORD)).toContain(word);
+    // The subtitles write 揾 and 為, and the other forms go by those.
+    expect(timesSaid("搵")).toBe(timesSaid("揾"));
+    expect(collocation("因", "爲")).toBe(collocation("因", "為"));
+  });
+
   it("keep English words whole", () => {
     expect(words("佢好nice")).toEqual(["佢", "好", "nice"]);
   });

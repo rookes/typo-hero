@@ -17,6 +17,7 @@ import {
   type Standard,
 } from "@typo-hero/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PARTICLES } from "../src/game/data";
 import { digitSlips, valueOf } from "../src/game/numbers";
 import { WRITTEN } from "../src/game/written";
 import cantonese, { cantoCaptions, standards } from "../src/index";
@@ -69,12 +70,23 @@ describe("the Cantonese pack", () => {
     const all = (names: string[]) =>
       candidates({ text, start: 0, end: 3 }, prepareTrack(styled, [], names), createRandom(1));
     expect(all(["大雄"]).filter((e) => e.start < 2 && e.end > 0)).toEqual([]);
-    // Nor is its last character said twice after it. The rest of the line is as it was.
-    const outside = (names: string[]) =>
-      all(names).filter((e) => e.start >= 2 && !(e.start === 2 && e.replacement.endsWith("雄")));
+    // Nor is its last character said twice after it. What is not beside it is as it was.
+    const further = (names: string[]) =>
+      all(names).flatMap((e) => (e.start > 3 ? [applyEdit(text, e)] : []));
     expect(all(["大雄"]).map((e) => applyEdit(text, e))).not.toContain("大雄雄你返咗嚟嗱？");
-    expect(outside(["大雄"])).toEqual(outside([]));
-    expect(outside(["大雄"]).length).toBeGreaterThan(0);
+    expect(further(["大雄"])).toEqual(further([]));
+    expect(further(["大雄"]).length).toBeGreaterThan(0);
+  });
+
+  it("reads a name as one word, so that none of it joins a word beside it", () => {
+    const text = "多啦A夢嚟喇";
+    const howWell = (names: string[]) => {
+      const ctx = prepareTrack(styled, [], names);
+      const made = candidates({ text, start: 0, end: 3 }, ctx, createRandom(1));
+      return made.find((e) => applyEdit(text, e) === `好${text}`)?.weight ?? 0;
+    };
+    // 好 goes with 多, and not with a name that starts with it.
+    expect(howWell(["多啦A夢"])).toBeLessThan(howWell([]));
   });
 
   it("is found by the app and tools as a pack", () => {
@@ -205,6 +217,69 @@ describe("words left out or added", () => {
       }
     // 太過 is a word, but nobody says 過多垃圾 after it.
     expect(added("太多空殼公司，太多垃圾股")).not.toContain("太過多空殼公司，太多垃圾股");
+  });
+
+  it("are likelier the more often people say them there", () => {
+    const weights = (text: string) => {
+      const ctx = prepareTrack(styled, []);
+      const made = candidates({ text, start: 0, end: 3 }, ctx, createRandom(1));
+      const chosen = made.filter((e) => e.rule === "added-word");
+      return new Map(chosen.map((e) => [applyEdit(text, e), e.weight]));
+    };
+    const [common, rare] = ["我鍾意咗佢", "又鍾意咗佢"].map((now) => weights("鍾意咗佢").get(now));
+    expect(common).toBeGreaterThan(rare ?? 0);
+  });
+
+  it("are never a number, nor 話", () => {
+    for (const text of ["多謝你返嚟", "大雄都嚟咗", "我鍾意呢個"])
+      for (const now of added(text)) expect(now).not.toMatch(/[三四五話]/u);
+  });
+
+  it("never part a verb from its ending, nor follow a noun with one", () => {
+    for (const now of ["你聽走住啊", "你聽睇住啊"]) expect(added("你聽住啊")).not.toContain(now);
+    for (const now of added("出年萬聖節我都要去"))
+      expect(now).not.toMatch(/節[咗晒緊過住到返埋得]/u);
+    expect(added("佢追到嚟喇")).toContain("佢追到咗嚟喇");
+    // The same for every affix, alone or after 唔, and for a noun that starts with a verb (食物).
+    for (const [start, end] of [
+      ["我食", "到嘢喇"],
+      ["我食", "唔到嘢喇"],
+      ["你睇", "下佢哋"],
+      ["佢跌", "親隻腳"],
+      ["你做", "完未"],
+      ["件衫細", "啲喇"],
+      ["阿", "爸返嚟喇"],
+    ] as const)
+      for (const now of added(start + end))
+        if (now.startsWith(start) && now.endsWith(end))
+          // Two affixes may follow each other, as in 食返到.
+          expect(now.slice(start.length, -end.length)).toMatch(
+            /^[唔得]?[咗晒緊過住到返埋得下親起完極]$/u,
+          );
+    for (const now of added("啲食物我哋都要"))
+      expect(now).not.toMatch(/物[唔得]?[咗晒緊過住到返埋得下親起完極]/u);
+  });
+
+  it("are never a particle, nor spelled as one", () => {
+    const { particles } = styled.standard;
+    // 下 and 罷 are everyday words as well, and so is 呢 before a noun.
+    const all = particles!.particles.map((p) => p.text).filter((p) => !"下罷".includes(p));
+    for (const particle of all) expect(PARTICLES, particle).toContain(particle);
+    const elsewhere = ["嘅", "呢"];
+    for (const text of ["呢啲嘢始終講緣份", "係為佢做", "佢話想去旅行", "我哋聽日都會去嗰度食飯"])
+      for (const now of shown(text, undefined, cantoCaptions))
+        for (const ch of all)
+          if (!elsewhere.includes(ch) && !text.includes(ch)) expect(now, now).not.toContain(ch);
+  });
+
+  it("are spelled as people write them, though the dictionary takes 咁 and 噉 for one word", () => {
+    const lines = ["你做多嘢", "佢有多錢", "點解你好", "呢啲嘢貴"].flatMap(added);
+    expect(lines.some((now) => now.includes("咁"))).toBe(true);
+    for (const now of lines) expect(now).not.toMatch(/噉[多好貴]/u);
+    // Not even where the line has the other form already.
+    const beside = shown("我睇佢書𠸏", "added-word", cantoCaptions);
+    expect(beside).toContain("我睇佢嘅書𠸏");
+    expect(beside).not.toContain("我睇佢𠸏書𠸏");
   });
 
   it("are left out where the line still reads without them", () => {
@@ -754,12 +829,29 @@ describe("the CantoCaptions standard", () => {
       ["佢畀面我", "佢俾面我"],
       ["我撳鐘喇", "我㩒鐘喇"],
       ["四圍瀰漫住煙", "四圍彌漫住煙"],
+      ["盡情玩啦", "儘情玩啦"],
+      // Ones that the dictionary writes both ways.
+      ["搬張櫈嚟", "搬張凳嚟"],
+      ["成份報告", "成分報告"],
+      ["佢有計劃", "佢有計畫"],
+      ["佢係唯一", "佢係惟一"],
     ] as const) {
       expect(view().same(was, now), was).toBe(true);
       expect(shown(was, undefined, cantoCaptions), was).not.toContain(now);
       expect(shown(now, undefined, cantoCaptions), now).not.toContain(was);
     }
     expect(view().rejects("俾")).toBe(false);
+  });
+
+  it("still takes what it chooses between for mistakes, whatever the dictionary accepts", () => {
+    for (const [was, now] of [
+      ["唔止佢", "唔只佢"],
+      ["佢仲有錢", "佢重有錢"],
+      ["佢係噉講", "佢係咁講"],
+      ["仲有剩返", "仲有剩番"],
+      ["早唞喇", "早抖喇"],
+    ] as const)
+      expect(view().same(was, now), was).toBe(false);
   });
 
   it("leaves every particle that ends a clause as it is", () => {

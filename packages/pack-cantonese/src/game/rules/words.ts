@@ -5,9 +5,17 @@
  */
 import { chars, defineRule, factors, type LineView, R, type Rule } from "@typo-hero/core";
 import { SMALL_WORD } from "../../language/lexicon";
-import { COUNTERS, DOUBLED, PARTICLES } from "../data";
+import {
+  COUNTERS,
+  DOUBLED,
+  NEVER_ADDED,
+  PARTICLES,
+  PLAIN_TO_ADD,
+  PREFIXES,
+  VERB_ENDINGS,
+} from "../data";
 import { slipDifficulty } from "../factors";
-import { ifSeveral } from "./strange";
+import { ifSeveral, STRANGE_UP_TO } from "./strange";
 
 /**
  * How naturally the line must still read, from 0 to 1, with a word left out or put in (see
@@ -67,8 +75,9 @@ export const droppedMeasure: Rule = defineRule({
   examples: { 三隻貓: ["三貓"] },
 });
 
-/** A word that may be added: short, and no particle that would end the clause. */
-const mayAdd = (word: string) => word !== "唔" && chars(word).length <= 2 && !isEnding(word);
+/** A word that may be added: short, and no particle that would end the clause. 唔 has its own rules. */
+const mayAdd = (word: string) =>
+  word !== "唔" && !NEVER_ADDED.includes(word) && chars(word).length <= 2 && !isEnding(word);
 
 /** The small words, 嘅 among them since it also joins words, and those often said beside a gap. */
 const SMALL = R.insert(({ lexicon }) =>
@@ -79,6 +88,25 @@ const COMPANIONS = R.collocates();
 /** A word this strongly tied to the end of a phrase (嗬, 𠸏話) is said there or not as one likes. */
 const ENDS_PHRASES = 0.8;
 
+/** Whether a word is an affix that ends a verb, such as 咗, or 到 in 唔到 and 得到. */
+const isVerbEnding = (word: string) => VERB_ENDINGS.includes(word.replace(/^[唔得](?=.)/u, ""));
+
+/**
+ * Whether an affix such as 咗 may follow a word: a verb (食), an adjective (好), or either with an
+ * affix already (食到). A phrase that the dictionary knows goes by its first character (睇下), unless
+ * it is a noun (食物).
+ */
+const takesEnding = (word: string, { lexicon }: LineView) =>
+  ["verb", "adjective"].some((tag) => lexicon.hasTag(word, tag)) ||
+  isVerbEnding(word) ||
+  (!lexicon.hasTag(word, "noun") && lexicon.hasTag(chars(word)[0] ?? "", "verb"));
+
+/** Whether an affix holds the words beside a gap together: 食 | 到, 細 | 啲, 阿 | 爸. */
+const isBound = (before: string, after: string, line: LineView) =>
+  PREFIXES.includes(before) ||
+  (isVerbEnding(after) && takesEnding(before, line)) ||
+  (after === "啲" && line.lexicon.hasTag(before, "adjective"));
+
 export const addedWord: Rule = defineRule({
   id: "added-word",
   kind: "added",
@@ -86,23 +114,32 @@ export const addedWord: Rule = defineRule({
   where: R.gaps({ at: "word-edge" }),
   // Particles are left alone where a clause ends, as when words are dropped.
   when: (t, line) => !line.clauseEndsAt(t.end) || !line.clauseStartsAt(t.end),
-  change: R.readsWell(
-    (t, line, ctx) => {
-      const small = SMALL(t, line, ctx);
-      const others = COMPANIONS(t, line, ctx).filter(
-        ({ replacement: word }) => mayAdd(word) && !line.lexicon.hasTag(word, SMALL_WORD),
-      );
-      return [...small, ...others].filter(({ replacement: word }) => {
-        const c = chars(word);
-        // A character beside its own copy is a doubled one, which is another mistake.
-        const doubles = c[0] === t.before || c.at(-1) === t.after;
-        const tags = word === "嘅" || line.lexicon.collocation(word, "") >= ENDS_PHRASES;
-        return !doubles && !(tags && line.clauseEndsAt(t.end));
-      });
-    },
-    { min: STILL_READS, limit: 12 },
+  change: R.asOftenAsSaid(
+    R.readsWell(
+      (t, line, ctx) => {
+        const small = SMALL(t, line, ctx);
+        const others = COMPANIONS(t, line, ctx).filter(
+          ({ replacement: word }) => mayAdd(word) && !line.lexicon.hasTag(word, SMALL_WORD),
+        );
+        const [before, after] = [t.start - 1, t.end].map((at) => line.tokenAt(at)?.text ?? "");
+        const bound = isBound(before!, after!, line);
+        const endingFits = takesEnding(before!, line);
+        return [...small, ...others].filter(({ replacement: word }) => {
+          const c = chars(word);
+          // A character beside its own copy is a doubled one, which is another mistake.
+          const doubles = c[0] === t.before || c.at(-1) === t.after;
+          const tags = word === "嘅" || line.lexicon.collocation(word, "") >= ENDS_PHRASES;
+          // An affix goes only after a verb, and nothing but another one parts a verb from its own.
+          const strays = isVerbEnding(word) ? !endingFits : bound;
+          return !doubles && !strays && !(tags && line.clauseEndsAt(t.end));
+        });
+      },
+      { min: STILL_READS },
+    ),
+    { limit: 12 },
   ),
-  upToLevel: ifSeveral,
+  upToLevel: (...typo) =>
+    PLAIN_TO_ADD.includes(typo[1].replacement) ? STRANGE_UP_TO : ifSeveral(...typo),
   examples: { 佢係學生: ["佢就係學生"], 係為佢做: ["係因為佢做"] },
   never: { 我哋去: ["我都哋去"], 係我: ["係我嘅", "係我啦"] },
 });
