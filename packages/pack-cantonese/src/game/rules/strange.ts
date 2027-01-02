@@ -11,10 +11,9 @@ import {
   type LineView,
   R,
   type Rule,
-  type RuleContext,
   type Target,
 } from "@typo-hero/core";
-import { CRIES } from "../data";
+import { CRIES, PARTICLES } from "../data";
 
 /** The hardest fruit that strange typos are planted in. */
 export const STRANGE_UP_TO: Level = 2;
@@ -33,38 +32,33 @@ export const ifSeveral: Strange = ({ text }, { replacement }) => {
   return Math.max(taken, put) > 1 ? STRANGE_UP_TO : undefined;
 };
 
-/** A particle is rare when it ends fewer than one clause in this many. */
-const RARE = 200;
+/** Particles that are everyday words as well: 呢 in 呢度, 咩 in 做咩, and 嘅 between two words. */
+const WORDS_TOO = [..."嘅呢咩"];
 
-/** The characters that are only ever heard in rare endings, by a standard's counts. */
-const rareIn = new WeakMap<object, Set<string>>();
+/** Whether a word or character is a particle and nothing else, such as 喇. */
+export const onlyParticle = (word: string) => PARTICLES.includes(word) && !WORDS_TOO.includes(word);
 
-/** Whether a character is a rare particle, such as 嗬. */
-function isRareParticle(ch: string, ctx: RuleContext): boolean {
-  const counts = ctx.standard.particles?.counts;
-  if (!counts) return false;
-  let rare = rareIn.get(counts);
-  if (!rare) {
-    const all = Object.values(counts).reduce((sum, n) => sum + n, 0);
-    const heard = Object.keys(counts).flatMap(chars);
-    rare = new Set(heard.filter((ending) => (counts[ending] ?? 0) * RARE < all));
-    rareIn.set(counts, rare);
-  }
-  return rare.has(ch);
+/**
+ * Whether the character at a place is a particle, as both are in 嚟啦嚟啦. One with more of its word
+ * after it is not (啦啦聲, 喇叭), though 嘅 always is (嘅嘢).
+ */
+export function isParticle(at: number, line: LineView): boolean {
+  if (!PARTICLES.includes(line.chars[at]!)) return false;
+  const rest = line.chars.slice(at, line.tokenAt(at)?.end ?? at);
+  return line.chars[at] === "嘅" || rest.every((ch) => PARTICLES.includes(ch));
 }
 
 type ChangeFn = Parameters<typeof R.believable>[0];
 
 /**
- * A change without what would put a rare particle in the line. Nobody who hears 可 thinks of 嗬, or
- * takes 家 for 𠺢, however alike they sound or look.
+ * A change without what would write a word as a particle. Those belong to Last Word, and nobody who
+ * hears 攞 thinks of 囖, or takes 過 for 喎, however alike they sound or look.
  */
-export const noRareParticles =
+export const noParticles =
   (change: ChangeFn): ChangeFn =>
   (t, line, ctx) =>
-    change(t, line, ctx).filter(
-      ({ replacement }) =>
-        !chars(replacement).some((ch) => isRareParticle(ch, ctx) && !t.text.includes(ch)),
+    change(t, line, ctx).filter(({ replacement }) =>
+      chars(replacement).every((ch) => !onlyParticle(ch) || t.text.includes(ch)),
     );
 
 /**

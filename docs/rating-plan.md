@@ -115,7 +115,7 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 - **Kept by fruit, not by rating.** A strange typo is planted only in Kumquat and Lychee, whatever it rates (`upToLevel: 2`). Most rate about 1 anyway, but nothing holds them to it. The signs are in the Cantonese pack's `rules/strange.ts`:
   - two characters or more at once, put in, left out or swapped;
   - a pair that looks only somewhat alike (果→男).
-- **Only characters people write.** A mishearing could bring in one that the subtitles hardly use, such as 虍 for 虎. Now it must be as common as any other typo by sound. Nor is a word written as a rare particle that sounds or looks like it (嗬 for 可, 𠺢 for 家).
+- **Only characters people write.** A mishearing could bring in one that the subtitles hardly use, such as 虍 for 虎. Now it must be as common as any other typo by sound. Nor is a word written as a particle that sounds or looks like it (嗬 for 可, 喎 for 過), but for 嘅, 呢 and 咩, which are everyday words too.
 - **Some flagged ones have no sign yet:** 月→粵, 先→仙, 細→誓 (which breaks the set phrase 由細到大), 以→已 and 垃→立. They are left as they are.
 - **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see.
 
@@ -123,7 +123,7 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 
 - **Forms people choose freely between:** 畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫. The CantoCaptions standard accepts both.
 - **Cries,** such as 嘿 and 哎吔, get no typos of sound or shape.
-- **Particles that end a clause.** The standard says how to write each one, but they are better kept apart, in Last Word. So they are treated like names: nothing changes, adds or takes away one.
+- **Particles that end a clause.** The standard says how to write each one, but they are better kept apart, in Last Word. So they are treated like names: nothing changes, adds or takes away one. That goes inside a line too, as in 嚟啦嚟啦, but the 啦 of 啦啦聲 is part of a word.
 - **Names.** Each is also read as one word. 多啦A夢 used to join the word before it, so 最 was added for the sake of 最多.
 - **Words the dictionary writes in several ways,** such as 盡快 and 儘快, 成份 and 成分, or 櫈 and 凳. The CantoCaptions conventions come first: what they choose between is still a mistake (唔只 for 唔止, 番 for 返), and so are 仲 as 重 and the mix-ups the pack plants on purpose.
 

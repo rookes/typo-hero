@@ -19,7 +19,7 @@ import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, NEVER_HEARD_AS, PARTICLES } from "../data";
 import { ALIKE } from "./sight";
 import { sameSort } from "./careless";
-import { isCry, noRareParticles } from "./strange";
+import { isCry, noParticles } from "./strange";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -65,11 +65,11 @@ type ChangeFn = Parameters<typeof R.believable>[0];
 const neverHeardAs = new Set(NEVER_HEARD_AS.map((pair) => pair.join()));
 
 /**
- * Only words about as common as the one said, in characters people really use: rare ones, other
- * scripts and rare particles stand out.
+ * Only words about as common as the one said, in characters people really use: rare ones and other
+ * scripts stand out. Nor any particle.
  */
 const believable = (change: ChangeFn): ChangeFn => {
-  const common = noRareParticles(R.believable(change, { maxGap: MAX_GAP }));
+  const common = noParticles(R.believable(change, { maxGap: MAX_GAP }));
   return (t, line, ctx) =>
     common(t, line, ctx).filter(
       ({ replacement }) =>

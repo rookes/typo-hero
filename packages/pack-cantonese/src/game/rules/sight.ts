@@ -4,7 +4,7 @@
  * sight measure says which characters look alike, and how much, so there is no list here.
  */
 import { defineRule, R, type Rule } from "@typo-hero/core";
-import { isCry, noRareParticles, STRANGE_UP_TO } from "./strange";
+import { isCry, noParticles, STRANGE_UP_TO } from "./strange";
 
 /** How unlike two characters may look, on the sight measure, to be taken for each other. */
 export const ALIKE = 0.55;
@@ -16,7 +16,7 @@ const SOMEWHAT_ALIKE = 0.85;
  * is fooled by shape: up to about 150 times rarer.
  */
 const lookingLike = (sight: number) =>
-  noRareParticles(
+  noParticles(
     R.believable(R.similarWords({ by: { sight }, maxRarity: 0.84, limit: 24 }), { maxGap: 0.5 }),
   );
 

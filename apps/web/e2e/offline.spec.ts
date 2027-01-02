@@ -73,7 +73,7 @@ test(
   "the dictionary is not saved with the app, but works offline once a word was looked up",
   { tag: "@once" },
   async ({ page, context }) => {
-    /** The word card, once a Cantonese game of Proof is up and its first character pressed. */
+    /** The word card, once a Cantonese game of Proof is up and its first word reached. */
     async function lookUp() {
       await page.getByRole("button", { name: "Play", exact: true }).click();
       await page.getByRole("radio", { name: "Proof", exact: true }).check({ force: true });
@@ -83,8 +83,13 @@ test(
       await playUntil(page, page.locator(".lock:enabled"));
       await page.getByRole("button", { name: "Look up a word" }).click();
       await expect(page.getByText("Point at a word")).toBeVisible();
-      await page.keyboard.press("ArrowRight");
-      return page.locator('[data-part="word"]');
+      const word = page.locator('[data-part="word"]');
+      // Rounds are picked at random, and a line may open with a 「, which is no word.
+      await expect(async () => {
+        await page.keyboard.press("ArrowRight");
+        await expect(word).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 10_000 });
+      return word;
     }
     const saved = () =>
       page.evaluate(async () => {

@@ -1,11 +1,12 @@
 /**
  * Standardization: a word written in a form the chosen standard does not use, such as 宜家 for
- * 而家, 咁 for 噉, or 啦 for the particle 喇 under a standard that gives each tone its own
- * character. The standard lists a word's other forms; the engine keeps only those that are
- * mistakes under it. With no standard, every form counts, so this kind plants nothing.
+ * 而家, or 咁 for 噉. The standard lists a word's other forms; the engine keeps only those that are
+ * mistakes under it. With no standard, every form counts, so this kind plants nothing. A standard may
+ * also give each tone of a particle its own character (啦, 喇), but those are left to Last Word.
  */
 import { chars, defineRule, R, type Rule } from "@typo-hero/core";
 import { BORROWED } from "../data";
+import { isParticle } from "./strange";
 
 /** How common a form is, from 0 to 1, by its rarest character. */
 const commonness = (form: string, freq: (ch: string) => number) =>
@@ -27,6 +28,7 @@ export const otherCharacter: Rule = defineRule({
   kind: "standardization",
   about: "Writes a character in a form the standard does not use, such as 咁 for 噉.",
   where: R.eachChar({ is: { han: true } }),
+  when: (t, line) => !isParticle(t.start, line),
   change: (t, line, ctx) =>
     ctx.standard
       .formsOf(t.text)
