@@ -159,7 +159,7 @@ Each field answers one question.
 - **change:** what does the mistake do? Here, it removes the word and one space beside it.
 - **examples** and **never:** lines the rule must be able to change, and lines it must leave alone. The tests check these.
 
-The rule says nothing about how hard its typos are to spot: its kind rates them (see below). To keep a slip for beginners, give `upToLevel`, the hardest fruit it may be planted in: Cantonese writes 男 for 果, which look only somewhat alike, only in the two easiest (`upToLevel: 2`). Put such a rule last, so that a typo another rule makes too may be in any fruit.
+The rule says nothing about how hard its typos are to spot: its kind rates them (see below). To keep a slip for beginners, give `upToLevel`, the hardest fruit it may be planted in: Cantonese writes 男 for 果, which look only somewhat alike, only in the two easiest (`upToLevel: 2`). It may also be a function, for a rule where only some typos are so plain. Put such a rule last, so that a typo another rule makes too may be in any fruit.
 
 `R` is the rule kit: small helpers for common cases. Any field can be your own function instead. Some helpers use the language's measures: the same-sound rule in `src/game/rules/sound-alike.ts` is `R.similarWords({ by: { sound: 0 }, maxRarity: 0.1 })`, which offers common words that sound the same. The pack lists no homophones; its choice is only which ones make fair typos.
 

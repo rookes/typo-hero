@@ -226,6 +226,13 @@ describe("standards", () => {
     expect(shown({ rules: { prefer: ["colour"] } })).toContain("The color red.");
   });
 
+  it("accepted characters count as the same inside every word, and end any preference", () => {
+    const view = standardView("s", { prefer: ["o"], accept: [["o", "0"]] }, lexicon, segment);
+    expect(view.same("one good dog", "0ne g0od dog")).toBe(true);
+    expect(view.rejects("g0od")).toBe(false);
+    expect(view.same("one good dog", "one good d1g")).toBe(false);
+  });
+
   it("a fix in any accepted form counts as a correct fix", () => {
     const line = {
       original: "The colour red.",

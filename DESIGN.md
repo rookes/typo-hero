@@ -176,7 +176,7 @@ A rule describes one mistake in plain terms, so anyone can add one. Each has:
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
 - **weight:** how often it is chosen.
 - **difficulty** (optional): a rating of its own, not its kind's.
-- **upToLevel** (optional): the hardest fruit its typos are planted in, however they are rated.
+- **upToLevel** (optional): the hardest fruit its typos are planted in, however they are rated, for all of them or only some.
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
 A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings, misspellings people really make, and how words are used. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
