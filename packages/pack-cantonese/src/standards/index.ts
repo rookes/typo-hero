@@ -32,7 +32,6 @@ export const cantoCaptions: Standard = defineStandard({
   accept: [
     ["畀", "俾"],
     ["撳", "㩒"],
-    ["㗎", "噶"],
     ["瀰漫", "彌漫"],
   ],
   async load() {

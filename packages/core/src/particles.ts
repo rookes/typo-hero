@@ -139,12 +139,13 @@ export function respellLine(
  * Every ending in a line: the particles that close each of its clauses. A clause of nothing
  * but particles is an interjection ("啊！"), so it has none. `breaks` matches the characters
  * that end a clause: pass the language's `clauseBreaks`. An opening quotation mark does not
- * close one: in 我嘅「推」, 嘅 joins two words.
+ * close one: in 我嘅「推」, 嘅 joins two words. With `interjections`, those count as endings too.
  */
 export function findEndings(
   text: string,
   chart: ParticleChart,
   breaks: RegExp = CLAUSE_BREAKS,
+  { interjections = false } = {},
 ): Ending[] {
   const { byText, longest } = indexOf(chart);
   const compounds = [...(chart.compounds ?? [])].map(chars).sort((a, b) => b.length - a.length);
@@ -188,7 +189,7 @@ export function findEndings(
       particles.unshift(...found);
       at -= chars(found.join("")).length;
     }
-    if (particles.length && at > from)
+    if (particles.length && (at > from || interjections))
       out.push({ from: at, to, text: c.slice(at, to).join(""), particles });
   };
 
@@ -199,6 +200,28 @@ export function findEndings(
     from = i + 1;
   }
   return out;
+}
+
+let last: { text: string; chart: ParticleChart; endings: string } | null = null;
+
+/**
+ * Whether a change to a line changes, adds or takes away any particle that ends a clause, in an
+ * interjection too ("啊！").
+ */
+export function changesEnding(
+  was: string,
+  now: string,
+  chart: ParticleChart,
+  breaks: RegExp = CLAUSE_BREAKS,
+): boolean {
+  const endingsOf = (text: string) =>
+    findEndings(text, chart, breaks, { interjections: true })
+      .map((ending) => ending.text)
+      .join("\n");
+  // Every typo a line could hold is compared with that line, so its own endings are kept.
+  if (last?.text !== was || last.chart !== chart)
+    last = { text: was, chart, endings: endingsOf(was) };
+  return last.endings !== endingsOf(now);
 }
 
 /** The most particles one typed reading can stand for. */

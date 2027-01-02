@@ -19,7 +19,7 @@ import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, PARTICLES } from "../data";
 import { ALIKE } from "./sight";
 import { sameSort } from "./careless";
-import { isCry, isRareParticle } from "./strange";
+import { isCry, noRareParticles } from "./strange";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -67,10 +67,10 @@ type ChangeFn = Parameters<typeof R.believable>[0];
  * scripts and rare particles stand out.
  */
 const believable = (change: ChangeFn): ChangeFn => {
-  const common = R.believable(change, { maxGap: MAX_GAP });
+  const common = noRareParticles(R.believable(change, { maxGap: MAX_GAP }));
   return (t, line, ctx) =>
     common(t, line, ctx).filter(({ replacement }) =>
-      chars(replacement).every((ch) => line.lexicon.freq(ch) >= IN_USE && !isRareParticle(ch, ctx)),
+      chars(replacement).every((ch) => line.lexicon.freq(ch) >= IN_USE),
     );
 };
 

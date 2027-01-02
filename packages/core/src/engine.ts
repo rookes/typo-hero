@@ -18,6 +18,7 @@ import { levelOf } from "./difficulty";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
 import { readNames, touchesName } from "./names";
+import { changesEnding } from "./particles";
 import { buildCorpus, readLine } from "./parse";
 import { createRandom, type Rng, weightedPick } from "./random";
 import { originalWord, shownWord } from "./rulekit";
@@ -253,9 +254,9 @@ const asEdit = (change: Change & Partial<RawEdit>): RawEdit => ({
 
 /**
  * Why a change is no typo: the standard counts both lines as the same, it corrects a spelling
- * the standard rejects, or it changes a name.
+ * the standard rejects, or it changes a name or the particles that end a clause.
  */
-export type NoTypo = "same" | "correction" | "name" | "spelling";
+export type NoTypo = "same" | "correction" | "name" | "particle" | "spelling";
 
 function noTypo(edit: RawEdit, line: LineView, ctx: TrackContext): NoTypo | null {
   const now = applyEdit(line.text, edit);
@@ -263,7 +264,12 @@ function noTypo(edit: RawEdit, line: LineView, ctx: TrackContext): NoTypo | null
   // An ending in a spelling the standard does not use never shows, even within a typo.
   if (ctx.standard.respell(now) !== now) return "spelling";
   if (correctsTheLine(edit, line, ctx)) return "correction";
-  return touchesName(edit, line, ctx) ? "name" : null;
+  if (touchesName(edit, line, ctx)) return "name";
+  // Particles are for Last Word, where the ear is asked about nothing else.
+  const chart = ctx.standard.particles;
+  return chart && changesEnding(line.text, now, chart, ctx.language.clauseBreaks)
+    ? "particle"
+    : null;
 }
 
 const isTypo = (edit: Edit, line: LineView, ctx: TrackContext): boolean => !noTypo(edit, line, ctx);

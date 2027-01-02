@@ -7,6 +7,7 @@ import {
   chars,
   checkRule,
   createRandom,
+  findEndings,
   fitScript,
   levelOf,
   loadPack,
@@ -136,7 +137,6 @@ describe("how hard a typo is, with time to look", () => {
     const plain = [
       "佢[搵到→搵至]我枝墨水筆喇",
       "仲有[佢→距]哋吖",
-      "呢隻貓好懶惰[㗎→架]",
       "你[睇下→看看]，我條蘿蔔出芽喇",
     ].map(sum);
     const subtle = [
@@ -379,19 +379,9 @@ describe("strange typos", () => {
     expect(upTo("你會去", "你要去")).toBe(5);
   });
 
-  it("never write a rare particle, for another one or for a word that sounds like it", () => {
-    for (const [was, now] of [
-      ["我哋走喇", "我哋走嗱"],
-      ["好啦", "好嗱"],
-      ["後悔都冇用㗎啦", "後悔都冇用㗎嗱"],
-      ["你都知𠺢嘛", "你都知嘎嘛"],
-      ["係我喎", "係我啝"],
-      ["係噉㗎", "係噉𠿪"],
-      ["邊有可能", "邊有嗬能"],
-    ] as const)
-      expect(shown(was, undefined, cantoCaptions), now).not.toContain(now);
-    expect(upTo("好啊", "好呀")).toBe(5);
-    expect(upTo("唔係價錢", "唔係㗎錢")).toBe(5);
+  it("never write a word as a rare particle that sounds or looks like it", () => {
+    expect(shown("邊有可能", undefined, cantoCaptions)).not.toContain("邊有嗬能");
+    expect(shown("多謝大家", undefined, cantoCaptions)).not.toContain("多謝大𠺢");
   });
 
   it("are never in a cry, which people write as they like", () => {
@@ -764,7 +754,6 @@ describe("the CantoCaptions standard", () => {
       ["佢畀面我", "佢俾面我"],
       ["我撳鐘喇", "我㩒鐘喇"],
       ["四圍瀰漫住煙", "四圍彌漫住煙"],
-      ["係咁㗎喇", "係咁噶喇"],
     ] as const) {
       expect(view().same(was, now), was).toBe(true);
       expect(shown(was, undefined, cantoCaptions), was).not.toContain(now);
@@ -773,9 +762,26 @@ describe("the CantoCaptions standard", () => {
     expect(view().rejects("俾")).toBe(false);
   });
 
-  it("leaves 啦 for 喇 to Last Word", () => {
-    expect(shown("好啦", undefined, cantoCaptions)).not.toContain("好喇");
-    expect(shown("好喇", undefined, cantoCaptions)).not.toContain("好啦");
+  it("leaves every particle that ends a clause as it is", () => {
+    const chart = view().particles!;
+    const endings = (text: string) => findEndings(text, chart).map((ending) => ending.text);
+    for (const text of [
+      "好啦，我哋走喇",
+      "你都知㗎啦",
+      "乜嘢啊？係咪真㗎？",
+      "噉就得㗎嘞，唔使驚喎",
+      "係我嘅",
+      "佢話想去𠻹啊",
+    ]) {
+      const lines = shown(text, undefined, cantoCaptions);
+      expect(lines.length, text).toBeGreaterThan(0);
+      for (const line of lines) expect(endings(line), line).toEqual(endings(text));
+    }
+    // Nor one that is a cry by itself.
+    for (const line of shown("啊！唔好意思", undefined, cantoCaptions))
+      expect(line).toContain("啊！");
+    // 嘅 inside a phrase is a word like any other.
+    expect(shown("我買咗佢嘅書", undefined, cantoCaptions)).toContain("我買咗佢書");
   });
 
   it("gives each tone of a particle its own character", () => {
@@ -790,7 +796,7 @@ describe("the CantoCaptions standard", () => {
 
   it("is what the standardization kind plants", () => {
     expect(shown("我哋而家去", "other-word", cantoCaptions)).toContain("我哋宜家去");
-    expect(shown("好啊", "other-character", cantoCaptions)).toContain("好呀");
+    expect(shown("係噉樣", "other-character", cantoCaptions)).toContain("係咁樣");
     // With no standard, every form is right.
     expect(shown("我哋而家去", "other-word")).toEqual([]);
   });

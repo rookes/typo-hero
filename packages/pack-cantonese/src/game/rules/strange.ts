@@ -1,19 +1,20 @@
 /**
  * Strange typos: ones that a person is unlikely to make. Some are a fair check for a beginner, and a
  * nuisance to anyone else, so they belong only in the two easiest fruits (see `Rule.upToLevel`).
- * Others are for nobody, and are never planted. The signs here come from typos that someone who reads Cantonese subtitles called strange; see
- * docs/rating-plan.md, Strange typos.
+ * Others are for nobody, and are never planted. The signs here come from typos that someone who reads
+ * Cantonese subtitles called strange; see docs/rating-plan.md, Strange typos.
  */
 import {
   changedRange,
   chars,
   type Level,
   type LineView,
+  R,
   type Rule,
   type RuleContext,
   type Target,
 } from "@typo-hero/core";
-import { CRIES, PARTICLES } from "../data";
+import { CRIES } from "../data";
 
 /** The hardest fruit that strange typos are planted in. */
 export const STRANGE_UP_TO: Level = 2;
@@ -32,41 +33,14 @@ export const ifSeveral: Strange = ({ text }, { replacement }) => {
   return Math.max(taken, put) > 1 ? STRANGE_UP_TO : undefined;
 };
 
-/** A particle is hardly ever used in place of another that ends this many times as many clauses. */
-const HARDLY_USED = 20;
-
-/** The particles around a place, as one ending: 㗎喇, for either of its characters. */
-function endingAt(t: Target, line: LineView, now: string): string {
-  const isParticle = (at: number) => PARTICLES.includes(line.chars[at] ?? "\n");
-  let [from, to] = [t.start, t.end];
-  while (isParticle(from - 1)) from--;
-  while (isParticle(to)) to++;
-  return [...line.chars.slice(from, t.start), now, ...line.chars.slice(t.end, to)].join("");
-}
-
-/**
- * Whether a particle would be written as one that hardly ever ends a clause, such as 嗱 for 喇. Those
- * belong in Last Word, so no fruit holds them.
- */
-export function isHardlyUsed(t: Target, now: string, line: LineView, ctx: RuleContext): boolean {
-  const counts = ctx.standard.particles?.counts;
-  if (!counts || !PARTICLES.includes(t.text)) return false;
-  const isFewer = (is: string, was: string) => (counts[is] ?? 0) * HARDLY_USED < (counts[was] ?? 0);
-  // By itself, and as part of its ending: 𠺢 is only said in 𠺢嘛, and not every ending is counted.
-  return isFewer(now, t.text) || isFewer(endingAt(t, line, now), endingAt(t, line, t.text));
-}
-
 /** A particle is rare when it ends fewer than one clause in this many. */
 const RARE = 200;
 
 /** The characters that are only ever heard in rare endings, by a standard's counts. */
 const rareIn = new WeakMap<object, Set<string>>();
 
-/**
- * Whether a character is a rare particle, such as 嗬. Nobody who hears 可 thinks of one, however alike
- * they sound.
- */
-export function isRareParticle(ch: string, ctx: RuleContext): boolean {
+/** Whether a character is a rare particle, such as 嗬. */
+function isRareParticle(ch: string, ctx: RuleContext): boolean {
   const counts = ctx.standard.particles?.counts;
   if (!counts) return false;
   let rare = rareIn.get(counts);
@@ -78,6 +52,20 @@ export function isRareParticle(ch: string, ctx: RuleContext): boolean {
   }
   return rare.has(ch);
 }
+
+type ChangeFn = Parameters<typeof R.believable>[0];
+
+/**
+ * A change without what would put a rare particle in the line. Nobody who hears 可 thinks of 嗬, or
+ * takes 家 for 𠺢, however alike they sound or look.
+ */
+export const noRareParticles =
+  (change: ChangeFn): ChangeFn =>
+  (t, line, ctx) =>
+    change(t, line, ctx).filter(
+      ({ replacement }) =>
+        !chars(replacement).some((ch) => isRareParticle(ch, ctx) && !t.text.includes(ch)),
+    );
 
 /**
  * Whether a place is in a cry, such as 嘿 or 哎吔. People write those as they like, so they get no

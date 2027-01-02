@@ -115,16 +115,15 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 - **Kept by fruit, not by rating.** A strange typo is planted only in Kumquat and Lychee, whatever it rates (`upToLevel: 2`). Most rate about 1 anyway, but nothing holds them to it. The signs are in the Cantonese pack's `rules/strange.ts`:
   - two characters or more at once, put in, left out or swapped;
   - a pair that looks only somewhat alike (果→男).
-- **No rare particles.** An ending is never written as one that closes a twentieth as many clauses (喇→嗱, 喎→啝), nor a word as a rare particle that sounds like it (可→嗬). They belong in Last Word.
-- **Only characters people write.** A mishearing could bring in one that the subtitles hardly use, such as 虍 for 虎. Now it must be as common as any other typo by sound.
+- **Only characters people write.** A mishearing could bring in one that the subtitles hardly use, such as 虍 for 虎. Now it must be as common as any other typo by sound. Nor is a word written as a rare particle that sounds or looks like it (嗬 for 可, 𠺢 for 家).
 - **Some flagged ones have no sign yet:** 月→粵, 先→仙, 細→誓 (which breaks the set phrase 由細到大), 以→已 and 垃→立. They are left as they are.
 - **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see.
 
 **Not typos at all.** These are left alone:
 
-- **Forms people choose freely between:** 畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶. The CantoCaptions standard accepts both.
+- **Forms people choose freely between:** 畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫. The CantoCaptions standard accepts both.
 - **Cries,** such as 嘿 and 哎吔, get no typos of sound or shape.
-- **喇 for 啦,** which even native speakers find hard. It belongs in Last Word.
+- **Particles that end a clause.** The standard says how to write each one, but they are better kept apart, in Last Word. So they are treated like names: nothing changes, adds or takes away one.
 - **Names.**
 
 ## Which characters look alike

@@ -39,15 +39,6 @@ export const PARTICLES = [
  */
 export const CRIES = [..."嘿唉喂嗱"];
 
-/**
- * Particles so alike that even native speakers find them hard to tell apart, as [said, written]. They
- * are for Last Word, where the ear is asked about nothing else.
- */
-export const FOR_LAST_WORD: [string, string][] = [
-  ["啦", "喇"],
-  ["喇", "啦"],
-];
-
 /** Short words that get typed twice: 我我. */
 export const DOUBLED = [..."我你佢嘅咗喺就都啲"];
 

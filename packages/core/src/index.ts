@@ -246,6 +246,7 @@ export {
 export {
   compareEnding,
   contextStart,
+  changesEnding,
   findEndings,
   canMatch,
   matchParticles,

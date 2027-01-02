@@ -14,7 +14,7 @@ It has three layers.
 - **Simplified writing**, converted with OpenCC, with the dictionary choosing Cantonese forms (系 → 係).
 - **A glossary** for players to look words up in: what 28,000 words mean in English, from words.hk, and how each is read in its line (行 in 行街 and 銀行), from to-jyutping. It loads when first used.
 
-**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters, its chosen spellings (而家, not 宜家; 我哋, not 我地) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. It writes 嘅呢, 㗎啫, 㗎唧 and 㗎喎 one way each, whatever the subtitles say, as 㗎 and 嘅 sound the same there. The project also chooses Hong Kong forms of characters (揾, 説). Those map one to one to their other forms (搵, 說), so find and replace fixes them: either is accepted, and neither is planted. The same goes for forms that people choose freely between: 畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶. Lines in Simplified play converted to Traditional.
+**Standards** (`@typo-hero/pack-cantonese/standards`): **CantoCaptions**, the house style of the CantoCaptions project. It is built from the project's conventions. It uses Traditional characters, its chosen spellings (而家, not 宜家; 我哋, not 我地) and a character for each tone of a particle (啦, 喇, 嘞). Its chart of particles, with their Jyutping, is what the Last Word mode plays with. It writes 嘅呢, 㗎啫, 㗎唧 and 㗎喎 one way each, whatever the subtitles say, as 㗎 and 嘅 sound the same there. The project also chooses Hong Kong forms of characters (揾, 説). Those map one to one to their other forms (搵, 說), so find and replace fixes them: either is accepted, and neither is planted. The same goes for forms that people choose freely between: 畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫. Lines in Simplified play converted to Traditional.
 
 **Game pack** (the main entry), the typos:
 
@@ -29,7 +29,7 @@ It has three layers.
 - **Standardization:** forms the chosen standard does not use (噉 as 咁). With no standard, it plants nothing.
 - **English slips** in English words.
 
-Typos that a person is unlikely to make are planted only in the two easiest fruits, such as two characters or more at once (如果 put in). Rare particles (喇 as 嗱) are never written. See `src/game/rules/strange.ts`. Cries such as 嘿 and 哎吔 get no typos of sound or shape.
+Typos that a person is unlikely to make are planted only in the two easiest fruits, such as two characters or more at once (如果 put in). See `src/game/rules/strange.ts`. Cries such as 嘿 and 哎吔 get no typos of sound or shape, and particles that end a clause get none at all: they are for Last Word.
 
 Which words may be dropped, added or swapped is in no list. The subtitles say how often words stand side by side, or start or end a phrase, and which are used alike. A typo is planted only where the line still reads naturally by those counts, and rates harder the better it reads.
 

@@ -5,15 +5,11 @@
  * mistakes under it. With no standard, every form counts, so this kind plants nothing.
  */
 import { chars, defineRule, R, type Rule } from "@typo-hero/core";
-import { BORROWED, FOR_LAST_WORD } from "../data";
-import { isHardlyUsed } from "./strange";
+import { BORROWED } from "../data";
 
 /** How common a form is, from 0 to 1, by its rarest character. */
 const commonness = (form: string, freq: (ch: string) => number) =>
   Math.min(...chars(form).map((c) => Math.log1p(freq(c)) / Math.log1p(500)), 1);
-
-const isForLastWord = (was: string, form: string) =>
-  FOR_LAST_WORD.some(([said, written]) => was === said && form === written);
 
 /** 我地 for 我哋: a beginner's simpler character, which has a rule of its own and is no subtle slip. */
 const isBorrowed = (word: string, form: string) => {
@@ -34,12 +30,7 @@ export const otherCharacter: Rule = defineRule({
   change: (t, line, ctx) =>
     ctx.standard
       .formsOf(t.text)
-      .filter(
-        (form) =>
-          !ctx.standard.corrects(t.text, form) &&
-          !isForLastWord(t.text, form) &&
-          !isHardlyUsed(t, form, line, ctx),
-      )
+      .filter((form) => !ctx.standard.corrects(t.text, form))
       .map((form) => ({
         replacement: form,
         note: `${t.text} written as ${form}`,
