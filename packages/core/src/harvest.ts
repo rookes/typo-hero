@@ -2,7 +2,7 @@
  * The fruit a player keeps: one for each segment of Proof they get perfect, of that segment's
  * level. An app stores the counts, and adds each game's to them.
  */
-import type { Level } from "./api/session";
+import type { Level } from "./api/fruit";
 import type { ProofScore } from "./proof";
 
 /** How many fruits of each level, easiest first. */

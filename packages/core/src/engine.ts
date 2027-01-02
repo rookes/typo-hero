@@ -13,6 +13,7 @@ import type {
   RuleContext,
 } from "./api/game-pack";
 import type { Script } from "./api/language";
+import type { Level } from "./api/fruit";
 import { levelOf } from "./difficulty";
 import { applyEdit, type Change, changedRange, isValid, tighten } from "./edits";
 import type { PackSetup } from "./load";
@@ -328,6 +329,11 @@ export interface PickOptions {
   aim?: number;
   /** The rating to aim for, before any reading is counted. */
   target?: number | null;
+  /**
+   * The fruit being filled, which some rules' typos do not belong in (see `Rule.upToLevel`).
+   * Default: the target's, or any fruit without one.
+   */
+  level?: Level | null;
   /** What was planted before this line, to keep a run varied (see `createVariety`). */
   variety?: LineVariety | null;
   /** Leave out edits this says no to, such as any that would touch another typo. */
@@ -335,15 +341,29 @@ export interface PickOptions {
   rng: Rng;
 }
 
+/** Whether a fruit may hold a typo (see `Rule.upToLevel`). */
+export const belongsIn = ({ upToLevel = 5 }: Pick<Edit, "upToLevel">, level: Level): boolean =>
+  level <= upToLevel;
+
 /**
  * How `pick` weighs edits. They are grouped by kind; each group has a weight, and so does each
  * edit in it.
  */
 function weigh(
   cands: readonly Edit[],
-  { kinds = null, mix = null, aim, target = null, variety = null, allow }: Omit<PickOptions, "rng">,
+  {
+    kinds = null,
+    mix = null,
+    aim,
+    target = null,
+    level = target == null ? null : levelOf(target),
+    variety = null,
+    allow,
+  }: Omit<PickOptions, "rng">,
 ) {
-  const allowed = cands.filter((c) => (!kinds || kinds.includes(c.kind)) && (!allow || allow(c)));
+  const allowed = cands.filter(
+    (c) => (!kinds || kinds.includes(c.kind)) && belongsIn(c, level ?? 1) && (!allow || allow(c)),
+  );
   const byKind = new Map<string, Edit[]>();
   for (const c of allowed) {
     const group = byKind.get(c.kind);

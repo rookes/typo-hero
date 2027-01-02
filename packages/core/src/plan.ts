@@ -7,9 +7,11 @@
  */
 import type { Edit, GamePack } from "./api/game-pack";
 import type { Standard } from "./api/standard";
-import type { Section, Stage } from "./difficulty";
+import type { Level } from "./api/fruit";
+import { levelOf, type Section, type Stage, stageLevel } from "./difficulty";
 import { canShareLine, type Range } from "./edits";
 import {
+  belongsIn,
   candidates,
   fitScript,
   mixFor,
@@ -220,14 +222,18 @@ export async function createPlanter(
   /**
    * Plant typos in a bare line, as a stage says: one at the line's chance, or for sure with
    * `force`, then maybe more. A line that could only repeat a typo is left alone, unless
-   * forced. `reading` counts toward each rating.
+   * forced. `reading` counts toward each rating, and `level` is the stage's fruit.
    */
   function plant(
     line: PlannedLine,
     track: TrackCues,
     stage: Stage,
     variety: Variety,
-    { force = false, reading = null }: { force?: boolean; reading?: ReadingLoad | null } = {},
+    {
+      force = false,
+      reading = null,
+      level = levelOf(stage.rating),
+    }: { force?: boolean; reading?: ReadingLoad | null; level?: Level } = {},
   ): PlannedLine {
     const cue = track.cues[line.index]!;
     const n = letters(cue.text);
@@ -239,6 +245,7 @@ export async function createPlanter(
     const first = plantTypo(cue, ctx, {
       kinds,
       target: stage.rating,
+      level,
       reading,
       variety: before,
       rng,
@@ -246,7 +253,7 @@ export async function createPlanter(
     if (!first || (!force && before.repeats(first))) return line;
     variety.add(cue.text, first);
     const planted = { ...line, typos: [first] };
-    addExtras(planted, cue, ctx, stage, n, variety, reading);
+    addExtras(planted, cue, ctx, { ...stage, level }, n, variety, reading);
     return planted;
   }
 
@@ -255,7 +262,7 @@ export async function createPlanter(
     line: PlannedLine,
     cue: Cue,
     ctx: TrackContext,
-    { rating, extra }: Stage,
+    { rating, extra, level }: Stage & { level: Level },
     n: number,
     variety: Variety,
     reading: ReadingLoad | null,
@@ -276,6 +283,7 @@ export async function createPlanter(
           kinds,
           mix: mixFor(pack, rating),
           target: rating,
+          level,
           variety: before,
           rng,
         });
@@ -298,10 +306,11 @@ export async function createPlanter(
     }
   }
 
-  /** Plant one more typo somewhere in a segment. False when nothing more fits. */
+  /** Plant one more typo somewhere in a segment of this fruit. False when nothing more fits. */
   function addTo(
     lines: PlannedLine[],
     track: TrackCues,
+    level: Level,
     target: number,
     variety: Variety,
   ): boolean {
@@ -341,6 +350,7 @@ export async function createPlanter(
         plantTypo(cue, contexts.get(track)!, {
           kinds,
           target,
+          level,
           aim: holds.aim,
           variety: before,
           allow,
@@ -461,6 +471,7 @@ export async function createPlanter(
         plant(lines[i]!, track, sections[lines[i]!.section]!, variety, {
           force,
           reading: readingAt(track, at[i]!.k),
+          level: stageLevel(lines[i]!.section + 1, sections.length),
         });
       for (let i = 1; i < count; i++) lines[i] = put(i, false);
       // A section that drew too few typos gets more, on lines long enough to take one.
@@ -549,13 +560,20 @@ export async function createPlanter(
           holds.fewest,
           Math.floor(sizeOf(texts.join("\n")) * at(holds.crowd) * eased + rng()),
         );
-        for (let k = 0; k < count; k++) {
-          // Each makes up for how far the ones before it were off.
-          const have = sum(lines.flatMap((l) => rateTogether(setup, l.typos)));
-          if (!addTo(lines, track, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
+        for (let level = levelOf(aim); ;) {
+          for (let k = sum(lines.map((l) => l.typos.length)); k < count; k++) {
+            // Each makes up for how far the ones before it were off.
+            const have = sum(lines.flatMap((l) => rateTogether(setup, l.typos)));
+            if (!addTo(lines, track, level, clamp(wanted * (k + 1) - have, 1, 5), variety)) break;
+          }
+          const rating = rateSegment(setup, lines, hardToHear);
+          const fruit = levelOf(rating);
+          const belongs = (typo: Edit) => belongsIn(typo, fruit);
+          if (lines.every((l) => l.typos.every(belongs))) return { lines, passed, rating };
+          // It came out a harder fruit than some of its typos belong in, so others take their place.
+          for (const line of lines) line.typos = line.typos.filter(belongs);
+          level = fruit;
         }
-        const rating = rateSegment(setup, lines, hardToHear);
-        return { lines, passed, rating };
       });
     },
 

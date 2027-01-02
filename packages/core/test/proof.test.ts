@@ -14,6 +14,7 @@ import {
   gapSpot,
   type GameEventMap,
   joinLines,
+  levelOf,
   type MarkUnit,
   type PlannedSegment,
   PROOF_SCORE,
@@ -365,6 +366,27 @@ describe("planning segments", () => {
       }
     }
     expect(beside).toBeGreaterThan(5);
+  });
+
+  it("keeps a rule's typos to the fruits it names, however the segment comes out", async () => {
+    // Swaps and doubles rate the same, so only the field tells them apart. The rest are hard.
+    const rules = generic.rules.map((rule) => {
+      if (rule.id === "swap") return { ...rule, upToLevel: 2 as const };
+      return rule.id === "double" ? rule : { ...rule, difficulty: 5 };
+    });
+    const pack = defineGamePack({ ...generic, rules });
+    const fruits = { swap: new Set<number>(), double: new Set<number>() };
+    for (let seed = 1; seed <= 30; seed++) {
+      const planter = await createPlanter([{ id: "t", cues }], pack, { seed });
+      for (const { lines, rating } of planter.segments()) {
+        const typos = lines.flatMap((l) => l.typos);
+        expect(typos.length).toBeGreaterThan(1);
+        for (const { rule } of typos)
+          if (rule === "swap" || rule === "double") fruits[rule].add(levelOf(rating));
+      }
+    }
+    expect(Math.max(...fruits.swap)).toBe(2);
+    expect(Math.max(...fruits.double)).toBeGreaterThan(2);
   });
 
   it("fills them as the pack's `segments` say", async () => {

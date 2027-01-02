@@ -7,7 +7,8 @@
 import mitt, { type Emitter } from "mitt";
 import type { Range } from "../edits";
 import type { Edit } from "./game-pack";
-import type { Level, PlayLine, Session, Summary } from "./session";
+import type { Level } from "./fruit";
+import type { PlayLine, Session, Summary } from "./session";
 
 /** Every game event and the details it carries. */
 export type GameEventMap = {

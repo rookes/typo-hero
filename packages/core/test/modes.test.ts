@@ -10,6 +10,7 @@ import {
   createReader,
   createRush,
   climb,
+  defineGamePack,
   sectionsOf,
   paceSpeed,
   breakTimes,
@@ -494,6 +495,21 @@ describe("planting runs and pages", () => {
     const thin = climb(1, 3, 0).map((stage) => ({ ...stage, crowd: 0 }));
     const run = planter.run(sectionsOf(thin, 0));
     for (const s of [0, 1, 2, 3, 4]) expect(sum(run.filter((l) => l.section === s))).toBe(3);
+  });
+
+  it("keeps a rule's typos to the stages with the fruits it names", async () => {
+    const rules = generic.rules.map((rule) => ({ ...rule, upToLevel: 2 as const }));
+    const swaps = { ...rules[0]!, id: "anywhere", upToLevel: 5 as const };
+    const pack = defineGamePack({ ...generic, rules: [...rules, swaps] });
+    const stages = { easy: new Set<string>(), hard: new Set<string>() };
+    for (let seed = 1; seed <= 5; seed++) {
+      const planter = await createPlanter([{ id: "t", cues }], pack, { seed });
+      // All aim for easy typos, so only the fruit of each stage tells them apart.
+      for (const { section, typos } of planter.run(sectionsOf(climb(1.5, 1.5, 1), 0)))
+        for (const { rule } of typos) stages[section < 2 ? "easy" : "hard"].add(rule);
+    }
+    expect([...stages.easy]).toContain("omit");
+    expect([...stages.hard]).toEqual(["anywhere"]);
   });
 
   it("crowds a stage's lines, with several typos in some, never overlapping", async () => {

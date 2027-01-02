@@ -6,7 +6,7 @@
  * modes play the stages they are given and know nothing else about difficulty, so an app may
  * use its own ladder in place of `DIFFICULTIES`.
  */
-import type { Level } from "./api/session";
+import type { Level } from "./api/fruit";
 import { clamp } from "./text";
 
 /** What the typos in a stretch of lines are like. */
@@ -80,6 +80,10 @@ export const DIFFICULTIES = [
 /** The stage a share of the way through a run: 0 is the first, 1 the last. */
 export const stageAt = (stages: readonly Stage[], share: number): Stage =>
   stages[Math.round(clamp(share, 0, 1) * (stages.length - 1))]!;
+
+/** The fruit of a run's stage, number `stage` (from 1) of `of`: the easiest first. */
+export const stageLevel = (stage: number, of: number): Level =>
+  levelOf(of > 1 ? 1 + (4 * (stage - 1)) / (of - 1) : 1);
 
 /** A run's sections: some stages, all at one pace. */
 export const sectionsOf = (stages: readonly Stage[], pace: Pace): Section[] =>

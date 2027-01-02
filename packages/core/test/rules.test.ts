@@ -77,6 +77,9 @@ describe("rules", () => {
     expect(() => defineRule({ ...ok, difficulty: ["hard"] } as unknown as Rule)).toThrow(
       /"difficulty" part/,
     );
+    expect(() => defineRule({ ...ok, upToLevel: 6 } as unknown as Rule)).toThrow(
+      /a level from 1 to 5/,
+    );
     expect(() => packWith([ok, ok])).toThrow(/two rules with the id "x"/);
     expect(() => packWith([{ ...ok, kind: "nope" }])).toThrow(/kind "nope"/);
     expect(() => defineGamePack({ ...generic, apiVersion: 1 as 3 })).toThrow(/interface version 1/);

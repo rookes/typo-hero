@@ -3,6 +3,9 @@
  * them, and a game pack chooses five of them (see `GamePack.fruits`).
  */
 
+/** The five levels a typo's rating falls in, from 1 (easiest) to 5 (hardest). */
+export type Level = 1 | 2 | 3 | 4 | 5;
+
 /** Every fruit there is. Each has a drawing in the screens, and a color in each theme. */
 export const FRUITS = [
   "cherry",
