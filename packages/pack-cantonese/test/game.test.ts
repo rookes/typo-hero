@@ -454,9 +454,18 @@ describe("strange typos", () => {
     expect(upTo("你會去", "你要去")).toBe(5);
   });
 
-  it("never write a word as a rare particle that sounds or looks like it", () => {
-    expect(shown("邊有可能", undefined, cantoCaptions)).not.toContain("邊有嗬能");
-    expect(shown("多謝大家", undefined, cantoCaptions)).not.toContain("多謝大𠺢");
+  it("never write a word as a particle that sounds or looks like it", () => {
+    for (const [was, now] of [
+      ["邊有可能", "邊有嗬能"],
+      ["多謝大家", "多謝大𠺢"],
+      ["你太過份喇", "你太喎份喇"],
+      ["幫我攞住佢", "幫我囖住佢"],
+      ["呢個價錢好平", "呢個㗎錢好平"],
+    ] as const)
+      for (const standard of [null, cantoCaptions])
+        expect(shown(was, undefined, standard)).not.toContain(now);
+    // 𠹻 is a word (一𠹻味), however much it looks like 𠻹.
+    expect(shown("佢喺度斟水", undefined, cantoCaptions)).toContain("佢喺度𠹻水");
   });
 
   it("are never in a cry, which people write as they like", () => {
@@ -864,6 +873,7 @@ describe("the CantoCaptions standard", () => {
       "噉就得㗎嘞，唔使驚喎",
       "係我嘅",
       "佢話想去𠻹啊",
+      "香港有地震㗎咩吓？",
     ]) {
       const lines = shown(text, undefined, cantoCaptions);
       expect(lines.length, text).toBeGreaterThan(0);
@@ -872,6 +882,13 @@ describe("the CantoCaptions standard", () => {
     // Nor one that is a cry by itself.
     for (const line of shown("啊！唔好意思", undefined, cantoCaptions))
       expect(line).toContain("啊！");
+    // Nor is one swapped for another inside a line, but the 啦 of 啦啦聲 is part of a word.
+    for (const text of ["嚟啦嚟啦，一齊唱啦", "呢啲係佢嘅嘢"])
+      for (const line of shown(text, undefined, cantoCaptions))
+        expect(line).not.toMatch(/喇|嗱|𠸏/u);
+    for (const line of shown("你真係喇你知唔知", undefined, cantoCaptions))
+      expect(line).toContain("喇");
+    expect(shown("佢啦啦聲走咗", undefined, cantoCaptions)).toContain("佢喇啦聲走咗");
     // 嘅 inside a phrase is a word like any other.
     expect(shown("我買咗佢嘅書", undefined, cantoCaptions)).toContain("我買咗佢書");
   });

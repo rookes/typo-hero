@@ -15,7 +15,7 @@ import {
   VERB_ENDINGS,
 } from "../data";
 import { slipDifficulty } from "../factors";
-import { ifSeveral, STRANGE_UP_TO } from "./strange";
+import { ifSeveral, onlyParticle, STRANGE_UP_TO } from "./strange";
 
 /**
  * How naturally the line must still read, from 0 to 1, with a word left out or put in (see
@@ -38,6 +38,7 @@ export const droppedWord: Rule = defineRule({
   // them that nobody could say one is missing. 唔 has rules of its own (see ./careless.ts).
   when: (t, line) =>
     t.text !== "唔" &&
+    !onlyParticle(t.text) &&
     (!line.clauseEndsAt(t.end) || !(isEnding(t.text) || line.clauseStartsAt(t.start))),
   change: R.readsWell(R.drop(), { min: STILL_READS_WITHOUT }),
   upToLevel: ifSeveral,
@@ -58,7 +59,7 @@ export const droppedLeaning: Rule = defineRule({
   kind: "dropped",
   about: "Leaves out a small word that leans on the one before it, such as 嘅 or 咗.",
   where: R.tokens({ tag: SMALL_WORD }),
-  when: (t, line) => leans(t.text, line) && !line.clauseEndsAt(t.end),
+  when: (t, line) => leans(t.text, line) && !onlyParticle(t.text) && !line.clauseEndsAt(t.end),
   change: R.drop(),
   weight: 0.4,
   examples: { 我嘅書: ["我書"], 佢走咗喇: ["佢走喇"] },

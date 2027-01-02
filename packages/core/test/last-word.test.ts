@@ -58,6 +58,9 @@ describe("finding endings", () => {
 
   it("tells whether a change touches an ending, also in an interjection", () => {
     const changes = (was: string, now: string) => changesEnding(was, now, chart);
+    // 咩 is a particle between two others as well, and a word after 做.
+    expect(changes("你走㗎咩啊？", "你走喇咩啊？")).toBe(true);
+    expect(changes("你做咩啊？", "你做乜啊？")).toBe(false);
     expect(changes("好啦，我明喇", "好喇，我明喇")).toBe(true);
     expect(changes("我明喇", "我明")).toBe(true);
     expect(changes("我明", "我明喇")).toBe(true);
