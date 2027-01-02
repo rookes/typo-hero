@@ -360,6 +360,52 @@ describe("lookalikes", () => {
   });
 });
 
+describe("strange typos", () => {
+  /** The hardest fruit that may hold a typo: 5 for any. */
+  const upTo = (was: string, now: string) => {
+    const cue = { text: was, start: 0, end: 3 };
+    const edit = candidates(cue, prepareTrack(styled, []), createRandom(1)).find(
+      (e) => applyEdit(was, e) === now,
+    );
+    return edit && (edit.upToLevel ?? 5);
+  };
+
+  it("of two characters at once are only for the two easiest fruits", () => {
+    expect(upTo("佢係學生", "如果佢係學生")).toBe(2);
+    expect(upTo("我真係知道你去邊", "我知道你去邊")).toBe(2);
+    expect(upTo("但係我哋去", "不過我哋去")).toBe(2);
+    expect(upTo("佢係學生", "佢就係學生")).toBe(5);
+    expect(upTo("我都想去", "我想去")).toBe(5);
+    expect(upTo("你會去", "你要去")).toBe(5);
+  });
+
+  it("with an ending that is hardly used are only for the two easiest fruits", () => {
+    for (const [was, now] of [
+      ["我哋走喇", "我哋走嗱"],
+      ["係我喎", "係我啝"],
+    ] as const)
+      expect(upTo(was, now), now).toBe(2);
+    expect(upTo("好啊", "好呀")).toBe(5);
+  });
+
+  it("are never in a cry, which people write as they like", () => {
+    const changed = (text: string, cry: string) =>
+      ["same-sound", "misheard", "misheard-syllable", "slurred", "lookalike", "plain-lookalike"]
+        .flatMap((rule) => shown(text, rule, cantoCaptions))
+        .filter((now) => !now.startsWith(cry));
+    expect(changed("嘿你好", "嘿")).toEqual([]);
+    expect(changed("哎吔，好痛", "哎吔")).toEqual([]);
+    // 頂 is a cry too, but not here.
+    expect(changed("頂唔順喇", "頂")).not.toEqual([]);
+  });
+
+  it("never use a character that nobody writes", () => {
+    for (const rule of ["misheard", "misheard-syllable"])
+      for (const text of ["呢度有老虎", "你好肥胖"])
+        for (const now of shown(text, rule, cantoCaptions)) expect(now).not.toMatch(/[虍畚]/u);
+  });
+});
+
 describe("大 and 太", () => {
   it("are no slip of the ear, though they sound close", () => {
     expect(shown("佢右手有大笪疤痕", "slurred")).not.toContain("佢右手有太笪疤痕");
@@ -702,9 +748,28 @@ describe("the CantoCaptions standard", () => {
   it("chooses among the forms of words it lists", () => {
     expect(view().rejects("宜家")).toBe(true);
     expect(view().rejects("而家")).toBe(false);
-    expect(view().rejects("俾")).toBe(true);
-    expect(view().corrects("俾", "畀")).toBe(true);
+    expect(view().corrects("宜家", "而家")).toBe(true);
     expect(view().rejects("我地")).toBe(true);
+  });
+
+  it("leaves forms that people choose freely between alone, in any word", () => {
+    for (const [was, now] of [
+      ["我交畀你", "我交俾你"],
+      ["佢畀面我", "佢俾面我"],
+      ["我撳鐘喇", "我㩒鐘喇"],
+      ["四圍瀰漫住煙", "四圍彌漫住煙"],
+      ["係咁㗎喇", "係咁噶喇"],
+    ] as const) {
+      expect(view().same(was, now), was).toBe(true);
+      expect(shown(was, undefined, cantoCaptions), was).not.toContain(now);
+      expect(shown(now, undefined, cantoCaptions), now).not.toContain(was);
+    }
+    expect(view().rejects("俾")).toBe(false);
+  });
+
+  it("leaves 啦 for 喇 to Last Word", () => {
+    expect(shown("好啦", undefined, cantoCaptions)).not.toContain("好喇");
+    expect(shown("好喇", undefined, cantoCaptions)).not.toContain("好啦");
   });
 
   it("gives each tone of a particle its own character", () => {
@@ -719,8 +784,7 @@ describe("the CantoCaptions standard", () => {
 
   it("is what the standardization kind plants", () => {
     expect(shown("我哋而家去", "other-word", cantoCaptions)).toContain("我哋宜家去");
-    expect(shown("佢畀我", "other-character", cantoCaptions)).toContain("佢俾我");
-    expect(shown("好啦", "other-character", cantoCaptions)).toContain("好喇");
+    expect(shown("好啊", "other-character", cantoCaptions)).toContain("好呀");
     // With no standard, every form is right.
     expect(shown("我哋而家去", "other-word")).toEqual([]);
   });

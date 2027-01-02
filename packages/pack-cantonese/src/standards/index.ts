@@ -27,6 +27,14 @@ export const cantoCaptions: Standard = defineStandard({
   // a mistake by this style, and one of the hardest to spot.
   // Everyday writing takes the two for one word, so the dictionary does too.
   prefer: ["噉"],
+  // People choose freely between these, and some readers only know one of them, so neither is a
+  // mistake to catch.
+  accept: [
+    ["畀", "俾"],
+    ["撳", "㩒"],
+    ["㗎", "噶"],
+    ["瀰漫", "彌漫"],
+  ],
   async load() {
     const [{ default: lists }, { default: particles }] = await Promise.all([
       import("../../data/standards.json"),

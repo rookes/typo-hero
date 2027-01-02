@@ -50,7 +50,7 @@ A curve only sorts what the rules offer. These are the figures to watch, from th
 
 - **Few lines have to go without.** A round has about four lines, and nearly every four lines tried (99%) offered three or more typos at level 5.
 - **One kind must not own a level.** Dropped words are a third of level 5. The mix by level (`levelMix`) holds them back in play, and the test sets a limit.
-- **Strange typos go first.** They are held back by how unlikely a person is to make them (see "Strange typos"), never by a list of single cases. That shrinks the supply and moves the shares, so it comes before the curve is fitted.
+- **Strange typos go first.** They are held back by how unlikely a person is to make them (see "Strange typos"), never by a list of single cases. That moves the shares, so it came before the curve is fitted.
 - **Where a level runs short,** add a rule or loosen one that makes good typos there. Never raise ratings to fill it.
 
 ## Steps
@@ -59,9 +59,7 @@ Each step is a pull request of its own.
 
 1. **Compare.** Someone who knows Cantonese says which of two typos is harder to spot, in their lines, without seeing the pack's ratings. The first batch has 169 typos in 270 pairs, and it is done (see "What the answers say"). Twenty pairs came back later with their sides swapped, to show how steady the answers are.
 2. **Set the order.** Done for Cantonese: the pack agrees with 136 of the 175 decided pairs (78%), up from 84 (48%). For typos kept out of the fitting, about 75%. See "The new order".
-3. **Compare in tests.** Done in the same change, since a new order breaks tests of single ratings. Next, before the curve:
-   - say how likely each typo is, apart from how hard it is, and hold back the strange ones;
-   - stop offering what is no typo at all.
+3. **Compare in tests.** Done in the same change, since a new order breaks tests of single ratings. Done since: strange typos are kept to the easiest fruits, and what is no typo at all is no longer offered.
 4. **Add the curve.** Add `scale`, its line in the lab, the script, and the tests of shares and supply. Tune what depends on the scale in the same pull request (see below).
 5. **Do the same for English and Bulgarian,** when someone can compare typos in them.
 
@@ -99,7 +97,7 @@ Every Cantonese kind now rates by one list of facts (`slipDifficulty`), plus whe
 
 A strange typo is one that a person is unlikely to make. That is all the flagged ones have in common, and the reasons differ. It is a fair check for a beginner, and a nuisance to anyone else, as most are plain at once.
 
-**Likely and hard are two questions.** Of 167 typos, 41 were flagged. Beside one that was not, a strange typo was easier in 63 pairs, but harder in 8. So how likely a typo is gets a value of its own, and does not go into the rating.
+**Likely and hard are two questions.** Of 167 typos, 41 were flagged. Beside one that was not, a strange typo was easier in 63 pairs, but harder in 8. So how likely a typo is does not go into its rating.
 
 **Why one is unlikely.** People slip in a few ways: they mishear, pick the wrong character for a sound, take one shape for another, skip or repeat a small word, or write the form they are used to. A typo is unlikely when none of these leads to it, or only a weak one. These signs were found in the flagged ones:
 
@@ -114,14 +112,20 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 
 - **Mishearings are done.** Two faults made most of them. A word was tried with every reading of its characters, so 假期 passed for 搞基 by way of readings it never has. And a slip by sound alone could be too far off. Now each syllable may be one small step away (餐→山, or only the tone), and further only when something else confuses the two: they are used alike (就→又) or look alike. All seven flagged slips of this sort are gone, and two that seemed fine.
 - **Lookalikes are done.** Two tests let in pairs that look nothing alike: a blur, to which 正 and 王 are both a stack of bars, and a shared part, which let 幸 pass for 執. Now the strokes must run the same way in each part of the square, and the rest was settled by asking (see "Which characters look alike").
-- **No single limit will do.** The signs explain 29 of the 41 flags, and would also catch 13 typos that seemed fine (買→賣, 搶→倉). They are to be weighed together, and measured against the flags.
-- **Some reasons are not covered yet:** a slip that breaks a set phrase (細 in 由細到大), a character that few would think to type (滔 for 套), and a word with quite another use (一定 for 先至). A rarer character alone is no sign: those were flagged no more often than others.
-- **A value from 0 to 1, not a yes or no.** A rule gives each typo how likely it is, through a new field. The less likely, the seldomer it is planted. Below a set point it counts as strange.
-- **Only the two easiest fruits get strange ones.** One that rates above level 2 is not offered at all. The others are planted only in segments that aim for those two fruits.
+- **Kept by fruit, not by rating.** A strange typo is planted only in Kumquat and Lychee, whatever it rates (`upToLevel: 2`). Most rate about 1 anyway, but nothing holds them to it. The signs are in the Cantonese pack's `rules/strange.ts`:
+  - two characters or more at once, put in, left out or swapped;
+  - an ending written as one that closes a twentieth as many clauses (喇→嗱, 喎→啝);
+  - a pair that looks only somewhat alike (果→男).
+- **Only characters people write.** A mishearing could bring in one that the subtitles hardly use, such as 虍 for 虎. Now it must be as common as any other typo by sound.
+- **Some flagged ones have no sign yet:** 月→粵, 先→仙, 細→誓 (which breaks the set phrase 由細到大), 以→已 and 垃→立. They are left as they are.
 - **Keep the number of characters.** One character is one syllable, so a slip that keeps the count is both likelier and harder to see.
-- **Count the supply again** afterwards, above all for lookalikes.
 
-**Not typos at all.** These are to be left alone: interjections; names; forms that are both accepted (畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶); and 喇 for 啦, which even native speakers find hard and which belongs in games about particles.
+**Not typos at all.** These are left alone:
+
+- **Forms people choose freely between:** 畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶. The CantoCaptions standard accepts both.
+- **Cries,** such as 嘿 and 哎吔, get no typos of sound or shape.
+- **喇 for 啦,** which even native speakers find hard. It belongs in Last Word.
+- **Names.**
 
 ## Which characters look alike
 
@@ -141,7 +145,7 @@ The same person was then shown 340 pairs of characters, and judged 260 of them: 
 
 - **A radical in common is not enough.** Two such characters must look alike as a whole too. That took out pairs the game still had, such as 飲/飽, 貨/賣 and 神/禍.
 - **Judgements are data,** and come before any measure: `scripts/judged.ts` in the Cantonese pack.
-- **Pairs only somewhat alike are planted only in Kumquat and Lychee,** however they are rated. A rule now names the hardest fruit its typos belong in (`upToLevel`). A few such rules give the easy fruits something of their own. They hold no rating to a number, so they stay true when the scale moves. Strange typos can use the same field.
+- **Pairs only somewhat alike are planted only in Kumquat and Lychee,** however they are rated. A rule now names the hardest fruit its typos belong in (`upToLevel`). A few such rules give the easy fruits something of their own. They hold no rating to a number, so they stay true when the scale moves. Strange typos use the same field.
 
 **How common a character is was counted wrongly.** One show could make a word look common: 92% of every 巨 came from one. Now no show counts for more than twice what the others would say. Tried on 38 shows that were left out, the new counts foretell how often a show says a character better (0.87, where 1 is perfect, from 0.81), and far better for words (0.80, from 0.67). Characters known mostly from written Chinese, such as 也 and 許, still seem rarer than they are to a reader.
 

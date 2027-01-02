@@ -7,6 +7,7 @@ import { chars, defineRule, factors, type LineView, R, type Rule } from "@typo-h
 import { SMALL_WORD } from "../../language/lexicon";
 import { COUNTERS, DOUBLED, PARTICLES } from "../data";
 import { slipDifficulty } from "../factors";
+import { ifSeveral } from "./strange";
 
 /**
  * How naturally the line must still read, from 0 to 1, with a word left out or put in (see
@@ -31,6 +32,7 @@ export const droppedWord: Rule = defineRule({
     t.text !== "唔" &&
     (!line.clauseEndsAt(t.end) || !(isEnding(t.text) || line.clauseStartsAt(t.start))),
   change: R.readsWell(R.drop(), { min: STILL_READS_WITHOUT }),
+  upToLevel: ifSeveral,
   weight: 0.8,
   examples: { 我都想去: ["我想去"], 佢走咗喇: ["佢走喇"] },
   never: { 先生好: ["生好"], 都: [""], 係我嘅: ["係我"], "係我嘅，走啦": ["係我，走啦"] },
@@ -100,6 +102,7 @@ export const addedWord: Rule = defineRule({
     },
     { min: STILL_READS, limit: 12 },
   ),
+  upToLevel: ifSeveral,
   examples: { 佢係學生: ["佢就係學生"], 係為佢做: ["係因為佢做"] },
   never: { 我哋去: ["我都哋去"], 係我: ["係我嘅", "係我啦"] },
 });
