@@ -14,7 +14,7 @@ export type * from "./api/game-pack";
 export type * from "./api/library";
 export type * from "./api/player";
 export type * from "./api/session";
-export { DEFAULT_FRUITS, FRUITS, type FruitId, type FruitSet } from "./api/fruit";
+export { DEFAULT_FRUITS, FRUITS, type FruitId, type FruitSet, type Level } from "./api/fruit";
 export {
   THEME_TOKENS,
   TONE_TOKENS,
@@ -125,6 +125,7 @@ export {
   RARE,
   sectionsOf,
   stageAt,
+  stageLevel,
   suggestDifficulty,
   trialSections,
   type Difficulty,

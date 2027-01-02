@@ -176,6 +176,7 @@ A rule describes one mistake in plain terms, so anyone can add one. Each has:
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
 - **weight:** how often it is chosen.
 - **difficulty** (optional): a rating of its own, not its kind's.
+- **upToLevel** (optional): the hardest fruit its typos are planted in, however they are rated.
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
 A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings, misspellings people really make, and how words are used. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
@@ -381,11 +382,27 @@ For alphabets, the core has a **sight** measure, `sightMeasure`, where lookalike
 
 English adds a **sound key** (Double Metaphone plus a vowel count), which reads made-up words. Bulgarian adds a **sound** measure that turns any spelling into sounds by rule; unstressed vowels that blur (а and ъ, о and у) count as close.
 
-Cantonese adds a **sound** measure over Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l; tones 3 and 6 sound the same), and a **sight** measure. Characters look alike when they share a large part in the same place (喎 and 禍 share 咼, but 言 is on different sides of 計 and 信), from cjk-decomp's table of how characters are built. Close pairs sharing none (貴 and 責) come from comparing their ink, and those with the same shape at a glance (鍾 and 鐘), like Simplified forms, once blurred. Their strokes must run the same way too, or 正 would pass for 王. All are hand-written, since no library does them.
+Cantonese adds a sound measure and a sight measure (see the next section).
 
 A game pack asks for a measure by id (`cmu-phonemes`) or role (`sound`). Without one, spelling stands in, with a warning.
 
 **Reverse lookups.** `similar(text, { sound: 0, rarity: 0.3 })` finds dictionary words within the distance given for each measure. A measure may offer `near` to list candidates quickly. The core builds two: equal forms, and forms one change away.
+
+## Cantonese measures
+
+**Sound** compares Jyutping, with syllable confusion costs from cantocaptions-proofread (n and l; tones 3 and 6 sound the same).
+
+**Sight** counts how alike characters look. Most of it is found when the data is built, by what two characters have in common:
+
+- **A large part** in the same place, from cjk-decomp's table of how characters are built: 喎 and 禍 share 咼, but 言 is on different sides of 計 and 信. A radical alone is not enough: 飲 and 飽 share 食.
+- **Their ink**, for close pairs that share no part (貴 and 責).
+- **Their shape at a glance,** once blurred (鍾 and 鐘). Simplified forms are compared so too. Their strokes must also run the same way, or 正 would pass for 王.
+
+**Where people have judged a pair, that decides** (`scripts/judged.ts`), since no measure tells 貴 and 買, which are mixed up, from 負 and 買, which are not. A pair may also be alike only somewhat, such as 果 and 男: it is planted only in the two easiest fruits.
+
+**Rarity** goes by how often the subtitles say a word, but no show counts for more than twice what the others would say. One show that names a monster a thousand times does not make its name an everyday word. This foretells the counts in other shows better than plain ones do.
+
+The sound and sight measures are hand-written, since no library does them.
 
 ## Standards
 

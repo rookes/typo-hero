@@ -35,9 +35,13 @@ async function startSample(page: Page, mode: "Clips" | "Hunt") {
   await page.getByRole("button", { name: "Start" }).click();
   const tap = page.getByRole("button", { name: "Tap to start" });
   const shown = page.locator('[data-part="subtitle"] [data-i]').first();
-  // Hunt's lines are there before its media starts, so both can show at once.
+  // Hunt's lines are there before its media starts, so they do not say that it has. The cover over
+  // the picture does, once it has faded away.
   await expect(tap.or(shown).first()).toBeAttached({ timeout: 20_000 });
-  if (await tap.isVisible()) await tap.click();
+  await expect(async () => {
+    if (await tap.isVisible()) await tap.click({ timeout: 500 });
+    await expect(page.locator(".overlay")).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
   await expect(shown).toBeAttached({ timeout: 15_000 });
 }
 

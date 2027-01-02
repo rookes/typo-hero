@@ -20,7 +20,7 @@ import {
 import { carelessRules, wordLengthRules } from "./rules/careless";
 import { englishDifficulty, englishRules } from "./rules/english";
 import { scriptRules } from "./rules/script";
-import { sightRules } from "./rules/sight";
+import { lookalike, plainLookalike } from "./rules/sight";
 import { borrowed, mixup, soundRules } from "./rules/sound";
 import { styleRules } from "./rules/style";
 import { wordRules } from "./rules/words";
@@ -133,10 +133,12 @@ export const cantonese = defineGamePack({
     ...scriptRules,
     ...carelessRules,
     ...soundRules,
-    ...sightRules,
+    lookalike,
     ...wordRules,
     ...wordLengthRules,
     ...englishRules,
+    // Last, so a typo that another rule makes too may be in any fruit.
+    plainLookalike,
   ],
   // About four times denser than English: a Chinese line has about a quarter of the letters
   // of an English one that says the same.
@@ -160,7 +162,7 @@ export const cantonese = defineGamePack({
   // Reading adds to every typo's difficulty, in characters a second: nothing at 3.5, all 3.5
   // at 6.5. The Doraemon subtitles run at about 4.2 (a load of 0.8), and few faster than 5.8.
   reading: { easy: 3.5, hard: 6.5, weights: { Han: 1, other: 0.5 } },
-  // Rarity goes by count here (see the language), where a word used about 40 times in the
-  // 920,000 characters counted is this rare.
-  material: { rareFrom: 0.64, rarity: [0.28, 0.55] },
+  // Rarity goes by count here (see the language), where a word used about 25 times in the
+  // 950,000 characters counted is this rare.
+  material: { rareFrom: 0.69, rarity: [0.28, 0.55] },
 });

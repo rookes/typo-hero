@@ -7,7 +7,7 @@ import type { Change, Range } from "../edits";
 import type { Lexicon } from "../lexicon";
 import type { Rng } from "../random";
 import type { Cue } from "../subtitles";
-import type { FruitSet } from "./fruit";
+import type { FruitSet, Level } from "./fruit";
 import type { Language, Script } from "./language";
 import type { Measures } from "./measure";
 import type { StandardView } from "./standard";
@@ -138,6 +138,8 @@ export interface RawEdit extends Change {
   asWritten?: boolean;
   /** From the suggestion: the text that no other typo may change. */
   keeps?: Range;
+  /** From the rule: the hardest fruit it may be planted in. */
+  upToLevel?: Level;
 }
 
 /** One reason a typo is easier or harder to spot, with how much it adds. */
@@ -260,6 +262,12 @@ export interface Rule {
    * kind's, which is usual; when given, it replaces the kind's.
    */
   difficulty?: DifficultyPart | DifficultyPart[];
+  /**
+   * The hardest fruit its typos are planted in, as a level from 1 to 5: with 2, only the two
+   * easiest hold them. It goes by the fruit of the segment or stage, however the typo itself is
+   * rated, and so gives the easy fruits something of their own. Default: any fruit.
+   */
+  upToLevel?: Level;
   /** A custom note for the results. */
   note?: (target: Target, suggestion: Suggestion, line: LineView) => string;
   /** Lines and what they may become. The tests check that each can happen. */

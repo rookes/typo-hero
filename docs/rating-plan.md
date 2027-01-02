@@ -113,7 +113,7 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 | None of these                                       | 12 of 125 | 月→粵, 先至→一定, 細→誓 |
 
 - **Mishearings are done.** Two faults made most of them. A word was tried with every reading of its characters, so 假期 passed for 搞基 by way of readings it never has. And a slip by sound alone could be too far off. Now each syllable may be one small step away (餐→山, or only the tone), and further only when something else confuses the two: they are used alike (就→又) or look alike. All seven flagged slips of this sort are gone, and two that seemed fine.
-- **Lookalikes are done.** Two tests let in pairs that look nothing alike: a blur, to which 正 and 王 are both a stack of bars, and a shared part, which let 幸 pass for 執. Now the strokes must run the same way in each part of the square. All ten pairs called unlike are gone, and of the fair ones only 羹→囊. About nine lines in ten still offer a lookalike. 冇 and 有 no longer count as alike, though they do look it, so 冇→有 rates too low.
+- **Lookalikes are done.** Two tests let in pairs that look nothing alike: a blur, to which 正 and 王 are both a stack of bars, and a shared part, which let 幸 pass for 執. Now the strokes must run the same way in each part of the square, and the rest was settled by asking (see "Which characters look alike").
 - **No single limit will do.** The signs explain 29 of the 41 flags, and would also catch 13 typos that seemed fine (買→賣, 搶→倉). They are to be weighed together, and measured against the flags.
 - **Some reasons are not covered yet:** a slip that breaks a set phrase (細 in 由細到大), a character that few would think to type (滔 for 套), and a word with quite another use (一定 for 先至). A rarer character alone is no sign: those were flagged no more often than others.
 - **A value from 0 to 1, not a yes or no.** A rule gives each typo how likely it is, through a new field. The less likely, the seldomer it is planted. Below a set point it counts as strange.
@@ -122,6 +122,32 @@ A strange typo is one that a person is unlikely to make. That is all the flagged
 - **Count the supply again** afterwards, above all for lookalikes.
 
 **Not typos at all.** These are to be left alone: interjections; names; forms that are both accepted (畀 and 俾, 撳 and 㩒, 瀰漫 and 彌漫, 㗎 and 噶); and 喇 for 啦, which even native speakers find hard and which belongs in games about particles.
+
+## Which characters look alike
+
+The same person was then shown 340 pairs of characters, and judged 260 of them: 92 are easily taken for each other, 44 only make a check for a beginner, and 124 are not alike.
+
+**Shape does not decide it.** How alike the strokes run was no better than chance at telling the first lot from the last. What two characters share, and where, did better:
+
+| What they share                | Alike | Somewhat | Not alike |
+| ------------------------------ | ----- | -------- | --------- |
+| The right side (抵/低)         | 28    | 4        | 7         |
+| Only the left side (讀/議)     | 2     | 4        | 18        |
+| Only 門 or 辶 round the rest   | 2     | 7        | 17        |
+| 貝 or 目 at the bottom (費/負) | 8     | 3        | 20        |
+| Anything else                  | 41    | 26       | 60        |
+
+(This counts the 247 judged first.) The right side often gives the sound, and so makes a family that people mix up. A radical only says what a character is about.
+
+- **A radical in common is not enough.** Two such characters must look alike as a whole too. That took out pairs the game still had, such as 飲/飽, 貨/賣 and 神/禍.
+- **Judgements are data,** and come before any measure: `scripts/judged.ts` in the Cantonese pack.
+- **Pairs only somewhat alike are planted only in Kumquat and Lychee,** however they are rated. A rule now names the hardest fruit its typos belong in (`upToLevel`). A few such rules give the easy fruits something of their own. They hold no rating to a number, so they stay true when the scale moves. Strange typos can use the same field.
+
+**How common a character is was counted wrongly.** One show could make a word look common: 92% of every 巨 came from one. Now no show counts for more than twice what the others would say. Tried on 38 shows that were left out, the new counts foretell how often a show says a character better (0.87, where 1 is perfect, from 0.81), and far better for words (0.80, from 0.67). Characters known mostly from written Chinese, such as 也 and 許, still seem rarer than they are to a reader.
+
+The limits that go by rarity moved with the counts, so that each still lets in about as many characters.
+
+**No bonus for rarer to common.** A slip that turns a less common character into a common one is said to be trickier. The ratings have that already, since a typo is easier the more everyday the right character is. With the new counts, a bonus on top explained none of the answers that were left.
 
 ## Halves the other way round
 

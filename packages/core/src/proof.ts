@@ -7,7 +7,7 @@
  * `lock` and `next`. The same calls on a new game bring it to where another was left.
  */
 import { createGameEvents, type GameEvents } from "./api/events";
-import type { Level } from "./api/session";
+import type { Level } from "./api/fruit";
 import { levelOf } from "./difficulty";
 import type { Range } from "./edits";
 import type { PlannedLine, PlannedSegment } from "./plan";

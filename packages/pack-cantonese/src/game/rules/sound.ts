@@ -17,6 +17,7 @@ import {
 import { splitSyllable } from "../../language/jyutping";
 import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, PARTICLES } from "../data";
+import { ALIKE } from "./sight";
 import { sameSort } from "./careless";
 
 export const mixup: Rule = defineRule({
@@ -42,9 +43,9 @@ export const borrowed: Rule = defineRule({
 
 /**
  * How much rarer, at most, a character or word written by ear may be than the right one: up
- * to about 30 times. 理 is written for 你, but nobody writes 禁 for the everyday 噉.
+ * to about 40 times. 理 is written for 你, but nobody writes 禁 for the everyday 噉.
  */
-const MAX_GAP = 0.33;
+const MAX_GAP = 0.36;
 
 /**
  * How far apart two syllables may be and still sound the same: tones 3 and 6 (笪 daat3 and 達
@@ -61,7 +62,7 @@ export const sameSound: Rule = defineRule({
   kind: "same-sound",
   about: "Writes a character as a common one that sounds the same.",
   where: R.eachChar({ is: { han: true } }),
-  change: R.believable(R.sameSound({ minFreq: 20, top: 5, sameWithin: SAME_SOUND }), {
+  change: R.believable(R.sameSound({ minFreq: 8, top: 5, sameWithin: SAME_SOUND }), {
     maxGap: MAX_GAP,
   }),
   weight: 0.4,
@@ -81,9 +82,6 @@ const believable = (change: Parameters<typeof R.believable>[0]) =>
  * 石 sek6: one small difference at a time.
  */
 const CLOSE = 0.125;
-
-/** How unlike two characters may look and still be taken for each other, as in ./sight.ts. */
-const LOOKS_ALIKE = 0.55;
 
 /** Whether two characters have the same syllable in another tone, such as 燒 siu1 and 少 siu2. */
 const sameButTone = (a: string, b: string, lexicon: Lexicon) => {
@@ -105,7 +103,7 @@ const isConfusable = (was: string, now: string, { lexicon }: LineView, ctx: Rule
       (ch, i) =>
         ch === to[i] ||
         sameButTone(ch, to[i]!, lexicon) ||
-        (ctx.measures.distance("sight", ch, to[i]!) ?? 1) <= LOOKS_ALIKE,
+        (ctx.measures.distance("sight", ch, to[i]!) ?? 1) <= ALIKE,
     )
   );
 };
@@ -213,7 +211,7 @@ const slursOf = (t: Target, line: LineView, ctx: RuleContext) => {
   const { measures } = ctx;
   const { lexicon } = line;
   // 太 for 大 is a slip of the eye, and the lookalike rule has it.
-  const looksAlike = (word: string) => (measures.distance("sight", t.text, word) ?? 1) < 1;
+  const looksAlike = (word: string) => (measures.distance("sight", t.text, word) ?? 1) <= ALIKE;
   const isOther = (word: string) =>
     word !== t.text && isSlurred(word, lexicon) && !looksAlike(word);
   const alike = new Map<string, Suggestion>();
