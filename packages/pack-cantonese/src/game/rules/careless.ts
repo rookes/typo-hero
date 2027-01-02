@@ -15,6 +15,7 @@ import {
 import { SMALL_WORD } from "../../language/lexicon";
 import { COUNTERS, PARTICLES } from "../data";
 import { digitSlips, NUMBER } from "../numbers";
+import { ifSeveral } from "./strange";
 
 /** How naturally the line must still read after a slip, from 0 to 1 (see `R.reads`). */
 const STILL_READS = 0.6;
@@ -66,6 +67,7 @@ export const swappedWord: Rule = defineRule({
       min: STILL_READS,
     },
   ),
+  upToLevel: ifSeveral,
   examples: { 但係我哋去: ["不過我哋去"], 你會去: ["你要去"] },
   never: { 你會唔會去: ["你要唔會去", "你會唔要去"] },
 });

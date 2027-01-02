@@ -19,6 +19,7 @@ import { SMALL_WORD } from "../../language/lexicon";
 import { BORROWED, MIXUPS, PARTICLES } from "../data";
 import { ALIKE } from "./sight";
 import { sameSort } from "./careless";
+import { isCry, noRareParticles } from "./strange";
 
 export const mixup: Rule = defineRule({
   id: "mixup",
@@ -54,6 +55,26 @@ const MAX_GAP = 0.36;
 const SAME_SOUND = 0.03;
 
 /**
+ * How often the subtitles must use a character for anyone to write it by ear. Nobody thinks of 虍 for
+ * 虎, or of 畚 for 胖.
+ */
+const IN_USE = 8;
+
+type ChangeFn = Parameters<typeof R.believable>[0];
+
+/**
+ * Only words about as common as the one said, in characters people really use: rare ones, other
+ * scripts and rare particles stand out.
+ */
+const believable = (change: ChangeFn): ChangeFn => {
+  const common = noRareParticles(R.believable(change, { maxGap: MAX_GAP }));
+  return (t, line, ctx) =>
+    common(t, line, ctx).filter(({ replacement }) =>
+      chars(replacement).every((ch) => line.lexicon.freq(ch) >= IN_USE),
+    );
+};
+
+/**
  * Any character written as a common one with the same main sound. The dictionary gives the
  * sounds, so this needs no list.
  */
@@ -62,20 +83,12 @@ export const sameSound: Rule = defineRule({
   kind: "same-sound",
   about: "Writes a character as a common one that sounds the same.",
   where: R.eachChar({ is: { han: true } }),
-  change: R.believable(R.sameSound({ minFreq: 8, top: 5, sameWithin: SAME_SOUND }), {
-    maxGap: MAX_GAP,
-  }),
+  when: (t, line) => !isCry(t, line),
+  change: believable(R.sameSound({ minFreq: IN_USE, top: 5, sameWithin: SAME_SOUND })),
   weight: 0.4,
   examples: { 我知道: ["我之道"] },
   never: { 噉樣好: ["禁樣好"] },
 });
-
-/**
- * Only words about as common as the one said, which people really say: rare ones, and other
- * scripts, stand out.
- */
-const believable = (change: Parameters<typeof R.believable>[0]) =>
-  R.believable(change, { maxGap: MAX_GAP });
 
 /**
  * How unlike a syllable may sound and still be misheard by itself. 隻 zek3 may be 錫 sek3, but not
@@ -164,7 +177,7 @@ export const misheardSyllable: Rule = defineRule({
   kind: "misheard",
   about: "Writes one syllable as a common word that sounds close.",
   where: (line, ctx) => canBeHeard(line, ctx).filter((t) => t.end - t.start === 1),
-  when: R.wholeWords(),
+  when: (t, line, ctx) => R.wholeWords()(t, line, ctx) && !isCry(t, line),
   change: believable(
     misheardAs({ maxDistance: CLOSE, perSpan: 12 }, { maxDistance: 0.2, perSpan: 40 }),
   ),

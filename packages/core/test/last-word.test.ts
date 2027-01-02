@@ -12,6 +12,7 @@ import {
   findEndings,
   LAST_WORD,
   canMatch,
+  changesEnding,
   matchParticles,
   respellLine,
   standardRules,
@@ -53,6 +54,18 @@ describe("finding endings", () => {
     expect(endings("啊！")).toEqual([]);
     expect(endings("㗎喇？")).toEqual([]);
     expect(endings("啊，你嚟喇")).toEqual(["喇"]);
+  });
+
+  it("tells whether a change touches an ending, also in an interjection", () => {
+    const changes = (was: string, now: string) => changesEnding(was, now, chart);
+    expect(changes("好啦，我明喇", "好喇，我明喇")).toBe(true);
+    expect(changes("我明喇", "我明")).toBe(true);
+    expect(changes("我明", "我明喇")).toBe(true);
+    expect(changes("我明喇", "我明㗎喇")).toBe(true);
+    expect(changes("啊！我明喇", "喇！我明喇")).toBe(true);
+    // Elsewhere in the line, or beside the ending.
+    expect(changes("好啦，我明喇", "好啦，你明喇")).toBe(false);
+    expect(changes("我明喇", "我明白喇")).toBe(false);
   });
 
   it("counts a particle that needs a compound only in one", () => {

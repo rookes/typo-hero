@@ -33,6 +33,12 @@ export const PARTICLES = [
   ..."啦喇嗱嘞囖咯囉嚛吖嗄啊呀𠻺㗎𠺢𠿪嘎噶嘅𠸏啫唧咋吒喳喎啝𡁜呢咩嘛噃啩吓嗎吧",
 ];
 
+/**
+ * Cries that are hardly ever anything else, wherever they open a clause. The dictionary calls these
+ * phrases; it marks others as interjections (see isCry in ./rules/strange.ts).
+ */
+export const CRIES = [..."嘿唉喂嗱"];
+
 /** Short words that get typed twice: 我我. */
 export const DOUBLED = [..."我你佢嘅咗喺就都啲"];
 

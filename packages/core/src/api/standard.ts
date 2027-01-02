@@ -75,7 +75,7 @@ export interface StandardRules {
   prefer?: readonly string[];
   /**
    * Groups of forms that count as the same, even though they sound different, such as
-   * ["toward", "towards"].
+   * ["toward", "towards"]. A group of single characters counts inside every word.
    */
   accept?: readonly (readonly string[])[];
   /**

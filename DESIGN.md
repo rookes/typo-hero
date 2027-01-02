@@ -161,6 +161,8 @@ For each line, the engine:
 
 **Names** have no one right spelling, so a track may list its own, and nothing in one is changed. Proof shows them (see Proof).
 
+**Particles** that end a clause are left alone too, where the standard has a chart of them: no typo changes one, adds one or takes one away. They are hard enough to have a mode of their own, Last Word.
+
 **Variety.** A run remembers its last 40 typos. It repeats a change only when nothing else is left, seldom changes a word twice, and favors kinds that have had less than their share.
 
 The **hit zone** is what counts as a correct tap: the new text, or for dropped text the characters either side of the gap. Text added as a copy of the text beside it ("我我", "the the") counts on either copy. In Rush, a word dropped at a line's edge also counts on the nearest word of the line beside it.
@@ -176,7 +178,7 @@ A rule describes one mistake in plain terms, so anyone can add one. Each has:
 - **change:** what it does there: replace, swap within a set, insert, drop, or a sound-alike.
 - **weight:** how often it is chosen.
 - **difficulty** (optional): a rating of its own, not its kind's.
-- **upToLevel** (optional): the hardest fruit its typos are planted in, however they are rated.
+- **upToLevel** (optional): the hardest fruit its typos are planted in, however they are rated, for all of them or only some.
 - **examples** and **never:** lines it must and must not change, checked by the tests.
 
 A helper kit covers common cases. Rules see each line through a **parser**, which splits it into tagged words, and a **lexicon** of words, readings, tags, frequencies, variant spellings, misspellings people really make, and how words are used. They compare words through **measures**, check forms against the **standard**, and can use the **corpus**: statistics from the subtitles being played.
@@ -246,7 +248,6 @@ A pack may add its own with `defineFactor`. A factor's `formula` writes it out f
 - **characterLooksAlike** and **characterSoundsAlike** compare the characters alone, however long their word. Looks count for more.
 - **wholeWord**: one character put in or left out changes the count that a reader hears, so it is easier to spot, and two or more hardly ever pass.
 - **lineLength**: the more there is to read, the longer a typo takes to find.
-- **particleForm**: a standard lists the final particles, so one written as another is easy to check.
 
 English borrowed from the line and a word said twice have a start of their own, as the comparisons had none.
 
@@ -345,7 +346,7 @@ Its 127,000 words are from SCOWL, whose size levels stand in for frequency; soun
 - **Written Chinese:** the formal word for the one spoken (一齊 as 一起).
 - **Standardization:** a form the standard rejects (噉 as 咁).
 
-Every level holds every kind. Far rarer characters (禁 for 噉) are never planted, and a sentence's last particle stays. The CantoCaptions standard prefers 而家 over 宜家, 噉 over 咁 and a character per particle tone (啦, 喇). Characters that map one to one (揾, 搵) may be either.
+Every level holds every kind. Far rarer characters (禁 for 噉) are never planted. The CantoCaptions standard prefers 而家 over 宜家, and 噉 over 咁. Characters that map one to one (揾, 搵) may be either.
 
 ## Bulgarian pack
 

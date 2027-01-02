@@ -64,6 +64,26 @@ describe("rules", () => {
     expect(edit!.difficultyParts).toEqual([{ why: "base", amount: 2 }]);
   });
 
+  it("a rule may keep only some of its typos for the easy fruits", () => {
+    const rule: Rule = {
+      id: "x",
+      kind: "k",
+      about: "Writes an a as an e, or as two of them.",
+      where: R.eachChar({ is: "a" }),
+      change: () => [{ replacement: "e" }, { replacement: "ee" }],
+      upToLevel: (_target, { replacement }) => (replacement.length > 1 ? 2 : undefined),
+    };
+    const made = candidates(
+      { text: "cat", start: 0, end: 30 },
+      ctxFor(packWith([rule])),
+      createRandom(1),
+    );
+    expect(Object.fromEntries(made.map((e) => [e.replacement, e.upToLevel]))).toEqual({
+      e: undefined,
+      ee: 2,
+    });
+  });
+
   it("badly written rules fail early with a plain message", () => {
     const ok: Rule = { id: "x", kind: "k", about: "Drops.", where: R.eachChar(), change: R.drop() };
     expect(() => defineRule({ ...ok, wehre: 1 } as unknown as Rule)).toThrow(

@@ -11,7 +11,6 @@ import {
   type RawEdit,
   type RuleContext,
 } from "@typo-hero/core";
-import { PARTICLES } from "./data";
 
 /** How much a rare word beside a rare character counts over the character's own rarity. */
 const ODD_WORD = 0.75;
@@ -178,34 +177,6 @@ export const lineLength = defineFactor({
     const amount = s.amount! * clamp((letters - s.none!) / (s.full! - s.none!), 0, 1);
     return amount ? { why: "much to read", amount: Math.round(amount * 100) / 100 } : null;
   },
-});
-
-const isParticle = (text: string) =>
-  text !== "" && chars(text).every((ch) => PARTICLES.includes(ch));
-
-/** Final particles are the first thing a house style teaches, and they come in every line. */
-export const particleForm = defineFactor({
-  id: "particleForm",
-  about:
-    "Whether a final particle is written as something else, such as 嗱 for 喇 or 過 for 喎: a standard lists them all, so they are easy to check.",
-  reads: "finalParticle",
-  formula: "finalParticle ? amount : 0",
-  settings: {
-    amount: {
-      value: -0.6,
-      min: -3,
-      max: 1,
-      step: 0.05,
-      about: "Added when the right text is a particle, and the typo another or at a phrase's end.",
-    },
-  },
-  read: ({ start, end, replacement }, line) =>
-    isParticle(line.chars.slice(start, end).join("")) &&
-    replacement &&
-    (isParticle(replacement) || line.clauseEndsAt(end))
-      ? 1
-      : 0,
-  rate: (value, s) => (value && s.amount ? { why: "a particle", amount: s.amount } : null),
 });
 
 /**

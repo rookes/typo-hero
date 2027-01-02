@@ -265,9 +265,17 @@ export interface Rule {
   /**
    * The hardest fruit its typos are planted in, as a level from 1 to 5: with 2, only the two
    * easiest hold them. It goes by the fruit of the segment or stage, however the typo itself is
-   * rated, and so gives the easy fruits something of their own. Default: any fruit.
+   * rated, and so gives the easy fruits something of their own. A function may say so of some of
+   * its typos only. Default: any fruit.
    */
-  upToLevel?: Level;
+  upToLevel?:
+    | Level
+    | ((
+        target: Target,
+        suggestion: Suggestion,
+        line: LineView,
+        ctx: RuleContext,
+      ) => Level | undefined);
   /** A custom note for the results. */
   note?: (target: Target, suggestion: Suggestion, line: LineView) => string;
   /** Lines and what they may become. The tests check that each can happen. */

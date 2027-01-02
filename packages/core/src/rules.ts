@@ -63,8 +63,12 @@ export function defineRule(rule: Rule): Rule {
     fail(`"when" must be a function, such as R.inWord().`);
   if (rule.weight != null && typeof rule.weight !== "number" && typeof rule.weight !== "function")
     fail(`"weight" must be a number or a function.`);
-  if (rule.upToLevel != null && ![1, 2, 3, 4, 5].includes(rule.upToLevel))
-    fail(`"upToLevel" must be a level from 1 to 5.`);
+  if (
+    rule.upToLevel != null &&
+    typeof rule.upToLevel !== "function" &&
+    ![1, 2, 3, 4, 5].includes(rule.upToLevel)
+  )
+    fail(`"upToLevel" must be a level from 1 to 5, or a function.`);
   const problem = partsProblem(rule.difficulty);
   if (problem) fail(problem);
   return rule;
@@ -176,6 +180,10 @@ export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[]
       if (s.replacement == null) continue;
       const ruleWeight =
         typeof rule.weight === "function" ? rule.weight(target, s, line, ctx) : (rule.weight ?? 1);
+      const upToLevel =
+        typeof rule.upToLevel === "function"
+          ? rule.upToLevel(target, s, line, ctx)
+          : rule.upToLevel;
       out.push({
         start: s.start ?? target.start,
         end: s.end ?? target.end,
@@ -189,7 +197,7 @@ export function runRule(rule: Rule, line: LineView, ctx: RuleContext): RawEdit[]
         features: s.features ?? {},
         ...(s.asWritten && { asWritten: true }),
         ...(s.keeps && { keeps: s.keeps }),
-        ...(rule.upToLevel && { upToLevel: rule.upToLevel }),
+        ...(upToLevel && { upToLevel }),
       });
     }
   }

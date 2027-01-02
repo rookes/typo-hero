@@ -13,7 +13,6 @@ import {
   characterSoundsAlike,
   everydayCharacter,
   lineLength,
-  particleForm,
   slipDifficulty,
   wholeWord,
 } from "./factors";
@@ -115,14 +114,7 @@ export const cantonese = defineGamePack({
     },
   ],
   // The pack's own factors, offered by tools beside the core's.
-  factors: [
-    particleForm,
-    everydayCharacter,
-    characterLooksAlike,
-    characterSoundsAlike,
-    wholeWord,
-    lineLength,
-  ],
+  factors: [everydayCharacter, characterLooksAlike, characterSoundsAlike, wholeWord, lineLength],
   // When two rules make the same change, the earlier one wins: 系 for 係 is a slip people make
   // by sound, while other Simplified forms with the right sound (后 for 後) are Simplified first.
   rules: [
@@ -157,7 +149,6 @@ export const cantonese = defineGamePack({
     R.use(factors.phraseStart, { amount: -0.5 }),
     R.use(factors.shortPhrase, { amount: -0.85 }),
     R.use(lineLength),
-    R.use(particleForm),
   ],
   // Reading adds to every typo's difficulty, in characters a second: nothing at 3.5, all 3.5
   // at 6.5. The Doraemon subtitles run at about 4.2 (a load of 0.8), and few faster than 5.8.

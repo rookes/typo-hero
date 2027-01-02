@@ -60,6 +60,19 @@ export function standardView(
   for (const group of rules.accept ?? [])
     for (const form of group) accepted.set(fold(form), fold(group[0]!));
 
+  // Single characters that count as the same do so inside every word, so they are written one way
+  // before anything is compared.
+  const sameChar = new Map<string, string>();
+  for (const group of rules.accept ?? [])
+    if (group.every((form) => chars(form).length === 1))
+      for (const form of group) sameChar.set(form, group[0]!);
+  const asOne = (text: string) =>
+    sameChar.size
+      ? chars(text)
+          .map((ch) => sameChar.get(ch) ?? ch)
+          .join("")
+      : text;
+
   // Scripts: a text in a script the standard accepts is read in the dictionary's script.
   const allowedScripts = rules.scripts ? new Set(rules.scripts) : null;
   const readable = scripts.filter((s) => !allowedScripts || allowedScripts.has(s.id));
@@ -129,7 +142,7 @@ export function standardView(
   };
 
   const canonical = (text: string): string => {
-    const read = inLexiconScript(text);
+    const read = asOne(inLexiconScript(text));
     const plain = (rules.normalize ? rules.normalize(read) : read).replace(/\s+/g, " ").trim();
     const raw = respell(plain);
     const kept = signature(raw);
@@ -159,14 +172,16 @@ export function standardView(
     respell,
     canonical,
     same: (a, b) => a === b || remembered(a) === canonical(b),
-    rejects(raw) {
+    rejects(form) {
+      const raw = asOne(form);
       if (hasRejected(raw) || scriptOf(raw, refused)) return true;
-      const form = fold(raw);
-      for (const f of [form, form.toLowerCase()])
+      const word = fold(raw);
+      for (const f of [word, word.toLowerCase()])
         for (const group of groupsOf(f)) if (!allowed(group).includes(f)) return true;
       return false;
     },
-    corrects(rawWas, rawNow) {
+    corrects(before, after) {
+      const [rawWas, rawNow] = [asOne(before), asOne(after)];
       // A character the standard rejects, put right (說 to 説), or a word from a script it
       // refuses, written in the dictionary's script.
       if (hasRejected(rawWas) && !hasRejected(rawNow) && fold(rawWas) === fold(rawNow)) return true;
